@@ -1,0 +1,54 @@
+{
+  "closed": {
+    "#ticket-relation-add": {
+      "x": 373,
+      "y": 598.3125,
+      "width": 683,
+      "height": 27.78125
+    },
+    "#ticket-relation-add-button": {
+      "x": 441.0625,
+      "y": 599.609375,
+      "width": 32,
+      "height": 25.1875
+    },
+    ".editor-relations-content": {
+      "x": 373,
+      "y": 638.09375,
+      "width": 683,
+      "height": 0
+    },
+    "#save-ticket-button": {
+      "x": 997.0625,
+      "y": 652.1875,
+      "width": 58.9375,
+      "height": 38.375
+    }
+  },
+  "opened": {
+    "#ticket-relation-add": {
+      "x": 373,
+      "y": 598.3125,
+      "width": 683,
+      "height": 27.78125
+    },
+    "#ticket-relation-add-button": {
+      "x": 441.0625,
+      "y": 599.609375,
+      "width": 32,
+      "height": 25.1875
+    },
+    ".editor-relations-content": {
+      "x": 373,
+      "y": 638.09375,
+      "width": 683,
+      "height": 0
+    },
+    "#save-ticket-button": {
+      "x": 997.0625,
+      "y": 652.1875,
+      "width": 58.9375,
+      "height": 38.375
+    }
+  }
+}

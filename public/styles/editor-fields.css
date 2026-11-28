@@ -30,8 +30,12 @@
   gap: 0.4rem;
 }
 
+/* Reserve the menu at its natural width so toggling cannot move nearby controls. */
 .editor-relation-add-options {
-  display: none;
+  display: inline-flex;
+  flex: 1 1 18rem;
+  max-width: 100%;
+  visibility: hidden;
   flex-wrap: wrap;
   min-width: 0;
   overflow: hidden;
@@ -48,9 +52,7 @@
 }
 
 .editor-relation-add.is-open .editor-relation-add-options {
-  display: inline-flex;
-  flex: 1 1 18rem;
-  max-width: 100%;
+  visibility: visible;
 }
 
 .editor-relation-type-button {
