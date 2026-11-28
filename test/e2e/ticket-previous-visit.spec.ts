@@ -235,7 +235,7 @@ test("comparison readiness prevents a late mode switch after body actions start"
     await expect(page.locator("#ticket-view")).toBeHidden();
     await expect(page.locator(".ticket-visit-loading")).toBeVisible();
     release.resolve();
-    await expect(page.locator("#ticket-visit-changes-tab")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#ticket-visit-normal-tab")).toHaveAttribute("aria-selected", "true");
     await page.locator("#ticket-visit-normal-tab").click();
     await page.locator('[data-detail-edit="body"]').click();
     await expect(page.locator('[data-detail-body-input]')).toHaveValue("Saved body");

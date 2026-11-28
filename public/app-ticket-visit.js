@@ -76,10 +76,13 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
 
   function render(result) {
     fullText = [];
-    storageNotice.hidden = hasBaseline || !result.saveError;
-    content.innerHTML = renderTicketVisit(result, escapeHtml, values => fullText.push(values) - 1);
-    const notices = hasBaseline ? content.querySelector("[data-visit-notices]") ?? changes : normal;
+    let hasChanges = false;
+    content.innerHTML = renderTicketVisit(result, escapeHtml, values => fullText.push(values) - 1, value => { hasChanges = value; });
+    const showComparison = hasChanges || (result.kind === "error" && hasBaseline);
+    storageNotice.hidden = showComparison || !result.saveError;
+    const notices = showComparison ? content.querySelector("[data-visit-notices]") ?? changes : normal;
     notices.append(updateNotice, storageNotice);
+    return hasChanges;
   }
 
   async function refreshCurrentView(view) {
@@ -121,8 +124,8 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
       view.allowRollback = valid && stored.series === current.series && order < 0;
       view.result = { before, current, kind: stored && !before ? "expired" : "ready", saveError };
       hasBaseline = Boolean(before);
-      mode = hasBaseline ? "changes" : "normal";
-      render(view.result);
+      const hasChanges = render(view.result);
+      mode = hasChanges ? "changes" : "normal";
       applyMode();
       writeOutcome(view);
       if (view.checkQueued) scheduleUpdateCheck();

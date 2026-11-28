@@ -6,7 +6,7 @@ import { renderTag } from "./app-tags.js";
 const textLimit = 12000;
 const lineLimit = 24;
 
-export function renderTicketVisit(result, escape, registerText = () => "") {
+export function renderTicketVisit(result, escape, registerText = () => "", reportChanges = () => {}) {
   const e = value => escape(String(value));
   const label = value => e(t(value));
   const time = ms => {
@@ -30,11 +30,11 @@ export function renderTicketVisit(result, escape, registerText = () => "") {
   const content = kind === "expired" ? notice("Previous comparison point expired",
     "The previous state could not be matched to this data. This view is the new comparison point.", true) :
     !before ? (saveError ? "" : notice("No previous comparison point", "This view is the first comparison point in this browser.")) :
-      renderChanges(before.state, current.state, e, label, registerText);
+      renderChanges(before.state, current.state, e, label, registerText, reportChanges);
   return range + guidance + '<div data-visit-notices></div>' + content + storageWarning;
 }
 
-function renderChanges(before, after, e, label, registerText) {
+function renderChanges(before, after, e, label, registerText, reportChanges) {
   const heading = (title, content) => content ? '<section class="ticket-visit-section"><h3>' + label(title) + '</h3>' + content + '</section>' : "";
   const status = done => label(done ? "Done" : "Open");
   const priority = value => e(getPriorityLevel(value).label);
@@ -111,9 +111,11 @@ function renderChanges(before, after, e, label, registerText) {
     prop(title, entries.map(entry => '<span class="ticket-visit-value">' + entry + '</span>').join(""));
   }
 
-  return heading("Ticket body", textSection) +
+  const sections = heading("Ticket body", textSection) +
     heading("Attributes and relationships", attrs.length ? '<dl class="ticket-visit-attributes">' + attrs.join("") + '</dl>' : "") +
-    heading("Comments", list(comments)) + heading("Task", list(tasks)) ||
+    heading("Comments", list(comments)) + heading("Task", list(tasks));
+  reportChanges(Boolean(sections));
+  return sections ||
     '<div class="ticket-visit-notice"><strong>' + label("No changes since last view") + '</strong><p>' +
     label("The two displayed states match. Open activity to check intermediate operations.") + '</p></div>';
 }
