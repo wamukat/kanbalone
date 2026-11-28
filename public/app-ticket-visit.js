@@ -12,7 +12,7 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
   const tabButtons = [...tabs.querySelectorAll("button")];
   const store = createTicketVisitStore();
   let viewing = false;
-  let mode = "normal";
+  let mode = "loading";
   let hasBaseline = false;
   let session;
   let fullText = [];
@@ -20,8 +20,8 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
 
   function applyMode() {
     normal.hidden = !viewing || mode !== "normal";
-    changes.hidden = !viewing || mode !== "changes";
-    tabs.hidden = !viewing;
+    changes.hidden = !viewing || mode === "normal";
+    tabs.hidden = !viewing || mode === "loading";
     for (const button of tabButtons) {
       button.hidden = button.dataset.visitTab === "changes" && !hasBaseline;
       const selected = button.dataset.visitTab === mode;
@@ -65,7 +65,7 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
       session.controller.abort();
     }
     session = undefined;
-    mode = "normal";
+    mode = "loading";
     hasBaseline = false;
     scrollTops = { normal: 0, changes: 0 };
     render({ kind: "loading" });

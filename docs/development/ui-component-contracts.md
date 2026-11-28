@@ -77,6 +77,6 @@
 
 ### Ticket detail without previous observations and empty relation menus
 
-`app-ticket-visit.js` starts in the current-ticket view. Only a validated previous observation enables and initially selects the changes tab; first visits and expired observations retain the body, and keyboard navigation skips hidden tabs. The current observation is saved independently and becomes a comparison point on a later visit. Without a baseline, update/storage notices belong to the current-ticket view.
+`app-ticket-visit.js` resolves comparison readiness before exposing either view, then starts in the current-ticket view when no valid baseline exists. Only a validated previous observation enables and initially selects the changes tab; first visits and expired observations retain the body, and keyboard navigation skips hidden tabs. The current observation is saved independently and becomes a comparison point on a later visit. Without a baseline, update/storage notices belong to the current-ticket view.
 
 `editor-fields.css` removes closed relation-type options from layout. Opening the existing plus button exposes the normal wrapping row without reserving invisible stacked-button height. Shared parent, child, blocker and related pickers keep their selection and persistence behavior. Regression coverage: `ticket-detail-empty-states.spec.ts`, `ticket-previous-visit.spec.ts`, and `ticket-editor-relations.spec.ts`.
