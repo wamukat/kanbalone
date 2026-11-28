@@ -40,8 +40,8 @@ test("the displayed comparison stays fixed while the current ticket updates", as
     expect(task.status()).toBe(201);
 
     await page.goto(baseUrl + "/tickets/" + ticket.id);
-    await expect(page.getByRole("tab", { name: "Changes since last view" })).toHaveAttribute("aria-selected", "true");
-    await expect(changes(page)).toContainText("No previous comparison point");
+    await expect(page.locator("#ticket-visit-changes-tab")).toBeHidden();
+    await expect(page.locator("#ticket-view-body")).toContainText("Revision A");
     await expect.poll(() => savedBody(page, ticket.id)).toBe("Revision A");
     await page.getByRole("tab", { name: "Current ticket" }).click();
     await page.locator("#ticket-view-body .ticket-detail-body-content p").evaluate(node => {
@@ -55,8 +55,7 @@ test("the displayed comparison stays fixed while the current ticket updates", as
     await expect(page.locator("#ticket-visit-update")).toHaveJSProperty("hidden", false);
     await expect(page.locator("#ticket-view-body")).toContainText("Revision A");
     expect(await page.evaluate(() => document.getSelection()?.toString())).toBe("Revision A");
-    await page.getByRole("tab", { name: "Changes since last view" }).click();
-    await expect(changes(page)).toContainText("Updated while open");
+    await expect(page.locator("#ticket-visit-update")).toBeVisible();
     await page.reload();
     await expect(changes(page)).toContainText("Revision A");
     await expect(changes(page)).toContainText("Revision B");
@@ -186,7 +185,7 @@ test("returning to the current ticket ignores a delayed history navigation to an
     const routeA = "/tickets/" + a.id;
     const routeB = "/tickets/" + b.id;
     await page.goto(baseUrl + routeA);
-    await expect(changes(page)).toContainText("No previous comparison point");
+    await expect(page.locator("#ticket-visit-changes-tab")).toBeHidden();
     await page.getByRole("tab", { name: "Current ticket" }).click();
     await page.evaluate(({ routeA, routeB }) => {
       history.replaceState(null, "", routeB);
@@ -217,4 +216,29 @@ test("returning to the current ticket ignores a delayed history navigation to an
     release.resolve();
     await close();
   }
+});
+
+test("comparison readiness prevents a late mode switch after body actions start", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  const release = deferred();
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Delayed comparison", laneNames: ["Work"] });
+    const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Read safely", bodyMarkdown: "Saved body" });
+    await page.goto(`${baseUrl}/tickets/${ticket.id}`);
+    await expect.poll(() => savedBody(page, ticket.id)).toBe("Saved body");
+    const captured = deferred();
+    await page.route(snapshotPath, async route => {
+      const response = await route.fetch(); captured.resolve(); await release.promise; await route.fulfill({ response });
+    });
+    await page.reload(); await captured.promise;
+    await expect(page.locator("#ticket-visit-tabs")).toBeHidden();
+    await expect(page.locator("#ticket-view")).toBeHidden();
+    await expect(page.locator(".ticket-visit-loading")).toBeVisible();
+    release.resolve();
+    await expect(page.locator("#ticket-visit-changes-tab")).toHaveAttribute("aria-selected", "true");
+    await page.locator("#ticket-visit-normal-tab").click();
+    await page.locator('[data-detail-edit="body"]').click();
+    await expect(page.locator('[data-detail-body-input]')).toHaveValue("Saved body");
+    expect((await (await page.request.get(`${baseUrl}/api/tickets/${ticket.id}`)).json()).bodyMarkdown).toBe("Saved body");
+  } finally { release.resolve(); await close(); }
 });
