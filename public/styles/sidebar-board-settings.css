@@ -131,7 +131,8 @@
 .completion-options label { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0; font-size: var(--font-size-label); }
 .completion-options input { width: 1rem; height: 1rem; flex-shrink: 0; accent-color: var(--accent); }
 .completion-options span { min-width: 0; overflow-wrap: anywhere; }
-.completion-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.75rem; }
+.completion-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.4rem; margin-top: 0.75rem; }
+.completion-actions [data-completion-back] { grid-column: 1 / -1; justify-self: start; }
 .completion-actions button { min-width: 0; max-width: 100%; white-space: normal; }
 .completion-review { border-top: 1px solid var(--border-soft); margin-top: 0.75rem; padding-top: 0.75rem; font-size: var(--font-size-label); }
 .completion-review .completion-impact, .completion-error { color: var(--danger); font-size: var(--font-size-label); overflow-wrap: anywhere; }

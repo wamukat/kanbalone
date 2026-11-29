@@ -216,7 +216,7 @@ export function createTicketActionsModule(ctx, options) {
     let loadedLanes = [];
     let dialogOpen = true;
     const dialogPromise = ctx.openFormDialog({
-      title: t("Move Ticket"),
+      title: t("Move to another board"),
       fields: renderMoveFields(sourceBoard, sourceLane, targetBoards),
       submitLabel: t("Move"),
       onSubmit: async () => {

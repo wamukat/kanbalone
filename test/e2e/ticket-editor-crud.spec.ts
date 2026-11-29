@@ -151,7 +151,7 @@ test("ticket detail moves a ticket to another board", async ({ page }) => {
     await expect(page.locator("#move-ticket-button")).toBeVisible();
     await page.locator("#move-ticket-button").click();
     await expect(page.locator("#ux-dialog")).toHaveJSProperty("open", true);
-    await expect(page.locator("#ux-title")).toHaveText("Move Ticket");
+    await expect(page.locator("#ux-title")).toHaveText("Move to another board");
     await page.locator("[data-move-board]").selectOption(String(targetBoard.board.id));
     await expect(page.locator("[data-move-lane]")).toContainText("Todo");
     await page.locator("[data-move-lane]").selectOption(String(targetBoard.lanes[1].id));

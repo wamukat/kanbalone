@@ -96,6 +96,13 @@ export function createTicketRelationPicker(ctx) {
   }
 
   function handleSearchKeydown(event) {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      // A closed picker delegates saving to the editor, including its guards.
+      // An open candidate list must not turn modified Enter into a selection.
+      if (!elements.options.hidden) event.preventDefault();
+      return;
+    }
     const selectedIds = ctx.getSelectedTicketIds();
     if (event.key === "Backspace" && !elements.search.value && selectedIds.length > 0) {
       event.preventDefault();
