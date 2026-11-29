@@ -10,6 +10,10 @@ Follow the team rules in [the release guide](docs/en/developer/release.md#team-o
 
 Use descriptive branch names, commit messages, and PR titles. Keep local Kanbalone tracking numbers, ticket URLs, and local-only references out of those fields, PR descriptions, and public documentation. Use verified GitHub PR or issue links for public tracking and keep local references in the local tracker or handoff. Summarize the verification in the PR so it can be read independently.
 
+# Agent-owned UX evaluation
+
+Use the [desktop evaluation playbook](docs/development/agent-ux-evaluation.md) for UI changes. The primary agent checks the user outcome, actual interaction and persisted result; one independent reviewer assesses the evidence. Do not require the user to evaluate every feature. Human studies are optional targeted follow-ups, never replaced by invented participant observations.
+
 # Working efficiency and priorities
 
 - Continue authorized ticket work sequentially without stopping for per-ticket user acceptance, including routine UI decisions consistent with existing patterns. Use lightweight mock/design checks when useful and have the independent reviewer assess the result; do not turn them into a user-approval checkpoint. Record genuine external blockers and continue other actionable tickets.

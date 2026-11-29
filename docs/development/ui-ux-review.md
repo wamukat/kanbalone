@@ -8,18 +8,22 @@ Kanbalone is a small personal work board shared by a person and their AI tools. 
 - Reuse the existing white panels, subdued borders, green selection/action color, semantic warning colors, typography, icons, and spacing tokens. Do not introduce a second visual system.
 - Use existing metadata rows for lane, Group, priority, and dependency information. Add controls only when they enable a necessary action.
 - Keep frequent actions close to their content. Board configuration stays in the gear area; lane names remain editable on the lane.
-- Before designing a new action, check how users perform the same action in the existing UI. Match the interaction as well as the component, including direct inline editing and the trash icon for row deletion where those patterns apply. Explain any necessary difference and agree on it with the user before implementing it.
+- Before designing a new action, check how users perform the same action in the existing UI. Match the interaction as well as the component, including direct inline editing and the trash icon for row deletion where those patterns apply. Record why a difference is necessary and have the independent reviewer assess it. Ask the user only when a consequential product choice cannot be resolved from existing goals and patterns.
 - Preserve action positions when selection, archive visibility, loading, or filter state changes. Measure the whole control and adjacent controls, not only its label.
 - Keep icon meanings consistent and provide accessible names and tooltips. Sort controls retain direction arrows.
 - A ticket belongs to at most one Group. Related parent/child tickets share membership. Moving between Groups uses remove, then add. Do not add a one-off Undo or Group search without a separate product decision.
 
 For a new or changed control, use the [shared UI component contracts](ui-component-contracts.md) to find its shared definition, intended variants, consumers and regression checks.
 
+## Agent-owned evaluation
+
+The primary agent owns routine quality evaluation. The user is not the test operator or an acceptance gate for every feature. Follow the [desktop evaluation playbook](agent-ux-evaluation.md) for task selection, a compact result record, and escalation criteria. Use one independent reviewer after the change is stable; merge with no unresolved actionable findings and passing Required checks. Release authorization remains separate.
+
 ## Evaluation procedure
 
 1. State the user's task, starting data, viewport, expected result, and reason the action matters.
 2. Record the actual visible behavior and evidence. Separate observation, interpretation, and proposed change.
-3. Check the relevant states: initial, selected, loading, success, failure, empty, cancelled, and reopened. Include keyboard use, narrow width, and dark mode where affected.
+3. Check the relevant states: initial, selected, loading, success, failure, empty, cancelled, and reopened. Prioritize desktop keyboard and pointer use. Include affected themes and languages; narrow/mobile checks are low priority unless requested or needed for a regression that blocks the primary workflow.
 4. Compare the smallest viable change with the current behavior. Reuse existing controls before adding new ones.
 5. Have another reviewer inspect the implementation and actual screenshots. Resolve actionable findings and rerun affected checks.
 6. Repeat the same task with the same data and viewport. Verify stored results as well as the visible outcome.
@@ -51,7 +55,9 @@ Every UI/UX ticket must have before-and-after images attached in its Kanbalone r
 
 ## Next human validation
 
-Use representative tasks with people who capture personal work, develop with AI, review completed work, and maintain boards. Start with a small practical sample (for example, five participants), without treating it as a statistical guarantee. Have them try the same before/after tasks in counterbalanced order. Observe completion, mistakes, recovery, hesitation, and their own explanation of the result. Prioritize Move, unsaved edits, dependency visibility, and Group empty states. Record findings and update the Kanbalone tickets before release decisions.
+Human studies are optional, targeted follow-ups, not a prerequisite for every PR or release. Consider one when a consequential new interaction remains ambiguous after agent review, recurring real-use reports suggest misunderstanding, or an accessibility question requires participant experience. The user need not serve as the participant for every feature.
+
+Select only the representative tasks needed to answer the unresolved question. Record the environment, completion, mistakes, recovery, hesitation, and participants' own explanations. Keep observations separate from interpretations. Obtain agreement before recruiting people or contacting anyone. If no participants are available, record the study as unperformed; continue unrelated work and do not label agent checks as human validation.
 
 ## Sources
 
