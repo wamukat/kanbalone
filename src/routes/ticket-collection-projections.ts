@@ -38,6 +38,10 @@ const referenceProperties = {
 const tag = tagViewSchema.properties;
 const tagProperties = { id: tag.id, name: tag.name, color: tag.color };
 const groupProperties = {
+  blockerIds: summary.blockerIds,
+  blockerReferences: summary.blockerReferences,
+  remote: summary.remote,
+  externalReferences: summary.externalReferences,
   ...referenceProperties,
   hasChildren: summary.hasChildren,
   priority: summary.priority,

@@ -110,10 +110,10 @@ test("Group invalidates retained rows for ticket, hierarchy, lane, archive and m
     await expect(page.locator('[data-group-ticket]').first()).toHaveAttribute('data-group-ticket', String(ticket.id));
     await updateTicket(page.request, baseUrl, ticket.id, { laneId: done.id });
     await expect(row.locator(".ticket-status-icon-resolved")).toBeVisible();
-    await expect(row.locator(".group-ticket-meta")).toHaveText("Accepted");
+    await expect(row.locator(".group-ticket-meta")).toHaveText("Accepted", { useInnerText: true });
     const renameLane = await page.request.patch(`${baseUrl}/api/lanes/${done.id}`, { data: { name: "Released" } });
     expect(renameLane.status()).toBe(200);
-    await expect(row.locator(".group-ticket-meta")).toHaveText("Released");
+    await expect(row.locator(".group-ticket-meta")).toHaveText("Released", { useInnerText: true });
     const child = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Child", parentTicketId: ticket.id });
     await expect(page.locator(`[data-group-ticket="${child.id}"]`)).toBeVisible();
     await expect(page.locator(`[data-group-remove="${ticket.id}"]`)).toHaveAttribute("aria-label", "Remove 2 tickets from Group");

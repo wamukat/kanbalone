@@ -1,0 +1,19 @@
+{
+  "public/app-board-list-row.d.ts": "2569b05baa1cd5b7d4d7d69905b2446b19f7c7fbc2abee4b5b0eed37070d4726",
+  "public/app-board-list-row.js": "518a4ff23b1d1f84510adcfd596d05725a39009280879f1212cd9c855b0b8e32",
+  "public/app-group-board.js": "c892932d63b9d07d147cbc3e0da764fe53d5dc1d3472e8145faa6c11639d2f6f",
+  "public/app-group-ticket-window.js": "e92d7de9d65c388fe564e1e7a5ae274a482b882389c9651d66e5c20564012416",
+  "public/app-group-types.d.ts": "0a9888101a6e46abb309e581ac9747a29bcdfdb02b35789934afa0232730951d",
+  "public/app-group-view.d.ts": "003198c83e047d5d379e7ada9df803d65b902b792b8199ab31edd49a50a6219b",
+  "public/app-group-view.js": "255e22fe570bb2049f614d20981dcc9095b6af247fbe6483da0001d31c0a4e30",
+  "public/styles/groups.css": "5299ac507ef44bc0e2261154d27df1f476858468e87a84bbd443bf8a11888386",
+  "src/db-modules/ticket-pagination.ts": "23de7ae995c75a30189d6912c1b26e899cc15b28ff9a5a7e3b377ba1841bdc18",
+  "src/routes/ticket-collection-projections.ts": "07a33d34ffe2751c08f9786a0c27295ee88f600f7d14ea9990946fb9ba968c30",
+  "src/types.ts": "f99ac6115c18d46fe1e874fc22aa62d92e534a69cbb0dd19533b6e3efa99c7b9",
+  "test/e2e/group-list-layout.spec.ts": "af8d0ff7a99ee0db469d0d3b9845da1e0f2520cbe136e21ac9e0c87d51f05ef8",
+  "test/e2e/group-ticket-window.spec.ts": "6ead71a96283a653a12fdc139727699ac00b3fe053b023038874dc11b14379ee",
+  "docs/development/evidence/2026-11-30-group-list-layout/after/en-group.png": "62bc12c68a66b2d1a1b68efdafd30eba00c3c4c0ec64927d6892ec6ff6487133",
+  "docs/development/evidence/2026-11-30-group-list-layout/after/ja-group.png": "a6caae29559f67f8319b4d0e7475e33a5870922d47f954033be1c0de683e806c",
+  "docs/development/evidence/2026-11-30-group-list-layout/before/en-group.png": "2bac74b4c86842bfa7a3f3aedc957004ba851e7857b9965c2f9becdacf738958",
+  "docs/development/evidence/2026-11-30-group-list-layout/before/ja-group.png": "80e2d1f19db5ee4f5ec1d320bab47c5c4f86dfb470f75047d8d224656cac47ea"
+}

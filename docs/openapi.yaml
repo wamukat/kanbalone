@@ -4196,7 +4196,7 @@ components:
     GroupTicketRow:
       type: object
       additionalProperties: false
-      required: [id, title, laneId, parentTicketId, isResolved, priority, isArchived, hasChildren, taskCount, doneTaskCount, tags]
+      required: [id, title, laneId, parentTicketId, isResolved, priority, isArchived, hasChildren, taskCount, doneTaskCount, tags, blockerIds, blockerReferences, remote, externalReferences]
       properties:
         id: { type: integer, minimum: 1 }
         title: { type: string }
@@ -4227,6 +4227,36 @@ components:
               id: { type: integer, minimum: 1 }
               name: { type: string }
               color: { type: string }
+        blockerIds:
+          type: array
+          items:
+            type: integer
+        blockerReferences:
+          type: array
+          readOnly: true
+          description: Always included for Group rows. Missing references are omitted here and their IDs remain in blockerIds.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, isResolved, isArchived]
+            properties:
+              id:
+                type: integer
+                minimum: 1
+              title:
+                type: string
+              isResolved:
+                type: boolean
+              isArchived:
+                type: boolean
+        remote:
+          oneOf:
+          - $ref: '#/components/schemas/TicketRemoteSummary'
+          - type: 'null'
+        externalReferences:
+          type: array
+          items:
+            $ref: '#/components/schemas/TicketExternalReference'
     TicketRelationCandidate:
       type: object
       additionalProperties: false

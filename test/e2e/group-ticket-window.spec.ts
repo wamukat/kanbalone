@@ -367,3 +367,28 @@ test("Japanese search preserves IME input and caret when an SSE update rebuilds 
     await expect(page.locator("[data-group-search-match]")).toHaveAttribute("data-group-window-id", "600");
   } finally { await close(); }
 });
+
+test("virtual Group restores blocker focus after reference updates and details", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await openGroup(page, baseUrl);
+    await updateTicket(page.request, baseUrl, 2, { blockerIds: [3] });
+    const row = page.locator('[data-group-row-id="2"]');
+    const blocker = row.locator('[data-open-ticket-id="3"]');
+    await expect(blocker).toBeVisible(); await blocker.focus();
+    await updateTicket(page.request, baseUrl, 2, { title: 'Updated while reading a dependency' });
+    await expect(title(page, 2)).toContainText('Updated while reading');
+    await expect(blocker).toBeFocused();
+    await blocker.press('Enter'); await expect(page.locator('#header-edit-button')).toBeVisible();
+    await page.keyboard.press('Escape'); await expect(blocker).toBeFocused();
+    const response = await page.request.post(`${baseUrl}/api/tickets/2/change-request-links`, {data:{url:'https://github.com/example/project/pull/42'}});
+    expect(response.ok()).toBe(true);
+    await expect(row.locator(".list-remote-ref-row")).toContainText("example/project#42");
+    await expect(blocker).toBeFocused();
+    await updateTicket(page.request, baseUrl, 2, { title: 'Updated while reading a PR' });
+    await expect(title(page, 2)).toContainText('Updated while reading a PR');
+    await expect(blocker).toBeFocused();
+    await blocker.press('Tab'); await expect(title(page, 3)).toBeFocused();
+  } finally { await close(); }
+});

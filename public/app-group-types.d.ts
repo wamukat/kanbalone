@@ -13,7 +13,7 @@ export type GroupTicketRow = {
   canRemove: boolean;
   lastInFamily: boolean;
 };
-export type GroupTicketFocus = { id: number; index: number; order: readonly number[]; remove: boolean };
+export type GroupTicketFocus = { id: number; index: number; order: readonly number[]; remove: boolean; selector?: string };
 export type GroupTicketAnchor = { id: number; index: number; offset: number; bottom: boolean };
 export type GroupTicketWindowModel = {
   rows: GroupTicketRow[];
