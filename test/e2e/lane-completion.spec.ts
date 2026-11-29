@@ -27,6 +27,8 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(save).not.toHaveCSS("background-color", disabledStyle.backgroundColor);
       await expect(save).not.toHaveCSS("color", disabledStyle.color);
       await page.keyboard.press("Tab");
+      await expect(settings.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+      await page.keyboard.press("Tab");
       await expect(save).toBeFocused();
     } finally { await close(); }
   });

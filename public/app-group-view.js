@@ -161,7 +161,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
   function description() {
     if (!selected) return "";
     if (descriptionEditing)
-      return `<form data-group-form="description" class="group-edit-form"><label>${tr("Description")} <span class="muted">Markdown</span><textarea name="description" rows="7" maxlength="100000">${esc(descriptionDraft)}</textarea></label>${descriptionPreview !== null ? `<div class="markdown group-description-preview">${descriptionPreview}</div>` : ""}<div class="group-actions"><button type="button" data-group-action="preview-description">${tr("Preview")}</button><button type="submit" class="primary-action" ${busy ? "disabled" : ""}>${tr("Save")}</button><button type="button" class="ghost" data-group-action="cancel-description">${tr("Cancel")}</button></div></form>`;
+      return `<form data-group-form="description" class="group-edit-form"><label>${tr("Description")} <span class="muted">Markdown</span><textarea name="description" rows="7" maxlength="100000">${esc(descriptionDraft)}</textarea></label>${descriptionPreview !== null ? `<div class="markdown group-description-preview">${descriptionPreview}</div>` : ""}<div class="group-actions"><button type="button" data-group-action="preview-description">${tr("Preview")}</button><button type="button" class="ghost" data-group-action="cancel-description">${tr("Cancel")}</button><button type="submit" class="primary-action" ${busy ? "disabled" : ""}>${tr("Save")}</button></div></form>`;
     if (!selected.descriptionMarkdown)
       return `<button class="ghost group-description-add group-text-action" data-group-action="edit-description">${icon("pencil")}${tr("Add description")}</button>`;
     // Parse the already-sanitized HTML in an inert template. A plain summary cannot
@@ -195,7 +195,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
       })
       .join(
         "",
-      )}</div><input id="group-ticket-search" role="combobox" aria-autocomplete="list" aria-controls="group-ticket-options" aria-expanded="${!!query.trim()}" autocomplete="off" placeholder="${tr("Title or #123")}" value="${esc(query)}"><div id="group-ticket-options" class="group-ticket-options" role="listbox" aria-label="${tr("Unassigned tickets")}">${optionsHtml()}</div><div class="group-actions"><button type="submit" class="primary-action" ${!count || busy ? "disabled" : ""}>${count === 0 ? tr("Add tickets") : count === 1 ? tr("Add ticket") : tr("Add {count} tickets", { count })}</button><button type="button" class="ghost" data-group-action="cancel-add">${tr("Cancel")}</button></div></form>`;
+      )}</div><input id="group-ticket-search" role="combobox" aria-autocomplete="list" aria-controls="group-ticket-options" aria-expanded="${!!query.trim()}" autocomplete="off" placeholder="${tr("Title or #123")}" value="${esc(query)}"><div id="group-ticket-options" class="group-ticket-options" role="listbox" aria-label="${tr("Unassigned tickets")}">${optionsHtml()}</div><div class="group-actions"><button type="button" class="ghost" data-group-action="cancel-add">${tr("Cancel")}</button><button type="submit" class="primary-action" ${!count || busy ? "disabled" : ""}>${count === 0 ? tr("Add tickets") : count === 1 ? tr("Add ticket") : tr("Add {count} tickets", { count })}</button></div></form>`;
   }
   /** @param {string} value */
   function sortButtons(value) {
@@ -220,8 +220,8 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     return [
       '<form data-group-form="create" class="group-edit-form">',
       `<label>${tr("Group name")}<input name="name" value="${esc(createName)}" required maxlength="100" autocomplete="off"></label>`,
-      `<div class="group-actions"><button type="submit" class="primary-action" ${busy ? "disabled" : ""}>${tr("Create")}</button>`,
-      `<button type="button" class="ghost" data-group-action="cancel-create">${tr("Cancel")}</button></div></form>`,
+      `<div class="group-actions"><button type="button" class="ghost" data-group-action="cancel-create">${tr("Cancel")}</button>`,
+      `<button type="submit" class="primary-action" ${busy ? "disabled" : ""}>${tr("Create")}</button></div></form>`,
     ].join("");
   }
 
@@ -250,8 +250,8 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
       return [
         '<form data-group-form="rename" class="group-edit-form">',
         `<label>${tr("Group name")}<input name="name" value="${esc(renameName)}" required maxlength="100"></label>`,
-        `<div class="group-actions"><button type="submit" class="primary-action" ${busy ? "disabled" : ""}>${tr("Save")}</button>`,
-        `<button type="button" class="ghost" data-group-action="cancel-rename">${tr("Cancel")}</button></div></form>`,
+        `<div class="group-actions"><button type="button" class="ghost" data-group-action="cancel-rename">${tr("Cancel")}</button>`,
+        `<button type="submit" class="primary-action" ${busy ? "disabled" : ""}>${tr("Save")}</button></div></form>`,
       ].join("");
     }
     return [

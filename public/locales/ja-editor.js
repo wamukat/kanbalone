@@ -199,6 +199,7 @@ export default {
   "This action cannot be undone.": "この操作は取り消せません。",
   "Create another board before moving tickets": "移動先のボードを先に作成してください",
   "Move Ticket": "チケットを移動",
+  "Move to another board": "別のボードへ移動",
   "Move from": "移動元",
   "Move to": "移動先",
   "Choose another board.": "別のボードを選んでください。",

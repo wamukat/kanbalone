@@ -35,9 +35,9 @@ export function createCompletionSettingsModule(ctx) {
         ${review.resolved ? `<p>${tr("{count} tickets will be resolved.", { count: review.resolved })}</p>` : ""}
         <p>${tr("Includes archived tickets. Archived status will not change.")}</p></div>` : ""}
       <div class="completion-actions">
-        <button type="button" class="primary-action" data-completion-save ${current.busy || !changed ? "disabled" : ""}>${current.busy ? tr("Saving…") : review ? review.reopened && review.resolved ? tr("Apply both changes") : review.reopened ? tr("Reopen {count} tickets and apply", { count: review.reopened }) : tr("Resolve {count} tickets and apply", { count: review.resolved }) : tr("Save")}</button>
         ${review ? `<button type="button" class="ghost" data-completion-back>${tr("Back")}</button>` : ""}
         <button type="button" class="ghost" data-completion-cancel>${tr("Cancel")}</button>
+        <button type="button" class="primary-action" data-completion-save ${current.busy || !changed ? "disabled" : ""}>${current.busy ? tr("Saving…") : review ? review.reopened && review.resolved ? tr("Apply both changes") : review.reopened ? tr("Reopen {count} tickets and apply", { count: review.reopened }) : tr("Resolve {count} tickets and apply", { count: review.resolved }) : tr("Save")}</button>
       </div>`;
     host.querySelectorAll("[data-completion-lane]").forEach((input) => input.addEventListener("change", () => {
       const id = Number(input.dataset.completionLane);

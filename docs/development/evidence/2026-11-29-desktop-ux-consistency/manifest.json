@@ -1,0 +1,34 @@
+{
+  "baseline": "0ad173330d8ed30cc1bf19c96864b1cde01d82a7",
+  "candidateSources": {
+    "public/app-ticket-relation-picker.js": "dfabf11bb0ff623725a24bad84e44af27b7362f240ee15c2a19df7b0d30aad54",
+    "public/app-group-view.js": "c0c9dbaf5ae35637c7a70e5f24be9022eb55709bde37e1bbeb4c4fef139c339b",
+    "public/app-completion-settings.js": "c971ffc9d92e88b1fc60b360197968d2d9d47ba006abb1ed5d9dc1c8f9a133dc",
+    "public/styles/sidebar-board-settings.css": "153f21e7f12217df26c255669e2097ca53b289fb5448bf7b4f0203f2dc5c99bc",
+    "public/app-ticket-actions.js": "a0e0be625af2f775612a6d14d8d38a28579cfac46e03309cfdc9b341fd231c7b",
+    "public/index.html": "3b415111c216fe3d26419fb130d8a7967addac2f56bc8f189d4a5931a4452dd8",
+    "public/locales/ja-editor.js": "e2b8106d0d0e8603f4eae103f518c007fa7efd5b1c9dbbc2a733350cb8dd10b0"
+  },
+  "images": {
+    "after/en-completion-review.png": "b4fc59760cb649040e8a35b5bfc8fb220a50f3b5756c8d338273a297a7f9f379",
+    "after/en-move-entry.png": "a24c0bc8a46c56c45828c9fb6c7241b6ee82d08eaece05c17f7d046bf6e0a1a8",
+    "after/ja-completion-edit.png": "0ecf6bf7ee6d956a7dd840aae7d04438ff3a1a476a19b0c73a495a2c442bbc7c",
+    "after/ja-completion-review.png": "e4b5320afe25f22fdd7fc21e6fdd427a170a524e5f89def17d612dceb9ffb6db",
+    "after/ja-group-create.png": "3a972f15497f404a29b972444d1728a59b7dfef20313c73fe4d26954b3703589",
+    "after/ja-group-members.png": "cf33054fba0b49e158e427c3fd5e851ed9460f08f178cc65c23174776e5fe956",
+    "after/ja-move-dialog.png": "3c2501dab954cf4ac3407b17ea7752c563e0f52d590b117a92429a40c7dccc2e",
+    "after/ja-move-entry.png": "33418c102d0e374ae724a1e65120efc0fa71e6f7243f83fd1cdd8ff4848853c3",
+    "after/ja-relation-result.png": "b0e2bd6c4f088000aec266ee316c6bd4082c78f6ece8d94522b2613020cb7182",
+    "after/ja-relation-selected.png": "10e7baaee28f0a681b1153eabf3ecf7208c89c12238d931e17d62bc7490401ae",
+    "before/en-completion-review.png": "9afbb755e31e989ede5c7c319ca41c90b6586018f4447f25e071242442d06ca4",
+    "before/en-move-entry.png": "bed950bd16a951a505cfb77675b5441cbdae708345fc4e34cf3ad7c2bd6c3434",
+    "before/ja-completion-edit.png": "93eeebf58158b120cc026d873cfb159bfb8580651da628c3882ce262e6f85f3d",
+    "before/ja-completion-review.png": "44f1f60f15d25369bd5ae3b97c77cefcd08d5763edd5c3eece0a706a88f8bdba",
+    "before/ja-group-create.png": "f0c4dec26a59a8686fb5b22884fdb896005be018bb1bdb97466359e4a7016e07",
+    "before/ja-group-members.png": "6787c512405320d03b4d86efe320279bd2d591b9619e39472112b03f36051b63",
+    "before/ja-move-dialog.png": "f8478aa7a3a9fe5fb52565af66bdb64af9439f0a9acb5fce20976df7b1998f41",
+    "before/ja-move-entry.png": "320544b506ab0651aa86f58f2fd739025a148e80750bc2fc6a2f73d9271a4d04",
+    "before/ja-relation-result.png": "10e7baaee28f0a681b1153eabf3ecf7208c89c12238d931e17d62bc7490401ae",
+    "before/ja-relation-selected.png": "10e7baaee28f0a681b1153eabf3ecf7208c89c12238d931e17d62bc7490401ae"
+  }
+}
