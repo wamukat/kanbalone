@@ -48,6 +48,25 @@ export function createGroupBoardModule(ctx) {
     descriptionDraft = "",
     expanded = false;
   /** @type {string | null} */ let descriptionPreview = null;
+  // Session drafts are keyed by immutable Group identity, never by selection.
+  // Retain the original revision so returning cannot overwrite remote changes.
+  /** @type {Map<number, {value: string, revision: number}>} */
+  const descriptionDrafts = new Map();
+  /** @type {Map<number, {value: string, revision: number}>} */
+  const renameDrafts = new Map();
+  /** @param {GroupSelection} id */
+  function restoreDrafts(id) {
+    const description = typeof id === "number" ? descriptionDrafts.get(id) : null;
+    const rename = typeof id === "number" ? renameDrafts.get(id) : null;
+    if (descriptionTarget?.id !== id) descriptionPreview = null;
+    descriptionEditing = !!description;
+    renaming = !!rename;
+    descriptionTarget = description && typeof id === "number" ? { id, revision: description.revision } : null;
+    renameTarget = rename && typeof id === "number" ? { id, revision: rename.revision } : null;
+    descriptionDraft = description?.value ?? "";
+    renameName = rename?.value ?? "";
+  }
+
   /** @type {number | null} */ let addGroupId = null;
   let adding = false,
     query = "",
@@ -207,6 +226,7 @@ export function createGroupBoardModule(ctx) {
       ungroupedTicketCount = nextUngroupedCount;
       selectedId = loadedSelection = nextSelectedId;
       selected = nextSelected;
+      restoreDrafts(nextSelectedId);
       receiveTickets(nextTickets);
       render();
     } catch (e) {
@@ -648,10 +668,12 @@ export function createGroupBoardModule(ctx) {
         renaming = true;
         renameTarget = { id: selected.id, revision: selected.revision };
         renameName = selected.name;
+        renameDrafts.set(selected.id, { value: renameName, revision: selected.revision });
         render();
         focus('[data-group-form="rename"] input');
         return;
       case "cancel-rename":
+        if (renameTarget) renameDrafts.delete(renameTarget.id);
         renaming = false;
         break;
       case "edit-description":
@@ -659,11 +681,13 @@ export function createGroupBoardModule(ctx) {
         descriptionEditing = true;
         descriptionTarget = { id: selected.id, revision: selected.revision };
         descriptionDraft = selected.descriptionMarkdown || "";
+        descriptionDrafts.set(selected.id, { value: descriptionDraft, revision: selected.revision });
         descriptionPreview = null;
         render();
         focus("textarea");
         return;
       case "cancel-description":
+        if (descriptionTarget) descriptionDrafts.delete(descriptionTarget.id);
         descriptionEditing = false;
         break;
       case "preview-description": {
@@ -740,6 +764,8 @@ export function createGroupBoardModule(ctx) {
                 method: "DELETE",
                 headers: { "If-Match": `"${deleting.revision}"` },
               });
+              descriptionDrafts.delete(deleting.id);
+              renameDrafts.delete(deleting.id);
               selectedId = null;
               await load();
             },
@@ -801,8 +827,13 @@ export function createGroupBoardModule(ctx) {
             expectedRevision: target.revision,
           },
         });
-        if (kind === "rename") renaming = false;
-        else descriptionEditing = false;
+        if (kind === "rename") {
+          renameDrafts.delete(target.id);
+          renaming = false;
+        } else {
+          descriptionDrafts.delete(target.id);
+          descriptionEditing = false;
+        }
       } else if (kind === "members") {
         const request = { ticketIds: chosen, groupId: addGroupId };
         const preview = /** @type {GroupPreview} */ (
@@ -846,11 +877,17 @@ export function createGroupBoardModule(ctx) {
       )
     )
       return;
-    if (e.target.name === "description") descriptionDraft = e.target.value;
+    if (e.target.name === "description") {
+      descriptionDraft = e.target.value;
+      if (descriptionTarget) descriptionDrafts.set(descriptionTarget.id, { value: descriptionDraft, revision: descriptionTarget.revision });
+    }
     if (e.target.name === "name") {
       if (e.target.closest('[data-group-form="create"]'))
         createName = e.target.value;
-      else renameName = e.target.value;
+      else {
+        renameName = e.target.value;
+        if (renameTarget) renameDrafts.set(renameTarget.id, { value: renameName, revision: renameTarget.revision });
+      }
     }
     if (e.target instanceof HTMLInputElement && e.target.id === "group-ticket-search") {
       query = e.target.value;

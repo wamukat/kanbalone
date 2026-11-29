@@ -126,6 +126,11 @@ export function createTicketTagPicker(ctx) {
 
   function handleSearchKeydown(event) {
     if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      // Match relation pickers: save only after the candidate is committed.
+      if (!elements.ticketTagOptions.hidden) event.preventDefault();
+      return;
+    }
     if (event.key === "Backspace" && !elements.ticketTagSearch.value && state.editorTagDraftNames.length > 0) {
       event.preventDefault();
       state.editorTagDraftNames.pop();
