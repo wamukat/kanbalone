@@ -1,0 +1,21 @@
+{
+  "public/app-group-board.js": "705eed7516c751b61a0b03b8d452e08ae197f5ffa0e5151ab27fdd58c95e4e10",
+  "public/app-ticket-tag-picker.js": "aad3b557d3d4e9283d8f9871a979d8e6cdd5aec23e74eb4a33ecfff5e71783af",
+  "test/e2e/group-drafts-tag-save.spec.ts": "efe0de0fd3d4aa5df03b470cce0e04f455040cf0474550e6a0521294ab886254",
+  "docs/development/evidence/2026-11-29-group-drafts-tag-save/after/en-group-draft.png": "bbeccd6d081fa02b49fc7d6047b755f4f03c39dc086a0c6ebd833b50f51f9553",
+  "docs/development/evidence/2026-11-29-group-drafts-tag-save/after/en-group-return.png": "c88baec078290b744da35da6d75ef8a271185781f46ad43a40fa2bfce92fb25f",
+  "docs/development/evidence/2026-11-29-group-drafts-tag-save/after/en-tag-result.png": "5491f6f247d34bfba2407af83e52ef5b942e8dd8db3efb6bb0449b6815ae06c7",
+  "docs/development/evidence/2026-11-29-group-drafts-tag-save/after/en-tag-selected.png": "646aa96c3d8f8aa8879f6d651658ed5106f92d23a73802a003967fa57db11f08",
+  "docs/development/evidence/2026-11-29-group-drafts-tag-save/after/ja-group-draft.png": "68292555b7600363daac8d1b8d366a668a4135731da222c7633135f841c1952a",
+  "docs/development/evidence/2026-11-29-group-drafts-tag-save/after/ja-group-return.png": "79f82d21f4ba77b8f79d99cfe3c4f8bc0f7a4b58c938ac475cfe62f15827be02",
+  "docs/development/evidence/2026-11-29-group-drafts-tag-save/after/ja-tag-result.png": "3900ab5381763b2322a42e74554dc8b78d08855e64f3c893b96eccbdac3f9496",
+  "docs/development/evidence/2026-11-29-group-drafts-tag-save/after/ja-tag-selected.png": "ea0aab89e88b198569cc6db2904e78067fb4ea64132115210d73c87be2edb0d6",
+  "docs/development/evidence/2026-11-29-group-drafts-tag-save/before/en-group-draft.png": "bbeccd6d081fa02b49fc7d6047b755f4f03c39dc086a0c6ebd833b50f51f9553",
+  "docs/development/evidence/2026-11-29-group-drafts-tag-save/before/en-group-return.png": "f216e9074aa7672eb8f8e50be4b49e43af75d3f46e20be49f943a0d9702f29cf",
+  "docs/development/evidence/2026-11-29-group-drafts-tag-save/before/en-tag-result.png": "646aa96c3d8f8aa8879f6d651658ed5106f92d23a73802a003967fa57db11f08",
+  "docs/development/evidence/2026-11-29-group-drafts-tag-save/before/en-tag-selected.png": "646aa96c3d8f8aa8879f6d651658ed5106f92d23a73802a003967fa57db11f08",
+  "docs/development/evidence/2026-11-29-group-drafts-tag-save/before/ja-group-draft.png": "68292555b7600363daac8d1b8d366a668a4135731da222c7633135f841c1952a",
+  "docs/development/evidence/2026-11-29-group-drafts-tag-save/before/ja-group-return.png": "7bdf7b28c00d8330928bfd23c418d453fa4a2b059d141f47355706b85428982f",
+  "docs/development/evidence/2026-11-29-group-drafts-tag-save/before/ja-tag-result.png": "ea0aab89e88b198569cc6db2904e78067fb4ea64132115210d73c87be2edb0d6",
+  "docs/development/evidence/2026-11-29-group-drafts-tag-save/before/ja-tag-selected.png": "ea0aab89e88b198569cc6db2904e78067fb4ea64132115210d73c87be2edb0d6"
+}
