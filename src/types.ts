@@ -299,7 +299,7 @@ export type ListTicketReferenceView = Pick<TicketSummaryView,
 >;
 
 export type GroupTicketView = ListTicketReferenceView & Pick<TicketSummaryView,
-  "priority" | "isArchived" | "hasChildren" | "taskCount" | "doneTaskCount"
+  "priority" | "isArchived" | "hasChildren" | "taskCount" | "doneTaskCount" | "blockerIds" | "blockerReferences" | "remote" | "externalReferences"
 > & { tags: Array<Pick<TagView, "id" | "name" | "color">> };
 
 export type CommentView = {

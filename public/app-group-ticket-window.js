@@ -5,12 +5,19 @@
 
 /** @typedef {import("./app-group-types.js").GroupTicketFocus} TicketFocus */
 
+/** Identify the action within a row, including newly shared List links. */
+/** @param {Element | null} active */
+export function groupTicketFocusSelector(active) {
+  if (active?.hasAttribute("data-open-ticket-id")) return `[data-open-ticket-id="${Number(active.getAttribute("data-open-ticket-id"))}"]`;
+  return active?.hasAttribute("data-group-remove") ? "[data-group-remove]" : "[data-group-ticket]";
+}
+
 const overscan = 650;
 
 /** @param {Row} row */
 function estimate(row) {
   const { title, tags, taskCount } = row.ticket;
-  return 52 + (row.lastInFamily ? 12 : 0) + (tags.length ? 20 : 0) + (taskCount > 0 ? 20 : 0)
+  return 64 + (tags.length > 2 || row.ticket.externalReferences?.length ? 20 : 0) + (taskCount > 0 ? 20 : 0)
     + Math.max(0, Math.ceil(title.length / 130) - 1) * 20;
 }
 
@@ -193,8 +200,7 @@ export function createGroupTicketWindow(root, section, initial) {
     if (!root.clientHeight) return;
     const focusedRow = activeRow();
     const focusedId = Number(focusedRow?.dataset.groupWindowId);
-    const focusedAction = focusedRow && document.activeElement?.hasAttribute("data-group-remove")
-      ? "[data-group-remove]" : "[data-group-ticket]";
+    const focusedAction = groupTicketFocusSelector(document.activeElement);
     const relative = root.scrollTop - canvasTop();
     const from = rowAt(Math.max(0, relative - overscan));
     const to = Math.min(model.rows.length, rowAt(relative + root.clientHeight + overscan) + 1);
@@ -240,14 +246,14 @@ export function createGroupTicketWindow(root, section, initial) {
     }
     if (focusedRow && canvas.contains(focusedRow) && document.activeElement === document.body) {
       const action = focusedRow.querySelector(focusedAction);
-      if (action instanceof HTMLButtonElement && !action.disabled) action.focus({ preventScroll: true });
+      if (action instanceof HTMLElement && !(action instanceof HTMLButtonElement && action.disabled)) action.focus({ preventScroll: true });
     }
   }
 
   /** @param {number} index */
   function canFocus(index) {
     const row = model.rows[index];
-    return !row.context || (row.canRemove && !busy);
+    return !row.context || (row.canRemove && !busy) || (row.ticket.blockerReferences?.length ?? 0) > 0;
   }
 
   /** @param {number} start @param {number} step */
@@ -329,20 +335,20 @@ export function createGroupTicketWindow(root, section, initial) {
     if (!current) return null;
     const id = Number(current.dataset.groupWindowId);
     const index = indices.get(id);
-    return index === undefined ? null : { id, index, order, remove: !!active?.hasAttribute("data-group-remove") };
+    return index === undefined ? null : { id, index, order, remove: !!active?.hasAttribute("data-group-remove"), selector: groupTicketFocusSelector(active) };
   }
 
   /** @param {TicketFocus} origin @param {boolean} [revealTarget] */
   function focus(origin, revealTarget = false) {
     const index = indices.get(origin.id);
     const row = index === undefined ? null : model.rows[index];
-    const preferred = origin.remove ? "[data-group-remove]" : "[data-group-ticket]";
-    if (row && ((origin.remove && row.canRemove && !busy) || (!origin.remove && !row.context))) {
+    const preferred = origin.selector ?? (origin.remove ? "[data-group-remove]" : "[data-group-ticket]");
+    if (row && canFocus(/** @type {number} */ (index))) {
       preparedId = origin.id;
       paint();
       const node = revealTarget ? reveal(origin.id) : mounted.get(origin.id)?.node;
-      const action = node?.querySelector(preferred);
-      if (action instanceof HTMLButtonElement && !action.disabled) {
+      const action = node?.querySelector(`${preferred}:not(:disabled)`) ?? node?.querySelector("button:not(:disabled)");
+      if (action instanceof HTMLElement && !(action instanceof HTMLButtonElement && action.disabled)) {
         action.focus({ preventScroll: true });
         return true;
       }
@@ -350,7 +356,7 @@ export function createGroupTicketWindow(root, section, initial) {
     const fallback = findGroupFocusNeighbor(origin, indices, canFocus);
     if (fallback < 0) return false;
     const button = reveal(model.rows[fallback].ticket.id)?.querySelector("button:not(:disabled)");
-    if (!(button instanceof HTMLButtonElement)) return false;
+    if (!(button instanceof HTMLElement)) return false;
     button.focus({ preventScroll: true });
     return true;
   }

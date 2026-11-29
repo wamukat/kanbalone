@@ -77,7 +77,7 @@ test("Group renders each member's tags and refreshes after tag-only changes", as
     const longTag = row(child.id).locator(".tag-no-color");
     await expect(longTag).toHaveAttribute("title", longLabel.name);
     await expect(longTag.locator(".visually-hidden")).toHaveText(longLabel.name);
-    await expect(longTag.locator('[aria-hidden="true"]')).toContainText("...");
+    await expect(longTag.locator('[aria-hidden="true"]')).toHaveText(longLabel.name);
     await expect(row(child.id).locator(".group-ticket-tags").getByRole("button")).toHaveCount(0);
     expect(await row(child.id).evaluate(element => {
       const tags = element.querySelector(".group-ticket-tags")!.getBoundingClientRect();
@@ -128,6 +128,7 @@ test("Group description and Markdown preview use the same theme-aware link style
 
       await page.locator('[data-group-action="edit-description"]').click();
       await page.locator('[data-group-action="preview-description"]').click();
+      await page.mouse.move(0, 0); // Check normal color independently of the pointer left by Preview.
       const preview = link(".group-description-preview");
       await expect(preview).toHaveAttribute("href", href);
       await expect(preview).toHaveCSS("color", accent);

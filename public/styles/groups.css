@@ -617,3 +617,63 @@
     outline-offset: -2px;
   }
 }
+
+/* The metadata cells are shared with List; Group keeps its family actions. */
+.group-ticket-table {
+  --list-columns: minmax(0, 2.5fr) minmax(0, 0.7fr) minmax(0, 1.65fr) 58px 66px 44px 30px;
+  min-width: 0;
+  margin-top: var(--space-2);
+}
+.group-ticket-table .group-list-header,
+.group-ticket-table .group-ticket-row {
+  grid-template-columns: var(--list-columns);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+.group-ticket-table .group-list-header { min-height: 38px; }
+.group-ticket-table .group-ticket-row {
+  min-height: 64px;
+  border-bottom: 0;
+}
+.group-ticket-table .group-list-header > *,
+.group-ticket-table .group-ticket-row > * {
+  grid-column: auto;
+  grid-row: auto;
+  position: static;
+  clip-path: none;
+  min-width: 0;
+}
+.group-ticket-table .list-compact-label { display: none; }
+.group-ticket-table .group-ticket-family { margin-bottom: 0; }
+.group-ticket-table .group-ticket-window-row[data-group-family-end] { padding-bottom: 0; }
+.group-ticket-table .group-ticket-child {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.group-ticket-table .group-ticket-child .group-ticket-title-cell {
+  border-left: 1px solid var(--border-soft);
+  padding-left: var(--space-4);
+}
+.group-ticket-table .group-ticket-title { padding: 0; min-height: 0; align-items: center; }
+.group-ticket-table .group-row-actions { display: flex; justify-content: center; }
+.group-ticket-table .group-remove-button { grid-area: auto; }
+.group-ticket-table .group-ticket-tags { margin: 0; grid-area: auto; }
+@container group-content (max-width: 650px) {
+  .group-ticket-table .group-list-header {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .group-ticket-table .group-ticket-row { grid-template-columns: minmax(0, 1fr) 72px 30px; }
+  .group-ticket-table .group-ticket-title-cell { grid-area: 1 / 1; }
+  .group-ticket-table .list-tag-cell { grid-area: 2 / 1; }
+  .group-ticket-table .list-blocker-cell { grid-area: 3 / 1; }
+  .group-ticket-table .list-priority-cell { grid-area: 3 / 2; }
+  .group-ticket-table .list-lane-cell { grid-area: 1 / 2; }
+  .group-ticket-table .list-status-cell { grid-area: 2 / 2; }
+  .group-ticket-table .group-row-actions { grid-area: 1 / 3; }
+  .group-ticket-table .list-blocker-cell .list-compact-label { display: inline; }
+}

@@ -3,7 +3,7 @@ import { t as tr } from "./app-i18n.js";
 import { renderTicketStatusIcons } from "./app-ticket-status.js";
 import { icon } from "./icons.js";
 import { ticketInlineIcon } from "./app-ticket-inline-icons.js";
-import { renderTag } from "./app-tags.js";
+import { renderListMetadata } from "./app-board-list-row.js";
 import { getListTicketComparator } from "./app-ticket-sort.js";
 import { renderTicketHierarchyIcon, indexTicketHierarchy } from "./app-ticket-hierarchy.js";
 import { renderTicketTaskCount } from "./app-ticket-task-count.js";
@@ -56,7 +56,7 @@ export function renderGroupOptions(state, esc) {
 /** @param {import("./app-group-types.js").GroupViewState} view @param {import("./app-group-types.js").GroupViewOptions} options */
 export function renderGroupView(view, options) {
   const sections = renderGroupViewSections(view, options);
-  return sections.list + `<div class="group-content-panel">${sections.header}${sections.tickets}${sections.footer}</div>`;
+  return sections.list + `<div class="group-content-panel">${sections.header}<div class="group-ticket-table" role="table">${sections.columns}${sections.tickets}</div>${sections.footer}</div>`;
 }
 
 /** @param {import("./app-group-types.js").GroupViewState} view @param {import("./app-group-types.js").GroupViewOptions} options @param {boolean | "auto"} [includeTickets] */
@@ -128,11 +128,12 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
       ? `<span class="list-ticket-link group-ticket-title" title="${esc(reason)}"><span class="ticket-ref">#${t.id}</span><span>${esc(t.title)}${visibilityNote}</span></span>`
       : `<button class="list-ticket-link group-ticket-title" data-group-ticket="${t.id}"><span class="ticket-ref">#${t.id}</span><span>${esc(t.title)}</span></button>`;
     const taskCount = renderTicketTaskCount(t, esc);
-    return `<div data-group-row-id="${t.id}" class="group-ticket-row ${context ? "group-ticket-context" : ""} ${t.isResolved ? "group-ticket-resolved" : ""} ${t.isArchived ? "group-ticket-archived" : ""}">
-    <div class="group-ticket-title-cell">${renderTicketHierarchyIcon(t, tickets, { renderIcon: rowIcon })}${taskCount ? `<div class="ticket-title-stack">${title}${taskCount}</div>` : title}<span class="ticket-status-icons group-ticket-status">${renderTicketStatusIcons(t, { renderIcon: rowIcon })}</span></div>
-    <span class="group-ticket-meta">${esc(lanes.find((l) => l.id === t.laneId)?.name || "")}</span>
+    return `<div data-group-row-id="${t.id}" role="row" class="list-row group-ticket-row ${context ? "group-ticket-context" : ""} ${t.isResolved ? "group-ticket-resolved" : ""} ${t.isArchived ? "group-ticket-archived" : ""}">
+    <div class="list-ticket-title-cell group-ticket-title-cell" role="cell">${renderTicketHierarchyIcon(t, tickets, { renderIcon: rowIcon })}${taskCount ? `<div class="ticket-title-stack">${title}${taskCount}</div>` : title}</div>
+    ${renderListMetadata(t, { group: true, boardTickets: tickets, escapeHtml: esc, lanes, renderTicketStatusIcons: ticket => { const icons = renderTicketStatusIcons(ticket, { renderIcon: rowIcon }); return icons ? `<span class="ticket-status-icons group-ticket-status">${icons}</span>` : ""; } })}
+    <div role="cell" class="group-row-actions">
     ${canRemove ? `<button class="ghost icon-button group-remove-button group-text-action" data-group-remove="${t.id}" title="${tr("Remove {count} ticket(s) from Group", { count: hierarchy().relatedCount(t.id) })}" aria-label="${hierarchy().relatedCount(t.id) > 1 ? tr("Remove {count} tickets from Group", { count: hierarchy().relatedCount(t.id) }) : tr("Remove from Group")}" ${busy ? "disabled" : ""}>${rowIcon("folder-minus")}</button>` : ""}
-    ${t.tags.length ? `<div class="tag-list group-ticket-tags">${t.tags.map((tag) => renderTag(tag, esc)).join("")}</div>` : ""}
+    </div>
   </div>`;
   }
   /** @param {GroupTicket} ticket */
@@ -316,5 +317,6 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
       : "",
     `<p class="group-error" role="alert">${esc(error)}</p>`,
   ].join("");
-  return { list: groupList(), header, tickets: rows, footer, ticketWindow };
+  const columns = selected || showUngrouped ? `<div class="list-header group-list-header" role="row">${["ID / Title", "Blockers", "Tags", "Priority", "Lane", "Status"].map(label => `<div role="columnheader">${tr(label)}</div>`).join("")}<div role="columnheader"><span class="visually-hidden">${tr("Remove from Group")}</span></div></div>` : "";
+  return { list: groupList(), header, columns, tickets: rows, footer, ticketWindow };
 }

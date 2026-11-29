@@ -1,9 +1,10 @@
+import { getExternalReferencesForTicketIds } from "./ticket-external-references.js";
 import { createHash } from "node:crypto";
 import type Database from "better-sqlite3";
 import { decodePaginationToken, encodePaginationToken } from "./pagination-token.js";
 import { ticketFilterQuery, type ListTicketsFilters } from "./ticket-queries.js";
 import { mapTicketSummaries, listTicketSummaries } from "./ticket-read-model.js";
-import { getBlockerIdsForTicketIds, getBlockerReferencesForTicketIds, getTagsForTicketIds } from "./ticket-loaders.js";
+import { getBlockerIdsForTicketIds, getBlockerReferencesForTicketIds, getTagsForTicketIds, getRemoteLinksForTicketIds } from "./ticket-loaders.js";
 import { getTicketTaskCounts } from "./ticket-tasks.js";
 import type { GroupTicketView, ListTicketReferenceView, TicketRelationCandidateView, TicketRow, TicketSummaryView } from "../types.js";
 
@@ -200,10 +201,18 @@ export function listGroupTicketPage(sqlite: Database.Database, boardId: number, 
       const ids = rows.map(row => row.id);
       const tags = getTagsForTicketIds(sqlite, ids);
       const taskCounts = getTicketTaskCounts(sqlite, ids);
+      const blockers = getBlockerIdsForTicketIds(sqlite, ids);
+      const references = getBlockerReferencesForTicketIds(sqlite, boardId, ids);
+      const remote = getRemoteLinksForTicketIds(sqlite, ids);
+      const external = getExternalReferencesForTicketIds(sqlite, ids);
       return rows.map(row => {
         const counts = taskCounts.get(row.id);
         return {
           ...mapListTicketReference(row),
+          blockerIds: blockers.get(row.id) ?? [],
+          blockerReferences: references.get(row.id) ?? [],
+          remote: remote.has(row.id) ? (({ provider, displayRef, url }) => ({ provider, displayRef, url }))(remote.get(row.id)!) : null,
+          externalReferences: external.get(row.id) ?? [],
           priority: row.priority,
           isArchived: Boolean(row.is_archived),
           hasChildren: Boolean(row.has_children),

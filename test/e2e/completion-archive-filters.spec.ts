@@ -38,7 +38,7 @@ for (const locale of ["en-US", "ja-JP"]) {
     try {
       const before = await f.read();
       await page.goto(`${f.baseUrl}/boards/${f.board.id}/list`);
-      await expect(page.locator(".list-row")).toHaveCount(2);
+      await expect(page.locator("#list-board .list-row")).toHaveCount(2);
       await setOldBoardFilters(page, f.board.id, {
         q: "Focus", lane: String(f.done.id), tag: "focus", priority: ["high"],
         status: ["open"], includeArchived: true,
@@ -47,8 +47,8 @@ for (const locale of ["en-US", "ja-JP"]) {
 
       const archived = page.locator("#include-archived-filter");
       await expect(page.locator("#lane-filter-button")).toHaveAttribute("aria-label", `${locale === "ja-JP" ? "レーン：" : "Lane: "}${f.done.name}`);
-      await expect(page.locator(".list-row")).toContainText(["Focus done visible", "Focus done archived"]);
-      await expect(page.locator(".list-row")).toHaveCount(2);
+      await expect(page.locator("#list-board .list-row")).toContainText(["Focus done visible", "Focus done archived"]);
+      await expect(page.locator("#list-board .list-row")).toHaveCount(2);
       await expect(page.locator("#status-filter")).toHaveCount(0);
       await expect(page.locator("#search-input")).toHaveValue("Focus");
       await expect(page.locator("#tag-filter .board-filter-names")).toHaveText("focus");
@@ -57,8 +57,8 @@ for (const locale of ["en-US", "ja-JP"]) {
       await expect(archived).toHaveAttribute("aria-pressed", "true");
       await archived.click();
       await expect(archived).toHaveAttribute("aria-pressed", "false");
-      await expect(page.locator(".list-row")).toHaveCount(1);
-      await expect(page.locator(".list-row")).toContainText("Focus done visible");
+      await expect(page.locator("#list-board .list-row")).toHaveCount(1);
+      await expect(page.locator("#list-board .list-row")).toContainText("Focus done visible");
       await archived.click();
       await expect(archived).toHaveAttribute("aria-pressed", "true");
 
@@ -80,14 +80,14 @@ for (const locale of ["en-US", "ja-JP"]) {
       await expect(page.locator("#group-board")).not.toContainText("Focus done visible");
 
       await page.locator('[data-view-mode="list"]').click();
-      await expect(page.locator(".list-row")).toHaveCount(2);
+      await expect(page.locator("#list-board .list-row")).toHaveCount(2);
       await expect(archived).toHaveAttribute("aria-pressed", "true");
       await page.locator("#reset-filters-button").click();
       await expect(page.locator("#lane-filter .board-filter-names")).toHaveText(locale === "ja-JP" ? "すべて" : "All");
       await expect(archived).toHaveAttribute("aria-pressed", "false");
-      await expect(page.locator(".list-row")).toContainText(["Focus open visible", "Focus done visible"]);
+      await expect(page.locator("#list-board .list-row")).toContainText(["Focus open visible", "Focus done visible"]);
       await page.reload();
-      await expect(page.locator(".list-row")).toHaveCount(2);
+      await expect(page.locator("#list-board .list-row")).toHaveCount(2);
       await page.locator('[data-view-mode="group"]').click();
       await expect(page.locator('[data-group-action="open-only"]')).toHaveAttribute("aria-pressed", "true");
       await expect(page.locator(".group-ticket-row")).toHaveCount(1);
@@ -114,7 +114,7 @@ test("old completion selections are ignored while legacy archive inclusion still
   const f = await fixture(page);
   try {
     await page.goto(`${f.baseUrl}/boards/${f.board.id}/list`);
-    await expect(page.locator(".list-row")).toHaveCount(2);
+    await expect(page.locator("#list-board .list-row")).toHaveCount(2);
     for (const { status, includeArchived, archived, versioned } of [
       { status: ["open", "archived"], archived: true, versioned: false },
       { status: ["resolved", "archived"], archived: true, versioned: true },
@@ -128,7 +128,7 @@ test("old completion selections are ignored while legacy archive inclusion still
         status, ...(includeArchived === undefined ? {} : { includeArchived }),
       }, versioned);
       await page.reload();
-      await expect(page.locator(".list-row")).toHaveCount(archived ? 4 : 2);
+      await expect(page.locator("#list-board .list-row")).toHaveCount(archived ? 4 : 2);
       await expect(page.locator("#list-board")).toContainText("Focus open visible");
       await expect(page.locator("#list-board")).toContainText("Focus done visible");
       await expect(page.locator("#include-archived-filter")).toHaveAttribute("aria-pressed", String(archived));
@@ -146,7 +146,7 @@ test("the archive action works with Enter and Space and restores both states on 
   const f = await fixture(page);
   try {
     await page.goto(`${f.baseUrl}/boards/${f.board.id}/list`);
-    await expect(page.locator(".list-row")).toHaveCount(2);
+    await expect(page.locator("#list-board .list-row")).toHaveCount(2);
     const archive = page.locator("#include-archived-filter");
     const label = "Include archived tickets";
 
@@ -154,26 +154,26 @@ test("the archive action works with Enter and Space and restores both states on 
     await page.keyboard.press("Tab");
     await expect(archive).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.locator(".list-row")).toHaveCount(4);
+    await expect(page.locator("#list-board .list-row")).toHaveCount(4);
     await expect(archive).toHaveRole("button");
     await expect(archive).toHaveAccessibleName(label);
     await expect(archive).toHaveAttribute("aria-pressed", "true");
     await expect(archive).toBeFocused();
 
     await page.reload();
-    await expect(page.locator(".list-row")).toHaveCount(4);
+    await expect(page.locator("#list-board .list-row")).toHaveCount(4);
     await expect(archive).toHaveAttribute("aria-pressed", "true");
     await page.locator("#tag-filter-button").focus();
     await page.keyboard.press("Tab");
     await expect(archive).toBeFocused();
     await page.keyboard.press("Space");
-    await expect(page.locator(".list-row")).toHaveCount(2);
+    await expect(page.locator("#list-board .list-row")).toHaveCount(2);
     await expect(archive).toHaveAccessibleName(label);
     await expect(archive).toHaveAttribute("aria-pressed", "false");
     await expect(archive).toBeFocused();
 
     await page.reload();
-    await expect(page.locator(".list-row")).toHaveCount(2);
+    await expect(page.locator("#list-board .list-row")).toHaveCount(2);
     await expect(archive).toHaveAttribute("aria-pressed", "false");
   } finally { await f.close(); }
 });
@@ -186,14 +186,14 @@ for (const width of [1280, 980, 390]) for (const locale of ["en-US", "ja-JP"]) {
     try {
       await page.goto(`${f.baseUrl}/boards/${f.board.id}/list`);
       await page.locator("#search-input").fill("Focus"); // Keep reset visible for both measurements.
-      await expect(page.locator(".list-row")).toHaveCount(2);
+      await expect(page.locator("#list-board .list-row")).toHaveCount(2);
       if (width <= 900) await page.locator(".toolbar-filters").evaluate(el => { el.scrollLeft = el.scrollWidth; });
       const geometry = () => page.evaluate(() => ["#priority-filter", "#include-archived-filter", "#reset-filters-button"].map(selector => {
         const r = document.querySelector(selector)!.getBoundingClientRect(); const scroll = document.querySelector(".toolbar-filters")!.scrollLeft; return { x: r.x + scroll, y: r.y, width: r.width, height: r.height };
       }));
       const before = await geometry();
       await page.locator("#include-archived-filter").click();
-      await expect(page.locator(".list-row")).toHaveCount(4);
+      await expect(page.locator("#list-board .list-row")).toHaveCount(4);
       expect(await geometry()).toEqual(before);
       const overflow = await page.locator(".toolbar").evaluate(el => ({ width: el.clientWidth, scroll: el.scrollWidth }));
       expect(overflow.scroll).toBeLessThanOrEqual(overflow.width + 1);
@@ -242,9 +242,9 @@ test("the archive action controls whether archiving keeps ticket details open, a
       if (includeArchived) {
         await expect(page.locator("#editor-header-state")).toContainText("Archived");
         await page.keyboard.press("Escape");
-        await expect(page.locator(".list-row").filter({ hasText: ticket.title })).toBeVisible();
+        await expect(page.locator("#list-board .list-row").filter({ hasText: ticket.title })).toBeVisible();
       } else {
-        await expect(page.locator(".list-row").filter({ hasText: ticket.title })).toHaveCount(0);
+        await expect(page.locator("#list-board .list-row").filter({ hasText: ticket.title })).toHaveCount(0);
       }
     }
   } finally { await close(); }
@@ -267,7 +267,7 @@ for (const locale of ["en-US", "ja-JP"]) {
       for (const width of [1440, 980, 1280]) {
         await page.setViewportSize({ width, height: 900 });
         await page.locator('[data-view-mode="list"]').click();
-        await expect(page.locator(".list-row")).toHaveCount(2);
+        await expect(page.locator("#list-board .list-row")).toHaveCount(2);
         // Keep priority expansion constant through the three views.
         const edge = page.locator("#priority-filter .filter-menu-edge-toggle");
         if (await edge.getAttribute("aria-expanded") !== "true") await edge.click();
@@ -282,7 +282,7 @@ for (const locale of ["en-US", "ja-JP"]) {
         await expect.poll(async () => Math.abs(await top("#lane-board") - listTop)).toBeLessThanOrEqual(2);
       }
       await page.locator('[data-view-mode="list"]').click();
-      await expect(page.locator(".list-row")).toHaveCount(2);
+      await expect(page.locator("#list-board .list-row")).toHaveCount(2);
       await page.locator("#sidebar-toggle-button").click();
       await settled();
       const collapsedTop = await top("#list-board");
@@ -295,7 +295,7 @@ for (const locale of ["en-US", "ja-JP"]) {
       await expect.poll(async () => Math.abs(await top("#group-board") - collapsedTop)).toBeLessThanOrEqual(2);
       await page.locator("#sidebar-reopen-button").click();
       await page.locator('[data-view-mode="list"]').click();
-      await expect(page.locator(".list-row")).toHaveCount(2);
+      await expect(page.locator("#list-board .list-row")).toHaveCount(2);
       await settled();
       const restoredTop = await top("#list-board");
       await page.locator('[data-view-mode="kanban"]').click();

@@ -133,6 +133,11 @@ test("Group pages keep archived context, child, tag and Task metadata while isol
       assert.equal(task.statusCode, 201);
     }
 
+    // Include a blocker outside this Group and a PR reference: neither should
+    // need a full ticket body or a per-row follow-up request to render.
+    f.db.sqlite.prepare("INSERT INTO ticket_blockers (ticket_id, blocker_ticket_id) VALUES (?, ?)").run(parent, f.ids[0]);
+    const linked = await f.app.inject({ method: "POST", url: `/api/tickets/${parent}/change-request-links`, payload: { url: "https://github.com/example/project/pull/42" } });
+    assert.equal(linked.statusCode, 200);
     const url = `${base}/group-tickets?groupId=${group.id}&limit=1`;
     const response = await f.app.inject(url);
     assert.equal(response.statusCode, 200);
@@ -143,9 +148,10 @@ test("Group pages keep archived context, child, tag and Task metadata while isol
     const cursor = encodeURIComponent(result.page.nextCursor);
     const next = await f.app.inject(`${url}&cursor=${cursor}`);
     assert.equal(next.headers["x-kanbalone-ticket-revision"], revision);
-    const full = (await f.app.inject(`${f.url}?groupId=${group.id}&archived=all&order=id_asc`)).json();
-    const expected = full.tickets.map(({ id, title, laneId, parentTicketId, isResolved, isArchived, hasChildren, priority, taskCount, doneTaskCount, tags }: TicketSummaryView) => ({
+    const full = (await f.app.inject(`${f.url}?groupId=${group.id}&archived=all&order=id_asc&limit=200&include_blocker_references=true`)).json();
+    const expected = full.tickets.map(({ id, title, laneId, parentTicketId, isResolved, isArchived, hasChildren, priority, taskCount, doneTaskCount, tags, blockerIds, blockerReferences, remote, externalReferences }: TicketSummaryView) => ({
       id, title, laneId, parentTicketId, isResolved, isArchived, hasChildren, priority, taskCount, doneTaskCount,
+      blockerIds, blockerReferences, remote, externalReferences,
       tags: tags.map(({ id, name, color }) => ({ id, name, color })),
     }));
     assert.deepEqual([...result.tickets, ...next.json().tickets], expected);

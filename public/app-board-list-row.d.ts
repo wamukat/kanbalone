@@ -32,11 +32,23 @@ export function renderListRow(
     indent: number;
   },
   options: {
+    group?: boolean;
     boardTickets: import("../src/types.js").ListTicketReferenceView[];
     escapeHtml(value: string): string;
     lanes: Array<{ id: number; name: string }>;
     renderTicketStatusIcons(ticket: ListRowTicket): string;
     selectedTicketIds: number[] | Set<number>;
     showHierarchy?: boolean;
+  },
+): string;
+
+export function renderListMetadata(
+  ticket: Omit<ListRowTicket, "relatedIds">,
+  options: {
+    group?: boolean;
+    boardTickets: import("../src/types.js").ListTicketReferenceView[];
+    escapeHtml(value: string): string;
+    lanes: Array<{ id: number; name: string }>;
+    renderTicketStatusIcons(ticket: Omit<ListRowTicket, "relatedIds">): string;
   },
 ): string;

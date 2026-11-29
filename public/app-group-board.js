@@ -1,7 +1,7 @@
 // @ts-check
 import { t as tr, getLocale } from "./app-i18n.js";
 import { collectTicketPages, readTicketPage } from "./app-ticket-pages.js";
-import { captureGroupTicketAnchor, createGroupTicketWindow, findGroupFocusNeighbor, restoreGroupTicketAnchor } from "./app-group-ticket-window.js";
+import { captureGroupTicketAnchor, createGroupTicketWindow, groupTicketFocusSelector, findGroupFocusNeighbor, restoreGroupTicketAnchor } from "./app-group-ticket-window.js";
 import { createGroupWindowSearch } from "./app-group-window-search.js";
 import { createGroupRowIconRenderer } from "./app-group-row-icons.js";
 /**
@@ -95,6 +95,7 @@ export function createGroupBoardModule(ctx) {
         && previous.hasChildren === current.hasChildren && previous.priority === current.priority
         && previous.isResolved === current.isResolved && previous.isArchived === current.isArchived
         && previous.taskCount === current.taskCount && previous.doneTaskCount === current.doneTaskCount
+        && JSON.stringify([previous.blockerIds, previous.blockerReferences, previous.remote, previous.externalReferences]) === JSON.stringify([current.blockerIds, current.blockerReferences, current.remote, current.externalReferences])
         && previous.tags.length === current.tags.length && previous.tags.every((tag, tagIndex) => {
           const currentTag = current.tags[tagIndex];
           return tag.id === currentTag.id && tag.name === currentTag.name && tag.color === currentTag.color;
@@ -315,7 +316,7 @@ export function createGroupBoardModule(ctx) {
     if (!row) return null;
     const id = Number(row.getAttribute("data-group-row-id"));
     const order = Array.from(sections.tickets.querySelectorAll("[data-group-row-id]"), element => Number(element.getAttribute("data-group-row-id")));
-    return { id, index: order.indexOf(id), order, remove: active.hasAttribute("data-group-remove") };
+    return { id, index: order.indexOf(id), order, remove: active.hasAttribute("data-group-remove"), selector: groupTicketFocusSelector(active) };
   }
 
   /** @param {import("./app-group-types.js").GroupTicketFocus} origin @param {boolean} [reveal] */
@@ -324,8 +325,9 @@ export function createGroupBoardModule(ctx) {
     if (!sections) return false;
     const attribute = origin.remove ? "data-group-remove" : "data-group-ticket";
     const section = sections.tickets;
-    const existing = section.querySelector(`[${attribute}="${origin.id}"]:not(:disabled)`);
-    if (existing instanceof HTMLButtonElement) {
+    const originalRow = section.querySelector(`[data-group-row-id="${origin.id}"]`);
+    const existing = origin.selector ? originalRow?.querySelector(`${origin.selector}:not(:disabled)`) ?? originalRow?.querySelector("button:not(:disabled)") : section.querySelector(`[${attribute}="${origin.id}"]:not(:disabled)`);
+    if (existing instanceof HTMLElement) {
       existing.focus({ preventScroll: true });
       return true;
     }
@@ -333,7 +335,7 @@ export function createGroupBoardModule(ctx) {
     const indices = new Map(rows.map((row, index) => [Number(row.getAttribute("data-group-row-id")), index]));
     const index = findGroupFocusNeighbor(origin, indices, i => !!rows[i].querySelector("button:not(:disabled)"));
     const candidate = rows[index]?.querySelector("button:not(:disabled)");
-    if (!(candidate instanceof HTMLButtonElement)) return false;
+    if (!(candidate instanceof HTMLElement)) return false;
     candidate.focus();
     return true;
   }
@@ -341,7 +343,7 @@ export function createGroupBoardModule(ctx) {
   // The scroll anchor can be many rows above the selected title. Keep its
   // logical row index separately for restoration when the title is filtered.
   function captureEditorTicketFocus() {
-    return openOnly || ticketWindow ? captureTicketFocus(document.activeElement) : null;
+    return captureTicketFocus(document.activeElement);
   }
   /** @param {import("./app-group-types.js").GroupTicketFocus | null} origin */
   function focusEditorTicket(origin) {
@@ -423,9 +425,9 @@ export function createGroupBoardModule(ctx) {
       ticketWindow?.dispose();
       ticketWindow = null;
       renderedViewScope = "";
-      host.innerHTML = '<div class="group-render-section" data-group-section="list"></div><div class="group-content-panel"><div class="group-render-section" data-group-section="header"></div><div class="group-render-section" data-group-section="tickets"></div><div class="group-render-section" data-group-section="footer"></div></div>';
+      host.innerHTML = '<div class="group-render-section" data-group-section="list"></div><div class="group-content-panel"><div class="group-render-section" data-group-section="header"></div><div class="group-ticket-table" role="table"><div class="group-render-section" data-group-section="columns"></div><div class="group-render-section" role="rowgroup" data-group-section="tickets"></div></div><div class="group-render-section" data-group-section="footer"></div></div>';
       sections = {};
-      for (const name of ["list", "header", "tickets", "footer"]) {
+      for (const name of ["list", "header", "columns", "tickets", "footer"]) {
         sections[name] = /** @type {HTMLElement} */ (host.querySelector(`[data-group-section="${name}"]`));
       }
       sectionHtml = {};
@@ -471,13 +473,18 @@ export function createGroupBoardModule(ctx) {
       { escapeHtml: esc, lanes, rowIcon: (name) => getRowIcon()(name) },
       updateTickets ? "auto" : false,
     );
+    const table = sections.tickets.closest(".group-ticket-table");
+    if (table instanceof HTMLElement) {
+      table.hidden = !html.columns;
+      table.setAttribute("aria-label", tr("Ticket list"));
+    }
     const handoffFocus = updateTickets && sameView
       ? captureTicketFocus(active) : null;
     const anchor = updateTickets && sameView && (ticketWindow || html.ticketWindow)
       ? ticketWindow?.capture() ?? captureGroupTicketAnchor(host, sections.tickets)
       : null;
-    for (const name of ["list", "header", "footer"]) {
-      const value = html[/** @type {"list" | "header" | "footer"} */ (name)];
+    for (const name of ["list", "header", "columns", "footer"]) {
+      const value = html[/** @type {"list" | "header" | "columns" | "footer"} */ (name)];
       if (sectionHtml[name] === value) continue;
       if (name === "header" && sameView && ticketSearch) updateSearchHeader(sections[name], value);
       else sections[name].innerHTML = value;
@@ -619,6 +626,10 @@ export function createGroupBoardModule(ctx) {
       showArchived = false;
       expanded = false;
       await load();
+      return;
+    }
+    if (button.dataset.openTicketId) {
+      await ctx.openEditor(Number(button.dataset.openTicketId), "view");
       return;
     }
     if (button.dataset.groupTicket) {
