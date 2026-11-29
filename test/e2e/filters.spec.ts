@@ -188,7 +188,7 @@ test("ticket filters combine results and active styling", async ({ page }) => {
     await selectBoardFilter(page, "lane", todoLane.name);
     await laneResponse;
     await expect(page.locator("#lane-filter-button")).toHaveClass(/is-filter-active/);
-    await expect(page.locator(".list-row")).toHaveCount(2);
+    await expect(page.locator("#list-board .list-row")).toHaveCount(2);
     await expect(page.locator("#list-board")).toContainText("Focus open");
     await expect(page.locator("#list-board")).toContainText("Archived focus");
 
@@ -302,7 +302,7 @@ test("ticket filters are preserved per board during the session", async ({ page 
     await expect(page.locator("#lane-filter")).toBeVisible();
     await selectBoardFilter(page, "lane", firstLane.name);
     await expect(page.locator("#lane-filter-button")).toHaveClass(/is-filter-active/);
-    await expect(page.locator(".list-row")).toHaveCount(1);
+    await expect(page.locator("#list-board .list-row")).toHaveCount(1);
     await expect(page.locator("#list-board")).toContainText("Alpha focus todo");
 
     await page.getByRole("button", { name: "Kanban", exact: true }).click();
@@ -340,7 +340,7 @@ test("ticket filters are preserved per board during the session", async ({ page 
     await page.getByRole("button", { name: "List", exact: true }).click();
     await expect(page.locator("#lane-filter")).toBeVisible();
     await expect(page.locator("#lane-filter .board-filter-names")).toHaveText(firstLane.name);
-    await expect(page.locator(".list-row")).toHaveCount(1);
+    await expect(page.locator("#list-board .list-row")).toHaveCount(1);
     await expect(page.locator("#list-board")).toContainText("Alpha focus todo");
     await expect(page.getByRole("button", { name: "Reset filters" })).toBeVisible();
 
@@ -352,7 +352,7 @@ test("ticket filters are preserved per board during the session", async ({ page 
     await expect(page.locator("#tag-filter .board-filter-names")).toHaveText("All");
     await expect(page.locator("#lane-filter .board-filter-names")).toHaveText("All");
     await expect(page.locator("#lane-filter-button")).not.toHaveClass(/is-filter-active/);
-    await expect(page.locator(".list-row")).toHaveCount(3);
+    await expect(page.locator("#list-board .list-row")).toHaveCount(3);
 
     await page.locator("#board-list").getByRole("button", { name: "Saved Filter B" }).click();
     await expect(page.locator("#search-input")).toHaveValue("Second");
@@ -382,7 +382,7 @@ test("sidebar tags share toolbar filters while the tag editor preserves its draf
     await page.goto(`${baseUrl}/boards/${board.id}/list`);
     const firstBadge = page.locator(`button[data-sidebar-tag-id="${firstTag.id}"]`);
     const secondBadge = page.locator(`button[data-sidebar-tag-id="${secondTag.id}"]`);
-    const rows = page.locator(".list-row");
+    const rows = page.locator("#list-board .list-row");
     await expect(rows).toHaveCount(3);
     await selectBoardFilter(page, "lane", "Todo");
     await firstBadge.click();
