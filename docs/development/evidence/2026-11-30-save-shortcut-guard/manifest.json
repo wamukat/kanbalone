@@ -1,0 +1,14 @@
+{
+  "candidateBase": "82e085d97ae163faa1c134aab351a712a3ad45e8",
+  "diffSha256": "3811831f454896b1a6927931ce627e5b3706e4434061ec96432f752969971fa4",
+  "images": {
+    "after/en-delete.png": "2e81806fed4b934a5511afb1ce49d11dec0eeb79982d7f79dab91cc736fe8151",
+    "after/en-edit.png": "d9f0fa1ee8cd94f8380b0243bf127dde699db605b06044497c66d560cd359822",
+    "after/ja-delete.png": "b0a89d874a84a0baf1d5f6ccd3abea3f9c9afff8de2f47bb43e32c5c5ed9a799",
+    "after/ja-edit.png": "635e3180dc3ba9b5979126033b0fbc746dcf3d6f1ed1472a36f82e97bb6d2106",
+    "before/en-delete.png": "2e81806fed4b934a5511afb1ce49d11dec0eeb79982d7f79dab91cc736fe8151",
+    "before/en-edit.png": "d9f0fa1ee8cd94f8380b0243bf127dde699db605b06044497c66d560cd359822",
+    "before/ja-delete.png": "b0a89d874a84a0baf1d5f6ccd3abea3f9c9afff8de2f47bb43e32c5c5ed9a799",
+    "before/ja-edit.png": "635e3180dc3ba9b5979126033b0fbc746dcf3d6f1ed1472a36f82e97bb6d2106"
+  }
+}

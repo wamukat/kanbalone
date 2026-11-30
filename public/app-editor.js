@@ -1,3 +1,4 @@
+import { createSaveShortcutGuard } from "./app-save-shortcut.js";
 import { t } from "./app-i18n.js";
 import { createTicketActionsModule } from "./app-ticket-actions.js";
 import { createTicketCommentsModule } from "./app-ticket-comments.js";
@@ -25,13 +26,11 @@ export function createEditorModule(ctx) {
   let dialogSession = 0;
   let activityRequest = 0;
   let dialogBoardId = null;
-  let compositionTarget = null;
+  const shortcut = createSaveShortcutGuard(elements.editorDialog);
   const imageAttachments = createImageAttachments(ctx.api, ctx.showToast);
   const isDialogCurrent = () => elements.editorDialog.open && state.activeBoardId === dialogBoardId;
-  const isComposing = (event) => event.isComposing || event.keyCode === 229 || event.target === compositionTarget;
-  const isSaveShortcut = (event) => !event.defaultPrevented && !isComposing(event)
-    && !elements.uxDialog.open && event.key === "Enter" && (event.ctrlKey || event.metaKey)
-    && !event.altKey && !event.shiftKey;
+  const isComposing = shortcut.isComposing;
+  const isSaveShortcut = event => !elements.uxDialog.open && shortcut.matches(event);
 
   imageAttachments.bind(elements.ticketBody, () => isDialogCurrent() && state.dialogMode === "edit");
 
@@ -318,7 +317,7 @@ export function createEditorModule(ctx) {
     commentsModule.resetImageUploads();
     tasksModule.reset();
     relationsModule.resetCandidates();
-    compositionTarget = null;
+    shortcut.reset();
     invalidateOpening();
     state.editingTicketId = null;
     state.dialogMode = "view";
@@ -565,7 +564,7 @@ export function createEditorModule(ctx) {
     visitModule.reset();
     detailModule.clearActivityInterval();
     tasksModule.reset();
-    compositionTarget = null;
+    shortcut.reset();
     dialogBoardId = boardId;
     imageAttachments.reset(elements.ticketBody);
     commentsModule.resetImageUploads();
@@ -664,16 +663,11 @@ export function createEditorModule(ctx) {
   elements.ticketLane.addEventListener('change', syncCreationContext);
   elements.editorDialog.addEventListener("cancel", (event) => {
     event.preventDefault();
-    if (compositionTarget) return;
+    if (shortcut.composing) return;
     if (state.editorRemoteImportOpen) closeRemoteImportSheet();
     else requestCloseEditor();
   });
-  elements.editorDialog.addEventListener("compositionstart", (event) => { compositionTarget = event.target; });
-  function clearComposition(event) {
-    if (event.target === compositionTarget) compositionTarget = null;
-  }
-  elements.editorDialog.addEventListener("compositionend", clearComposition);
-  elements.editorDialog.addEventListener("focusout", clearComposition);
+
 
   elements.editorForm.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || isComposing(event) || elements.uxDialog.open

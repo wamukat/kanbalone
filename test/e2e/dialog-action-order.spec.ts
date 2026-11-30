@@ -15,7 +15,13 @@ for (const locale of ['ja','en']) test(`${locale}: dialog cancel precedes submit
   await page.addInitScript(locale=>localStorage.setItem('kanbalone:language',locale),locale);
   const app=buildApp({dbFile:createDbFile(),staticDir:process.env.EVIDENCE_BASELINE_PUBLIC || path.join(process.cwd(),'public')});
   const port=await getFreePort(); await app.listen({host:'127.0.0.1',port}); const base=`http://127.0.0.1:${port}`;
-  const capture=async(name:string)=>{if(process.env.EVIDENCE_DIR) await page.screenshot({path:`${process.env.EVIDENCE_DIR}/${locale}-${name}.png`});};
+  const capture=async(name:string)=>{
+    if (!process.env.EVIDENCE_DIR) return;
+    // Clicking an offscreen settings action may scroll the background sidebar.
+    // Normalize that background for comparable dialog evidence.
+    await page.locator('#sidebar').evaluate(element => { element.scrollTop = 0; });
+    await page.screenshot({path:`${process.env.EVIDENCE_DIR}/${locale}-${name}.png`});
+  };
   try {
     const {board,lanes}=await createBoard(page.request,base,{name:'Desktop workspace',laneNames:['Todo']});
     const ticket=await createTicket(page.request,base,board.id,{laneId:lanes[0].id,title:'Review dialog actions',bodyMarkdown:'Keep this text'});
