@@ -34,6 +34,7 @@ for (const locale of ["en-US", "ja-JP"]) {
   test(`${locale}: a saved completion lane works after upgrade and archives remain independent of Group`, async ({ browser }) => {
     const context = await browser.newContext({ locale, viewport: { width: 1280, height: 844 } });
     const page = await context.newPage();
+    if (process.env.EVIDENCE_DIR) await page.emulateMedia({ colorScheme: locale === "ja-JP" ? "dark" : "light" });
     const f = await fixture(page);
     try {
       const before = await f.read();
@@ -54,6 +55,7 @@ for (const locale of ["en-US", "ja-JP"]) {
       await expect(page.locator("#tag-filter .board-filter-names")).toHaveText("focus");
       await expect(page.locator('[data-priority-filter="high"]')).toHaveClass(/active/);
       await expect(archived).toHaveAccessibleName(locale === "ja-JP" ? "アーカイブを含める" : "Include archived tickets");
+      if (process.env.EVIDENCE_DIR) await page.screenshot({animations: "disabled", path: `${process.env.EVIDENCE_DIR}/${locale}-list.png`});
       await expect(archived).toHaveAttribute("aria-pressed", "true");
       await archived.click();
       await expect(archived).toHaveAttribute("aria-pressed", "false");
@@ -67,6 +69,7 @@ for (const locale of ["en-US", "ja-JP"]) {
       await expect(page.locator("#lane-board")).toContainText("Focus open archived");
       await expect(page.locator("#lane-board")).toContainText("Focus open visible");
       await expect(page.locator("#lane-board")).toContainText("Focus done archived");
+      if (process.env.EVIDENCE_DIR) await page.screenshot({animations: "disabled", path: `${process.env.EVIDENCE_DIR}/${locale}-kanban.png`});
       await page.locator('[data-view-mode="group"]').click();
       await expect(archived).toBeHidden();
       await expect(page.locator(".group-ticket-row")).toHaveCount(2);
@@ -78,6 +81,7 @@ for (const locale of ["en-US", "ja-JP"]) {
       await expect(page.locator(".group-ticket-row")).toHaveCount(2);
       await expect(page.locator("#group-board")).toContainText("Focus open archived");
       await expect(page.locator("#group-board")).not.toContainText("Focus done visible");
+      if (process.env.EVIDENCE_DIR) await page.screenshot({animations: "disabled", path: `${process.env.EVIDENCE_DIR}/${locale}-group.png`});
 
       await page.locator('[data-view-mode="list"]').click();
       await expect(page.locator("#list-board .list-row")).toHaveCount(2);

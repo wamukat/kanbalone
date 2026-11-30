@@ -338,3 +338,7 @@
   line-height: var(--line-height-body);
   overflow-wrap: anywhere;
 }
+
+.ticket-card.archived {
+  opacity: 0.74;
+}

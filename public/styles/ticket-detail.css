@@ -635,13 +635,7 @@ a.ticket-external-reference-ref:hover {
   border-color: var(--border-soft);
 }
 
-.ticket-card.archived {
-  opacity: 0.74;
-}
 
-.list-row.archived {
-  opacity: 0.74;
-}
 
 .ticket-visit-tabs {
   flex: none;
