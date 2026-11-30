@@ -132,6 +132,10 @@ test("completion-lane and selected-Group creation preserve explicit destinations
     await expect(otherChoice).toBeVisible();
     await otherChoice.focus();
     await page.keyboard.press("n");
+    // N uses the selected Group, even when focus is on a different sidebar choice.
+    await expect(input(page)).toBeFocused();
+    await expect(page.locator(".editor-group-context")).toContainText("Empty destination");
+    await page.keyboard.press("Escape");
     await expect(editor(page)).toHaveJSProperty("open", false);
     await expect(choice).toHaveAttribute("aria-current", "true");
   } finally { await close(); }

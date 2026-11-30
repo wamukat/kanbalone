@@ -50,13 +50,17 @@ Click **Save** to add the ticket.
 
 ### Create With The Keyboard
 
-Focus a ticket title and press **N** to open a new ticket. Enter a title and press **Ctrl+Enter** (**⌘+Enter** on Mac) to save and return to your starting point.
+Press **N** on a board, without needing to focus a ticket or button, to open a new ticket. Enter a title and press **Ctrl+Enter** (**⌘+Enter** on Mac) to save and return to your starting point.
 
-- **Kanban**: create in the focused ticket's lane.
+- **Kanban**: create in the focused lane, or the first lane when no lane is focused.
 - **List**: create in the board's first lane.
 - **Group**: create in the first lane and the displayed Group. You can also focus the selected Group name and press **N**.
 
 Check or change **Lane** before saving. A ticket created in a completion lane is completed immediately. Press **Esc** to cancel; if you have unsaved changes, confirm whether to discard them.
+
+### Keyboard shortcut help
+
+Press **?** or use the **?** button at the bottom of the sidebar to open the shortcut list; **Esc** closes it. The list groups screen-wide actions, actions on a focused ticket, and editing actions. Single-key shortcuts do not run while typing, composing text or using a dialog. Dismiss the introductory tip or open the list to hide the tip on future visits in this browser. **N** uses the focused Kanban lane, otherwise the first lane; Group view retains the selected Group. Choose a board before creating a ticket from a custom view.
 
 ## 5. Read A Ticket
 

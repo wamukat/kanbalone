@@ -107,10 +107,17 @@
           <div id="custom-view-links" class="board-list"></div>
         </nav>
         <footer class="sidebar-footer">
+          <div id="shortcut-hint" class="shortcut-hint" hidden>
+            <span data-i18n="Press ? to see keyboard shortcuts.">Press ? to see keyboard shortcuts.</span>
+            <button id="shortcut-hint-dismiss" class="icon-button ghost" type="button" aria-label="Dismiss tip" data-i18n-aria-label="Dismiss tip" title="Dismiss tip" data-i18n-title="Dismiss tip">×</button>
+          </div>
+          <div class="sidebar-footer-actions">
           <a class="sidebar-github-link" href="https://github.com/wamukat/kanbalone" target="_blank" rel="noreferrer">
             <svg class="github-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#github"></use></svg>
             <span id="footer-app-label">Kanbalone</span>
           </a>
+          <button id="shortcut-help-button" class="icon-button ghost" type="button" aria-label="Keyboard shortcuts (?)" data-i18n-aria-label="Keyboard shortcuts (?)" title="Keyboard shortcuts (?)" data-i18n-title="Keyboard shortcuts (?)" aria-keyshortcuts="?" aria-haspopup="dialog" aria-controls="shortcut-help-dialog"><span aria-hidden="true">?</span></button>
+          </div>
         </footer>
       </aside>
       <button id="sidebar-toggle-button" type="button" class="sidebar-edge-toggle icon-button ghost" title="Toggle sidebar" data-i18n-title="Toggle sidebar" aria-label="Toggle sidebar" data-i18n-aria-label="Toggle sidebar">
@@ -514,6 +521,13 @@
 
     
 
+    <dialog id="shortcut-help-dialog" class="shortcut-help-dialog" aria-labelledby="shortcut-help-title" aria-describedby="shortcut-help-rule">
+      <header><h2 id="shortcut-help-title" data-i18n="Keyboard shortcuts">Keyboard shortcuts</h2><button id="shortcut-help-close" type="button" class="icon-button ghost" aria-label="Close" data-i18n-aria-label="Close" title="Close" data-i18n-title="Close" autofocus>×</button></header>
+      <p id="shortcut-help-rule" data-i18n="Single-key shortcuts pause while typing, composing text or using a dialog.">Single-key shortcuts pause while typing, composing text or using a dialog.</p>
+      <div id="shortcut-help-content"></div>
+      <p class="shortcut-note" data-i18n="N uses the focused Kanban lane, otherwise the first lane. In Group view it keeps the selected Group. Choose a board before creating from a custom view.">N uses the focused Kanban lane, otherwise the first lane. In Group view it keeps the selected Group. Choose a board before creating from a custom view.</p>
+      <details><summary data-i18n="Input controls">Input controls</summary><p data-i18n="In tag and relation pickers, use ↑ ↓ to choose, Enter to select, Esc to close, and Backspace in an empty field to remove the last selection. Detail tabs use ← → and Home / End. Enter confirms inline titles; new tickets use Ctrl / ⌘ + Enter.">In tag and relation pickers, use ↑ ↓ to choose, Enter to select, Esc to close, and Backspace in an empty field to remove the last selection. Detail tabs use ← → and Home / End. Enter confirms inline titles; new tickets use Ctrl / ⌘ + Enter.</p></details>
+    </dialog>
     <dialog id="ux-dialog" class="ux-dialog" aria-labelledby="ux-title" aria-describedby="ux-message">
       <form id="ux-form" class="ux-form" method="dialog">
         <div class="editor-header">
