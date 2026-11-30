@@ -1,0 +1,18 @@
+{
+  "candidateBase": "6bc393ec4e79c96111e71510b0463c51788a17d3",
+  "diffSha256": "b812247792f7c64d4beb33fab3d1e6fcc3d18e64337599da9f8e6e7a00f08d53",
+  "images": {
+    "after/en-US-group.png": "e70b56c285d73f0483d748776a84f44b429ef9a673bbf323bfa955cd5d24c915",
+    "after/en-US-kanban.png": "4e7b39658af738f3665ec2b2b1f87af67ab5eb868a396ce3b0de324eca39c491",
+    "after/en-US-list.png": "ef8c8c75039eafc3b883bf901c4b133d4ee98f8bc75c45d0a3933ea1de3b725b",
+    "after/ja-JP-group.png": "bbff800a94b77cd7a670729399c3282785d47bf92942608adec58bd47b161da2",
+    "after/ja-JP-kanban.png": "8a18e28f3136791311236d4ebc533ec7f070c84a3ec19a4039ecae42aa225814",
+    "after/ja-JP-list.png": "216c405d13e41831d712d231214480c6982275772a956c1c930b1fcdd01c7da7",
+    "before/en-US-group.png": "e70b56c285d73f0483d748776a84f44b429ef9a673bbf323bfa955cd5d24c915",
+    "before/en-US-kanban.png": "49797c238cae66a6a86682bb16eb336c31310cc37e835cc80492648419b3d2e7",
+    "before/en-US-list.png": "ef8c8c75039eafc3b883bf901c4b133d4ee98f8bc75c45d0a3933ea1de3b725b",
+    "before/ja-JP-group.png": "bbff800a94b77cd7a670729399c3282785d47bf92942608adec58bd47b161da2",
+    "before/ja-JP-kanban.png": "8a18e28f3136791311236d4ebc533ec7f070c84a3ec19a4039ecae42aa225814",
+    "before/ja-JP-list.png": "216c405d13e41831d712d231214480c6982275772a956c1c930b1fcdd01c7da7"
+  }
+}

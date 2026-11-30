@@ -298,3 +298,7 @@
     font-size: var(--font-size-label);
   }
 }
+
+.list-row.archived {
+  opacity: 0.74;
+}

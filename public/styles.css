@@ -42,6 +42,7 @@
 @import url("./styles/responsive.css");
 @import url("./styles/dark-mode.css");
 
+@import url("./styles/compact-actions.css");
 @import url("./styles/groups.css");
 @import url("./styles/group-row-icon-masks.css");
 @import url("./styles/custom-views.css");
