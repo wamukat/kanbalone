@@ -99,3 +99,43 @@ test('N creates ungrouped work on an empty Group board', async ({ page }) => {
     expect(saved).toHaveLength(1); expect(saved[0].groupId).toBeNull(); expect(saved[0].laneId).toBe(lanes[0].id);
   } finally { await page.close(); await closeTestApp(f.app); }
 });
+
+test('consecutive N works while the saved board refresh is pending', async ({ page }) => {
+  const f = await fixture(page);
+  let release = () => {};
+  try {
+    await blur(page); await page.keyboard.press('n'); await expect(page.locator('#ticket-title')).toBeFocused();
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    let arrived = () => {};
+    const requested = new Promise<void>(resolve => { arrived = resolve; });
+    await page.route(`${f.base}/api/boards/${f.board.id}`, async route => {
+      arrived(); await pending; await route.continue();
+    });
+    await page.locator('#ticket-title').fill('First saved ticket'); await page.keyboard.press('Control+Enter');
+    await expect(editor(page)).not.toBeVisible(); await requested;
+    await page.keyboard.press('n'); await expect(editor(page)).not.toBeVisible();
+    release();
+    await expect(page.locator('#ticket-title')).toBeFocused();
+    await expect(page.locator('#ticket-title')).toHaveValue('');
+    await expect(page.locator('#ticket-title')).toBeFocused();
+  } finally { release(); await page.close(); await closeTestApp(f.app); }
+});
+
+test('N never reuses a previous board during navigation', async ({ page }) => {
+  const f = await fixture(page);
+  let release = () => {};
+  try {
+    const { board, lanes } = await createBoard(page.request, f.base, { name: 'Next board', laneNames: ['Next lane'] });
+    await page.reload();
+    const next = page.getByRole('button', { name: 'Next board', exact: true }); await expect(next).toBeVisible();
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    let arrived = () => {};
+    const requested = new Promise<void>(resolve => { arrived = resolve; });
+    await page.route(`${f.base}/api/boards/${board.id}`, async route => { arrived(); await pending; await route.continue(); });
+    await next.click(); await requested; await blur(page); await page.keyboard.press('n');
+    await expect(editor(page)).not.toBeVisible(); release();
+    await expect(page.locator(`.lane[data-lane-id="${lanes[0].id}"]`)).toBeVisible();
+    await blur(page); await page.keyboard.press('n'); await expect(page.locator('#ticket-title')).toBeFocused();
+    await expect(page.locator('#ticket-lane')).toHaveValue(String(lanes[0].id));
+  } finally { release(); await page.close(); await closeTestApp(f.app); }
+});

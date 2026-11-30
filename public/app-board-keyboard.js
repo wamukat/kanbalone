@@ -11,6 +11,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
   const { state, elements } = ctx;
   const allowsCharacterShortcut = createCharacterShortcutGuard();
   let creationOpening = false;
+  let pendingCreation = null;
   let laneMoveOpening = false;
   let laneMoveFocus = null;
   let returnTarget = null;
@@ -90,11 +91,35 @@ export function createBoardKeyboardModule(ctx, listModule, {
     if (visible(target)) target.focus({ preventScroll: true });
   }
 
-  async function createFromOrigin(element) {
-    if (creationOpening || !state.boardNavigationReady || !state.boardDetail?.lanes.length
-        || elements.shell.classList.contains('custom-view-active')) return;
+  function hasCreationContext() {
+    // A background refresh does not invalidate the already displayed board.
+    // A board switch must not reuse the previous board's lanes or Group.
+    return state.boardDetail?.board.id === state.activeBoardId && state.boardDetail?.lanes.length
+      && !elements.shell.classList.contains('custom-view-active');
+  }
+
+  function resumePendingCreation() {
+    if (!pendingCreation) return;
+    if (!sameContext(pendingCreation) || !hasCreationContext() || document.querySelector('dialog[open]')) {
+      pendingCreation = null;
+      return;
+    }
+    if (state.editorSaving || !state.boardNavigationReady) return;
+    const pending = pendingCreation;
+    pendingCreation = null;
+    const active = document.activeElement;
+    if (!allowsCharacterShortcut({ target: active })) return;
+    void createFromOrigin(active, pending.laneId);
+  }
+
+  function creationLane(element) {
     const lane = element instanceof Element && elements.laneBoard.contains(element) ? element.closest('.lane') : null;
-    const laneId = state.viewMode === 'kanban' && lane ? Number(lane.dataset.laneId) : null;
+    return state.viewMode === 'kanban' && lane ? Number(lane.dataset.laneId) : null;
+  }
+
+  async function createFromOrigin(element, preferredLaneId = creationLane(element)) {
+    if (creationOpening || !hasCreationContext()) return;
+    const laneId = state.boardDetail.lanes.some(lane => lane.id === preferredLaneId) ? preferredLaneId : null;
     const group = state.viewMode === 'group' ? selectedGroup() : null;
     const groupSelection = group?.dataset.selectGroup;
     const groupContext = groupSelection && groupSelection !== "ungrouped"
@@ -181,6 +206,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
   }
 
   function restoreEditorOrigin(version) {
+    queueMicrotask(resumePendingCreation);
     if (version !== originVersion || !returnTarget || !sameContext(returnTarget)) return false;
     editorReturnPending = true;
     restorePendingOrigin();
@@ -259,6 +285,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
   }
 
   function afterRender() {
+    queueMicrotask(resumePendingCreation);
     const help = state.viewMode === "kanban"
       ? t("Down: select a ticket. Up/Down: within a lane. Left/Right: between lanes. Enter: open. M: change lane. Escape: return.")
       : t("Down: select a ticket. Up/Down: previous or next ticket. Enter: open. M: change lane. Escape: return.");
@@ -321,6 +348,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
   }
 
   function handleKeydown(event) {
+    if (event.key.toLowerCase() !== 'n') pendingCreation = null;
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
         || elements.editorDialog.open || elements.uxDialog.open) return;
     if (event.key === "/" && allowsCharacterShortcut(event) && !elements.shell.classList.contains("custom-view-active")) {
@@ -328,9 +356,10 @@ export function createBoardKeyboardModule(ctx, listModule, {
       return;
     }
     if (event.key.toLowerCase() === 'n' && allowsCharacterShortcut(event)
-        && !elements.shell.classList.contains('custom-view-active') && state.boardNavigationReady && state.boardDetail?.lanes.length) {
+        && hasCreationContext()) {
       event.preventDefault();
-      void createFromOrigin(event.target);
+      if (state.editorSaving || !state.boardNavigationReady) pendingCreation = { ...context(), laneId: creationLane(event.target) };
+      else void createFromOrigin(event.target);
       return;
     }
     if (!["list", "kanban"].includes(state.viewMode)) return;
@@ -428,6 +457,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
   document.addEventListener('mouseover', (event) => {
     describeCreationShortcut(event.target instanceof Element ? event.target.closest('button') : null);
   });
+  document.addEventListener("pointerdown", () => { pendingCreation = null; });
   document.addEventListener("keydown", handleKeydown);
   function focusRecoveredTicket(id) {
     if (state.viewMode === "group") {

@@ -36,3 +36,7 @@ Build, public JS type check, CSS token validation and docs build are required. I
 Limitations: desktop scope; no new narrow-screen design or human usability study. Search and target-navigation capabilities are retained, not expanded to every view. Single-key help does not interrupt an open modal. Native input/picker operations are summarized in the expandable input-controls section.
 
 Independent review found and removed the remaining empty-Group selection guard. The regression test verifies first-lane, null-Group persistence. Comparable [before](before/ja-empty-group.png) and [after](after/ja-empty-group.png) captures show N on an empty Group board.
+
+## CI follow-up
+
+The first full CI run exposed two regressions: an N pressed just after saving could be lost while the board refreshed, and the first-use tip made a short desktop sidebar overflow. The tip now floats above its footer anchor instead of increasing layout height. An N during the saved board's refresh is retained until saving/refresh completes; a board/Group change, another key, pointer action or dialog cancels that pending intent. The displayed board identity is checked before using cached context. Deterministic delayed-response tests cover consecutive N and navigation to a different board; the existing 1280 × 510 sidebar-layout regression is retained.

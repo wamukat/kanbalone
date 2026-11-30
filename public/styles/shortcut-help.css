@@ -4,8 +4,12 @@
   justify-content: space-between;
   gap: var(--space-2);
 }
+.sidebar-footer { position: relative; }
 .shortcut-hint {
-  margin-bottom: var(--space-3);
+  position: absolute;
+  bottom: calc(100% + var(--space-2));
+  inset-inline: 0;
+  margin: 0;
   padding: var(--space-2);
   border-radius: var(--radius-control);
   background: var(--accent-soft);
