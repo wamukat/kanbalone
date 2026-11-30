@@ -32,6 +32,7 @@ async function beginDrag(page: Page, sourceId: number, targetId: number) {
 
 async function fixture(page: Page) {
   await page.setViewportSize({ width: 1280, height: 844 });
+  if (process.env.EVIDENCE_LOCALE) await page.addInitScript(locale => localStorage.setItem("kanbalone:language", locale), process.env.EVIDENCE_LOCALE);
   const app = process.env.KANBALONE_DRAG_BASELINE_STATIC
     ? await (async () => {
       const server = buildApp({ dbFile: createDbFile(), staticDir: process.env.KANBALONE_DRAG_BASELINE_STATIC! });
@@ -55,6 +56,7 @@ async function fixture(page: Page) {
 test("native card drag persists into an occupied lane and same-lane reorder", async ({ page }) => {
   const f = await fixture(page);
   try {
+    if (process.env.EVIDENCE_DIR) await page.screenshot({ path: `${process.env.EVIDENCE_DIR}/${process.env.EVIDENCE_LOCALE || "en"}-initial.png` });
     await beginDrag(page, f.moving.id, f.first.id);
     await page.mouse.up();
     await expect.poll(async () => (await f.read(f.moving.id)).laneId).toBe(f.doing);
@@ -66,6 +68,7 @@ test("native card drag persists into an occupied lane and same-lane reorder", as
     await expect.poll(async () => (await f.read(f.second.id)).position).toBe(0);
     await page.reload();
     await expect(lane(page, f.doing).locator(".ticket-card").first()).toHaveAttribute("data-ticket-id", String(f.second.id));
+    if (process.env.EVIDENCE_DIR) await page.screenshot({ path: `${process.env.EVIDENCE_DIR}/${process.env.EVIDENCE_LOCALE || "en"}-saved.png` });
   } finally { await f.close(); }
 });
 
