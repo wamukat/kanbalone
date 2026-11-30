@@ -17,7 +17,7 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.list-row {
+.ticket-table-row {
   display: grid;
   grid-template-columns: var(--list-columns);
   gap: 0.55rem;
@@ -27,7 +27,7 @@
   min-height: 64px;
 }
 
-.list-row.resolved {
+.ticket-table-row.resolved {
   background: var(--resolved-row-bg);
 }
 
@@ -89,7 +89,7 @@
   height: 0.9rem;
 }
 
-.list-row input[type="checkbox"] {
+.ticket-table-row input[type="checkbox"] {
   justify-self: start;
   width: 1rem;
   height: 1rem;
@@ -124,12 +124,12 @@
   overflow-wrap: anywhere;
 }
 
-.list-row .list-ticket-link {
+.ticket-table-row .list-ticket-link {
   align-items: baseline;
   overflow: visible;
 }
 
-.list-row .ticket-id {
+.ticket-table-row .ticket-id {
   flex: none;
   white-space: nowrap;
 }
@@ -198,7 +198,7 @@
   min-width: 0;
 }
 
-.list-row .tag-list,
+.ticket-table-row .tag-list,
 .list-remote-ref-row {
   display: flex;
   flex-wrap: wrap;
@@ -222,7 +222,7 @@
   overflow-wrap: anywhere;
 }
 
-.list-row .tag {
+.ticket-table-row .tag {
   padding: 0.1rem 0.45rem;
   font-size: var(--font-size-label);
   white-space: normal;
@@ -230,7 +230,7 @@
 }
 
 /* Focus is distinct from the checkboxes used for bulk selection. */
-.list-row:has(.list-ticket-link:focus-visible) {
+.ticket-table-row:has(.list-ticket-link:focus-visible) {
   background: var(--accent-soft);
   box-shadow: inset 3px 0 var(--accent);
 }
@@ -241,7 +241,7 @@
 
 @container (max-width: 37.5rem) {
   .list-header,
-  .list-row {
+  .ticket-table-row {
     grid-template-columns: 1.5rem minmax(0, 1fr) minmax(0, 1fr);
   }
 

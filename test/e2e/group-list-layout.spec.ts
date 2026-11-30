@@ -25,6 +25,7 @@ for (const locale of ['ja', 'en']) test(`${locale}: Group shares List metadata w
     await expect(page.locator('.group-ticket-row')).toHaveCount(6);
     if (process.env.EVIDENCE_DIR) await page.screenshot({path:`${process.env.EVIDENCE_DIR}/${locale}-group.png`});
     if (baseline) return;
+    await expect(page.locator(".group-ticket-row.list-row")).toHaveCount(0);
     const row = (id:number) => page.locator(`[data-group-row-id="${id}"]`);
     await expect(row(child.id).locator('.list-remote-ref-row')).toContainText('example/product#42');
     await expect(row(blocked.id).locator('.list-blocker-cell')).toContainText(`#${child2.id}`);
