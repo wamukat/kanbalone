@@ -83,6 +83,17 @@ test('long complete Markdown expands, failures retry safely, and oversized text 
     const pair = changes(page).locator('.ticket-visit-pair > div').nth(1);
     await expect(pair).toContainText('書式を表示できない');
     await expect.poll(() => savedBody(page, f.ticket.id)).toBe(body);
+    const fallbackExpand = pair.locator('[data-visit-expand-markdown]');
+    await fallbackExpand.click();
+    await expect(pair.locator('.ticket-visit-plain')).toHaveText(body);
+    const retryFailure = page.waitForResponse(response => response.url().endsWith('/api/markdown/preview') && response.status() === 503);
+    await pair.getByRole('button', { name: '再試行' }).click();
+    await retryFailure;
+    await expect(pair.getByRole('button', { name: '再試行' })).toBeEnabled();
+    await expect(fallbackExpand).toHaveAttribute('aria-expanded', 'true');
+    await expect(pair.locator('.ticket-visit-plain')).toHaveText(body);
+    await expect(pair.locator('.ticket-visit-clipped')).toHaveCount(0);
+    await fallbackExpand.click();
     fail = false;
     await pair.getByRole('button', { name: '再試行' }).click();
     await expect(pair.locator('.markdown pre code')).toContainText('END');

@@ -63,7 +63,7 @@ export function createVisitMarkdown({ content, scroll, api }) {
         if (!valid() || !node.isConnected) return;
         box.classList.remove('markdown');
         box.classList.add('ticket-visit-plain');
-        box.textContent = text.slice(0, 12000);
+        box.textContent = expanded.has(node) ? text : text.slice(0, 12000);
         const notice = document.createElement('div');
         notice.className = 'ticket-visit-markdown-error muted';
         notice.textContent = t(error instanceof RangeError ? 'This text exceeds the Markdown preview limit.' : 'Markdown unavailable; showing plain text.');
