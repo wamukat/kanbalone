@@ -1,3 +1,4 @@
+import { createGroupDraftSession } from "./app-group-drafts.js";
 // @ts-check
 import { t as tr, getLocale } from "./app-i18n.js";
 import { collectTicketPages, readTicketPage } from "./app-ticket-pages.js";
@@ -36,36 +37,8 @@ export function createGroupBoardModule(ctx) {
     sort = "createdAt:asc",
     showArchived = false;
   let openOnly = false;
-  let createName = "",
-    renameName = "";
-  /** @type {import("./app-group-types.js").GroupTarget | null} */ let renameTarget =
-    null;
-  /** @type {import("./app-group-types.js").GroupTarget | null} */ let descriptionTarget =
-    null;
-  let creating = false,
-    renaming = false,
-    descriptionEditing = false,
-    descriptionDraft = "",
-    expanded = false;
-  /** @type {string | null} */ let descriptionPreview = null;
-  // Session drafts are keyed by immutable Group identity, never by selection.
-  // Retain the original revision so returning cannot overwrite remote changes.
-  /** @type {Map<number, {value: string, revision: number}>} */
-  const descriptionDrafts = new Map();
-  /** @type {Map<number, {value: string, revision: number}>} */
-  const renameDrafts = new Map();
-  /** @param {GroupSelection} id */
-  function restoreDrafts(id) {
-    const description = typeof id === "number" ? descriptionDrafts.get(id) : null;
-    const rename = typeof id === "number" ? renameDrafts.get(id) : null;
-    if (descriptionTarget?.id !== id) descriptionPreview = null;
-    descriptionEditing = !!description;
-    renaming = !!rename;
-    descriptionTarget = description && typeof id === "number" ? { id, revision: description.revision } : null;
-    renameTarget = rename && typeof id === "number" ? { id, revision: rename.revision } : null;
-    descriptionDraft = description?.value ?? "";
-    renameName = rename?.value ?? "";
-  }
+  let createName = "", creating = false, expanded = false;
+  const drafts = createGroupDraftSession(ctx.sendJson);
 
   /** @type {number | null} */ let addGroupId = null;
   let adding = false,
@@ -151,8 +124,7 @@ export function createGroupBoardModule(ctx) {
     all = false;
     showArchived = false;
     creating = false;
-    renaming = false;
-    descriptionEditing = false;
+    drafts.hide();
     adding = false;
     expanded = false;
     error = "";
@@ -197,8 +169,8 @@ export function createGroupBoardModule(ctx) {
         : nextGroups.some((group) => group.id === nextSelectedId);
       if (
         !selectionExists &&
-        !renaming &&
-        !descriptionEditing &&
+        !drafts.view.renaming &&
+        !drafts.view.descriptionEditing &&
         !adding
       )
         nextSelectedId = firstGroupId ?? (nextUngroupedCount ? "ungrouped" : null);
@@ -227,7 +199,7 @@ export function createGroupBoardModule(ctx) {
       ungroupedTicketCount = nextUngroupedCount;
       selectedId = loadedSelection = nextSelectedId;
       selected = nextSelected;
-      restoreDrafts(nextSelectedId);
+      drafts.restore(nextSelectedId);
       receiveTickets(nextTickets);
       render();
     } catch (e) {
@@ -251,8 +223,7 @@ export function createGroupBoardModule(ctx) {
     selectedId = group.id;
     all = !group.isActive || all;
     adding = false;
-    descriptionEditing = false;
-    renaming = false;
+    drafts.hide();
     state.viewMode = "group";
     ctx.saveBoardViewMode?.();
     ctx.syncViewMode();
@@ -456,11 +427,7 @@ export function createGroupBoardModule(ctx) {
         openOnly,
         creating,
         createName,
-        renaming,
-        renameName,
-        descriptionEditing,
-        descriptionDraft,
-        descriptionPreview,
+        ...drafts.view,
         expanded,
         adding,
         busy,
@@ -621,8 +588,7 @@ export function createGroupBoardModule(ctx) {
     if (button.dataset.selectGroup) {
       selectedId = button.dataset.selectGroup === "ungrouped" ? "ungrouped" : Number(button.dataset.selectGroup);
       adding = false;
-      renaming = false;
-      descriptionEditing = false;
+      drafts.hide();
       showArchived = false;
       expanded = false;
       await load();
@@ -676,39 +642,30 @@ export function createGroupBoardModule(ctx) {
         break;
       case "rename":
         if (!selected) return;
-        renaming = true;
-        renameTarget = { id: selected.id, revision: selected.revision };
-        renameName = selected.name;
-        renameDrafts.set(selected.id, { value: renameName, revision: selected.revision });
+        drafts.begin("rename", selected);
         render();
         focus('[data-group-form="rename"] input');
         return;
       case "cancel-rename":
-        if (renameTarget) renameDrafts.delete(renameTarget.id);
-        renaming = false;
+        drafts.cancel("rename");
         break;
       case "edit-description":
         if (!selected) return;
-        descriptionEditing = true;
-        descriptionTarget = { id: selected.id, revision: selected.revision };
-        descriptionDraft = selected.descriptionMarkdown || "";
-        descriptionDrafts.set(selected.id, { value: descriptionDraft, revision: selected.revision });
-        descriptionPreview = null;
+        drafts.begin("description", selected);
         render();
         focus("textarea");
         return;
       case "cancel-description":
-        if (descriptionTarget) descriptionDrafts.delete(descriptionTarget.id);
-        descriptionEditing = false;
+        drafts.cancel("description");
         break;
       case "preview-description": {
         const result = /** @type {{bodyHtml: string}} */ (
           await ctx.sendJson("/api/markdown/preview", {
             method: "POST",
-            body: { bodyMarkdown: descriptionDraft },
+            body: { bodyMarkdown: drafts.view.descriptionDraft },
           })
         );
-        descriptionPreview = result.bodyHtml;
+        drafts.view.descriptionPreview = result.bodyHtml;
         break;
       }
       case "expand-description":
@@ -775,8 +732,7 @@ export function createGroupBoardModule(ctx) {
                 method: "DELETE",
                 headers: { "If-Match": `"${deleting.revision}"` },
               });
-              descriptionDrafts.delete(deleting.id);
-              renameDrafts.delete(deleting.id);
+              drafts.forget(deleting.id);
               selectedId = null;
               await load();
             },
@@ -827,24 +783,7 @@ export function createGroupBoardModule(ctx) {
         selectedId = group.id;
         creating = false;
       } else if (kind === "rename" || kind === "description") {
-        const target = kind === "rename" ? renameTarget : descriptionTarget;
-        if (!target) return;
-        await ctx.sendJson(`/api/groups/${target.id}`, {
-          method: "PATCH",
-          body: {
-            ...(kind === "rename"
-              ? { name: String(data.get("name")).trim() }
-              : { descriptionMarkdown: descriptionDraft }),
-            expectedRevision: target.revision,
-          },
-        });
-        if (kind === "rename") {
-          renameDrafts.delete(target.id);
-          renaming = false;
-        } else {
-          descriptionDrafts.delete(target.id);
-          descriptionEditing = false;
-        }
+        if (!await drafts.save(kind, String(data.get("name")))) return;
       } else if (kind === "members") {
         const request = { ticketIds: chosen, groupId: addGroupId };
         const preview = /** @type {GroupPreview} */ (
@@ -889,15 +828,13 @@ export function createGroupBoardModule(ctx) {
     )
       return;
     if (e.target.name === "description") {
-      descriptionDraft = e.target.value;
-      if (descriptionTarget) descriptionDrafts.set(descriptionTarget.id, { value: descriptionDraft, revision: descriptionTarget.revision });
+      drafts.update("description", e.target.value);
     }
     if (e.target.name === "name") {
       if (e.target.closest('[data-group-form="create"]'))
         createName = e.target.value;
       else {
-        renameName = e.target.value;
-        if (renameTarget) renameDrafts.set(renameTarget.id, { value: renameName, revision: renameTarget.revision });
+        drafts.update("rename", e.target.value);
       }
     }
     if (e.target instanceof HTMLInputElement && e.target.id === "group-ticket-search") {
