@@ -3,7 +3,7 @@ import { t as tr } from "./app-i18n.js";
 import { renderTicketStatusIcons } from "./app-ticket-status.js";
 import { icon } from "./icons.js";
 import { ticketInlineIcon } from "./app-ticket-inline-icons.js";
-import { renderListMetadata } from "./app-board-list-row.js";
+import { renderTicketRowMetadata } from "./app-ticket-row-metadata.js";
 import { getListTicketComparator } from "./app-ticket-sort.js";
 import { renderTicketHierarchyIcon, indexTicketHierarchy } from "./app-ticket-hierarchy.js";
 import { renderTicketTaskCount } from "./app-ticket-task-count.js";
@@ -128,9 +128,9 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
       ? `<span class="list-ticket-link group-ticket-title" title="${esc(reason)}"><span class="ticket-ref">#${t.id}</span><span>${esc(t.title)}${visibilityNote}</span></span>`
       : `<button class="list-ticket-link group-ticket-title" data-group-ticket="${t.id}"><span class="ticket-ref">#${t.id}</span><span>${esc(t.title)}</span></button>`;
     const taskCount = renderTicketTaskCount(t, esc);
-    return `<div data-group-row-id="${t.id}" role="row" class="list-row group-ticket-row ${context ? "group-ticket-context" : ""} ${t.isResolved ? "group-ticket-resolved" : ""} ${t.isArchived ? "group-ticket-archived" : ""}">
+    return `<div data-group-row-id="${t.id}" role="row" class="ticket-table-row group-ticket-row ${context ? "group-ticket-context" : ""} ${t.isResolved ? "group-ticket-resolved" : ""} ${t.isArchived ? "group-ticket-archived" : ""}">
     <div class="list-ticket-title-cell group-ticket-title-cell" role="cell">${renderTicketHierarchyIcon(t, tickets, { renderIcon: rowIcon })}${taskCount ? `<div class="ticket-title-stack">${title}${taskCount}</div>` : title}</div>
-    ${renderListMetadata(t, { group: true, boardTickets: tickets, escapeHtml: esc, lanes, renderTicketStatusIcons: ticket => { const icons = renderTicketStatusIcons(ticket, { renderIcon: rowIcon }); return icons ? `<span class="ticket-status-icons group-ticket-status">${icons}</span>` : ""; } })}
+    ${renderTicketRowMetadata(t, { tagListClass: "group-ticket-tags", laneCellClass: "group-ticket-meta", boardTickets: tickets, escapeHtml: esc, lanes, renderTicketStatusIcons: ticket => { const icons = renderTicketStatusIcons(ticket, { renderIcon: rowIcon }); return icons ? `<span class="ticket-status-icons group-ticket-status">${icons}</span>` : ""; } })}
     <div role="cell" class="group-row-actions">
     ${canRemove ? `<button class="ghost icon-button group-remove-button group-text-action" data-group-remove="${t.id}" title="${tr("Remove {count} ticket(s) from Group", { count: hierarchy().relatedCount(t.id) })}" aria-label="${hierarchy().relatedCount(t.id) > 1 ? tr("Remove {count} tickets from Group", { count: hierarchy().relatedCount(t.id) }) : tr("Remove from Group")}" ${busy ? "disabled" : ""}>${rowIcon("folder-minus")}</button>` : ""}
     </div>

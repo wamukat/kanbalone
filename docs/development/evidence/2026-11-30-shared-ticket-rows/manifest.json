@@ -1,0 +1,10 @@
+{
+  "baseline": "eddc05ce41c43fd5c57d4aa4e75c512d28b48112",
+  "diffSha256": "74f20b28bef661a00becee41e3a78f275e51e096b9c811906e516dd175a03970",
+  "images": {
+    "after/en-group.png": "b17734464c3541d2ef8fe496cea16e47551e50bd9606ffca084834013878a48d",
+    "after/ja-group.png": "20970e3cf1f1d92b826ef108828483660f105299252e4ff45f4cd0549c5e95cc",
+    "before/en-group.png": "b17734464c3541d2ef8fe496cea16e47551e50bd9606ffca084834013878a48d",
+    "before/ja-group.png": "20970e3cf1f1d92b826ef108828483660f105299252e4ff45f4cd0549c5e95cc"
+  }
+}
