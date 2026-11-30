@@ -1,3 +1,4 @@
+import { initializeShortcutHelp } from "./app-shortcut-help.js";
 import { getLocale, initializeLanguage, saveLocale, t } from "./app-i18n.js";
 import { loadKanbanTicketCollections, loadListTicketCollection } from "./app-ticket-collections.js";
 import { readTicketPage, ticketPageUrl } from "./app-ticket-pages.js";
@@ -28,6 +29,7 @@ const {
 } = createUiPreferencesController(state);
 
 const elements = getAppElements();
+initializeShortcutHelp();
 
 const {
   fitEditorDialogToViewport,

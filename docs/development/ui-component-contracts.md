@@ -88,3 +88,7 @@ For initial ticket display, optimize for reading the relevant content without ex
 `app-ticket-row-metadata.js` owns shared metadata rendering. `.ticket-table-row` owns shared row presentation; `.list-row` identifies only List rows and `.group-ticket-row` identifies Group rows. Keep view-specific actions and queries scoped to their view, including retained hidden panels. Group supplies its tag/lane class variants without making the shared renderer select a view.
 
 Shared compact Group/filter actions are owned by `styles/compact-actions.css`; archived-card and archived-List opacity stays with `ticket-cards.css` and `list-table.css`, respectively. Ticket detail styling does not own board row presentation.
+
+## Keyboard help and character shortcuts
+
+`app-shortcut-policy.js` owns shared text-entry, IME, modifier/repeat and open-dialog guards for N, / and ?. `app-board-keyboard.js` owns creation destinations and origin restoration. `app-shortcut-help.js` / `styles/shortcut-help.css` own the read-only native help dialog, sidebar ? button and browser-local introductory tip. Help retains three fixed action groups, closes with Escape and returns focus; it does not nest inside another dialog. `shortcut-help.spec.ts` covers keyboard/pointer entry, focus, persisted hint dismissal, saved creation results and Custom View isolation.

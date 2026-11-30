@@ -1,3 +1,4 @@
+import { createCharacterShortcutGuard } from "./app-shortcut-policy.js";
 import { changeFocusedTicketLane } from "./app-board-lane-move.js";
 import { t } from "./app-i18n.js";
 
@@ -8,6 +9,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
   captureGroupAnchor, restoreGroupAnchor, groupScope, captureGroupTicketFocus, focusGroupEditorTicket,
 } = {}) {
   const { state, elements } = ctx;
+  const allowsCharacterShortcut = createCharacterShortcutGuard();
   let creationOpening = false;
   let laneMoveOpening = false;
   let laneMoveFocus = null;
@@ -63,6 +65,14 @@ export function createBoardKeyboardModule(ctx, listModule, {
   }
 
   function focusOrigin(target) {
+    if (target.element === document.body) {
+      document.activeElement?.blur?.();
+      return true;
+    }
+    if (target.element instanceof HTMLElement && target.element.isConnected && visible(target.element)) {
+      target.element.focus({ preventScroll: true });
+      return true;
+    }
     if (target.view === "group" && target.groupTicketId != null && focusGroupEditorTicket?.(target.scroll.groupFocus)) return true;
     if (target.id != null) return focusTitle(target.id, false);
     const host = target.listRowId != null ? listModule.revealTicket(target.listRowId) :
@@ -81,8 +91,10 @@ export function createBoardKeyboardModule(ctx, listModule, {
   }
 
   async function createFromOrigin(element) {
-    if (creationOpening || !state.boardNavigationReady || !state.boardDetail?.lanes.length) return;
-    const laneId = state.viewMode === 'kanban' ? Number(element.closest('.lane')?.dataset.laneId) : null;
+    if (creationOpening || !state.boardNavigationReady || !state.boardDetail?.lanes.length
+        || elements.shell.classList.contains('custom-view-active')) return;
+    const lane = element instanceof Element && elements.laneBoard.contains(element) ? element.closest('.lane') : null;
+    const laneId = state.viewMode === 'kanban' && lane ? Number(lane.dataset.laneId) : null;
     const group = state.viewMode === 'group' ? selectedGroup() : null;
     if (state.viewMode === 'group' && !group) return;
     const groupSelection = group?.dataset.selectGroup;
@@ -162,7 +174,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
     if (elements.editorDialog.open) return originVersion;
     originVersion += 1;
     const active = document.activeElement;
-    const origin = describeOrigin(active);
+    const origin = describeOrigin(active) || (creationOpening ? { element: active } : null);
     returnTarget = origin
       ? { ...context(), ...origin, scroll: scrollSnapshot() }
       : null;
@@ -312,11 +324,12 @@ export function createBoardKeyboardModule(ctx, listModule, {
   function handleKeydown(event) {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
         || elements.editorDialog.open || elements.uxDialog.open) return;
-    if (event.key === "/") {
+    if (event.key === "/" && allowsCharacterShortcut(event) && !elements.shell.classList.contains("custom-view-active")) {
       focusSearch(event);
       return;
     }
-    if (!event.repeat && event.key.toLowerCase() === 'n' && event.target === document.activeElement && describeOrigin(event.target)) {
+    if (event.key.toLowerCase() === 'n' && allowsCharacterShortcut(event)
+        && !elements.shell.classList.contains('custom-view-active') && state.boardNavigationReady && state.boardDetail?.lanes.length) {
       event.preventDefault();
       void createFromOrigin(event.target);
       return;

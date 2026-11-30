@@ -1,0 +1,32 @@
+.sidebar-footer-actions, .shortcut-hint, .shortcut-help-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.shortcut-hint {
+  margin-bottom: var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.shortcut-hint[hidden] { display: none; }
+.shortcut-help-dialog {
+  width: min(640px, calc(100vw - var(--space-6)));
+  max-height: calc(100dvh - var(--space-6));
+  padding: var(--space-5);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-surface);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow-dialog);
+}
+.shortcut-help-dialog::backdrop { background: var(--overlay-bg); }
+.shortcut-help-dialog h2, .shortcut-help-dialog h3, .shortcut-help-dialog dl { margin: 0; }
+.shortcut-help-dialog h3 { font-size: var(--font-size-body); margin-top: var(--space-4); }
+.shortcut-help-dialog p { color: var(--text-muted); font-size: var(--font-size-label); }
+.shortcut-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: var(--space-3); padding-block: var(--space-1); }
+.shortcut-row dd { margin: 0; }
+.shortcut-row kbd { font: inherit; font-weight: var(--font-weight-semibold); }
+.shortcut-help-dialog summary { cursor: pointer; color: var(--text-muted); font-size: var(--font-size-label); }
