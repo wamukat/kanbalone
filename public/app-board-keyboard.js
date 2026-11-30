@@ -96,7 +96,6 @@ export function createBoardKeyboardModule(ctx, listModule, {
     const lane = element instanceof Element && elements.laneBoard.contains(element) ? element.closest('.lane') : null;
     const laneId = state.viewMode === 'kanban' && lane ? Number(lane.dataset.laneId) : null;
     const group = state.viewMode === 'group' ? selectedGroup() : null;
-    if (state.viewMode === 'group' && !group) return;
     const groupSelection = group?.dataset.selectGroup;
     const groupContext = groupSelection && groupSelection !== "ungrouped"
       ? { id: Number(groupSelection), name: group.querySelector(".group-choice-name")?.textContent ?? "" }

@@ -76,3 +76,26 @@ test('sidebar creation uses the current board; custom views never create on the 
     await page.keyboard.press('?'); await expect(help(page)).toBeVisible();
   } finally { await page.close(); await closeTestApp(f.app); }
 });
+
+test('N creates ungrouped work on an empty Group board', async ({ page }) => {
+  const f = await fixture(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, f.base, { name: 'Empty Group board', laneNames: ['Todo'] });
+    const events = page.waitForResponse(r => r.url().endsWith(`/api/boards/${board.id}/events`));
+    await page.goto(`${f.base}/boards/${board.id}/group`); await events;
+    await expect(page.locator('[data-select-group][aria-current="true"]')).toHaveCount(0);
+    await blur(page); await page.keyboard.press('n');
+    if (process.env.SHORTCUT_BASELINE) {
+      await expect(editor(page)).not.toBeVisible();
+      if (process.env.EVIDENCE_DIR) await page.screenshot({ path: `${process.env.EVIDENCE_DIR}/ja-empty-group.png` });
+      return;
+    }
+    await expect(page.locator('#ticket-title')).toBeFocused();
+    if (process.env.EVIDENCE_DIR) await page.screenshot({ path: `${process.env.EVIDENCE_DIR}/ja-empty-group.png` });
+    await expect(page.locator('#ticket-lane')).toHaveValue(String(lanes[0].id));
+    await page.locator('#ticket-title').fill('First Group board ticket'); await page.keyboard.press('Control+Enter');
+    await expect(editor(page)).not.toBeVisible();
+    const saved = (await (await page.request.get(`${f.base}/api/boards/${board.id}/tickets`)).json()).tickets;
+    expect(saved).toHaveLength(1); expect(saved[0].groupId).toBeNull(); expect(saved[0].laneId).toBe(lanes[0].id);
+  } finally { await page.close(); await closeTestApp(f.app); }
+});
