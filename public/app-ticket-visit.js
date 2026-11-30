@@ -1,5 +1,6 @@
 import { t } from "./app-i18n.js";
 import { createTicketVisitStore, compareVisitOrder, isTicketVisit } from "./app-ticket-visit-store.js";
+import { createVisitMarkdown } from "./app-ticket-visit-markdown.js";
 import { renderTicketVisit } from "./app-ticket-visit-renderer.js";
 
 export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showActivity, refreshNormal }) {
@@ -16,6 +17,7 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
   let hasBaseline = false;
   let session;
   let fullText = [];
+  const markdown = createVisitMarkdown({ content, scroll, api });
   let scrollTops = { normal: 0, changes: 0 };
 
   function applyMode() {
@@ -75,9 +77,12 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
   }
 
   function render(result) {
+    markdown.reset();
     fullText = [];
+    const markdownTexts = [];
     let hasChanges = false;
-    content.innerHTML = renderTicketVisit(result, escapeHtml, values => fullText.push(values) - 1, value => { hasChanges = value; });
+    content.innerHTML = renderTicketVisit(result, escapeHtml, values => fullText.push(values) - 1, value => { hasChanges = value; }, text => markdownTexts.push(text) - 1);
+    if (session) markdown.observe(markdownTexts, session);
     const showComparison = hasChanges || (result.kind === "error" && hasBaseline);
     storageNotice.hidden = showComparison || !result.saveError;
     const notices = showComparison ? content.querySelector("[data-visit-notices]") ?? changes : normal;

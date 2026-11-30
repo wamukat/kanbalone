@@ -6,7 +6,7 @@ import { renderTag } from "./app-tags.js";
 const textLimit = 12000;
 const lineLimit = 24;
 
-export function renderTicketVisit(result, escape, registerText = () => "", reportChanges = () => {}) {
+export function renderTicketVisit(result, escape, registerText = () => "", reportChanges = () => {}, registerMarkdown = () => "") {
   const e = value => escape(String(value));
   const label = value => e(t(value));
   const time = ms => {
@@ -30,11 +30,11 @@ export function renderTicketVisit(result, escape, registerText = () => "", repor
   const content = kind === "expired" ? notice("Previous comparison point expired",
     "The previous state could not be matched to this data. This view is the new comparison point.", true) :
     !before ? (saveError ? "" : notice("No previous comparison point", "This view is the first comparison point in this browser.")) :
-      renderChanges(before.state, current.state, e, label, registerText, reportChanges);
+      renderChanges(before.state, current.state, e, label, registerText, reportChanges, registerMarkdown);
   return range + guidance + '<div data-visit-notices></div>' + content + storageWarning;
 }
 
-function renderChanges(before, after, e, label, registerText, reportChanges) {
+function renderChanges(before, after, e, label, registerText, reportChanges, registerMarkdown) {
   const heading = (title, content) => content ? '<section class="ticket-visit-section"><h3>' + label(title) + '</h3>' + content + '</section>' : "";
   const status = done => label(done ? "Done" : "Open");
   const priority = value => e(getPriorityLevel(value).label);
@@ -48,37 +48,34 @@ function renderChanges(before, after, e, label, registerText, reportChanges) {
     return '<details class="ticket-visit-expand" data-visit-full-text="' + index + '"><summary>' +
       label("Show full text") + '</summary><div class="ticket-visit-pair" data-visit-full-text-content></div></details>';
   };
-  const textSection = before.bodyMarkdown === after.bodyMarkdown ? "" :
-    textDifference(before.bodyMarkdown, after.bodyMarkdown, e, label, fullText);
+  const markdown = text => '<div class="ticket-visit-markdown" data-visit-markdown="' + registerMarkdown(text) + '">' +
+    '<div class="ticket-visit-markdown-content ticket-visit-plain">' + previewText(text, e, label) + '</div></div>';
   const hint = (title, content) => '<details class="ticket-visit-expand"><summary>' + label(title) + '</summary>' + content + '</details>';
-  const detailsText = text => previewText(text, e, label) + (text.length > textLimit ? " " + fullText(text) : "");
   const textPair = (oldValue, newValue) => '<div class="ticket-visit-pair"><div><strong>' + label("Before") + '</strong>' +
-    '<p>' + previewText(oldValue, e, label) + '</p></div><div><strong>' + label("After") + '</strong><p>' +
-    previewText(newValue, e, label) + '</p></div></div>' +
-    (Math.max(oldValue.length, newValue.length) > textLimit ? fullText(oldValue, newValue) : "");
-  const item = (name, actionLabel, content) => '<li><strong>' + name + '</strong> ' + actionLabel + ' ' + content + '</li>';
+    markdown(oldValue) + '</div><div><strong>' + label("After") + '</strong>' + markdown(newValue) + '</div></div>' +
+    hint("Diff details", textDifference(oldValue, newValue, e, label, fullText));
+  const textSection = before.bodyMarkdown === after.bodyMarkdown ? "" : textPair(before.bodyMarkdown, after.bodyMarkdown);
+  const item = (name, actionLabel, content, metadata = "") => '<li><div class="ticket-visit-item-meta"><strong>' + name +
+    '</strong> ' + actionLabel + metadata + '</div>' + content + '</li>';
   const list = items => items.length ? '<ul class="ticket-visit-list">' + items.join("") + '</ul>' : "";
   const comment = id => e(t("Comment #{id}", { id }));
   const task = number => e(t("Task #{number}", { number }));
   const comments = compareCollection(before.comments, after.comments, "id",
-    commentItem => item(comment(commentItem.id), action("added", "Added"), detailsText(commentItem.bodyMarkdown) +
+    commentItem => item(comment(commentItem.id), action("added", "Added"), markdown(commentItem.bodyMarkdown),
       ' <bdi class="muted">' + (commentItem.updater ? e(commentItem.updater) : label("Not recorded")) + '</bdi>'),
-    commentItem => item(comment(commentItem.id), action("removed", "Deletion"), hint("Show previous text", detailsText(commentItem.bodyMarkdown))),
+    commentItem => item(comment(commentItem.id), action("removed", "Deletion"), hint("Show previous text", markdown(commentItem.bodyMarkdown))),
     (oldItem, newItem) => oldItem.bodyMarkdown === newItem.bodyMarkdown ? "" :
-      item(comment(newItem.id), action("changed", "Edited"),
-        hint("Show before and after", textPair(oldItem.bodyMarkdown, newItem.bodyMarkdown))));
+      item(comment(newItem.id), action("changed", "Edited"), textPair(oldItem.bodyMarkdown, newItem.bodyMarkdown)));
   const tasks = compareCollection(before.tasks, after.tasks, "number",
-    taskItem => item(task(taskItem.number), action("added", "Added"), previewText(taskItem.bodyMarkdown, e, label) + " · " + status(taskItem.done)),
-    taskItem => item(task(taskItem.number), action("removed", "Deletion"), previewText(taskItem.bodyMarkdown, e, label)),
+    taskItem => item(task(taskItem.number), action("added", "Added") + " · " + status(taskItem.done), markdown(taskItem.bodyMarkdown)),
+    taskItem => item(task(taskItem.number), action("removed", "Deletion"), hint("Show previous text", markdown(taskItem.bodyMarkdown))),
     (oldItem, newItem) => {
       const edited = oldItem.bodyMarkdown !== newItem.bodyMarkdown;
       const changedStatus = oldItem.done !== newItem.done;
       if (!edited && !changedStatus) return "";
-      const details = [
-        changedStatus ? action("changed", newItem.done ? "Completed" : "Reopened") + " " + change(status(oldItem.done), status(newItem.done)) : "",
-        edited ? hint("Show body changes", textPair(oldItem.bodyMarkdown, newItem.bodyMarkdown)) : previewText(newItem.bodyMarkdown, e, label),
-      ];
-      return item(task(newItem.number), edited ? action("changed", "Body edited") : "", details.filter(Boolean).join(" "));
+      const statusChange = changedStatus ? action("changed", newItem.done ? "Completed" : "Reopened") + " " + change(status(oldItem.done), status(newItem.done)) : "";
+      return item(task(newItem.number), (edited ? action("changed", "Body edited") + " " : "") + statusChange,
+        edited ? textPair(oldItem.bodyMarkdown, newItem.bodyMarkdown) : markdown(newItem.bodyMarkdown));
     });
 
   const attrs = [];

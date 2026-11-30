@@ -15,6 +15,9 @@ export default {
   "This ticket changed. Close and reopen the dialog.": "対象チケットが変わりました。ダイアログを開き直してください。",
   "Link saved, but the view could not refresh. Reload to continue.": "紐づけの変更は保存されましたが、表示を更新できませんでした。再読み込みしてください。",
 
+  "Diff details": "差分の詳細",
+  "Markdown unavailable; showing plain text.": "書式を表示できないため、テキストで表示しています。",
+  "This text exceeds the Markdown preview limit.": "長文のため、テキストで表示しています。",
   "Retry": "再試行",
   "Archive notifications": "アーカイブ通知",
   "Dismiss notification": "通知を閉じる",
