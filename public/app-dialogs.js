@@ -1,5 +1,13 @@
 // @ts-check
 
+/** @param {MouseEvent} event @param {HTMLDialogElement} dialog */
+export function isDialogBackdrop(event, dialog) {
+  if (event.target !== dialog) return false;
+  const rect = dialog.getBoundingClientRect();
+  return event.clientX < rect.left || event.clientX >= rect.right
+    || event.clientY < rect.top || event.clientY >= rect.bottom;
+}
+
 const EDITOR_DIALOG_WIDTH = 720;
 const EDITOR_DIALOG_MIN_WIDTH = 520;
 const EDITOR_DIALOG_MIN_HEIGHT = 360;

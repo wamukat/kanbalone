@@ -1,3 +1,4 @@
+import { isDialogBackdrop } from "./app-dialogs.js";
 import { t } from "./app-i18n.js";
 import { createCharacterShortcutGuard } from "./app-shortcut-policy.js";
 
@@ -42,8 +43,23 @@ export function initializeShortcutHelp() {
     remember();
     close.focus();
   }
+  let backdropPointer = null;
+  dialog.addEventListener('pointerdown', event => {
+    backdropPointer = event.isPrimary && event.button === 0 && isDialogBackdrop(event, dialog) ? event.pointerId : null;
+    if (backdropPointer !== null) event.preventDefault();
+  });
+  dialog.addEventListener('pointerup', event => {
+    if (event.pointerId === backdropPointer && !isDialogBackdrop(event, dialog)) backdropPointer = null;
+  });
+  dialog.addEventListener('pointercancel', () => { backdropPointer = null; });
+  dialog.addEventListener('click', event => {
+    const startedOutside = backdropPointer !== null;
+    backdropPointer = null;
+    if (startedOutside && event.detail && isDialogBackdrop(event, dialog)) dialog.close();
+  });
   close.addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
+    backdropPointer = null;
     if (origin instanceof HTMLElement && origin.isConnected && origin.getClientRects().length) origin.focus({ preventScroll: true });
   });
   button.addEventListener('click', open);

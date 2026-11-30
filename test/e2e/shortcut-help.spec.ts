@@ -154,3 +154,32 @@ test('the introductory tip never covers navigation in a short desktop sidebar', 
     await page.locator('#shortcut-help-button').click(); await expect(help(page)).toBeVisible();
   } finally { await page.close(); await closeTestApp(f.app); }
 });
+
+test('help backdrop closes only for an outside click and restores focus', async ({ page }) => {
+  const f = await fixture(page);
+  try {
+    const button = page.locator('#shortcut-help-button');
+    await button.click(); await expect(help(page)).toBeVisible();
+    await page.mouse.click(1400, 950);
+    if (process.env.SHORTCUT_BASELINE) {
+      await expect(help(page)).toBeVisible();
+    } else {
+      await expect(help(page)).not.toBeVisible(); await expect(button).toBeFocused();
+    }
+    if (process.env.EVIDENCE_DIR) await page.screenshot({ path: `${process.env.EVIDENCE_DIR}/outside-click.png` });
+    if (process.env.SHORTCUT_BASELINE) return;
+    await button.click();
+    const rect = (await help(page).boundingBox())!;
+    const inside = { x: rect.x + 8, y: rect.y + 8 };
+    await page.mouse.click(inside.x, inside.y); await expect(help(page)).toBeVisible();
+    await page.mouse.move(inside.x, inside.y); await page.mouse.down();
+    await page.mouse.move(1400, 950); await page.mouse.up(); await expect(help(page)).toBeVisible();
+    await page.mouse.down(); await page.mouse.move(inside.x, inside.y); await page.mouse.up();
+    await expect(help(page)).toBeVisible();
+    await page.keyboard.press('Escape'); await expect(button).toBeFocused();
+    await button.click(); await page.locator('#shortcut-help-close').click(); await expect(button).toBeFocused();
+    await page.reload(); await expect(page.locator('#shortcut-hint')).toBeHidden();
+    const tickets = (await (await page.request.get(`${f.base}/api/boards/${f.board.id}/tickets`)).json()).tickets;
+    expect(tickets).toHaveLength(1); expect(tickets[0].title).toBe('Review the release notes');
+  } finally { await page.close(); await closeTestApp(f.app); }
+});

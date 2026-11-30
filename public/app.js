@@ -6,7 +6,7 @@ import { api, createSendJson } from "./app-api.js";
 import { createBoardEventsModule } from "./app-board-events.js";
 import { createBoardModule } from "./app-board.js";
 import { createCustomViews } from "./app-custom-views.js";
-import { createDialogModule } from "./app-dialogs.js";
+import { createDialogModule, isDialogBackdrop } from "./app-dialogs.js";
 import { getAppElements } from "./app-elements.js";
 import { bindOperationUpdaterSettings } from "./app-operation-updater.js";
 import { createEditorModule } from "./app-editor.js";
@@ -223,12 +223,6 @@ function bindEvents() {
   document.addEventListener("click", handleDocumentClick);
 }
 
-function isDialogBackdrop(event, dialog) {
-  if (event.target !== dialog) return false;
-  const rect = dialog.getBoundingClientRect();
-  return event.clientX < rect.left || event.clientX >= rect.right
-    || event.clientY < rect.top || event.clientY >= rect.bottom;
-}
 
 function bindEditorBackdrop() {
   const dialog = elements.editorDialog;

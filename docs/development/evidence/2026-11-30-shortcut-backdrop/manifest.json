@@ -1,0 +1,8 @@
+{
+  "candidateBase": "baee67df6031514c063528d561680007fe60e73b",
+  "diffSha256": "38bca50a33faf5ce115f4775e45fccb35fd906148f5488de4422a57a0abde0d3",
+  "images": {
+    "after/outside-click.png": "1d691a92ac96cb709f19079fb01a9191d5c58bf26271317b29e2bc2b5e5f8489",
+    "before/outside-click.png": "837121f864d92dee0812759ab2fac24bc45e904a7dba6e6275966ee9100a9d2b"
+  }
+}
