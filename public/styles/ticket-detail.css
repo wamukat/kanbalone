@@ -678,7 +678,7 @@ a.ticket-external-reference-ref:hover {
   text-decoration: underline;
 }
 
-.ticket-visit-changes :is(p, h3, ul, dl, dd) {
+.ticket-visit-changes :is(p, h3, ul, dl, dd):not(.markdown *) {
   margin: 0;
 }
 
@@ -708,7 +708,7 @@ a.ticket-external-reference-ref:hover {
   border-bottom: 1px solid var(--border-soft);
 }
 
-.ticket-visit-section h3 {
+.ticket-visit-section > h3 {
   font-size: var(--font-size-body);
   font-weight: var(--font-weight-semibold);
 }
@@ -738,7 +738,7 @@ a.ticket-external-reference-ref:hover {
 }
 
 .ticket-visit-line p,
-.ticket-visit-pair p {
+.ticket-visit-pair > div > p {
   white-space: pre-wrap;
 }
 
@@ -759,13 +759,13 @@ a.ticket-external-reference-ref:hover {
   color: var(--accent);
 }
 
-.ticket-visit-list .ticket-visit-value,
-.ticket-visit-expand {
+.ticket-visit-list .ticket-visit-value {
   display: inline;
 }
 
 .ticket-visit-expand summary {
-  display: inline-block;
+  display: list-item;
+  width: fit-content;
   text-decoration: underline;
 }
 
@@ -788,15 +788,16 @@ a.ticket-external-reference-ref:hover {
 
 .ticket-visit-pair {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.4rem;
   margin-block: 0.2rem;
 }
 
 .ticket-visit-pair > div {
   min-width: 0;
-  padding: 0.4rem 0.55rem;
-  background: var(--surface-inset);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-2);
+  border-inline-start: 2px solid var(--border-strong);
   border-radius: var(--radius-control);
 }
 
@@ -828,3 +829,16 @@ a.ticket-external-reference-ref:hover {
 .change-request-link-preview { overflow-wrap: anywhere; }
 .ticket-external-reference-row > .ticket-external-reference-ref { min-width: 0; overflow-wrap: anywhere; }
 .ticket-external-reference-row > .ticket-external-reference-title { flex-basis: 100%; overflow-wrap: anywhere; }
+
+/* Historical Markdown keeps normal document spacing and read-only task markers. */
+.ticket-visit-pair > div:nth-child(2) { border-inline-start-color: var(--accent); }
+.ticket-visit-pair > div > strong { display: block; color: var(--text-muted); font-size: var(--font-size-label); margin-bottom: var(--space-3); }
+.ticket-visit-pair > div:nth-child(2) > strong { color: var(--accent); }
+.ticket-visit-plain { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ticket-visit-markdown { min-width: 0; }
+.ticket-visit-markdown-content > :last-child { margin-bottom: 0; }
+.ticket-visit-clipped { max-height: 20rem; overflow: hidden; }
+.ticket-visit-markdown-error { font-size: var(--font-size-label); margin-block: var(--space-2); }
+.ticket-visit-item-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); margin-block: var(--space-2); }
+.ticket-visit-list > li + li { border-top: 1px solid var(--border-soft); margin-top: var(--space-3); padding-top: var(--space-2); }
+.ticket-visit-expand { display: block; }

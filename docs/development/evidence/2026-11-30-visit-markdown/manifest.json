@@ -1,0 +1,10 @@
+{
+  "candidateBase": "9c3dff9d1a67f43323ac0e210a80dfdebaebd28f",
+  "diffSha256": "7cf65e8bb41c379f89be82f2a98633640435bb19951053b4fa0ca95bb99bbfb8",
+  "images": {
+    "after/body.png": "b3483eeb93d486cd6b961ae84b3961fa18d4acc4b9597f3495749bc95d257dea",
+    "after/comments-tasks.png": "88b3f1a1d5403ec50323c22a8599b159fa9957aa691f3915001b1d4e24aaf3bf",
+    "before/body.png": "ddd90886f60ef56433e061cb42174808d960699a2906ad2dce9b0d0379709734",
+    "before/comments-tasks.png": "ddd90886f60ef56433e061cb42174808d960699a2906ad2dce9b0d0379709734"
+  }
+}
