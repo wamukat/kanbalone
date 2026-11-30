@@ -139,3 +139,18 @@ test('N never reuses a previous board during navigation', async ({ page }) => {
     await expect(page.locator('#ticket-lane')).toHaveValue(String(lanes[0].id));
   } finally { release(); await page.close(); await closeTestApp(f.app); }
 });
+
+test('the introductory tip never covers navigation in a short desktop sidebar', async ({ page }) => {
+  const f = await fixture(page);
+  try {
+    await expect(page.locator('#shortcut-hint')).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 510 });
+    await expect(page.locator('#shortcut-hint')).toBeHidden();
+    await expect(page.locator('#shortcut-help-button')).toBeVisible();
+    const navButton = page.locator('#new-custom-view-button');
+    await expect(navButton).toBeVisible();
+    expect(await navButton.evaluate(el => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBe(true);
+    if (process.env.EVIDENCE_DIR) await page.screenshot({ path: `${process.env.EVIDENCE_DIR}/ja-short-sidebar.png` });
+    await page.locator('#shortcut-help-button').click(); await expect(help(page)).toBeVisible();
+  } finally { await page.close(); await closeTestApp(f.app); }
+});

@@ -55,4 +55,16 @@ export function initializeShortcutHelp() {
     open();
   });
   try { hint.hidden = localStorage.getItem(storageKey) === '1'; } catch { hint.hidden = false; }
+  // An introductory tip must not cover navigation when the sidebar is full.
+  const footer = hint.closest('footer');
+  const previous = footer.previousElementSibling;
+  const fitHint = () => {
+    if (hint.hidden) return;
+    const gap = footer.getBoundingClientRect().top - previous.getBoundingClientRect().bottom;
+    hint.classList.toggle('shortcut-hint-no-room', gap < hint.getBoundingClientRect().height + 12);
+  };
+  const observer = new ResizeObserver(fitHint);
+  for (const node of footer.parentElement.children) observer.observe(node);
+  observer.observe(footer.parentElement);
+  fitHint();
 }

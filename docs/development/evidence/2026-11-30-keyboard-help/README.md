@@ -40,3 +40,5 @@ Independent review found and removed the remaining empty-Group selection guard. 
 ## CI follow-up
 
 The first full CI run exposed two regressions: an N pressed just after saving could be lost while the board refreshed, and the first-use tip made a short desktop sidebar overflow. The tip now floats above its footer anchor instead of increasing layout height. An N during the saved board's refresh is retained until saving/refresh completes; a board/Group change, another key, pointer action or dialog cancels that pending intent. The displayed board identity is checked before using cached context. Deterministic delayed-response tests cover consecutive N and navigation to a different board; the existing 1280 × 510 sidebar-layout regression is retained.
+
+The floating tip is shown only when the footer has enough free space above it; a ResizeObserver tracks sidebar sections so the tip cannot cover navigation on short or crowded desktops. The ? button remains available. A 1280 × 510 regression checks the tip is hidden and the Custom View add button is the hit-test target; [short desktop evidence](after/ja-short-sidebar.png).
