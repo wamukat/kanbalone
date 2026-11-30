@@ -1,3 +1,4 @@
+import { createSaveShortcutGuard } from "./app-save-shortcut.js";
 import { t } from "./app-i18n.js";
 import { createToastModule } from "./app-toast.js";
 import { icon } from "./icons.js";
@@ -8,14 +9,9 @@ export function createUxModule(ctx) {
 
   let onSubmit = null;
   let submitting = false;
-  let compositionTarget = null;
-  elements.uxDialog.addEventListener("compositionstart", event => { compositionTarget = event.target; });
-  const clearComposition = event => { if (event.target === compositionTarget) compositionTarget = null; };
-  elements.uxDialog.addEventListener("compositionend", clearComposition);
-  elements.uxDialog.addEventListener("focusout", clearComposition);
+  const shortcut = createSaveShortcutGuard(elements.uxDialog);
   elements.uxDialog.addEventListener("keydown", event => {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.target === compositionTarget
-        || event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+    if (!shortcut.matches(event)) return;
     event.preventDefault();
     event.stopPropagation();
     if (event.repeat || submitting || elements.uxSubmitButton.hidden || elements.uxSubmitButton.disabled) return;
