@@ -1,0 +1,24 @@
+{
+  "status": 500,
+  "body": {
+    "error": "internal server error"
+  },
+  "effects": 1,
+  "comment": {
+    "id": 1,
+    "ticketId": 1,
+    "bodyMarkdown": "Deployment notes are ready for review.",
+    "bodyHtml": "<p>Deployment notes are ready for review.</p>\n",
+    "createdAt": "2026-12-02T01:00:00.000Z",
+    "updater": null,
+    "sync": {
+      "commentId": 1,
+      "status": "pushing",
+      "remoteCommentId": null,
+      "pushedAt": null,
+      "lastError": null,
+      "createdAt": "2026-12-02T17:40:26.929Z",
+      "updatedAt": "2026-12-02T17:40:28.303Z"
+    }
+  }
+}

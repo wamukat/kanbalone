@@ -1,0 +1,26 @@
+{
+  "head": "1b70d3419666cc65425d5cced662f62bc1d577e2",
+  "viewport": [
+    1440,
+    1000
+  ],
+  "theme": "light",
+  "commentAfterReload": {
+    "id": 1,
+    "ticketId": 1,
+    "bodyMarkdown": "Deployment notes are ready for review.",
+    "bodyHtml": "<p>Deployment notes are ready for review.</p>\n",
+    "createdAt": "2026-12-02T01:00:00.000Z",
+    "updater": null,
+    "sync": {
+      "commentId": 1,
+      "status": "pushing",
+      "remoteCommentId": null,
+      "pushedAt": null,
+      "lastError": null,
+      "createdAt": "2026-12-02T17:01:28.668Z",
+      "updatedAt": "2026-12-02T17:01:29.973Z"
+    }
+  },
+  "effects": 1
+}

@@ -25,11 +25,19 @@ export type RemoteIssueLookup = {
 export type RemoteCommentPushResult = {
   remoteCommentId: string;
   pushedAt: string;
+} | { status: "accepted" };
+
+export type RemoteCommentSnapshot = {
+  remoteCommentId: string;
+  bodyMarkdown: string;
+  createdAt: string;
+  updatedAt?: string | null;
 };
 
 export type ChangeRequestSnapshot = { state: "open" | "closed" | "merged"; isDraft: boolean };
 
 export interface RemoteIssueAdapter {
+  fetchComment?(link: TicketRemoteLinkView, remoteCommentId: string): Promise<RemoteCommentSnapshot | null>;
   fetchChangeRequest?(reference: TicketExternalReferenceView): Promise<ChangeRequestSnapshot>;
   readonly provider: string;
   fetchIssue(input: RemoteIssueLookup): Promise<RemoteIssueSnapshot>;

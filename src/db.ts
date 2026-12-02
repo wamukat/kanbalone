@@ -82,6 +82,7 @@ import { addActivity, validateTicketTagSelection } from "./db-modules/ticket-wri
 import { historyDetails, readTicketHistory, recordTicketPeerHistory, ticketChanges } from "./db-modules/ticket-history.js";
 import {
   getCommentRemoteSync,
+  getRemoteCommentContext,
   findTicketIdByRemoteIdentity,
   getTicketRemoteLink,
   startCommentRemotePush,
@@ -93,6 +94,8 @@ import {
 import {
   createTrackedTicketFromRemote as createTrackedTicketFromRemoteWorkflow,
   deleteTicketExternalReferenceWithActivity,
+  finishCommentRemotePush,
+  reconcileRemoteComment,
   refreshTrackedTicketFromRemote as refreshTrackedTicketFromRemoteWorkflow,
   upsertCommentRemoteSyncWithActivity,
   upsertTicketExternalReferenceWithActivity,
@@ -472,6 +475,18 @@ export class KanbanDb {
 
   startCommentRemotePush(commentId: Id, retryToken: string | undefined, supportsProvider: (provider: string) => boolean) {
     return startCommentRemotePush(this.sqlite, commentId, this.now(), retryToken, supportsProvider);
+  }
+
+  getRemoteCommentContext(commentId: Id) {
+    return this.sqlite.transaction(() => getRemoteCommentContext(this.sqlite, commentId))();
+  }
+
+  finishCommentRemotePush(claim: Parameters<typeof finishCommentRemotePush>[1], outcome: Parameters<typeof finishCommentRemotePush>[2]) {
+    return finishCommentRemotePush(this.sqlite, claim, outcome, this.now.bind(this));
+  }
+
+  reconcileRemoteComment(commentId: Id, expectedState: string, result: Parameters<typeof reconcileRemoteComment>[3]) {
+    return reconcileRemoteComment(this.sqlite, commentId, expectedState, result, this.now.bind(this));
   }
 
   addTicketActivity(input: {

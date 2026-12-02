@@ -1,4 +1,5 @@
-import type { ChangeRequestSnapshot, RemoteCommentPushResult, RemoteIssueAdapter, RemoteIssueLookup, RemoteIssueSnapshot } from "./adapters.js";
+import type { ChangeRequestSnapshot, RemoteCommentPushResult, RemoteCommentSnapshot, RemoteIssueAdapter, RemoteIssueLookup, RemoteIssueSnapshot } from "./adapters.js";
+import { matchesRemoteCommentId } from "./comment-identity.js";
 import { EnvRemoteCredentialResolver, type RemoteCredentialResolver } from "./credentials.js";
 import { fetchRemoteJson } from "./http.js";
 import type { TicketRemoteLinkView, TicketExternalReferenceView } from "../types.js";
@@ -15,6 +16,9 @@ type GithubIssueResponse = {
 type GithubCommentResponse = {
   id: number;
   created_at: string;
+  updated_at?: string | null;
+  body?: string;
+  issue_url?: string;
 };
 
 export class GithubIssueAdapter implements RemoteIssueAdapter {
@@ -79,13 +83,27 @@ export class GithubIssueAdapter implements RemoteIssueAdapter {
     };
   }
 
-  private async fetchJson<T>(url: string, instanceUrl: string, init: RequestInit = {}, options: { maxRetries?: number } = {}): Promise<T> {
+  async fetchComment(link: TicketRemoteLinkView, remoteCommentId: string): Promise<RemoteCommentSnapshot | null> {
+    const base = normalizeGithubApiBase(link.instanceUrl);
+    const project = link.projectKey.split("/").map(encodeURIComponent).join("/");
+    const comment = await this.fetchJson<GithubCommentResponse>(
+      `${base}/repos/${project}/issues/comments/${encodeURIComponent(remoteCommentId)}`, link.instanceUrl, {}, { requireCredential: true },
+    );
+    const issueUrl = `${base}/repos/${project}/issues/${encodeURIComponent(link.issueKey)}`;
+    if (!comment || !matchesRemoteCommentId(comment.id, remoteCommentId)
+      || typeof comment.issue_url !== "string" || comment.issue_url.toLowerCase() !== issueUrl.toLowerCase()
+      || typeof comment.body !== "string") return null;
+    return { remoteCommentId, bodyMarkdown: comment.body, createdAt: comment.created_at, updatedAt: comment.updated_at };
+  }
+
+  private async fetchJson<T>(url: string, instanceUrl: string, init: RequestInit = {}, options: { maxRetries?: number; requireCredential?: boolean } = {}): Promise<T> {
     const headers = new Headers(init.headers);
     headers.set("accept", "application/vnd.github+json");
     if (init.body && !headers.has("content-type")) {
       headers.set("content-type", "application/json");
     }
     const credential = await this.credentialResolver.getCredential({ provider: this.provider, instanceUrl });
+    if (options.requireCredential && credential?.type !== "token") throw new Error("GitHub comment lookup requires a credential");
     if (credential?.type === "token") {
       headers.set("authorization", `Bearer ${credential.token}`);
     }

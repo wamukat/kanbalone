@@ -3240,7 +3240,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "test/app-remote-retry.test.ts covers atomic claim, no-write refusals, board move attribution, restart and local activity failure. Ticket/board cascades during a send and provider-side reconciliation remain separate."
+          "reason": "test/app-remote-retry.test.ts and test/app-remote-reconciliation.test.ts cover atomic claim, conditional finalization, late outcomes, duplicate IDs within the same normalized stored destination and history rollback. Provider aliases, cascading deletion and older writers remain outside these checks."
         },
         "boundaries": {
           "status": "pending",
@@ -3248,14 +3248,53 @@
         },
         "specialOperations": {
           "status": "pending",
-          "reason": "Mocked accepted writes with lost responses are covered. The Redmine confirmation read uses the same adapter error path. Provider-specific readback and unresolved-state recovery are open."
+          "reason": "Mocked accepted writes with lost responses and Redmine's accepted PUT without a journal ID retain unresolved state as documented. Provider writes with no accepted response still use the separate failed-send review flow."
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "The bilingual browser flow and API/skill guidance cover cancellation, explicit retry and persistence. No reconciliation action exists for an unresolved pushing record."
+          "reason": "The bilingual browser and API guidance describe explicit retry for push_failed and the separate reconciliation of pushing. Browser tests cover cancellation and persisted results. Older incorrect associations remain outside the repair."
         }
       },
-      "assessmentRevision": "9d8ece7e4ba4a6a22fcef2e09ea499783757a164 plus the remote comment retry follow-up recorded in api-audit.md"
+      "assessmentRevision": "5bca59b8d1e337ab8d80138876e4a557a5aa963b plus the remote comment reconciliation follow-up recorded in api-audit.md"
+    },
+    {
+      "operation": "POST /api/comments/:commentId/reconcile-remote",
+      "testEvidence": {},
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "One local comment, explicit provider ID and separate preview and apply outcomes; see api-audit.md."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Provider reads may be repeated. Apply uses a state digest, fresh lookup and a conditional write. Cross-app replay is covered by test/app-remote-reconciliation.test.ts."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "The closed request accepts a positive decimal ID string and optional confirmation digest. API tests assert preview/apply status, rejections and persisted readback. Broader response assessment remains pending."
+        },
+        "collections": {
+          "status": "not-applicable",
+          "reason": "Operates on one local comment and one explicitly selected provider comment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "test/app-remote-reconciliation.test.ts checks all-table rollback, restart, stale remote and local data, and cross-app late results. The provider read and local commit do not share a transaction."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "test/remote-comment-lookup.test.ts covers configured credentials, linked-issue scope, provider IDs and redirect refusal with mocks. Broader deployment checks remain open."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "The new path uses provider GET only and cannot reset or resend a local comment. Redmine accepted-without-ID and backlink controls are covered."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "The bilingual UI and guides cover inspect, cancel and confirm. E2E covers failed local persistence, late responses and stored association. Historical incorrect associations are outside this repair."
+        }
+      },
+      "assessmentRevision": "5bca59b8d1e337ab8d80138876e4a557a5aa963b plus the remote comment reconciliation follow-up recorded in api-audit.md"
     },
     {
       "operation": "POST /api/custom-views",

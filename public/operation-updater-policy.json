@@ -26,6 +26,7 @@
     "/api/tickets/:ticketId/tasks": ["POST"],
     "/api/tickets/:ticketId/tasks/:taskNumber": ["PATCH", "DELETE"],
     "/api/comments/:commentId": ["PATCH", "DELETE"],
-    "/api/comments/:commentId/push-remote": ["POST"]
+    "/api/comments/:commentId/push-remote": ["POST"],
+    "/api/comments/:commentId/reconcile-remote": ["POST"]
   }
 }
