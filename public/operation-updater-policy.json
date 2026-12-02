@@ -16,7 +16,7 @@
     "/api/boards/:boardId/tickets/bulk-move": ["POST"],
     "/api/boards/:boardId/groups": ["POST"],
     "/api/groups/:groupId": ["PATCH", "DELETE"],
-    "/api/boards/:boardId/group-memberships": ["PUT"],
+    "/api/boards/:boardId/group-memberships": ["PATCH", "PUT"],
     "/api/boards/import": ["POST"],
     "/api/boards/:boardId/remote-import": ["POST"],
     "/api/tickets/:ticketId/remote-refresh": ["POST"],

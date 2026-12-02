@@ -559,7 +559,7 @@ export function createGroupBoardModule(ctx) {
         return;
       }
       await ctx.sendJson(`/api/boards/${boardId}/group-memberships`, {
-        method: "PUT",
+        method: "PATCH",
         body: { ...request, expectedToken: preview.expectedToken },
       });
       await ctx.refreshBoardDetail();
@@ -804,7 +804,7 @@ export function createGroupBoardModule(ctx) {
             tr("Parent/child tickets changed. Cancel and search again before adding."),
           );
         await ctx.sendJson(`/api/boards/${boardId}/group-memberships`, {
-          method: "PUT",
+          method: "PATCH",
           body: { ...request, expectedToken: preview.expectedToken },
         });
         adding = false;

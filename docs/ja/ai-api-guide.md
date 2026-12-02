@@ -329,9 +329,11 @@ Groupは1つのボードに属し、チケットの所属は最大1つです。�
 | 所属チケット取得 | `GET /api/boards/:boardId/tickets?groupId=7&archived=all` |
 | 未所属チケット検索 | `GET /api/boards/:boardId/tickets?ungrouped=true&q=guide` |
 | 所属変更preview | `POST /api/boards/:boardId/group-memberships/preview` |
-| 所属変更確定 | `PUT /api/boards/:boardId/group-memberships` |
+| 所属変更確定 | `PATCH /api/boards/:boardId/group-memberships` |
 | 新規作成preview | `POST /api/boards/:boardId/tickets/preview` |
 | 編集preview | `POST /api/tickets/:ticketId/change-preview` |
+
+所属変更は部分更新です。選択したチケットと親子で接続するチケットが対象となり、無関係な所属は保持します。`PUT` は同じ部分更新を行う互換エイリアスとして維持します。変更成功後に古い `expectedToken` を再送すると、書込みなしの409になります。応答が不明な場合は保存結果を取得し、新たな変更前にpreviewを取り直してください。適用済みの所属を新しいpreviewで指定すると変更なしになります。どちらのメソッドもボード全体の所属を置換しません。
 
 Groupは空、または未完了かつ未アーカイブのチケットが1件以上あるとactiveです。手動のGroupアーカイブ・完了はありません。`status=all` はinactiveを含める指定で、チケット取得のアーカイブ条件は変えません。Groupの並び順の既定は作成順の昇順です。同順位ではIDで安定化します。
 

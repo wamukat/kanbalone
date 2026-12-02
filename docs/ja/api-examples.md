@@ -475,7 +475,7 @@ cat "$WORK_DIR/preview.json"
 jq --slurpfile preview "$WORK_DIR/preview.json" \
   '. + {expectedToken:$preview[0].expectedToken}' \
   "$WORK_DIR/membership.json" > "$WORK_DIR/apply.json"
-curl -sS --fail-with-body -X PUT "$BASE/api/boards/$BOARD_ID/group-memberships" \
+curl -sS --fail-with-body -X PATCH "$BASE/api/boards/$BOARD_ID/group-memberships" \
   -H 'content-type: application/json' --data-binary @"$WORK_DIR/apply.json"
 ```
 

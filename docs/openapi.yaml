@@ -2575,9 +2575,33 @@ paths:
         '409': *id003x1
         '428': *id004x1
   /api/boards/{boardId}/group-memberships:
+    patch:
+      summary: Apply a partial Group membership change atomically
+      description: Changes the selected tickets and their connected parent/child tickets; unrelated memberships are preserved. Use the preview body plus expectedToken. Reusing a token after a change returns 409 without writes; read back and preview again before another change. PUT remains a compatible alias.
+      operationId: patchGroupMemberships
+      parameters:
+      - $ref: '#/components/parameters/BoardId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupMembershipApply'
+      responses:
+        "403": { $ref: "#/components/responses/OriginForbidden" }
+        '200':
+          description: Changed members and affected Groups
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMembershipResult'
+        '400': *id001x1
+        '404': *id002x1
+        '409': *id003x1
+        '428': *id004x1
     put:
-      summary: Apply Group membership change atomically
-      description: Use the same body as preview plus its expectedToken. A stale token causes no writes. To change Groups, remove membership then
+      summary: Apply Group membership change (compatibility alias)
+      description: Compatibility alias for PATCH, not replacement of the complete board membership collection. Use the same body as preview plus its expectedToken. A stale token causes no writes. To change Groups, remove membership then
         add the destination.
       operationId: applyGroupMemberships
       parameters:

@@ -56,7 +56,7 @@ Fastify route schema・serializer・OpenAPIへ反映した。レスポンスsche
 | DELETE /api/groups/:groupId | `If-Match: "revision"` 必須。0件を再確認 → 204。非空は409 |
 | GET /api/boards/:boardId/tickets | `groupId=<id>` または `ungrouped=true` を追加。併用不可。他の既存APIフィルターは利用可 |
 | POST /api/boards/:boardId/group-memberships/preview | `{ticketIds:[...],groupId:id\|null}` → 対象全件とexpectedToken。読み取りのみ |
-| PUT /api/boards/:boardId/group-memberships | 上記 + `expectedToken` → `{changedTickets:[...],affectedGroups:[...]}`。全件成功か全件不変更 |
+| PATCH /api/boards/:boardId/group-memberships | 上記 + `expectedToken` → `{changedTickets:[...],affectedGroups:[...]}`。対象全件成功か全件不変更。非対象の所属は保持。旧PUTも同じ部分更新の互換エイリアスとして維持 |
 | POST /api/boards/:boardId/tickets | 既存の作成bodyにgroupId/groupResolution/expectedTokenを追加。作成と所属を同時commit |
 | POST /api/boards/:boardId/tickets/preview | 作成bodyで親指定による所属変更・競合を試算。新規ticketは `id:0, clientRef:"new"` で表す |
 | POST /api/tickets/:ticketId/change-preview | 次項の編集body（expectedToken除く）で最終親子・Group変更を試算 |

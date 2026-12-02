@@ -327,9 +327,11 @@ A Group belongs to one board. A ticket can belong to at most one Group. Parents 
 | Read members | `GET /api/boards/:boardId/tickets?groupId=7&archived=all` |
 | Find ungrouped tickets | `GET /api/boards/:boardId/tickets?ungrouped=true&q=guide` |
 | Preview membership | `POST /api/boards/:boardId/group-memberships/preview` |
-| Apply membership | `PUT /api/boards/:boardId/group-memberships` |
+| Apply membership | `PATCH /api/boards/:boardId/group-memberships` |
 | Preview ticket creation | `POST /api/boards/:boardId/tickets/preview` |
 | Preview an edit | `POST /api/tickets/:ticketId/change-preview` |
+
+Membership changes are partial: selected tickets and their connected parent/child tickets are affected; unrelated memberships remain unchanged. `PUT` is retained as a compatible alias with the same partial behavior. After a successful change, replaying its old `expectedToken` returns 409 without writes. Read back the result after an ambiguous response, and preview again before a new change; a fresh preview for already-applied membership yields a no-op. Neither method replaces all memberships on the board.
 
 A Group is active when it is empty or has at least one unresolved, unarchived ticket. There is no manual Group archive/completion. `status=all` includes inactive Groups; it does not change the archive filter on a ticket query. Group creation order defaults to ascending; name/creation sorting is stable, with ID as the tie-breaker.
 
