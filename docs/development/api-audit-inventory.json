@@ -1370,7 +1370,7 @@
           "reason": "scripts/smoke-image.mjs consumes health; test/docker-smoke.test.ts tests that consumer with a stub. Real container validation remains the separate required Docker persistence smoke check."
         }
       },
-      "assessmentRevision": "2aa4ef4e1e1f015b63d071e4fa59a625b7d275cd"
+      "assessmentRevision": "35104eb16c5dd4021277c0aa06c20b90b06df102"
     },
     {
       "operation": "GET /api/lanes/:laneId/ticket-counts",
@@ -1452,7 +1452,7 @@
           "reason": "public/app.js reads metadata at startup and catches failures with a warning; no mutation or recovery write. docs/en/ai-api-guide.md describes provider visibility."
         }
       },
-      "assessmentRevision": "2aa4ef4e1e1f015b63d071e4fa59a625b7d275cd"
+      "assessmentRevision": "35104eb16c5dd4021277c0aa06c20b90b06df102"
     },
     {
       "operation": "GET /api/remote-diagnostics",
@@ -1493,7 +1493,7 @@
           "reason": "Documented API-client read in both ai-api-guide.md files; no in-product UI caller is required. Re-fetching is safe and does not attempt repair."
         }
       },
-      "assessmentRevision": "2aa4ef4e1e1f015b63d071e4fa59a625b7d275cd"
+      "assessmentRevision": "35104eb16c5dd4021277c0aa06c20b90b06df102"
     },
     {
       "operation": "GET /api/tickets/:ticketId",
@@ -3433,7 +3433,7 @@
           "reason": "Bilingual API guide documents both 400 forms. test/app-diagnostic-validation.test.ts proves invalid input makes zero adapter calls and retains unsupported/missing-credential result fields."
         }
       },
-      "assessmentRevision": "2aa4ef4e1e1f015b63d071e4fa59a625b7d275cd"
+      "assessmentRevision": "35104eb16c5dd4021277c0aa06c20b90b06df102"
     },
     {
       "operation": "POST /api/tickets/:ticketId/change-preview",
