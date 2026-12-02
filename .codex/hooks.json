@@ -1,0 +1,18 @@
+{
+  "description": "Run repository tests after each Codex file edit.",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "^(apply_patch|Edit|Write)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/test_after_edit.py\"",
+            "timeout": 600,
+            "statusMessage": "Running pnpm test after edit"
+          }
+        ]
+      }
+    ]
+  }
+}
