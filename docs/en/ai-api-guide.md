@@ -122,7 +122,7 @@ The selection and all affected ticket states update in one transaction. Invalid 
 - A failed send may already have created the remote comment. A repeated request returns 409 `REMOTE_COMMENT_OUTCOME_UNKNOWN` with `details.retryToken` and does not send. Inspect the remote issue first: if the comment is present, do not retry. Only after checking, explicitly send `{ "retryToken": "<current token>" }`. Tokens are tied to the current comment, remote link and sync state; a changed state requires another check. This is a deliberate change from automatic retries of `push_failed`; it does not guarantee exactly-once delivery.
 - `pushing`, including old records and remote success followed by a local save failure, returns 409 `REMOTE_COMMENT_PUSH_UNRESOLVED`. Time alone does not prove a failed send. Inspect the remote issue and retain the unresolved record. There is no automatic takeover or reconciliation endpoint. Sync status values and the storage format are unchanged. An adapter error includes Redmine accepting the journal update and the subsequent read failing. Validation errors before the send leave the sync state untouched. Import backlinks use a separate single attempt after import. The import remains created if its backlink fails, and a duplicate import is rejected.
 
-Reading a comment does not lock it or bypass remote edit/delete restrictions. Re-read after a change to verify the stored result; concurrent editing retains the existing update semantics.
+Read a single comment and retain its quoted `ETag` before editing or deleting it. Send that value in `If-Match` to write only if the current representation still matches. A failed match returns 412 `COMMENT_PRECONDITION_FAILED` without a write. Read the latest comment and review the differences before retrying. Reads do not lock it or bypass remote editing restrictions. Calls without `If-Match`, including the current browser editor, retain their previous behavior.
 
 ### Ticket Tasks
 
@@ -386,3 +386,20 @@ For additive URL linking use `POST /api/tickets/:ticketId/change-request-links` 
 ### Operation errors and recovery
 
 Database failures previously reported as missing resources or invalid input now return a generic 500 in board read/rename/delete/reorder, lane rename/delete/reorder, tag create/rename/delete, and comment list/create/edit/delete. Duplicate tag creation or renaming returns 409 `TAG_NAME_EXISTS`. Classified domain failures can include a `code` alongside `error`; clients must still accept responses containing only `error`. Existing read-only comment restrictions retain 400 and add `COMMENT_READ_ONLY`. A 500 or lost response does not prove that no write occurred: read the current state before retrying a mutation. Existing revision and preview-token requirements are unchanged. Other operation families, including portable import, retain their own error rules.
+
+### Concurrent changes
+
+For new HTTP conditions use 412 for a failed condition and 428 when a required condition is absent. Existing operations retain their status codes and their own scope of comparison.
+
+| Operation | Send the value you reviewed | Missing or stale |
+| --- | --- | --- |
+| Comment edit or delete | Optional `If-Match` with the single-comment `ETag` | Omitted uses the existing behavior. A nonmatching valid tag returns 412. |
+| Group edit | `expectedRevision` in the JSON body | Missing 400. Stale 409. |
+| Group delete | Required `If-Match` with the Group's quoted revision | Missing 428. Stale 409 under the existing contract. |
+| Group membership | `expectedToken` from the preview with the same proposed change | Missing 428. Stale 409. |
+| Custom View replace or delete | `expectedVersion` in the replace body or delete query | Missing 400. Stale 409. |
+| Task edit or delete | `expectedRevision` in the JSON body | Missing 428. Stale 409. |
+| Ticket edit and parent/child changes | `expectedEditToken` from ticket detail. Child changes require it, with `expectedSelectedParents` for newly selected children. Use `expectedToken` from the applicable Group preview when resolving a Group conflict. | Stale edit, relation or preview context returns 409. Missing child-edit token returns 428. |
+| Ticket archive state | `expectedArchiveVersion` and `expectedBoardId` from ticket detail | Missing 400. Changed archive state or board returns 409. |
+
+The comment ETag represents the current JSON, including rendered Markdown and sync state. Identical representations keep the same tag even after an intervening edit or a save of the same text. This condition does not prevent duplicate operations. `If-Match: *` checks existence only. After 409 or 412, choose what to do based on a new read of the affected resource rather than attaching a new token to an old write.

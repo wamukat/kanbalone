@@ -63,7 +63,7 @@
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Optional If-Match rejects stale deletes with 412 and absent targets with 404. Existing header-free calls remain compatible. See evidence/comment-preconditions.md."
         },
         "inputOutput": {
           "status": "pending",
@@ -75,7 +75,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Guarded deletion and rollback also preserve the tested comment, history and export in evidence/comment-preconditions.md. Other failure points remain pending."
         },
         "boundaries": {
           "status": "pending",
@@ -1061,7 +1061,7 @@
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Single-comment GET and HEAD use a strong validator over the actual JSON. Optional If-Match behavior is tested in evidence/comment-preconditions.md. Other conditional headers and caches remain pending."
         },
         "inputOutput": {
           "status": "pending",
@@ -2053,7 +2053,7 @@
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Optional If-Match returns 412 on a stale representation and does not supply operation idempotency. Header-free calls remain compatible. See evidence/comment-preconditions.md."
         },
         "inputOutput": {
           "status": "pending",
@@ -2065,7 +2065,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Different guarded writes from two app instances yield one success and one 412. Reopen, stale retry and activity-write rollback are checked against stored state in evidence/comment-preconditions.md. Broader concurrency and failure modes remain pending."
         },
         "boundaries": {
           "status": "pending",

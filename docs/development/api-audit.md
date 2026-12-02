@@ -121,3 +121,7 @@ The portable import follow-up separates its lane input from the lane output sche
 ## Operation error classification follow-up
 
 The board read/rename/delete/reorder, lane rename/delete/reorder, tag create/rename/delete, and comment list/create/edit/delete error handlers distinguish typed domain failures from unexpected exceptions. The affected catch paths return a generic 500 instead of returning 400, 404 or 409 with a misleading or raw storage message. The helper calls Fastify's logger, but `buildApp` currently disables logging; this does not establish a stored diagnostic record. Tag name conflicts use 409 for both create and rename. The [failure-injection evidence](evidence/operation-error-classification.md) covers stored rows and rollback. This does not finish the broader error and concurrency audit or establish that every 500 implies an uncommitted operation.
+
+## Comment preconditions follow-up
+
+Single-comment GET and HEAD expose a strong ETag. GET, HEAD, PATCH and DELETE accept an optional HTTP If-Match condition. Mutations compare against the current persisted representation inside the same transaction as the write. The [comment precondition evidence](evidence/comment-preconditions.md) covers concurrent updates, deletion, rollback, persistence and compatibility. This does not change existing operation-specific revision tokens or enable conditional writes in the browser editor.
