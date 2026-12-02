@@ -212,6 +212,9 @@ Request bodies use strict JSON types. Do not copy read-only fields from a GET re
 - `PATCH /api/comments/:commentId`
   - Body: `{ "bodyMarkdown": "Updated text" }`
 - `DELETE /api/comments/:commentId`
+- `POST /api/comments/:commentId/push-remote` sends a local comment to its linked remote issue. Omit the request body on the first send or provide the optional `updater`. Success returns the comment with `sync.status: "pushed"`.
+  - A failed attempt may already have posted the comment. Another request without a current token returns 409 `REMOTE_COMMENT_OUTCOME_UNKNOWN` with `details.retryToken` and sends nothing. Check the remote issue before deciding. If the comment is already there, stop. If it is missing and the user chooses to proceed, send `{ "retryToken": "<current token>" }`. A retry can still create a duplicate. If the token changed, check again before resending.
+  - An in-flight or unresolved `pushing` record returns 409 `REMOTE_COMMENT_PUSH_UNRESOLVED` without a token. Check the remote issue and keep the local record for reconciliation. Elapsed time does not make resending safe.
 - `GET /api/tickets/:ticketId/activity`
 - `GET /api/tickets/:ticketId/relations`
 

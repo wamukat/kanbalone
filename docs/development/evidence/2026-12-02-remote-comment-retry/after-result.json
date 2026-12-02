@@ -1,0 +1,23 @@
+{
+  "stage": "explicit retry and reload",
+  "effects": {
+    "effects": 2
+  },
+  "comment": {
+    "id": 1,
+    "ticketId": 1,
+    "bodyMarkdown": "Deployment notes are ready for review.",
+    "bodyHtml": "<p>Deployment notes are ready for review.</p>\n",
+    "createdAt": "2026-12-02T01:00:00.000Z",
+    "updater": null,
+    "sync": {
+      "commentId": 1,
+      "status": "pushed",
+      "remoteCommentId": "mock-2",
+      "pushedAt": "2026-12-02T01:00:00.000Z",
+      "lastError": null,
+      "createdAt": "2026-12-02T13:35:52.565Z",
+      "updatedAt": "2026-12-02T13:40:35.798Z"
+    }
+  }
+}

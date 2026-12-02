@@ -1,0 +1,24 @@
+{
+  "source": "9d8ece7e4ba4a6a22fcef2e09ea499783757a164",
+  "stage": "blind retry and reload",
+  "effects": {
+    "effects": 2
+  },
+  "comment": {
+    "id": 1,
+    "ticketId": 1,
+    "bodyMarkdown": "Deployment notes are ready for review.",
+    "bodyHtml": "<p>Deployment notes are ready for review.</p>\n",
+    "createdAt": "2026-12-02T01:00:00.000Z",
+    "updater": null,
+    "sync": {
+      "commentId": 1,
+      "status": "pushed",
+      "remoteCommentId": "mock-2",
+      "pushedAt": "2026-12-02T01:00:00.000Z",
+      "lastError": null,
+      "createdAt": "2026-12-02T13:26:56.717Z",
+      "updatedAt": "2026-12-02T13:28:24.711Z"
+    }
+  }
+}

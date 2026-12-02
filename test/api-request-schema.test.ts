@@ -69,6 +69,19 @@ test("OpenAPI closes registered JSON request objects without closing shared resp
     }
     const response = compile(document.components.responses.CustomView.content["application/json"].schema);
     assert.equal(response({ ...definition, id: 1, version: 1 }), true, "shared response composition must retain its metadata");
+    const push = document.paths["/api/comments/{commentId}/push-remote"].post;
+    const validateRetry = request("POST", "/api/comments/{commentId}/push-remote");
+    const retryToken = "a".repeat(64);
+    assert.equal(push.requestBody.required, false);
+    assert.equal(validateRetry({ retryToken, updater: "Verified" }), true);
+    assert.equal(validateRetry({ retryToken: true }), false);
+    const validateConflict = compile(push.responses["409"].content["application/json"].schema);
+    const uncertain = { error: "Check the destination first", code: "REMOTE_COMMENT_OUTCOME_UNKNOWN" };
+    const unresolved = { error: "Check the destination without retrying", code: "REMOTE_COMMENT_PUSH_UNRESOLVED" };
+    assert.equal(validateConflict({ ...uncertain, details: { retryToken } }), true);
+    assert.equal(validateConflict(uncertain), false);
+    assert.equal(validateConflict(unresolved), true);
+    assert.equal(validateConflict({ ...unresolved, details: { retryToken } }), false);
   } finally {
     await app.close();
     fs.rmSync(directory, { recursive: true, force: true });

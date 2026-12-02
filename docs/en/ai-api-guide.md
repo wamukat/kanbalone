@@ -119,6 +119,8 @@ The selection and all affected ticket states update in one transaction. Invalid 
 - `DELETE /api/comments/:commentId` deletes a comment.
 - Remote tracked tickets add `sync` metadata to comments.
 - Use `POST /api/comments/:commentId/push-remote` to post a local comment to the remote issue.
+- A failed send may already have created the remote comment. A repeated request returns 409 `REMOTE_COMMENT_OUTCOME_UNKNOWN` with `details.retryToken` and does not send. Inspect the remote issue first: if the comment is present, do not retry. Only after checking, explicitly send `{ "retryToken": "<current token>" }`. Tokens are tied to the current comment, remote link and sync state; a changed state requires another check. This is a deliberate change from automatic retries of `push_failed`; it does not guarantee exactly-once delivery.
+- `pushing`, including old records and remote success followed by a local save failure, returns 409 `REMOTE_COMMENT_PUSH_UNRESOLVED`. Time alone does not prove a failed send. Inspect the remote issue and retain the unresolved record. There is no automatic takeover or reconciliation endpoint. Sync status values and the storage format are unchanged. An adapter error includes Redmine accepting the journal update and the subsequent read failing. Validation errors before the send leave the sync state untouched. Import backlinks use a separate single attempt after import. The import remains created if its backlink fails, and a duplicate import is rejected.
 
 Reading a comment does not lock it or bypass remote edit/delete restrictions. Re-read after a change to verify the stored result; concurrent editing retains the existing update semantics.
 

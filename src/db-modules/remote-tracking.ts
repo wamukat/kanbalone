@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type Database from "better-sqlite3";
 
 import { renderMarkdown } from "../markdown.js";
@@ -9,8 +10,6 @@ import type {
   TicketRemoteLinkRow,
   TicketRemoteLinkView,
 } from "../types.js";
-
-const STALE_COMMENT_REMOTE_PUSH_MS = 15 * 60 * 1000;
 
 export class RemoteIssueAlreadyLinkedError extends Error {
   constructor() {
@@ -161,6 +160,11 @@ export function upsertCommentRemoteSync(
 ): CommentRemoteSyncView {
   assertCommentExists(sqlite, input.commentId);
   assertCommentRemoteSyncInput(input);
+  const previous = getCommentRemoteSync(sqlite, input.commentId);
+  // An identical failure in the same clock tick must invalidate the old retry token.
+  if (previous && Date.parse(now) <= Date.parse(previous.updatedAt)) {
+    now = new Date(Date.parse(previous.updatedAt) + 1).toISOString();
+  }
   sqlite.prepare(`
     INSERT INTO comment_remote_sync (
       comment_id,
@@ -193,29 +197,48 @@ export function startCommentRemotePush(
   sqlite: Database.Database,
   commentId: Id,
   now: string,
-): { sync: CommentRemoteSyncView; started: boolean } {
-  assertCommentExists(sqlite, commentId);
+  retryToken: string | undefined,
+  supportsProvider: (provider: string) => boolean,
+) {
   const tx = sqlite.transaction(() => {
+    const comment = sqlite.prepare(`
+      SELECT c.ticket_id, c.body_markdown, t.board_id
+      FROM comments c JOIN tickets t ON c.ticket_id = t.id
+      WHERE c.id = ?
+    `).get(commentId) as { ticket_id: Id; body_markdown: string; board_id: Id } | undefined;
+    if (!comment) return { status: "missing" } as const;
     const current = getCommentRemoteSync(sqlite, commentId) ?? defaultCommentRemoteSync(commentId);
-    if (current.status === "pushed" || (current.status === "pushing" && !isStaleCommentRemotePush(current, now))) {
-      return { sync: current, started: false };
+    if (current.status === "pushed") return { status: "already-pushed" } as const;
+    if (current.status === "pushing") return { status: "unresolved" } as const;
+    const remote = getTicketRemoteLink(sqlite, comment.ticket_id);
+    if (!remote) return { status: "unlinked" } as const;
+    if (!supportsProvider(remote.provider)) return { status: "unsupported-provider" } as const;
+    if (current.status === "push_failed") {
+      const expectedToken = createHash("sha256").update(JSON.stringify([
+        commentId, comment.body_markdown, current, remote,
+      ])).digest("hex");
+      if (retryToken !== expectedToken) {
+        return { status: "confirmation-required", retryToken: expectedToken } as const;
+      }
+    } else if (retryToken !== undefined) {
+      return { status: "unexpected-token" } as const;
     }
-    const sync = upsertCommentRemoteSync(sqlite, {
+    upsertCommentRemoteSync(sqlite, {
       commentId,
       status: "pushing",
       remoteCommentId: null,
       pushedAt: null,
       lastError: null,
     }, now);
-    return { sync, started: true };
+    return {
+      status: "started",
+      bodyMarkdown: comment.body_markdown,
+      ticketId: comment.ticket_id,
+      boardId: comment.board_id,
+      remote,
+    } as const;
   });
-  return tx();
-}
-
-function isStaleCommentRemotePush(sync: CommentRemoteSyncView, now: string): boolean {
-  const updatedAt = Date.parse(sync.updatedAt);
-  const nowTime = Date.parse(now);
-  return Number.isFinite(updatedAt) && Number.isFinite(nowTime) && nowTime - updatedAt > STALE_COMMENT_REMOTE_PUSH_MS;
+  return tx.immediate();
 }
 
 function mapTicketRemoteLink(row: TicketRemoteLinkRow): TicketRemoteLinkView {
