@@ -165,7 +165,7 @@ test("the token is bound to the local body, target and claim at preview and at c
   updateBody.run(bodyMarkdown, f.comment.id);
   f.setCandidate(snapshotComment);
   f.db.upsertTicketRemoteLink({ ...f.link, issueKey: "2", displayRef: "fixture/project#2" });
-  assert.equal((await f.apply(app, token)).json().code, "REMOTE_COMMENT_RECONCILIATION_STALE");
+  assert.equal((await f.apply(app, token)).json().code, "REMOTE_ISSUE_IDENTITY_UNVERIFIED");
   f.db.upsertTicketRemoteLink(f.link);
   const ready = await f.preview(app);
   const entered = deferred<void>();
@@ -210,16 +210,24 @@ for (const late of ["same ID", "different ID", "failure", "changed destination"]
       assert.equal(f.counts().reads, 0);
       const moved = f.db.createBoard({ name: "Destination", laneNames: ["Todo"] });
       f.db.moveTicket(f.ticket.id, { boardId: moved.board.id, laneId: moved.lanes[0].id });
-      if (late === "changed destination") f.db.upsertTicketRemoteLink({ ...f.link, issueKey: "2", displayRef: "fixture/project#2" });
-      const result = await f.apply(checkingApp, await f.preview(checkingApp));
-      assert.equal(result.statusCode, 200, result.body);
+      if (late === "changed destination") {
+        const changed = { ...f.link, issueKey: "2", displayRef: "fixture/project#2", canonicalIssueId: "102" };
+        f.db.upsertTicketRemoteLink(changed);
+        f.adapter.refreshIssue = async () => changed;
+        assert.equal((await f.reconcile(checkingApp)).json().code, "REMOTE_ISSUE_IDENTITY_UNVERIFIED");
+        assert.equal(f.status(), "pushing");
+      } else {
+        const result = await f.apply(checkingApp, await f.preview(checkingApp));
+        assert.equal(result.statusCode, 200, result.body);
+      }
       const recorded = f.db.getCommentRemoteSync(f.comment.id);
       release.resolve();
       const completion = await pending;
       assert.equal(completion.statusCode, late === "same ID" ? 200 : 409);
       assert.deepEqual(f.db.getCommentRemoteSync(f.comment.id), recorded);
       const activities = f.db.listActivity(f.ticket.id);
-      assert.equal(activities.filter(row => row.action === "remote_comment_reconciled" && row.boardId === moved.board.id).length, 1);
+      assert.equal(activities.filter(row => row.action === "remote_comment_reconciled" && row.boardId === moved.board.id).length,
+        late === "changed destination" ? 0 : 1);
       assert.equal(activities.some(row => row.action === "remote_comment_pushed" || row.action === "remote_comment_push_failed"), false);
       const conflict = activities.find(row => row.action === "remote_comment_push_conflict");
       if (late === "same ID") assert.equal(conflict, undefined);
@@ -227,8 +235,10 @@ for (const late of ["same ID", "different ID", "failure", "changed destination"]
         assert.equal(completion.json().code, "REMOTE_COMMENT_PUSH_CONFLICT");
         assert.equal(completion.json().details, undefined);
         assert.equal(conflict?.boardId, moved.board.id);
-        assert.equal(conflict?.details.currentRemoteCommentId, "501");
+        assert.equal(conflict?.details.currentRemoteCommentId, late === "changed destination" ? null : "501");
         assert.deepEqual(conflict?.details.originalDestination, ["github", "https://api.github.com", "issue", "fixture/project", "1"]);
+        assert.equal(conflict?.details.originalCanonicalDestination, undefined);
+        assert.equal(conflict?.details.currentCanonicalDestination, undefined);
         if (late === "different ID") assert.equal(conflict?.details.remoteCommentId, "502");
         if (late === "failure") assert.doesNotMatch(JSON.stringify(conflict), /private content/);
       }

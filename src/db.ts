@@ -83,6 +83,7 @@ import { historyDetails, readTicketHistory, recordTicketPeerHistory, ticketChang
 import {
   getCommentRemoteSync,
   getRemoteCommentContext,
+  findRemoteImportCandidates,
   findTicketIdByRemoteIdentity,
   getTicketRemoteLink,
   startCommentRemotePush,
@@ -357,8 +358,9 @@ export class KanbanDb {
       message: string;
       details?: Record<string, unknown>;
     },
+    expectedCandidates?: string,
   ): TicketView {
-    return createTrackedTicketFromRemoteWorkflow(this.sqlite, input, remote, activity, this.now.bind(this));
+    return createTrackedTicketFromRemoteWorkflow(this.sqlite, input, remote, activity, this.now.bind(this), expectedCandidates);
   }
 
   updateTicket(ticketId: Id, input: UpdateTicketInput): TicketView {
@@ -413,6 +415,10 @@ export class KanbanDb {
     return findTicketIdByRemoteIdentity(this.sqlite, input);
   }
 
+  findRemoteImportCandidates(input: RemoteIdentityInput): TicketRemoteLinkView[] {
+    return findRemoteImportCandidates(this.sqlite, input);
+  }
+
   listTicketExternalReferences(ticketId: Id): TicketExternalReferenceView[] {
     return getTicketExternalReferences(this.sqlite, ticketId);
   }
@@ -452,8 +458,9 @@ export class KanbanDb {
       message: string;
       details?: Record<string, unknown>;
     },
+    expectedLink?: string,
   ): TicketView {
-    return refreshTrackedTicketFromRemoteWorkflow(this.sqlite, ticketId, input, activity, this.now.bind(this));
+    return refreshTrackedTicketFromRemoteWorkflow(this.sqlite, ticketId, input, activity, this.now.bind(this), expectedLink);
   }
 
   getCommentRemoteSync(commentId: Id): CommentRemoteSyncView | null {
@@ -473,8 +480,11 @@ export class KanbanDb {
     return upsertCommentRemoteSyncWithActivity(this.sqlite, input, activity, this.now.bind(this));
   }
 
-  startCommentRemotePush(commentId: Id, retryToken: string | undefined, supportsProvider: (provider: string) => boolean) {
-    return startCommentRemotePush(this.sqlite, commentId, this.now(), retryToken, supportsProvider);
+  startCommentRemotePush(
+    commentId: Id, retryToken: string | undefined, supportsProvider: (provider: string) => boolean,
+    verification?: Parameters<typeof startCommentRemotePush>[5],
+  ) {
+    return startCommentRemotePush(this.sqlite, commentId, this.now(), retryToken, supportsProvider, verification);
   }
 
   getRemoteCommentContext(commentId: Id) {
@@ -485,8 +495,8 @@ export class KanbanDb {
     return finishCommentRemotePush(this.sqlite, claim, outcome, this.now.bind(this));
   }
 
-  reconcileRemoteComment(commentId: Id, expectedState: string, result: Parameters<typeof reconcileRemoteComment>[3]) {
-    return reconcileRemoteComment(this.sqlite, commentId, expectedState, result, this.now.bind(this));
+  reconcileRemoteComment(commentId: Id, proof: Parameters<typeof reconcileRemoteComment>[2], result: Parameters<typeof reconcileRemoteComment>[3]) {
+    return reconcileRemoteComment(this.sqlite, commentId, proof, result, this.now.bind(this));
   }
 
   addTicketActivity(input: {

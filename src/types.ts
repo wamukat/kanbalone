@@ -85,6 +85,8 @@ export type TicketRemoteLinkRow = {
   resource_type: string;
   project_key: string;
   issue_key: string;
+  canonical_issue_id: string | null;
+  canonical_project_id: string | null;
   display_ref: string;
   remote_url: string;
   remote_title: string;
@@ -130,6 +132,7 @@ export type CommentRemoteSyncRow = {
   comment_id: Id;
   status: CommentRemoteSyncStatus;
   remote_comment_id: string | null;
+  canonical_destination: string | null;
   pushed_at: string | null;
   last_error: string | null;
   created_at: string;
@@ -319,6 +322,8 @@ export type TicketRemoteLinkView = {
   resourceType: string;
   projectKey: string;
   issueKey: string;
+  canonicalIssueId?: string;
+  canonicalProjectId?: string;
   displayRef: string;
   url: string;
   title: string;

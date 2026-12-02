@@ -1,6 +1,6 @@
 import type { TicketRemoteLinkView } from "../types.js";
 import type { RemoteCommentPushResult, RemoteCommentSnapshot, RemoteIssueAdapter, RemoteIssueLookup, RemoteIssueSnapshot } from "./adapters.js";
-import { matchesRemoteCommentId } from "./comment-identity.js";
+import { decimalRemoteId, matchesRemoteCommentId, readProviderId } from "./comment-identity.js";
 import { EnvRemoteCredentialResolver, type RemoteCredentialResolver } from "./credentials.js";
 import { fetchRemoteJson } from "./http.js";
 
@@ -33,8 +33,11 @@ export class RedmineIssueAdapter implements RemoteIssueAdapter {
 
   async fetchIssue(input: RemoteIssueLookup): Promise<RemoteIssueSnapshot> {
     const parsed = parseRedmineLookup(input);
-    const issue = await this.fetchIssueJson(parsed.instanceUrl, parsed.issueKey);
-    return mapRedmineIssue(parsed.instanceUrl, issue);
+    const issueId = decimalRemoteId(parsed.issueKey);
+    if (!issueId) throw new Error("Invalid Redmine issue number");
+    const issue = await this.fetchIssueJson(parsed.instanceUrl, issueId);
+    if (readProviderId(issue?.id) !== issueId) throw new Error("Invalid Redmine issue identity");
+    return mapRedmineIssue(parsed.instanceUrl, issue, issueId);
   }
 
   refreshIssue(link: TicketRemoteLinkView): Promise<RemoteIssueSnapshot> {
@@ -46,8 +49,9 @@ export class RedmineIssueAdapter implements RemoteIssueAdapter {
   }
 
   async postComment(link: TicketRemoteLinkView, bodyMarkdown: string): Promise<RemoteCommentPushResult> {
+    const issueKey = decimalRemoteId(link.issueKey) ?? link.issueKey;
     await this.fetchJson<void>(
-      `${normalizeRedmineApiBase(link.instanceUrl)}/issues/${encodeURIComponent(link.issueKey)}.json`,
+      `${normalizeRedmineApiBase(link.instanceUrl)}/issues/${encodeURIComponent(issueKey)}.json`,
       link.instanceUrl,
       {
         method: "PUT",
@@ -63,8 +67,9 @@ export class RedmineIssueAdapter implements RemoteIssueAdapter {
   }
 
   async fetchComment(link: TicketRemoteLinkView, remoteCommentId: string): Promise<RemoteCommentSnapshot | null> {
-    const issue = await this.fetchIssueJson(link.instanceUrl, link.issueKey, { includeJournals: true });
-    if (!issue || !matchesRemoteCommentId(issue.id, link.issueKey) || !Array.isArray(issue.journals)) return null;
+    const issueKey = decimalRemoteId(link.issueKey) ?? link.issueKey;
+    const issue = await this.fetchIssueJson(link.instanceUrl, issueKey, { includeJournals: true });
+    if (!issue || !matchesRemoteCommentId(issue.id, issueKey) || !Array.isArray(issue.journals)) return null;
     const matches = issue.journals.filter(journal => journal && matchesRemoteCommentId(journal.id, remoteCommentId));
     const journal = matches.length === 1 ? matches[0] : null;
     if (typeof journal?.notes !== "string" || typeof journal.created_on !== "string") return null;
@@ -125,8 +130,7 @@ function normalizeRedmineApiBase(instanceUrl: string): string {
   return joinOriginAndPath(new URL(instanceUrl).origin, new URL(instanceUrl).pathname);
 }
 
-function mapRedmineIssue(instanceUrl: string, issue: RedmineIssueResponse["issue"]): RemoteIssueSnapshot {
-  const issueKey = String(issue.id);
+function mapRedmineIssue(instanceUrl: string, issue: RedmineIssueResponse["issue"], issueKey: string): RemoteIssueSnapshot {
   const projectName = issue.project?.name?.trim();
   return {
     provider: "redmine",
@@ -134,6 +138,7 @@ function mapRedmineIssue(instanceUrl: string, issue: RedmineIssueResponse["issue
     resourceType: "issue",
     projectKey: String(issue.project?.id ?? "0"),
     issueKey,
+    canonicalIssueId: issueKey,
     displayRef: projectName ? `${projectName} #${issueKey}` : `#${issueKey}`,
     url: `${normalizeRedmineApiBase(instanceUrl)}/issues/${issueKey}`,
     title: issue.subject,

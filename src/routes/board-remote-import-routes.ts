@@ -1,8 +1,11 @@
 import type { FastifyInstance } from "fastify";
 
 import type { KanbanDb } from "../db.js";
-import { RemoteIssueAlreadyLinkedError } from "../db-modules/remote-tracking.js";
-import type { RemoteAdapterRegistry, RemoteIssueSnapshot } from "../remote/adapters.js";
+import { remoteImportGeneration, RemoteIssueAlreadyLinkedError } from "../db-modules/remote-tracking.js";
+import { OperationError } from "../db-modules/operation-error.js";
+import type { RemoteAdapterRegistry, RemoteIssueAdapter, RemoteIssueSnapshot } from "../remote/adapters.js";
+import { canonicalRemoteIssue, remoteIssueLocator } from "../remote/comment-identity.js";
+import { verifyLinkedRemoteIssue } from "../remote/verify-issue.js";
 import { sanitizeRemoteIssueLookupError } from "../remote/errors.js";
 import type { Id } from "../types.js";
 import type { RouteJsonSchema } from "./route-schema.js";
@@ -35,6 +38,24 @@ type RemoteImportBody = {
   backlinkUrl?: string;
 };
 
+const remoteImportConflictSchema = {
+  type: "object",
+  required: ["error"],
+  additionalProperties: false,
+  properties: {
+    error: { type: "string" },
+    code: { type: "string" },
+    details: {
+      type: "object",
+      required: ["ticketIds"],
+      additionalProperties: false,
+      properties: { ticketIds: { type: "array", items: { type: "integer", minimum: 1 } } },
+    },
+  },
+} as const;
+
+const concurrentAliasReads = 4;
+
 export function registerBoardRemoteImportRoutes(
   app: FastifyInstance,
   ctx: RegisterBoardRemoteImportRoutesContext,
@@ -56,7 +77,7 @@ export function registerBoardRemoteImportRoutes(
         201: schemas.ticketSchema,
         400: schemas.errorSchema,
         404: schemas.errorSchema,
-        409: schemas.errorSchema,
+        409: remoteImportConflictSchema,
       },
     },
   }, async (request, reply) => {
@@ -88,13 +109,7 @@ export function registerBoardRemoteImportRoutes(
         issueKey: body.issueKey,
         url: body.url,
       });
-      const existingTicketId = db.findTicketIdByRemoteIdentity({
-        provider: snapshot.provider,
-        instanceUrl: snapshot.instanceUrl,
-        resourceType: snapshot.resourceType,
-        projectKey: snapshot.projectKey,
-        issueKey: snapshot.issueKey,
-      });
+      const { existingTicketId, generation } = await inspectRemoteImport(db, adapter, snapshot);
       if (existingTicketId != null) {
         return reply.code(409).send({ error: "remote issue already imported" });
       }
@@ -109,6 +124,8 @@ export function registerBoardRemoteImportRoutes(
         resourceType: snapshot.resourceType,
         projectKey: snapshot.projectKey,
         issueKey: snapshot.issueKey,
+        canonicalIssueId: snapshot.canonicalIssueId,
+        canonicalProjectId: snapshot.canonicalProjectId,
         displayRef: snapshot.displayRef,
         url: snapshot.url,
         title: snapshot.title,
@@ -126,7 +143,7 @@ export function registerBoardRemoteImportRoutes(
           remoteUpdatedAt: snapshot.updatedAt,
           backlinkRequested: Boolean(body.postBacklinkComment),
         },
-      });
+      }, generation);
       if (body.postBacklinkComment) {
         const remote = db.getTicketRemoteLink(ticket.id);
         if (remote) {
@@ -160,6 +177,9 @@ export function registerBoardRemoteImportRoutes(
       publishBoardEvent(boardId);
       return reply.code(201).send(serializeTicket(ticket));
     } catch (error) {
+      if (isRemoteIdentityConflict(error)) {
+        return reply.code(409).send({ error: error.message, code: error.code, details: error.details });
+      }
       if (error instanceof RemoteIssueAlreadyLinkedError) {
         return reply.code(409).send({ error: "remote issue already imported" });
       }
@@ -175,6 +195,7 @@ export function registerBoardRemoteImportRoutes(
         200: schemas.ticketRemoteImportPreviewResponseSchema,
         400: schemas.errorSchema,
         404: schemas.errorSchema,
+        409: remoteImportConflictSchema,
       },
     },
   }, async (request, reply) => {
@@ -202,21 +223,60 @@ export function registerBoardRemoteImportRoutes(
         issueKey: body.issueKey,
         url: body.url,
       });
-      return serializeRemoteImportPreview(db, snapshot);
+      const { existingTicketId } = await inspectRemoteImport(db, adapter, snapshot);
+      return serializeRemoteImportPreview(db, snapshot, existingTicketId);
     } catch (error) {
+      if (isRemoteIdentityConflict(error)) {
+        return reply.code(409).send({ error: error.message, code: error.code, details: error.details });
+      }
       return reply.code(400).send({ error: sanitizeRemoteIssueLookupError(error, "remote import preview failed") });
     }
   });
 }
 
-function serializeRemoteImportPreview(db: KanbanDb, snapshot: RemoteIssueSnapshot): unknown {
-  const existingTicketId = db.findTicketIdByRemoteIdentity({
-    provider: snapshot.provider,
-    instanceUrl: snapshot.instanceUrl,
-    resourceType: snapshot.resourceType,
-    projectKey: snapshot.projectKey,
-    issueKey: snapshot.issueKey,
-  });
+function isRemoteIdentityConflict(error: unknown): error is OperationError {
+  return error instanceof OperationError && error.statusCode === 409 && error.code?.startsWith("REMOTE_ISSUE_IDENTITY_") === true;
+}
+
+async function inspectRemoteImport(db: KanbanDb, adapter: RemoteIssueAdapter, snapshot: RemoteIssueSnapshot) {
+  const destination = canonicalRemoteIssue(snapshot);
+  if (!destination || snapshot.provider !== adapter.provider) {
+    throw new OperationError("The provider did not verify the issue identity.", 409,
+      "REMOTE_ISSUE_IDENTITY_UNVERIFIED", { ticketIds: [] });
+  }
+  const candidates = db.findRemoteImportCandidates(snapshot);
+  const generation = remoteImportGeneration(candidates);
+  const locator = JSON.stringify(remoteIssueLocator(snapshot));
+  const observe = async (link: typeof candidates[number]) => {
+    const known = canonicalRemoteIssue(link);
+    if (known === destination) return "duplicate";
+    if (JSON.stringify(remoteIssueLocator(link)) === locator) return known ? "unverified" : "duplicate";
+    try {
+      const proof = await verifyLinkedRemoteIssue(adapter, link);
+      return proof.destination === destination ? "duplicate" : "distinct";
+    } catch {
+      return "unverified";
+    }
+  };
+  const observations: string[] = [];
+  for (let offset = 0; offset < candidates.length; offset += concurrentAliasReads) {
+    observations.push(...await Promise.all(candidates.slice(offset, offset + concurrentAliasReads).map(observe)));
+  }
+  const latest = db.findRemoteImportCandidates(snapshot);
+  if (remoteImportGeneration(latest) !== generation) {
+    throw new OperationError("Remote issue links changed. Check the import again.", 409,
+      "REMOTE_ISSUE_IDENTITY_CHANGED", { ticketIds: latest.map(link => link.ticketId) });
+  }
+  const duplicates = candidates.filter((_, index) => observations[index] === "duplicate");
+  const unverified = candidates.filter((_, index) => observations[index] === "unverified");
+  if (duplicates.length > 1) throw new OperationError("Several existing tickets link to this issue. Review the listed tickets.", 409,
+    "REMOTE_ISSUE_IDENTITY_AMBIGUOUS", { ticketIds: duplicates.map(link => link.ticketId) });
+  if (unverified.length) throw new OperationError("An existing link could refer to this issue. Check the listed tickets and provider access.", 409,
+    "REMOTE_ISSUE_IDENTITY_UNVERIFIED", { ticketIds: unverified.map(link => link.ticketId) });
+  return { generation, existingTicketId: duplicates[0]?.ticketId ?? null };
+}
+
+function serializeRemoteImportPreview(db: KanbanDb, snapshot: RemoteIssueSnapshot, existingTicketId: Id | null): unknown {
   const existingTicket = existingTicketId == null ? null : db.getTicket(existingTicketId);
   return {
     provider: snapshot.provider,

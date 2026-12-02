@@ -1,11 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import { createHash } from "node:crypto";
 import { commentRepresentation, parseCommentIfMatch, requireCommentMatch } from "../comment-conditional.js";
-import { remoteCommentState } from "../db-modules/remote-tracking.js";
+import { remoteCommentState, type VerifiedRemoteTarget } from "../db-modules/remote-tracking.js";
 import type { RemoteCommentOutcome } from "../db-modules/remote-workflows.js";
 
 import type { RegisterTicketRoutesContext } from "./ticket-route-context.js";
 import { getRemoteErrorMessage, sanitizeRemoteCommentPushError } from "../remote/errors.js";
+import { verifyLinkedRemoteIssue } from "../remote/verify-issue.js";
 import { getBodyRecord, getBodyString, sendOperationError } from "../route-helpers.js";
 
 const retryTokenPattern = "^[a-f0-9]{64}$";
@@ -15,6 +16,8 @@ const pushUnresolved = "REMOTE_COMMENT_PUSH_UNRESOLVED";
 const pushConflict = "REMOTE_COMMENT_PUSH_CONFLICT";
 const remoteIdInUse = "REMOTE_COMMENT_ID_IN_USE";
 const reconciliationStale = "REMOTE_COMMENT_RECONCILIATION_STALE";
+const identityUnverified = "REMOTE_ISSUE_IDENTITY_UNVERIFIED";
+const identityUnverifiedMessage = "Could not verify the linked issue. Check its current destination and provider access.";
 const remoteCommentIdSchema = { type: "string", maxLength: 32, pattern: "^[1-9][0-9]*$" } as const;
 const providerTimestamp = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
 
@@ -156,7 +159,7 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
           additionalProperties: false,
           properties: {
             error: { type: "string" },
-            code: { type: "string", enum: [outcomeUnknown, pushUnresolved, pushConflict, remoteIdInUse] },
+            code: { type: "string", enum: [outcomeUnknown, pushUnresolved, pushConflict, remoteIdInUse, identityUnverified] },
             details: {
               type: "object",
               required: ["retryToken"],
@@ -179,7 +182,25 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
       return reply.code(400).send({ error: "retryToken must contain 64 lowercase hexadecimal characters" });
     }
     const commentId = getIdParam(request.params, "commentId");
-    const push = db.startCommentRemotePush(commentId, retryToken, provider => Object.hasOwn(remoteAdapters, provider));
+    const context = db.getRemoteCommentContext(commentId);
+    let proof: VerifiedRemoteTarget | undefined;
+    if (context?.remote && Object.hasOwn(remoteAdapters, context.remote.provider) &&
+        ((context.sync.status === "local_only" && retryToken === undefined) ||
+         (context.sync.status === "push_failed" && retryToken !== undefined))) {
+      try {
+        const { snapshot, destination } = await verifyLinkedRemoteIssue(remoteAdapters[context.remote.provider], context.remote);
+        proof = { canonicalIssueId: snapshot.canonicalIssueId, canonicalProjectId: snapshot.canonicalProjectId,
+          destination, expectedState: remoteCommentState(context) };
+      } catch {
+        return reply.code(409).send({ error: identityUnverifiedMessage, code: identityUnverified });
+      }
+    }
+    let push;
+    try {
+      push = db.startCommentRemotePush(commentId, retryToken, provider => Object.hasOwn(remoteAdapters, provider), { proof });
+    } catch (error) {
+      return sendOperationError(reply, error);
+    }
     switch (push.status) {
       case "missing":
         return reply.code(404).send({ error: "comment not found" });
@@ -187,6 +208,8 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
         return reply.code(400).send({ error: "ticket is not linked to a remote issue" });
       case "unsupported-provider":
         return reply.code(400).send({ error: "unsupported remote provider" });
+      case "unverified":
+        return reply.code(409).send({ error: identityUnverifiedMessage, code: identityUnverified });
       case "already-pushed":
         return reply.code(400).send({ error: "comment already pushed to remote" });
       case "unexpected-token":
@@ -218,7 +241,7 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
       publishBoardEvent(final.boardId);
       if (final.status === "pushed") return db.getComment(commentId);
       if (final.status === "accepted") {
-        return reply.code(409).send({ error: "The provider accepted the send without a comment ID. Check the remote issue and reconcile the existing comment.", code: pushUnresolved });
+        return reply.code(409).send({ error: "The provider accepted the send without a verified comment association. Check the remote issue and reconcile the existing comment.", code: pushUnresolved });
       }
       if (final.status === "collision") {
         return reply.code(409).send({ error: "This remote comment is already associated with another comment.", code: remoteIdInUse });
@@ -277,9 +300,19 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
       if (!adapter?.fetchComment) {
         return reply.code(400).send({ error: "The remote provider cannot verify an existing comment.", code: "REMOTE_COMMENT_LOOKUP_UNSUPPORTED" });
       }
+      let identity;
+      try {
+        identity = await verifyLinkedRemoteIssue(adapter, context.remote);
+      } catch {
+        return reply.code(409).send({ error: identityUnverifiedMessage, code: identityUnverified });
+      }
+      if (context.canonicalDestination && context.canonicalDestination !== identity.destination) {
+        return reply.code(409).send({ error: identityUnverifiedMessage, code: identityUnverified });
+      }
+      const { canonicalIssueId, canonicalProjectId } = identity.snapshot;
       let candidate;
       try {
-        candidate = await adapter.fetchComment(context.remote, remoteCommentId);
+        candidate = await adapter.fetchComment({ ...context.remote, canonicalIssueId, canonicalProjectId }, remoteCommentId);
       } catch {
         return reply.code(400).send({ error: "Could not read the remote comment. Check the ID, remote issue and configured credential.", code: "REMOTE_COMMENT_LOOKUP_FAILED" });
       }
@@ -290,7 +323,8 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
       }
       const state = remoteCommentState(context);
       const token = createHash("sha256").update(JSON.stringify([
-        "reconcile-remote-comment", state, candidate.remoteCommentId, candidate.bodyMarkdown, remoteCreatedAt, candidate.updatedAt ?? null,
+        "reconcile-remote-comment", state, identity.destination, canonicalProjectId,
+        candidate.remoteCommentId, candidate.bodyMarkdown, remoteCreatedAt, candidate.updatedAt ?? null,
       ])).digest("hex");
       if (confirmationToken === undefined) {
         const latest = db.getRemoteCommentContext(commentId);
@@ -303,7 +337,9 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
       if (confirmationToken !== token) {
         return reply.code(409).send({ error: "The remote or local comment changed. Check it again.", code: reconciliationStale });
       }
-      const { boardId, comment } = db.reconcileRemoteComment(commentId, state, { remoteCommentId, pushedAt: remoteCreatedAt });
+      const { boardId, comment } = db.reconcileRemoteComment(commentId, {
+        expectedState: state, destination: identity.destination, canonicalIssueId, canonicalProjectId,
+      }, { remoteCommentId, pushedAt: remoteCreatedAt });
       publishBoardEvent(boardId);
       return { status: "applied", comment };
     } catch (error) {

@@ -37,6 +37,7 @@ test("provider lookups confirm explicit IDs on the linked issue using scoped cre
   assert.equal((await github.fetchComment(githubLink, "501"))?.bodyMarkdown, text);
   assert.equal(calls[0].url, "https://api.github.com/repos/fixture/project/issues/comments/501");
   assert.equal(calls[0].headers.get("authorization"), "Bearer synthetic-test-token");
+  assert.equal((await github.fetchComment({ ...githubLink, issueKey: "007" }, "501"))?.bodyMarkdown, text);
   payload = { ...githubNote, issue_url: "https://api.github.com/repos/fixture/project/issues/8" };
   assert.equal(await github.fetchComment(githubLink, "501"), null);
   payload = { ...githubNote, issue_url: "https://unexpected.invalid/repos/fixture/project/issues/7" };

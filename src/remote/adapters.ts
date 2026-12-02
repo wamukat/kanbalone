@@ -6,6 +6,8 @@ export type RemoteIssueSnapshot = {
   resourceType: string;
   projectKey: string;
   issueKey: string;
+  canonicalIssueId?: string;
+  canonicalProjectId?: string;
   displayRef: string;
   url: string;
   title: string;

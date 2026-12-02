@@ -189,6 +189,7 @@ test("github adapter applies resolved token credentials to requests", async () =
     requestedAuthorization = new Headers(init?.headers).get("authorization");
     return new Response(
       JSON.stringify({
+        id: 1123,
         number: 123,
         html_url: "https://github.com/acme/kanbalone/issues/123",
         title: "Remote issue",
@@ -270,6 +271,8 @@ test("gitlab adapter parses issue URLs and applies private-token credentials", a
     });
     return new Response(
       JSON.stringify({
+        id: 1007,
+        project_id: 24,
         iid: 7,
         web_url: "https://gitlab.example.test/team/kanbalone/-/issues/7",
         title: "GitLab issue",
@@ -315,6 +318,8 @@ test("gitlab adapter parses terminal issues route when namespace contains issues
     requestedUrl = String(input);
     return new Response(
       JSON.stringify({
+        id: 1009,
+        project_id: 25,
         iid: 9,
         web_url: "https://gitlab.example.test/issues/platform/-/issues/9",
         title: "Nested issues namespace",
@@ -351,6 +356,8 @@ test("gitlab adapter accepts work_items URLs returned by newer GitLab versions",
     requestedUrl = String(input);
     return new Response(
       JSON.stringify({
+        id: 1001,
+        project_id: 26,
         iid: 1,
         web_url: "https://gitlab.example.test/root/kanbalone-sandbox/-/work_items/1",
         title: "Work item issue",
