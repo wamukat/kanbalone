@@ -40,7 +40,6 @@ export const ticketUpdateBodySchema = {
   properties: {
     ...ticketMutationBodySchema.properties,
     ...groupMutationProperties,
-    groupId: nullableGroupIdSchema,
     appendMarkdown: { type: "string", minLength: 1 },
   },
   not: { required: ["bodyMarkdown", "appendMarkdown"] },

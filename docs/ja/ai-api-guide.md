@@ -311,6 +311,8 @@ Content-Type: application/json
 
 Groupは1つのボードに属し、チケットの所属は最大1つです。親子チケットはアーカイブ済みも含め同じGroupに所属します。重ね合わせる分類にはタグを使います。
 
+`groupId`はチケット作成時の入力です。既存チケットのPATCHとchange-previewでは、`null`を含め指定自体を400 `GROUP_MEMBERSHIP_API_REQUIRED`で拒否し、他の項目も保存しません。既存チケットの所属追加・解除は所属preview/applyを使います。親子変更の確認で使う`groupResolution`は別の有効な入力として維持します。
+
 | 操作 | API |
 | --- | --- |
 | activeなGroup一覧 | `GET /api/boards/:boardId/groups` |

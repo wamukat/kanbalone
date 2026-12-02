@@ -4,6 +4,8 @@ import type { Id, TicketRelationView, TicketSummaryView, TicketView } from "../t
 import type { RouteJsonSchema } from "./route-schema.js";
 
 export type TicketMutationBody = {
+  // Raw create/update input union. groupId is accepted only for creation;
+  // update and change-preview reject its presence before schema normalization.
   groupId?: number | null;
   childTicketIds?: number[];
   groupResolution?: { groupId: number };
