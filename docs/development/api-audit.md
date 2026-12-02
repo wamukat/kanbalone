@@ -146,6 +146,10 @@ The [command and collection evidence](evidence/ticket-command-contracts.md) cove
 
 Single-comment GET and HEAD expose a strong ETag. GET, HEAD, PATCH and DELETE accept an optional HTTP If-Match condition. Mutations compare against the current persisted representation inside the same transaction as the write. The [comment precondition evidence](evidence/comment-preconditions.md) covers concurrent updates, deletion, rollback, persistence and compatibility. This does not change existing operation-specific revision tokens or enable conditional writes in the browser editor.
 
+## Task API contract follow-up
+
+The [Task API evidence](evidence/task-api-contracts.md) covers the five Task operations and selected browser workflows. It records the input and Origin boundaries, persisted state after storage faults, numbering and revision limits, and the outcomes of repeated requests. OpenAPI records the observed generic 500 for these operations. Transport-loss recovery and remaining audit axes are still under assessment.
+
 ## Relations and tag contract follow-up
 
 The bilingual guides map expanded relation reads to ID-based mutations, including the legacy inverse `blockedBy` field, omission/null/empty values, complete-set updates, and tag membership versus reason replacement. Existing methods remain compatible; the tag-reason POST still records a command and gains no PUT alias. The [contract evidence](evidence/relation-tag-contracts.md) covers save/read/clear/reopen behavior and fixes the confirmed tag-reason failure classification without claiming the whole error audit is complete.
