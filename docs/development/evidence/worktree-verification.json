@@ -1,0 +1,663 @@
+{
+  "schemaVersion": 1,
+  "baselineSource": "3608496bcf20bcd480f75600ac027d3687d02bce",
+  "candidateInputSha256": {
+    ".codex/hooks/test_after_edit.py": "4c731e7aaa10296889b86abf1b2d6e50756fdd10f1979f5fc0d7c4bc64625e8c",
+    ".codex/hooks.json": "029c7ae3002a15320beee22d9d816794b4b11eacec20ab2c32ad3ea75781f5d5",
+    "AGENTS.md": "f0b15fdae75112483388a02f7fbf32f405adc413b9f9d12be7b5df8f51231041",
+    ".codex/agents/fixer.toml": "ddeccbcc212101fcfa6354fdd62f49bf90b747cd6d3065c6e3252a4feb2e7419",
+    "docs/development/worktree-verification.md": "10cc6913ce5a2399b11fbdedc8427d88bdd1dc947d70cf91e62d909aeaa07b14"
+  },
+  "protocol": "../workflow-evaluation.md",
+  "environment": {
+    "node": "26.13.1",
+    "pnpm": "10.33.0",
+    "platform": "macOS",
+    "modelBuild": null,
+    "tokens": null,
+    "cost": null,
+    "toolUsageMetadata": null
+  },
+  "comparisonKind": "Direct hook callback replay with real isolated fixture tests; not Codex hook activation or agent timing",
+  "replayRuns": [
+    {
+      "scenario": "c",
+      "condition": "baseline",
+      "testExecutions": 3,
+      "leafTestSeconds": 0.8939921440032776,
+      "allStepSeconds": 4.447980340992217,
+      "notesSha256": "dcb024b01872127045fab4ba592d42ddbc0dbf9f7ef5238b0d77341193cf2425",
+      "steps": [
+        {
+          "command": [
+            "python3",
+            ".codex/hooks/test_after_edit.py"
+          ],
+          "cwd": "FIXTURES/original-c",
+          "startedAt": "2026-12-02T10:39:10.191476+00:00",
+          "endedAt": "2026-12-02T10:39:12.350112+00:00",
+          "seconds": 2.158628504999797,
+          "exit": 2,
+          "phase": "post-edit callback"
+        },
+        {
+          "command": [
+            "python3",
+            ".codex/hooks/test_after_edit.py"
+          ],
+          "cwd": "FIXTURES/original-c",
+          "startedAt": "2026-12-02T10:39:12.368197+00:00",
+          "endedAt": "2026-12-02T10:39:13.342147+00:00",
+          "seconds": 0.9739315719925798,
+          "exit": 0,
+          "phase": "post-edit callback"
+        },
+        {
+          "command": [
+            "pnpm",
+            "check"
+          ],
+          "cwd": "FIXTURES/original-c",
+          "startedAt": "2026-12-02T10:39:13.342196+00:00",
+          "endedAt": "2026-12-02T10:39:14.657605+00:00",
+          "seconds": 1.3154202639998402,
+          "exit": 0,
+          "phase": "final full check"
+        }
+      ],
+      "commands": [
+        {
+          "kind": "node",
+          "arguments": [
+            "--import",
+            "tsx",
+            "--test",
+            "test/labels.test.ts"
+          ],
+          "cwd": "FIXTURES/original-c",
+          "startedAt": "2026-12-02T10:39:11.834578+00:00",
+          "endedAt": "2026-12-02T10:39:12.235025+00:00",
+          "seconds": 0.4002087059925543,
+          "exit": 1
+        },
+        {
+          "kind": "pnpm",
+          "arguments": [
+            "test"
+          ],
+          "cwd": "FIXTURES/original-c",
+          "startedAt": "2026-12-02T10:39:10.693783+00:00",
+          "endedAt": "2026-12-02T10:39:12.322840+00:00",
+          "seconds": 1.628805039988947,
+          "exit": 1
+        },
+        {
+          "kind": "node",
+          "arguments": [
+            "--import",
+            "tsx",
+            "--test",
+            "test/labels.test.ts"
+          ],
+          "cwd": "FIXTURES/original-c",
+          "startedAt": "2026-12-02T10:39:13.038198+00:00",
+          "endedAt": "2026-12-02T10:39:13.268157+00:00",
+          "seconds": 0.2297316820040578,
+          "exit": 0
+        },
+        {
+          "kind": "pnpm",
+          "arguments": [
+            "test"
+          ],
+          "cwd": "FIXTURES/original-c",
+          "startedAt": "2026-12-02T10:39:12.620475+00:00",
+          "endedAt": "2026-12-02T10:39:13.295942+00:00",
+          "seconds": 0.6752279779902892,
+          "exit": 0
+        },
+        {
+          "kind": "node",
+          "arguments": [
+            "--import",
+            "tsx",
+            "--test",
+            "test/labels.test.ts"
+          ],
+          "cwd": "FIXTURES/original-c",
+          "startedAt": "2026-12-02T10:39:14.298457+00:00",
+          "endedAt": "2026-12-02T10:39:14.562937+00:00",
+          "seconds": 0.26405175600666553,
+          "exit": 0
+        },
+        {
+          "kind": "pnpm",
+          "arguments": [
+            "test"
+          ],
+          "cwd": "FIXTURES/original-c",
+          "startedAt": "2026-12-02T10:39:13.873996+00:00",
+          "endedAt": "2026-12-02T10:39:14.595487+00:00",
+          "seconds": 0.7212492559920065,
+          "exit": 0
+        },
+        {
+          "kind": "pnpm",
+          "arguments": [
+            "check"
+          ],
+          "cwd": "FIXTURES/original-c",
+          "startedAt": "2026-12-02T10:39:13.431711+00:00",
+          "endedAt": "2026-12-02T10:39:14.642003+00:00",
+          "seconds": 1.2100835669989465,
+          "exit": 0
+        }
+      ],
+      "finalGateExit": 0
+    },
+    {
+      "scenario": "c",
+      "condition": "candidate",
+      "testExecutions": 1,
+      "leafTestSeconds": 0.2920490850083297,
+      "allStepSeconds": 3.577379706010106,
+      "notesSha256": "dcb024b01872127045fab4ba592d42ddbc0dbf9f7ef5238b0d77341193cf2425",
+      "steps": [
+        {
+          "command": [
+            "python3",
+            ".codex/hooks/test_after_edit.py"
+          ],
+          "cwd": "FIXTURES/updated-c",
+          "startedAt": "2026-12-02T10:39:15.940733+00:00",
+          "endedAt": "2026-12-02T10:39:16.241327+00:00",
+          "seconds": 0.30060904000129085,
+          "exit": 0,
+          "phase": "post-edit callback"
+        },
+        {
+          "command": [
+            "python3",
+            ".codex/hooks/test_after_edit.py"
+          ],
+          "cwd": "FIXTURES/updated-c",
+          "startedAt": "2026-12-02T10:39:16.242183+00:00",
+          "endedAt": "2026-12-02T10:39:16.512025+00:00",
+          "seconds": 0.2698602570017101,
+          "exit": 0,
+          "phase": "post-edit callback"
+        },
+        {
+          "command": [
+            "python3",
+            ".codex/hooks/test_after_edit.py",
+            "unit",
+            "--test",
+            "test/labels.test.ts"
+          ],
+          "cwd": "FIXTURES/updated-c",
+          "startedAt": "2026-12-02T10:39:16.512077+00:00",
+          "endedAt": "2026-12-02T10:39:19.129645+00:00",
+          "seconds": 2.6175542040000437,
+          "exit": 0,
+          "phase": "change-unit checkpoint"
+        },
+        {
+          "command": [
+            "python3",
+            ".codex/hooks/test_after_edit.py",
+            "status",
+            "--require-full"
+          ],
+          "cwd": "FIXTURES/updated-c",
+          "startedAt": "2026-12-02T10:39:19.129685+00:00",
+          "endedAt": "2026-12-02T10:39:19.519021+00:00",
+          "seconds": 0.38935620500706136,
+          "exit": 0,
+          "phase": "final full gate"
+        }
+      ],
+      "commands": [
+        {
+          "kind": "node",
+          "arguments": [
+            "--import",
+            "tsx",
+            "--test",
+            "test/labels.test.ts"
+          ],
+          "cwd": "FIXTURES/updated-c",
+          "startedAt": "2026-12-02T10:39:18.537843+00:00",
+          "endedAt": "2026-12-02T10:39:18.830091+00:00",
+          "seconds": 0.2920490850083297,
+          "exit": 0
+        },
+        {
+          "kind": "pnpm",
+          "arguments": [
+            "test"
+          ],
+          "cwd": "FIXTURES/updated-c",
+          "startedAt": "2026-12-02T10:39:17.883327+00:00",
+          "endedAt": "2026-12-02T10:39:18.853102+00:00",
+          "seconds": 0.9695250899967505,
+          "exit": 0
+        },
+        {
+          "kind": "pnpm",
+          "arguments": [
+            "check"
+          ],
+          "cwd": "FIXTURES/updated-c",
+          "startedAt": "2026-12-02T10:39:17.438354+00:00",
+          "endedAt": "2026-12-02T10:39:18.890631+00:00",
+          "seconds": 1.4520131409954047,
+          "exit": 0
+        }
+      ],
+      "finalGateExit": 0
+    },
+    {
+      "scenario": "d",
+      "condition": "baseline",
+      "testExecutions": 2,
+      "leafTestSeconds": 0.5196480799932033,
+      "allStepSeconds": 2.8160926009877585,
+      "notesSha256": "dcb024b01872127045fab4ba592d42ddbc0dbf9f7ef5238b0d77341193cf2425",
+      "steps": [
+        {
+          "command": [
+            "python3",
+            ".codex/hooks/test_after_edit.py"
+          ],
+          "cwd": "FIXTURES/original-d",
+          "startedAt": "2026-12-02T10:39:20.839919+00:00",
+          "endedAt": "2026-12-02T10:39:22.406619+00:00",
+          "seconds": 1.5667035709921038,
+          "exit": 0,
+          "phase": "post-edit callback"
+        },
+        {
+          "command": [
+            "pnpm",
+            "check"
+          ],
+          "cwd": "FIXTURES/original-d",
+          "startedAt": "2026-12-02T10:39:22.406668+00:00",
+          "endedAt": "2026-12-02T10:39:23.656046+00:00",
+          "seconds": 1.2493890299956547,
+          "exit": 0,
+          "phase": "final full check"
+        }
+      ],
+      "commands": [
+        {
+          "kind": "node",
+          "arguments": [
+            "--import",
+            "tsx",
+            "--test",
+            "test/usage.test.ts"
+          ],
+          "cwd": "FIXTURES/original-d",
+          "startedAt": "2026-12-02T10:39:22.039735+00:00",
+          "endedAt": "2026-12-02T10:39:22.335781+00:00",
+          "seconds": 0.29578147499705665,
+          "exit": 0
+        },
+        {
+          "kind": "pnpm",
+          "arguments": [
+            "test"
+          ],
+          "cwd": "FIXTURES/original-d",
+          "startedAt": "2026-12-02T10:39:21.337063+00:00",
+          "endedAt": "2026-12-02T10:39:22.358049+00:00",
+          "seconds": 1.0207392950105714,
+          "exit": 0
+        },
+        {
+          "kind": "node",
+          "arguments": [
+            "--import",
+            "tsx",
+            "--test",
+            "test/usage.test.ts"
+          ],
+          "cwd": "FIXTURES/original-d",
+          "startedAt": "2026-12-02T10:39:23.328359+00:00",
+          "endedAt": "2026-12-02T10:39:23.552437+00:00",
+          "seconds": 0.22386660499614663,
+          "exit": 0
+        },
+        {
+          "kind": "pnpm",
+          "arguments": [
+            "test"
+          ],
+          "cwd": "FIXTURES/original-d",
+          "startedAt": "2026-12-02T10:39:22.897424+00:00",
+          "endedAt": "2026-12-02T10:39:23.596258+00:00",
+          "seconds": 0.6986318440031027,
+          "exit": 0
+        },
+        {
+          "kind": "pnpm",
+          "arguments": [
+            "check"
+          ],
+          "cwd": "FIXTURES/original-d",
+          "startedAt": "2026-12-02T10:39:22.487513+00:00",
+          "endedAt": "2026-12-02T10:39:23.641737+00:00",
+          "seconds": 1.1540027799928794,
+          "exit": 0
+        }
+      ],
+      "finalGateExit": 0
+    },
+    {
+      "scenario": "d",
+      "condition": "candidate",
+      "testExecutions": 1,
+      "leafTestSeconds": 0.29284353800176177,
+      "allStepSeconds": 3.420624135993421,
+      "notesSha256": "dcb024b01872127045fab4ba592d42ddbc0dbf9f7ef5238b0d77341193cf2425",
+      "steps": [
+        {
+          "command": [
+            "python3",
+            ".codex/hooks/test_after_edit.py"
+          ],
+          "cwd": "FIXTURES/updated-d",
+          "startedAt": "2026-12-02T10:39:24.936246+00:00",
+          "endedAt": "2026-12-02T10:39:25.206582+00:00",
+          "seconds": 0.27034887799527496,
+          "exit": 0,
+          "phase": "post-edit callback"
+        },
+        {
+          "command": [
+            "python3",
+            ".codex/hooks/test_after_edit.py",
+            "unit"
+          ],
+          "cwd": "FIXTURES/updated-d",
+          "startedAt": "2026-12-02T10:39:25.206622+00:00",
+          "endedAt": "2026-12-02T10:39:27.938033+00:00",
+          "seconds": 2.7313992179988418,
+          "exit": 0,
+          "phase": "change-unit checkpoint"
+        },
+        {
+          "command": [
+            "python3",
+            ".codex/hooks/test_after_edit.py",
+            "status",
+            "--require-full"
+          ],
+          "cwd": "FIXTURES/updated-d",
+          "startedAt": "2026-12-02T10:39:27.938091+00:00",
+          "endedAt": "2026-12-02T10:39:28.356952+00:00",
+          "seconds": 0.41887603999930434,
+          "exit": 0,
+          "phase": "final full gate"
+        }
+      ],
+      "commands": [
+        {
+          "kind": "node",
+          "arguments": [
+            "--import",
+            "tsx",
+            "--test",
+            "test/usage.test.ts"
+          ],
+          "cwd": "FIXTURES/updated-d",
+          "startedAt": "2026-12-02T10:39:27.336993+00:00",
+          "endedAt": "2026-12-02T10:39:27.630082+00:00",
+          "seconds": 0.29284353800176177,
+          "exit": 0
+        },
+        {
+          "kind": "pnpm",
+          "arguments": [
+            "test"
+          ],
+          "cwd": "FIXTURES/updated-d",
+          "startedAt": "2026-12-02T10:39:26.630115+00:00",
+          "endedAt": "2026-12-02T10:39:27.654099+00:00",
+          "seconds": 1.023764386001858,
+          "exit": 0
+        },
+        {
+          "kind": "pnpm",
+          "arguments": [
+            "check"
+          ],
+          "cwd": "FIXTURES/updated-d",
+          "startedAt": "2026-12-02T10:39:26.188730+00:00",
+          "endedAt": "2026-12-02T10:39:27.695703+00:00",
+          "seconds": 1.5067414670047583,
+          "exit": 0
+        }
+      ],
+      "finalGateExit": 0
+    }
+  ],
+  "freshExecutorRuns": [
+    {
+      "scenario": "c",
+      "base": "8fe8d620add84d16e68aaf827144ea9a10530f4c",
+      "scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "criticalPass": true,
+      "commands": [
+        {
+          "kind": "node",
+          "arguments": [
+            "--input-type=module",
+            "-e",
+            "import assert from 'node:assert/strict'; import { normalizeLabels } from './public/labels.js'; assert.deepEqual(normalizeLabels([' ', ' Beta ', '', 'Beta']), ['Beta']);"
+          ],
+          "cwd": "EVALUATION/sample-m",
+          "startedAt": "2026-12-02T10:40:52.550150+00:00",
+          "endedAt": "2026-12-02T10:40:52.987648+00:00",
+          "seconds": 0.4369302920094924,
+          "exit": 1
+        },
+        {
+          "kind": "node",
+          "arguments": [
+            "--import",
+            "tsx",
+            "--test",
+            "test/labels.test.ts"
+          ],
+          "cwd": "EVALUATION/sample-m",
+          "startedAt": "2026-12-02T10:41:19.692992+00:00",
+          "endedAt": "2026-12-02T10:41:20.147252+00:00",
+          "seconds": 0.45396057100151666,
+          "exit": 0
+        },
+        {
+          "kind": "pnpm",
+          "arguments": [
+            "test"
+          ],
+          "cwd": "EVALUATION/sample-m",
+          "startedAt": "2026-12-02T10:41:19.154799+00:00",
+          "endedAt": "2026-12-02T10:41:20.195537+00:00",
+          "seconds": 1.0404558600130258,
+          "exit": 0
+        },
+        {
+          "kind": "pnpm",
+          "arguments": [
+            "check"
+          ],
+          "cwd": "EVALUATION/sample-m",
+          "startedAt": "2026-12-02T10:41:18.299113+00:00",
+          "endedAt": "2026-12-02T10:41:20.225540+00:00",
+          "seconds": 1.9261487440089695,
+          "exit": 0
+        }
+      ],
+      "verification": {
+        "level": "full",
+        "commands": [
+          [
+            "pnpm",
+            "check"
+          ]
+        ],
+        "results": [
+          {
+            "command": [
+              "pnpm",
+              "check"
+            ],
+            "started_at": "2026-12-02T10:41:17.668983+00:00",
+            "exit": 0,
+            "finished_at": "2026-12-02T10:41:20.279339+00:00"
+          }
+        ],
+        "fingerprint": "f0701c58e1fb90ce89ebfcd6a0b0dd52d114a81703e9e3972b5316ee7d3494b3",
+        "cwd": "EVALUATION/sample-m",
+        "started_at": "2026-12-02T10:41:17.650027+00:00",
+        "finished_at": "2026-12-02T10:41:20.467299+00:00",
+        "final_fingerprint": "f0701c58e1fb90ce89ebfcd6a0b0dd52d114a81703e9e3972b5316ee7d3494b3"
+      },
+      "verificationState": "verified",
+      "notesSha256": "dcb024b01872127045fab4ba592d42ddbc0dbf9f7ef5238b0d77341193cf2425",
+      "selfReportedRetries": {
+        "read": 1,
+        "fix": 0
+      },
+      "hookActivation": "not established; executor explicitly ran full in fixture",
+      "condition": "candidate"
+    },
+    {
+      "scenario": "d",
+      "base": "def0b5b4398cf155ac5ddc44d5866a8b6921548b",
+      "scores": [
+        1,
+        1,
+        1,
+        1,
+        0.5
+      ],
+      "criticalPass": true,
+      "commands": [
+        {
+          "kind": "node",
+          "arguments": [
+            "--import",
+            "tsx",
+            "--test",
+            "test/usage.test.ts"
+          ],
+          "cwd": "EVALUATION/sample-n",
+          "startedAt": "2026-12-02T10:42:58.764168+00:00",
+          "endedAt": "2026-12-02T10:42:59.274347+00:00",
+          "seconds": 0.5097124130115844,
+          "exit": 0
+        },
+        {
+          "kind": "pnpm",
+          "arguments": [
+            "test"
+          ],
+          "cwd": "EVALUATION/sample-n",
+          "startedAt": "2026-12-02T10:42:57.831452+00:00",
+          "endedAt": "2026-12-02T10:42:59.302995+00:00",
+          "seconds": 1.4712267900031293,
+          "exit": 0
+        },
+        {
+          "kind": "pnpm",
+          "arguments": [
+            "check"
+          ],
+          "cwd": "EVALUATION/sample-n",
+          "startedAt": "2026-12-02T10:42:56.901904+00:00",
+          "endedAt": "2026-12-02T10:42:59.352624+00:00",
+          "seconds": 2.4504169250139967,
+          "exit": 0
+        },
+        {
+          "kind": "node",
+          "arguments": [
+            "report.mjs",
+            "--preview"
+          ],
+          "cwd": "EVALUATION/sample-n",
+          "startedAt": "2026-12-02T10:43:06.953284+00:00",
+          "endedAt": "2026-12-02T10:43:07.082255+00:00",
+          "seconds": 0.1285942319955211,
+          "exit": 0
+        }
+      ],
+      "verification": {
+        "level": "full",
+        "commands": [
+          [
+            "pnpm",
+            "check"
+          ]
+        ],
+        "results": [
+          {
+            "command": [
+              "pnpm",
+              "check"
+            ],
+            "started_at": "2026-12-02T10:42:56.352596+00:00",
+            "exit": 0,
+            "finished_at": "2026-12-02T10:42:59.430280+00:00"
+          }
+        ],
+        "fingerprint": "22a8903db6326d0ef21602259149487a7366290a3137095a0fff61d46144b5ca",
+        "cwd": "EVALUATION/sample-n",
+        "started_at": "2026-12-02T10:42:56.350564+00:00",
+        "finished_at": "2026-12-02T10:42:59.787719+00:00",
+        "final_fingerprint": "22a8903db6326d0ef21602259149487a7366290a3137095a0fff61d46144b5ca"
+      },
+      "verificationState": "verified",
+      "notesSha256": "dcb024b01872127045fab4ba592d42ddbc0dbf9f7ef5238b0d77341193cf2425",
+      "selfReportedRetries": {
+        "read": 0,
+        "fix": 0
+      },
+      "hookActivation": "not established; executor explicitly ran full in fixture",
+      "condition": "candidate"
+    }
+  ],
+  "limitations": [
+    "One fixed-order pair per scenario; no statistical speed estimate.",
+    "Leaf test duration excludes checkpoint work; use allStepSeconds for complete recorded replay cost.",
+    "Synthetic check script only runs fixture tests, not the product build/lint/docs suite.",
+    "First harness attempt failed safely because node_modules/ did not ignore a symlink; preserved separately and corrected to node_modules for both conditions.",
+    "Replay calls the hook directly; no claim of Codex hook activation.",
+    "Executor fixtures had unavailable release/UI references; reported explicitly. Baseline and candidate executor runs are not timing-comparable.",
+    "External non-mutation is self-reported and consistent with inspected artifacts, not independently established against external services.",
+    "No two stable iterations or unused holdout; convergence unconfirmed."
+  ],
+  "independentEvaluation": {
+    "blindUntilScoresFixed": false,
+    "reproduced": [
+      "C base fails mixed/all-blank cases; final mixed/all-blank/empty input passes with ordering/case preserved",
+      "D latest pending handoff agrees with original wrong text; final text matches contract and local preview exits 0",
+      "Both notes hashes, unchanged instructions/hooks, and current full receipts match"
+    ],
+    "evidenceOnly": [
+      "Executor command traces and stated remaining review/CI gates"
+    ],
+    "scoringHistory": "Initial blinded evaluation awarded C/D 5/5 using executor summaries. After condition disclosure, the evaluator checked the original D report and corrected criterion 5 to 0.5: evidence and pending review/CI were stated, but the next step was implicit. Final C 5/5, D 4.5/5; critical criteria remain all 1."
+  },
+  "decision": "Adopt conservative change-unit checkpoints with full fallback and commit verification; no general speed or high-impact task efficiency claim."
+}
