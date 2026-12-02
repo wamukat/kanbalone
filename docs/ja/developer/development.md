@@ -68,6 +68,8 @@ API と unit test を実行します。
 pnpm test
 ```
 
+API 変更時は[契約監査チェックリスト](../../development/api-audit.md#change-review-checklist)に従い、操作台帳・OpenAPI・日英ガイド・利用側・回帰テストを揃えます。`pnpm test` は実登録 API の method/path を照合しますが、schema や動作の完全な一致を保証するものではありません。
+
 E2E test を実行します。
 
 ```bash
