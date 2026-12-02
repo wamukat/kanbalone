@@ -1,5 +1,5 @@
 {
-  "sourceRevision": "29049113151606879364ec911e349b6f7d55285f",
+  "sourceRevision": "7a20321a76702d7e24b7e481cf40b76eb1b4925f",
   "scope": "Explicit /api/ methods; all HEAD and Web/static routes excluded. Coverage is not contract verification.",
   "operations": [
     {
@@ -1497,7 +1497,8 @@
       "testEvidence": {
         "test/app-activity-api.test.ts (200)": 3,
         "test/app-attachments.test.ts (200)": 1,
-        "test/app-group-api.test.ts (200)": 10,
+        "test/app-group-api.test.ts (200)": 22,
+        "test/app-membership-methods.test.ts (200)": 20,
         "test/app-operation-updater.test.ts (200)": 1,
         "test/app-ordering-api.test.ts (200)": 2,
         "test/app-remote-ticket-api.test.ts (200)": 2,
@@ -1553,6 +1554,8 @@
         "test/app-activity-api.test.ts (200)": 1,
         "test/app-board-api.test.ts (200)": 1,
         "test/app-comment-resource.test.ts (200)": 2,
+        "test/app-group-api.test.ts (200)": 11,
+        "test/app-membership-methods.test.ts (200)": 6,
         "test/app-operation-updater.test.ts (200)": 18,
         "test/app-ordering-api.test.ts (200)": 11,
         "test/app-remote-ticket-api.test.ts (200)": 2,
@@ -1980,6 +1983,47 @@
       }
     },
     {
+      "operation": "PATCH /api/boards/:boardId/group-memberships",
+      "testEvidence": {
+        "test/app-membership-methods.test.ts (200)": 3,
+        "test/app-membership-methods.test.ts (409)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
       "operation": "PATCH /api/comments/:commentId",
       "testEvidence": {
         "test/app-comment-resource.test.ts (200)": 1,
@@ -2163,8 +2207,8 @@
         "test/app-feedback-api.test.ts (200)": 13,
         "test/app-feedback-api.test.ts (400)": 3,
         "test/app-feedback-api.test.ts (404)": 1,
-        "test/app-group-api.test.ts (200)": 2,
-        "test/app-group-api.test.ts (400)": 1,
+        "test/app-group-api.test.ts (200)": 3,
+        "test/app-group-api.test.ts (400)": 6,
         "test/app-group-api.test.ts (409)": 1,
         "test/app-operation-updater.test.ts (200)": 1,
         "test/app-operation-updater.test.ts (400)": 12,
@@ -2453,7 +2497,8 @@
         "test/app-browser-origin.test.ts (201)": 6,
         "test/app-browser-origin.test.ts (403)": 12,
         "test/app-comment-resource.test.ts (201)": 2,
-        "test/app-group-api.test.ts (201)": 5,
+        "test/app-group-api.test.ts (201)": 6,
+        "test/app-membership-methods.test.ts (201)": 2,
         "test/app-operation-updater.test.ts (201)": 3,
         "test/app-ordering-api.test.ts (201)": 9,
         "test/app-remote-import-api.test.ts (201)": 8,
@@ -2510,8 +2555,9 @@
     {
       "operation": "POST /api/boards/:boardId/group-memberships/preview",
       "testEvidence": {
-        "test/app-group-api.test.ts (200)": 3,
-        "test/app-group-api.test.ts (409)": 1
+        "test/app-group-api.test.ts (200)": 4,
+        "test/app-group-api.test.ts (409)": 1,
+        "test/app-membership-methods.test.ts (200)": 6
       },
       "assessment": {
         "resourceModel": {
@@ -2553,8 +2599,9 @@
       "testEvidence": {
         "test/api-helper.test.ts (201)": 1,
         "test/app-attachments.test.ts (201)": 1,
-        "test/app-group-api.test.ts (201)": 11,
+        "test/app-group-api.test.ts (201)": 12,
         "test/app-group-api.test.ts (409)": 1,
+        "test/app-membership-methods.test.ts (201)": 2,
         "test/app-operation-updater.test.ts (201)": 1
       },
       "assessment": {
@@ -2815,7 +2862,8 @@
         "test/app-board-api.test.ts (201)": 2,
         "test/app-board-api.test.ts (400)": 3,
         "test/app-comment-resource.test.ts (201)": 1,
-        "test/app-group-api.test.ts (201)": 9,
+        "test/app-group-api.test.ts (201)": 10,
+        "test/app-membership-methods.test.ts (201)": 6,
         "test/app-operation-updater.test.ts (201)": 5,
         "test/app-ordering-api.test.ts (201)": 7,
         "test/app-remote-ticket-api.test.ts (201)": 23,
@@ -3387,6 +3435,7 @@
       "operation": "POST /api/tickets/:ticketId/change-preview",
       "testEvidence": {
         "test/app-group-api.test.ts (200)": 1,
+        "test/app-group-api.test.ts (400)": 5,
         "test/app-group-api.test.ts (409)": 1,
         "test/app-ticket-tag-drafts.test.ts (200)": 1,
         "test/lane-completion.test.ts (400)": 10
@@ -3818,8 +3867,10 @@
     {
       "operation": "PUT /api/boards/:boardId/group-memberships",
       "testEvidence": {
-        "test/app-group-api.test.ts (200)": 2,
-        "test/app-group-api.test.ts (409)": 1
+        "test/app-group-api.test.ts (200)": 3,
+        "test/app-group-api.test.ts (409)": 1,
+        "test/app-membership-methods.test.ts (200)": 3,
+        "test/app-membership-methods.test.ts (409)": 1
       },
       "assessment": {
         "resourceModel": {
