@@ -25,7 +25,12 @@ export async function fetchRemoteJson<T>(
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     let readingSuccessfulBody = false;
     try {
-      const response = await fetchImpl(url, { ...init, signal: controller.signal });
+      // Custom provider credential headers are not stripped on cross-origin redirects.
+      // Never forward credentials or write bodies beyond the configured API endpoint.
+      const response = await fetchImpl(url, { ...init, redirect: "manual", signal: controller.signal });
+      if (response.status >= 300 && response.status < 400) {
+        throw new Error(`${options.providerLabel} request redirected; configure the canonical API URL`);
+      }
       if (response.ok) {
         if (response.status === 204) {
           return undefined as T;
