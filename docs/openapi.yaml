@@ -1618,6 +1618,7 @@ paths:
                   minimum: 1
                   maximum: 9007199254740991
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         '200':
           description: Updated ticket

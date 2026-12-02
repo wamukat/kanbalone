@@ -18,7 +18,7 @@ test("storage failures stay server errors and roll back rows, history and orderi
   const tag = db.createTag({ boardId: board.board.id, name: "Tag" });
   const comment = db.addComment({ ticketId: ticket.id, bodyMarkdown: "Keep" });
   const snapshot = () => {
-    const tables = db.sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string }[];
+    const tables = db.sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").all() as { name: string }[];
     return JSON.stringify(tables.map(({ name }) => [name, db.sqlite.prepare(`SELECT * FROM "${name.replaceAll('"', '""')}"`).all().map(row => JSON.stringify(row)).sort()]));
   };
   const cases: Array<[string, string, InjectOptions]> = [
@@ -32,6 +32,7 @@ test("storage failures stay server errors and roll back rows, history and orderi
     ["activity_logs", "INSERT", { method: "POST", url: `/api/tickets/${ticket.id}/comments`, payload: { bodyMarkdown: "New" } }],
     ["activity_logs", "INSERT", { method: "PATCH", url: `/api/comments/${comment.id}`, payload: { bodyMarkdown: "Changed" } }],
     ["activity_logs", "INSERT", { method: "DELETE", url: `/api/comments/${comment.id}` }],
+    ["activity_logs", "INSERT", { method: "PATCH", url: `/api/tickets/${ticket.id}/archive`, payload: { isArchived: true, expectedArchiveVersion: ticket.archiveVersion, expectedBoardId: board.board.id } }],
     ["boards", "UPDATE", { method: "POST", url: "/api/boards/reorder", payload: { boardIds: [peer.board.id, board.board.id] } }],
     ["lanes", "UPDATE", { method: "POST", url: `/api/boards/${board.board.id}/lanes/reorder`, payload: { laneIds: board.lanes.map(lane => lane.id).reverse() } }],
   ];
