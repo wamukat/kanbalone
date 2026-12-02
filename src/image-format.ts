@@ -92,12 +92,18 @@ const validateContainer: Record<ImageMediaType, (data: Buffer) => boolean> = {
   "image/webp": isWebp,
 };
 
+export class ImageValidationError extends Error {
+  constructor(message: string, readonly statusCode: 400 | 413 | 415) {
+    super(message);
+  }
+}
+
 export function validateImage(mediaType: unknown, data: Buffer): asserts mediaType is ImageMediaType {
   if (typeof mediaType !== "string" || !Object.hasOwn(validateContainer, mediaType)) {
-    throw Object.assign(new Error("Unsupported image media type"), { statusCode: 415 });
+    throw new ImageValidationError("Unsupported image media type", 415);
   }
-  if (data.length > imageByteLimit) throw Object.assign(new Error("Image exceeds 10 MiB"), { statusCode: 413 });
+  if (data.length > imageByteLimit) throw new ImageValidationError("Image exceeds 10 MiB", 413);
   if (!validateContainer[mediaType as ImageMediaType](data)) {
-    throw Object.assign(new Error("Invalid image or media type mismatch"), { statusCode: 400 });
+    throw new ImageValidationError("Invalid image or media type mismatch", 400);
   }
 }

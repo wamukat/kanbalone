@@ -3,11 +3,19 @@ import type { ServerResponse } from "node:http";
 import type { FastifyInstance } from "fastify";
 
 import type { KanbanDb } from "../db.js";
+import { OperationError } from "../db-modules/operation-error.js";
+import { PortableImportError } from "../db-modules/portable-import-error.js";
+import { ImageValidationError } from "../image-format.js";
+import { UpdaterValidationError } from "../operation-updater.js";
 import { getBodyNumberArray, getBodyRecord, getBodyString, sendOperationError } from "../route-helpers.js";
 import { registerBoardRemoteImportRoutes } from "./board-remote-import-routes.js";
 import type { RemoteAdapterRegistry } from "../remote/adapters.js";
-import type { BoardDetailView, BoardExport, Id } from "../types.js";
+import type { BoardDetailView, Id } from "../types.js";
 import type { RouteJsonSchema } from "./route-schema.js";
+
+const portableImportInputCodes = new Set([
+  "INVALID_EXPORT_FORMAT", "INVALID_GROUP_NAME", "INVALID_GROUP_DESCRIPTION", "GROUP_NAME_EXISTS", "TAG_NAME_EXISTS",
+]);
 
 type BoardRoutesSchemas = {
   boardCreateBodySchema: RouteJsonSchema;
@@ -221,19 +229,20 @@ export function registerBoardRoutes(app: FastifyInstance, ctx: RegisterBoardRout
   });
 
   app.post("/api/boards/import", async (request, reply) => {
-    const body = request.body as BoardExport | undefined;
-    if (!body?.board || !Array.isArray(body.lanes) || !Array.isArray(body.tags) || !Array.isArray(body.tickets)) {
-      return reply.code(400).send({ error: "invalid import payload" });
-    }
     try {
-      const board = db.importBoard(body);
+      const board = db.importBoard(request.body);
       publishBoardEvent(board.board.id, "board_imported");
       return reply.code(201).send(serializeBoardDetail(board));
     } catch (error) {
-      if (error instanceof Error && "statusCode" in error &&
-          (error.statusCode === 413 || error.statusCode === 415 || error.statusCode === 500)) throw error;
-      const message = error instanceof Error ? error.message : "import failed";
-      return reply.code(400).send({ error: message });
+      if (error instanceof PortableImportError || error instanceof UpdaterValidationError) {
+        return reply.code(400).send({ error: error.message });
+      }
+      if (error instanceof OperationError && error.code !== undefined && portableImportInputCodes.has(error.code)) {
+        return reply.code(400).send({ error: error.message });
+      }
+      if (error instanceof ImageValidationError) return reply.code(error.statusCode).send({ error: error.message });
+      reply.log.error({ err: error }, "Board import failed");
+      return reply.code(500).send({ error: "internal server error" });
     }
   });
 

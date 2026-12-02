@@ -46,7 +46,8 @@ Task completion is independent of the ticket's lane. Activity records the number
 - `GET /api/boards/:boardId/export`
 - `POST /api/boards/import`
   - Body: a board export payload.
-  - Creates a new board; does not merge into an existing board.
+  - Each successful import creates a new board. Invalid portable data, including an overlong base64 field, returns 400. A request body or decoded image over its byte limit returns 413. Unsupported media types return 415. Unexpected storage or readback failures return a generic 500.
+  - The import transaction includes database writes and the final board readback. Complete image files can remain after attachment metadata rolls back. After a 500 or lost response, read the board list and the matching board before retrying.
 
 ## Lanes
 
