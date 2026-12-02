@@ -2783,12 +2783,12 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Creates one tracked ticket with local body and a verified remote link; item/list views expose that link. Optional backlink is a separate post-commit effect. Reviewed route, DB transaction and existing import/identity tests; see evidence/remote-operation-assessment.md."
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Evidence reconciliation: provider lookup and identity conflicts and duplicate-import refusal are covered by test/app-remote-import-errors.test.ts and test/app-remote-canonical-identity.test.ts. Remaining: assess the complete preview/apply and ambiguous-response retry contract, including backlink effects only for apply."
+          "reason": "Duplicate identity is refused with 409; separate-app alias imports yield one local ticket. Existing backlink-history fault tests show re-preview identifies the committed ticket and repeat apply does not resend. Remaining: post-commit transport loss and actual caller recovery; see evidence/remote-operation-assessment.md."
         },
         "inputOutput": {
           "status": "pending",
@@ -2800,7 +2800,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Alias detection is rechecked during the immediate write transaction, with the final ticket readback covered by rollback. See evidence/remote-issue-identity.md. Local ticket, link and import-history SQL failures return generic 500 with all rows and sequence rolled back; final readback remains inside the transaction. See evidence/remote-import-errors.md. Remaining: assess overlapping requests and the provider-read/local-commit boundary beyond selected injected failures. Preview performs provider reads but no local import; apply can commit before backlink/history failure. See evidence/remote-import-errors.md."
+          "reason": "Local ticket/link/history/readback are atomic; injected failures preserve all rows and sequences across reopen, and concurrent canonical aliases cannot create two tickets. Provider reads and optional backlink are outside that transaction. Remaining: controlled response-loss recovery and target board/lane mutation during provider lookup; see evidence/remote-operation-assessment.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2812,10 +2812,10 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Provider lookup failures retain sanitized 400; unexpected local reads and writes return generic 500. A backlink history failure can follow a committed import and accepted remote call; it does not create a false failure history or retry. Preview identifies the retained ticket before a repeated import returns 409. See evidence/remote-import-errors.md. Remaining: assess the caller's recovery after an ambiguous apply response and whether preview/duplicate inspection prevents another import or backlink. Mocks and documented cautions alone do not close recovery."
+          "reason": "The browser displays apply errors but does not automatically re-preview a possibly committed import. Preview can identify the existing ticket; this is not proof of backlink outcome. Remaining: demonstrate manual recovery after a committed apply loses its response, including no second backlink; see evidence/remote-operation-assessment.md."
         }
       },
-      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
+      "assessmentRevision": "fb1a779a2b03493d9c44c62a7aff8103785ea523"
     },
     {
       "operation": "POST /api/boards/:boardId/remote-import/preview",
@@ -2825,12 +2825,12 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Transient provider/duplicate projection, not a saved preview resource or apply token. Apply independently fetches and rechecks identity. Existing preview/import tests establish existingTicketId/ref and representation; see evidence/remote-operation-assessment.md."
         },
         "httpRetry": {
-          "status": "pending",
-          "reason": "Existing test/app-remote-import-errors.test.ts and test/app-remote-canonical-identity.test.ts cover sanitized lookup failures, identity conflicts and preview reporting of an existing ticket. Preview does not import locally or send a backlink. Remaining: assess interrupted or repeated preview calls and stale results before apply; duplicate-import refusal belongs to the apply route."
+          "status": "verified",
+          "reason": "POST preview performs provider reads and local candidate reads only. Repeated real-route previews leave all tables and sequences unchanged, including when backlink is requested; existing duplicate preview after reopen sends nothing. Provider/local failures retain their documented status. Late, closed and retried UI requests are covered separately with mocked responses. Preview is advisory, not a reservation; see evidence/remote-operation-assessment.md."
         },
         "inputOutput": {
           "status": "pending",
@@ -2842,7 +2842,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Injected local query failures return generic 500 without stored changes, and alias verification leaves legacy rows untouched. See evidence/remote-import-errors.md and evidence/remote-issue-identity.md. Remaining: assess consistency between provider observations and the local candidate set during concurrent apply or relink. Preview has no local commit or backlink."
+          "reason": "Repeated previews preserve all local rows and sequences and never send a backlink. Candidate generation is rechecked after asynchronous alias reads, but read-only alone does not settle consistency. Remaining: controlled concurrent candidate insertion/relink and provider-observation versus local-candidate assessment; see evidence/remote-operation-assessment.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2853,11 +2853,11 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "consumersRecovery": {
-          "status": "pending",
-          "reason": "Provider lookup failures retain sanitized 400; local query failures return generic 500 rather than an empty candidate result. See evidence/remote-import-errors.md. Remaining: assess the caller's interrupted/late preview handling and use of existing-ticket results before an apply or retry. Preview alone does not prove an earlier apply or backlink outcome."
+          "status": "verified",
+          "reason": "Reviewed app-editor-remote-import.js and existing Chromium tests: current-input request IDs discard stale/closed results, failure releases controls for retry, duplicate previews disable apply and link to the existing ticket while preserving the draft. Browser responses are mocked; real-route duplicate IDs and read-only behavior are tested separately. This decision covers preview recovery, not an earlier apply/backlink outcome; see evidence/remote-operation-assessment.md."
         }
       },
-      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
+      "assessmentRevision": "fb1a779a2b03493d9c44c62a7aff8103785ea523"
     },
     {
       "operation": "POST /api/boards/:boardId/tags",
@@ -3815,12 +3815,12 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Refresh is a command on an existing tracked ticket: stored identity selects the provider read; title/remote snapshot change while local body persists. Item representations and history expose the result. Existing identity-drift and success tests plus reopen checks establish this scope; see evidence/remote-operation-assessment.md."
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Existing evidence/remote-refresh-errors.md covers sanitized provider errors and stale-link 409, not repeated successful refreshes or response-loss recovery. Remaining: establish replay effects and the client's decision after an ambiguous response."
+          "reason": "New separate-app gated overlap returns one 200 and one stale-link 409; a later successful repeat adds another observation/history entry and advances link generation. Thus this POST is not a no-op replay or idempotency-key contract. Remaining: response-loss recovery and the caller retry decision; see evidence/remote-operation-assessment.md."
         },
         "inputOutput": {
           "status": "pending",
@@ -3832,7 +3832,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Refresh compares the verified issue and the stored link before writing, preserving the old locator. See evidence/remote-issue-identity.md. Ticket and link updates, success activity and final readback share one immediate SQLite transaction. Four injected faults keep all stored rows and sequences unchanged. See evidence/remote-refresh-errors.md. Remaining: assess overlapping refreshes and the remote observation versus local commit boundary beyond the tested link-generation CAS and four rollback points. Fresh SQLite connection checks do not prove provider/local atomicity."
+          "reason": "Ticket/link/activity/readback share an immediate transaction; four injected failures preserve rows/sequences. Separate-app gated refreshes now prove one commit for a shared generation, with retained local body and reopened state. Remaining: ticket deletion/move during provider lookup and post-commit response interruption; provider/local atomicity is not promised. See evidence/remote-operation-assessment.md."
         },
         "boundaries": {
           "status": "pending",
@@ -3844,10 +3844,10 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Guides distinguish provider lookup failures from local errors and recommend reading stored state before retrying an ambiguous response. See evidence/remote-refresh-errors.md. The existing Chromium refresh-button test verifies the success path. Remaining: verify recovery after an ambiguous response, rather than infer it from that success or the API's rollback tests."
+          "reason": "The browser success path reloads detail and board, but failure only shows a toast. It does not automatically inspect a potentially committed observation. Remaining: exercise response loss and manual readback/recovery without assuming error means rollback; see evidence/remote-operation-assessment.md."
         }
       },
-      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
+      "assessmentRevision": "fb1a779a2b03493d9c44c62a7aff8103785ea523"
     },
     {
       "operation": "POST /api/tickets/:ticketId/tags/:tagId",

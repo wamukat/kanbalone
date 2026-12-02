@@ -49,7 +49,7 @@ function fixture(t: TestContext) {
     try { return snapshot(reader); }
     finally { reader.close(); }
   };
-  return { app, db, board, ticket, readStored,
+  return { app, db, dbFile, adapter, board, ticket, readStored,
     setLookup: (fn: typeof lookup) => { lookup = fn; },
     reads: () => reads,
     refresh: () => app.inject({ method: "POST", url: `/api/tickets/${ticket.id}/remote-refresh`, payload: { updater: "Fixture importer" } }),
@@ -215,6 +215,66 @@ test("refresh rejects a changed link with error-only 409 and leaves no provider 
   } finally {
     release();
     await pending.catch(() => {});
+  }
+});
+
+test("overlapping refreshes commit once, while a later repeat records another observation", { timeout: 15000 }, async t => {
+  const f = fixture(t);
+  const second = buildApp({ dbFile: f.dbFile, remoteAdapters: { github: f.adapter },
+    remoteCredentialProviders: [], remoteCredentialScopes: [] });
+  let entered!: () => void;
+  const releases: (() => void)[] = [];
+  const gates = [0, 1].map(index => new Promise<void>(resolve => { releases[index] = resolve; }));
+  const bothEntered = new Promise<void>(resolve => { entered = resolve; });
+  let waiting = 0;
+  f.setLookup(async () => {
+    const index = waiting++;
+    if (waiting === 2) entered();
+    await gates[index];
+    return refreshed;
+  });
+  const attempts = [Promise.resolve(f.refresh()),
+    Promise.resolve(second.inject({ method: "POST", url: `/api/tickets/${f.ticket.id}/remote-refresh` }))];
+  const requests = Promise.all(attempts);
+  try {
+    await Promise.race([bothEntered, ...attempts.map(attempt =>
+      attempt.then(() => assert.fail("expected both provider reads to wait")))]);
+    releases[0]();
+    const winner = await Promise.race(attempts);
+    assert.equal(winner.statusCode, 200, winner.body);
+    const committed = snapshot(f.db.sqlite);
+    releases[1]();
+    const responses = await requests;
+    assert.deepEqual(responses.map(response => response.statusCode).sort(), [200, 409]);
+    assert.deepEqual(responses.find(response => response.statusCode === 409)!.json(),
+      { error: "The local link changed. Check it again." });
+    assert.deepEqual(f.actions().map(row => row.action), ["remote_refreshed"]);
+    const firstLink = f.db.getTicketRemoteLink(f.ticket.id)!;
+    assert.deepEqual(snapshot(f.db.sqlite), committed);
+    assert.deepEqual(f.readStored(), committed);
+    f.setLookup(async () => refreshed);
+    const repeat = await f.refresh();
+    assert.equal(repeat.statusCode, 200, repeat.body);
+    assert.equal(repeat.json().title, refreshed.title);
+    assert.equal(repeat.json().bodyMarkdown, "Retain the local body");
+    assert.equal(f.actions().length, 2);
+    assert.ok(f.db.getTicketRemoteLink(f.ticket.id)!.updatedAt > firstLink.updatedAt);
+    const repeated = snapshot(f.db.sqlite);
+    await second.close();
+    await f.app.close();
+    const reopened = buildApp({ dbFile: f.dbFile, remoteAdapters: { github: f.adapter },
+      remoteCredentialProviders: [], remoteCredentialScopes: [] });
+    try {
+      const read = await reopened.inject({ method: "GET", url: `/api/tickets/${f.ticket.id}` });
+      assert.equal(read.statusCode, 200);
+      assert.equal(read.json().title, refreshed.title);
+      assert.equal(read.json().bodyMarkdown, "Retain the local body");
+      assert.deepEqual(f.readStored(), repeated);
+    } finally { await reopened.close(); }
+  } finally {
+    releases.forEach(release => release());
+    await requests.catch(() => {});
+    await second.close();
   }
 });
 

@@ -58,6 +58,30 @@ function fixture(t: TestContext, options: { fetchError?: Error; postError?: Erro
   };
 }
 
+test("repeated previews neither write local rows nor send requested backlinks", async t => {
+  const f = fixture(t);
+  const before = f.snapshot();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const preview = await f.request(true, true);
+    assert.equal(preview.statusCode, 200, preview.body);
+    assert.equal(preview.json().duplicate, false);
+    assert.deepEqual(f.snapshot(), before);
+    assert.equal(f.sends, 0);
+  }
+  const imported = await f.request(false, true);
+  assert.equal(imported.statusCode, 201, imported.body);
+  assert.equal(f.sends, 1);
+  const committedSends = f.sends;
+  const committed = f.snapshot();
+  await f.reopen();
+  const preview = await f.request(true, true);
+  assert.equal(preview.statusCode, 200);
+  assert.equal(preview.json().existingTicketId, imported.json().id);
+  assert.equal(preview.json().duplicate, true);
+  assert.deepEqual(f.snapshot(), committed);
+  assert.equal(f.sends, committedSends);
+});
+
 test("remote import storage faults return generic 500 and roll back every table across reopening", async t => {
   for (const [table, condition] of [["tickets", "NEW.title = 'Imported remote issue'"],
     ["ticket_remote_links", "1"], ["activity_logs", "NEW.action = 'remote_imported'"]]) {
