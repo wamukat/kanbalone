@@ -259,6 +259,8 @@ The response is `{ lanes }`. The full selection and ticket state updates are ato
 
 ## Groups
 
+Ticket `groupId` is creation-only. PATCH and change-preview reject it (including null) with 400 `GROUP_MEMBERSHIP_API_REQUIRED` and no writes. For existing memberships, use Group membership preview/apply. Reviewed parent/child `groupResolution` is separate and remains supported.
+
 Group support is available starting with v0.11.0; v0.10.0 does not expose these routes.
 
 - `GET /api/boards/:boardId/groups` -> `{groups}`. Query `status=active|inactive|all` (default active), `sort=createdAt|name` (default createdAt), `order=asc|desc` (default asc).

@@ -4385,6 +4385,9 @@ components:
         isResolved:
           type: boolean
     TicketUpdate:
+      description: groupId is creation-only. Its presence in an update or change-preview, including null, returns 400 GROUP_MEMBERSHIP_API_REQUIRED with no writes. Use membership preview/apply for existing tickets. Reviewed parent/child groupResolution remains supported.
+      not:
+        required: [groupId]
       allOf:
       - $ref: '#/components/schemas/TicketUpsert'
       - type: object

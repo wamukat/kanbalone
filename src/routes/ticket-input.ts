@@ -2,6 +2,8 @@ import type { CreateTicketInput, UpdateTicketInput } from "../db-modules/ticket-
 import type { FastifyRequest, FastifyReply } from "fastify";
 import type { TicketMutationBody } from "./ticket-route-context.js";
 
+const groupMembershipApiMessage = "Use group-memberships to change Group membership";
+
 // The same normalization is used for preview and commit; otherwise a valid
 // confirmation token could fail when defaults are filled only during commit.
 export function ticketCreateInput(boardId: number, body: TicketMutationBody): CreateTicketInput {
@@ -15,7 +17,7 @@ export function ticketCreateInput(boardId: number, body: TicketMutationBody): Cr
   };
 }
 export function ticketUpdateInput(body: TicketMutationBody): UpdateTicketInput {
-  if (body.groupId !== undefined) throw Object.assign(new Error("Use group-memberships to change Group membership"), {statusCode: 400, code: "GROUP_MEMBERSHIP_API_REQUIRED"});
+  if (body.groupId !== undefined) throw Object.assign(new Error(groupMembershipApiMessage), {statusCode: 400, code: "GROUP_MEMBERSHIP_API_REQUIRED"});
   return {
     laneId: body.laneId, parentTicketId: body.parentTicketId, title: body.title?.trim(),
     bodyMarkdown: body.bodyMarkdown, appendMarkdown: body.appendMarkdown,
@@ -76,6 +78,18 @@ export async function rejectCompletionFlags(request: FastifyRequest, reply: Fast
 export async function rejectCompletedQuery(request: FastifyRequest, reply: FastifyReply): Promise<void> {
   if (request.query && typeof request.query === "object" && Object.hasOwn(request.query, "completed")) {
     reply.code(400).send({ error: "The completed filter is not accepted. Use resolved instead." });
+  }
+}
+
+// Inspect raw input before Fastify removes unsupported fields from an update.
+// Creation still accepts groupId; updates use the reviewed membership operation.
+export async function rejectTicketGroupIdUpdate(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  const body = request.body;
+  if (body && typeof body === "object" && Object.hasOwn(body, "groupId")) {
+    reply.code(400).send({
+      error: request.method === "PATCH" ? groupMembershipApiMessage.toLowerCase() : groupMembershipApiMessage,
+      code: "GROUP_MEMBERSHIP_API_REQUIRED",
+    });
   }
 }
 

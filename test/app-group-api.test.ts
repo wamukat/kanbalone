@@ -28,6 +28,36 @@ async function assign(app: FastifyInstance, boardId: number, ticketIds: number[]
   return result.json();
 }
 
+test("groupId remains a creation input and rejected update fields cannot silently succeed", async t => {
+  const app = buildApp({ dbFile: ":memory:", remoteAdapters: {}, remoteCredentialProviders: [], remoteCredentialScopes: [] });
+  t.after(() => app.close());
+  const board = (await app.inject({ method: "POST", url: "/api/boards", payload: { name: "Contract", laneNames: ["Todo"] } })).json();
+  const boardId = board.board.id;
+  const membership = await group(app, boardId, "Group");
+  const created = await ticket(app, boardId, board.lanes[0].id, "Before", { groupId: membership.id });
+  assert.equal(created.groupId, membership.id);
+  const url = `/api/tickets/${created.id}`;
+  const edited = await app.inject({ method: "PATCH", url, payload: { title: "After" } });
+  assert.equal(edited.statusCode, 200);
+  assert.equal(edited.json().groupId, membership.id);
+  const before = (await app.inject(url)).body;
+  const activity = (await app.inject(`${url}/activity`)).body;
+  for (const groupId of [null, membership.id, "invalid", 0, {}]) {
+    for (const [method, target] of [["PATCH", url], ["POST", `${url}/change-preview`]] as const) {
+      const response = await app.inject({ method, url: target, payload: { title: "Must not save", groupId } });
+      assert.equal(response.statusCode, 400);
+      assert.equal(response.json().code, "GROUP_MEMBERSHIP_API_REQUIRED");
+      assert.equal(response.json().error, method === "PATCH"
+        ? "use group-memberships to change group membership"
+        : "Use group-memberships to change Group membership");
+      assert.equal((await app.inject(url)).body, before);
+      assert.equal((await app.inject(`${url}/activity`)).body, activity);
+    }
+  }
+  await assign(app, boardId, [created.id], null);
+  assert.equal((await app.inject(url)).json().groupId, null);
+});
+
 test("Group HTTP CRUD, sanitized Markdown, sorting, duplicate names and empty deletion", async t => {
   const {app, boardId} = await setup();t.after(()=>app.close());
   const a = await group(app,boardId,"Zebra"), b = await group(app,boardId,"Alpha");

@@ -309,6 +309,8 @@ Use `PUT /api/tickets/:ticketId/external-references/:kind` with `resourceType: "
 
 A Group belongs to one board. A ticket can belong to at most one Group. Parents and children, including archived children, must have the same Group. Tags remain the mechanism for overlapping classifications.
 
+`groupId` is a ticket creation input only. Both ordinary ticket PATCH and change-preview reject its presence, including `null`, with 400 `GROUP_MEMBERSHIP_API_REQUIRED` before any fields are saved. Use the membership preview/apply workflow to add or remove an existing ticket's Group. `groupResolution` for reviewed parent/child changes remains a separate supported input.
+
 | Operation | API |
 | --- | --- |
 | List active Groups | `GET /api/boards/:boardId/groups` |
