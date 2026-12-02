@@ -43,6 +43,19 @@ Every UI/UX ticket must have before-and-after images attached in its Kanbalone r
 - If the baseline cannot be reproduced, explain why and keep the evidence requirement pending. Do not recreate a purported screenshot by editing pixels or inventing browser state.
 - A reviewer checks whether the images support the stated result. Images do not replace behavior tests or human usability validation.
 
+## Choosing evidence for the affected change
+
+Choose conditions from the changed behavior before capturing; do not multiply languages, themes, widths and states mechanically. These [historical examples](evidence/ui-evidence-scope.md) illustrate the existing requirements, not exemptions from per-ticket images or saved-state verification:
+
+| Change | Relevant evidence | Conditions to add only when affected |
+| --- | --- | --- |
+| Wording | Comparable Japanese and English desktop pairs, wrapping and affected focus. When the wording is part of a cancellation or save flow, verify draft preservation on cancellation and saved data after reload. | Additional themes or widths when styling, geometry or a primary-workflow regression makes them relevant. |
+| Color | Both affected light/dark themes, measured contrast and unchanged geometry; inspect affected Japanese and English screens. | Additional interaction states or widths when the changed token affects them. |
+| Placement | Comparable desktop pairs in affected languages; control order, adjacent controls and unchanged underlying data. | Theme checks for color changes; narrow checks for responsive changes or the existing escalation criteria. |
+| Interaction | Initial before/after plus distinct input, action, failure, cancellation and reopened results as needed; verify the stored target and data after success and failure. | Extra locale/theme combinations where interaction or geometry differs; do not replace sequence or persistence checks with a single screenshot. |
+
+Reuse links to original captures and their version/steps/results record instead of copying images and explanations. This does not remove the requirement to attach labelled before/after images to each UI ticket, verify that they load, and obtain independent image review before completion. Retain original captures; a smaller illustration set is not measured capture-time savings.
+
 ## Safety and feedback gates
 
 - No unintended board or ticket updates, including when requests resolve out of order.
