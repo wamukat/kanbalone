@@ -109,3 +109,9 @@ For F3, a repeated send after an adapter error returns 409 and makes no remote c
 `test/app-remote-retry.test.ts` exercises response loss, body and destination changes, concurrent replay, edit/delete restrictions during the send, activity attribution after a cross-board ticket move, and rollback after an injected local activity failure. It checks stored state and mock call counts. The Japanese and English tests in `test/e2e/remote-comment-retry.spec.ts` exercise confirmation, cancellation, explicit retry and reloading the persisted result. The first send still accepts no body. Clients that previously retried without interaction must handle the new 409 contract.
 
 Redmine's journal update may succeed before its confirmation read fails. The same unknown outcome rule applies. The import backlink is a distinct single attempt after import, with no retry through this endpoint. Ticket or board deletion can still cascade to comments during a send, and it does not cancel a request already made to a provider. This follow-up does not change those deletion rules. Provider lookup and repair of unresolved records remain separate work.
+
+## Request bounds follow-up
+
+OpenAPI now describes the existing length and numeric bounds on affected JSON bodies and the relevant ID bounds and pattern on URL parameters. The Custom View request adds safe integer bounds without changing its shared response definition. The Task Markdown request and operation updater also describe the existing well-formed Unicode requirement. Runtime validation and the portable board format are unchanged.
+
+The [request bounds evidence](evidence/openapi-request-bounds.md) records the baseline, the compared boundaries, and the regression checks. The affected inventory entries link to this evidence. It covers selected request constraints and preserves pending assessments for remaining fields, operations without registered body schemas, and response contracts.

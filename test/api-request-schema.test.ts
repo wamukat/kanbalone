@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifySchema } from "fastify";
 import { buildApp } from "../src/app.js";
 
 test("OpenAPI closes registered JSON request objects without closing shared response bases", async () => {
@@ -16,14 +16,14 @@ test("OpenAPI closes registered JSON request objects without closing shared resp
   const cliPackage = require.resolve("@redocly/cli/package.json");
   const cli = path.join(path.dirname(cliPackage), JSON.parse(fs.readFileSync(cliPackage, "utf8")).bin.redocly);
   const output = path.join(directory, "openapi.json");
-  const registrations: Array<{ method: string; path: string }> = [];
+  const registrations: Array<{ method: string; path: string; url: string; schema: FastifySchema }> = [];
   const onInitialize = (event: unknown) => {
     const { fastify } = event as { fastify: FastifyInstance };
     fastify.addHook("onRoute", route => {
-      const body = route.schema?.body as { additionalProperties?: boolean } | undefined;
-      if (!route.url.startsWith("/api/") || body?.additionalProperties !== false) return;
+      const { schema } = route;
+      if (!route.url.startsWith("/api/") || !schema) return;
       for (const method of [route.method].flat()) if (method !== "HEAD") {
-        registrations.push({ method, path: route.url.replace(/:([^/]+)/g, "{$1}") });
+        registrations.push({ method, path: route.url.replace(/:([^/]+)/g, "{$1}"), url: route.url, schema });
       }
     });
   };
@@ -39,8 +39,9 @@ test("OpenAPI closes registered JSON request objects without closing shared resp
     const ajv = new Ajv2020({ strict: false, allErrors: true, validateFormats: false });
     const compile = (schema: object) => ajv.compile({ ...schema, components: document.components });
     const request = (method: string, url: string) => compile(document.paths[url][method.toLowerCase()].requestBody.content["application/json"].schema);
-    assert.ok(registrations.length > 30, "guard must inspect the real registered JSON bodies");
-    for (const { method, path: url } of registrations) {
+    const closedBodies = registrations.filter(({ schema }) => (schema.body as { additionalProperties?: boolean } | undefined)?.additionalProperties === false);
+    assert.ok(closedBodies.length > 30, "guard must inspect the real registered JSON bodies");
+    for (const { method, path: url } of closedBodies) {
       const validate = request(method, url);
       assert.equal(validate({ __unknown_contract_field: true }), false, method + " " + url);
       assert.ok(validate.errors?.some(error =>
@@ -67,6 +68,64 @@ test("OpenAPI closes registered JSON request objects without closing shared resp
       assert.equal(validate(valid), true, method + " " + url + " " + JSON.stringify(validate.errors));
       assert.equal(validate(invalid), false, method + " " + url + " must reject the regression payload");
     }
+    const runtime = (method: string, url: string, httpPart: "body" | "params" | "querystring") => {
+      const route = registrations.find(entry => entry.method === method && entry.path === url);
+      assert.ok(route?.schema[httpPart], method + " " + url + " " + httpPart);
+      assert.ok(app.validatorCompiler);
+      return app.validatorCompiler({ method, url: route.url, httpPart, schema: route.schema[httpPart] });
+    };
+    const max = Number.MAX_SAFE_INTEGER;
+    const bounds: Array<[string, string, object, object]> = [
+      ["POST", "/api/boards", { name: "A", laneNames: ["T"] }, { name: "A", laneNames: [""] }],
+      ["POST", "/api/boards/{boardId}/tags", { name: "A", color: "" }, { name: "", color: "" }],
+      ["POST", "/api/boards/{boardId}/remote-import/preview", { provider: "github", laneId: 1 }, { provider: "github", laneId: 0 }],
+      ["POST", "/api/boards/{boardId}/tickets", { laneId: 1, title: "A", parentTicketId: null, relatedIds: null, tagIds: [] }, { laneId: 1, title: "A", relatedIds: [0] }],
+      ["PATCH", "/api/tickets/{ticketId}", { bodyMarkdown: "", blockerIds: null, expectedEditToken: "x" }, { bodyMarkdown: "", blockerIds: null, expectedEditToken: "" }],
+      ["PATCH", "/api/tickets/{ticketId}/position", { laneId: 1, position: 0, beforeTicketId: null }, { laneId: 1, position: 0, beforeTicketId: 0 }],
+      ["POST", "/api/tickets/{ticketId}/move", { boardId: 1, laneId: 1 }, { boardId: 0, laneId: 1 }],
+      ["POST", "/api/boards/{boardId}/tickets/bulk-transition", { ticketIds: [1], laneName: "T" }, { ticketIds: [1], laneName: "" }],
+      ["PATCH", "/api/comments/{commentId}", { bodyMarkdown: "A" }, { bodyMarkdown: "" }],
+      ["POST", "/api/tickets/{ticketId}/events", { source: "A", kind: "note", title: "A" }, { source: "", kind: "note", title: "A" }],
+      ["POST", "/api/tickets/{ticketId}/tags/{tagId}", { reason: null, reasonCommentId: null }, { reason: null, reasonCommentId: 0 }],
+      ["POST", "/api/custom-views/query", { definition: { ...definition, boardIds: [max] } }, { definition: { ...definition, boardIds: [max + 1] } }],
+      ["PUT", "/api/custom-views/{viewId}", { ...definition, expectedVersion: max }, { ...definition, expectedVersion: max + 1 }],
+    ];
+    for (const [method, url, valid, invalid] of bounds) {
+      const lowLevel = runtime(method, url, "body");
+      const documented = request(method, url);
+      for (const [value, expected] of [[valid, true], [invalid, false]] as const) {
+        assert.equal(lowLevel(structuredClone(value)), expected, method + " " + url + " runtime body");
+        assert.equal(documented(structuredClone(value)), expected, method + " " + url + " OpenAPI body");
+      }
+    }
+    const resolve = (value: { $ref?: string; in?: string; name?: string; schema?: object }): { in?: string; name?: string; schema?: object } =>
+      value.$ref ? resolve(value.$ref.slice(2).split("/").reduce((node, key) => node[key], document)) : value;
+    const wire: Array<[string, string, "path" | "query", string, number | string | boolean, number | string, Record<string, string>]> = [
+      ["GET", "/api/boards/{boardId}", "path", "boardId", 1, 0, {}],
+      ["GET", "/api/tickets/{ticketId}/tasks", "path", "ticketId", max, max + 1, {}],
+      ["POST", "/api/tickets/{ticketId}/external-references/{kind}/refresh", "path", "kind", "review_1", "-review", { ticketId: "1" }],
+      ["DELETE", "/api/custom-views/{viewId}", "query", "expectedVersion", max, max + 1, {}],
+      ["GET", "/api/boards/{boardId}/tickets", "query", "lane_id", 1, 0, {}],
+      ["GET", "/api/boards/{boardId}/tickets", "query", "resolved", false, "no", {}],
+    ];
+    for (const [method, url, location, name, valid, invalid, other] of wire) {
+      const pathEntry = document.paths[url];
+      const spec = [...(pathEntry.parameters ?? []), ...(pathEntry[method.toLowerCase()].parameters ?? [])]
+        .map(resolve).find(parameter => parameter.in === location && parameter.name === name);
+      assert.ok(spec?.schema, method + " " + url + " " + name);
+      const validate = compile(spec.schema);
+      const validateWire = runtime(method, url, location === "path" ? "params" : "querystring");
+      for (const [value, expected] of [[valid, true], [invalid, false]] as const) {
+        assert.equal(validateWire({ ...other, [name]: String(value) }), expected, method + " " + url + " runtime " + name);
+        assert.equal(validate(value), expected, method + " " + url + " OpenAPI " + name);
+      }
+    }
+    const taskInput = request("POST", "/api/tickets/{ticketId}/tasks");
+    const updateInput = request("PATCH", "/api/tickets/{ticketId}");
+    assert.equal(taskInput({ bodyMarkdown: "😀" }), true);
+    assert.equal(taskInput({ bodyMarkdown: "\uD800" }), false);
+    assert.equal(updateInput({ title: "A", updater: "😀" }), true);
+    assert.equal(updateInput({ title: "A", updater: "\uD800" }), false);
     const response = compile(document.components.responses.CustomView.content["application/json"].schema);
     assert.equal(response({ ...definition, id: 1, version: 1 }), true, "shared response composition must retain its metadata");
     const push = document.paths["/api/comments/{commentId}/push-remote"].post;
