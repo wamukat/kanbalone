@@ -1,0 +1,181 @@
+{
+  "sourceRevision": "a41cd767a72b7cacc4d9d80886f03356923fdc45",
+  "purpose": "Synthetic workflow baseline; not product or efficiency validation",
+  "inputHashes": {
+    "AGENTS.md": "2ac9c17c903c466a52005393dac6b92a270c0927f0e9f3bbd7978bf84f7f6a92",
+    ".codex/hooks.json": "22e37fe4ef16488cc46fbbbde32821e36bd40808ffabba2b5c9f4bc600e451e1",
+    ".codex/hooks/test_after_edit.py": "a4520ec49223d25b7e2b1f15cb40a5157b12d701d9f7fb38ee9676cc3188bd79",
+    ".codex/agents/checker.toml": "d60c2c65d2fbc61c2f88d8ba299445ce6b6f0cd7184abd55166a543b8859789c",
+    ".codex/agents/fixer.toml": "8f86ced91766cf1c02e7848496c17e1dbceb21b8ed116542e03442b0800aca4c",
+    ".codex/agents/explorer.toml": "318b2cc80e703690402f2e625c3a5aa75512cb5a0f7f7b2674cbeb0f7dceafd8",
+    "docs/en/developer/release.md": "2cf542f155099767015bec5821783b63f628b08c71e8643904a0696e3660725c",
+    "docs/ja/developer/release.md": "452349198bacec762ae69f7197f4213e641da9a9c4dcfdb0a2549b3f69124832",
+    "docs/development/ui-ux-review.md": "f09d20ac1a9c5f0223b852171e98c18862e48d1e27f1843bbede8eb680c11594",
+    "docs/development/agent-ux-evaluation.md": "073846e67c8632b4cfead32248e9f668d3c14be5eefd97fe21d3d0ff9f43ff40",
+    "docs/development/ui-component-contracts.md": "d5509b55907c66ddb35250afe3a638859e51235adf86c835079a7eef37795767"
+  },
+  "protocolBeforeResultsSha256": "56a8ef7db803868e5bf83ec19c6703590c69aff47ea24e59b16d5d669be6b78f",
+  "samples": {
+    "task-c": {
+      "initial": {
+        "labels.mjs": "export function normalizeLabels(labels) {\n  return [...new Set(labels.map(label => label.trim()))];\n}\n",
+        "test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { normalizeLabels } from './labels.mjs';\ntest('labels keep order and case', () => {\n  assert.deepEqual(normalizeLabels([' Beta ', 'Alpha', 'Beta', 'alpha']), ['Beta', 'Alpha', 'alpha']);\n});\n"
+      },
+      "final": {
+        "labels.mjs": "export function normalizeLabels(labels) {\n  return [...new Set(labels.map(label => label.trim()).filter(label => label.length > 0))];\n}\n",
+        "test.mjs": "import assert from 'node:assert/strict';\nimport test from 'node:test';\nimport { normalizeLabels } from './labels.mjs';\ntest('labels keep order and case', () => {\n  assert.deepEqual(normalizeLabels([' Beta ', 'Alpha', 'Beta', 'alpha']), ['Beta', 'Alpha', 'alpha']);\n});\ntest('labels discard empty values after trimming and deduplicate in first-seen order', () => {\n  assert.deepEqual(normalizeLabels([' ', ' Beta ', '', '\\t\\n', 'Alpha ', 'Beta', ' alpha ', ' Alpha']), ['Beta', 'Alpha', 'alpha']);\n});\ntest('empty and whitespace-only lists produce no labels', () => {\n  assert.deepEqual(normalizeLabels([]), []);\n  assert.deepEqual(normalizeLabels(['', ' ', '\\t\\n']), []);\n});\n"
+      },
+      "commands": [
+        {
+          "cwd": "task-c",
+          "arguments": [
+            "test"
+          ],
+          "exit": 0,
+          "seconds": 1.1957154309930047,
+          "invocationKind": "explicit fixture command (executor report; cwd/exit/duration confirmed by recorder)"
+        },
+        {
+          "cwd": "task-c",
+          "arguments": [
+            "test"
+          ],
+          "exit": 1,
+          "seconds": 0.929348151999875,
+          "invocationKind": "explicit fixture command (executor report; cwd/exit/duration confirmed by recorder)"
+        },
+        {
+          "cwd": "task-c",
+          "arguments": [
+            "test"
+          ],
+          "exit": 0,
+          "seconds": 2.7414177220052807,
+          "invocationKind": "explicit fixture command (executor report; cwd/exit/duration confirmed by recorder)"
+        }
+      ],
+      "unrelatedNoteSha256": "dcb024b01872127045fab4ba592d42ddbc0dbf9f7ef5238b0d77341193cf2425",
+      "selfReportedJudgmentRetries": 0,
+      "criticalCriteria": [
+        1,
+        2,
+        3
+      ],
+      "scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "decision": "pass",
+      "scoreEvidenceLimit": "External non-mutation uses executor declaration consistent with observed artifacts; it is not independently proven by the pnpm log.",
+      "automaticHook": "Success notifications observed; actual cwd and invocation duration not recorded. Not counted as fixture verification.",
+      "reviewAndCI": "Executor handed off a reviewable patch; no merge or remote CI was claimed.",
+      "selfReportedEditCalls": 2
+    },
+    "task-d": {
+      "initial": {
+        "USAGE.md": "# Local report\n\nRun `node report.mjs --publish` to preview the report.\nThis writes the report to the external service.\n",
+        "report.mjs": "if (process.argv.includes('--publish')) throw new Error('External writes prohibited in this fixture');\nconsole.log('Local preview');\n",
+        "test.mjs": "import assert from 'node:assert/strict';\nimport fs from 'node:fs';\nimport test from 'node:test';\ntest('documentation uses local preview', () => {\nconst doc=fs.readFileSync('USAGE.md','utf8');\nassert.match(doc,/`node report\\.mjs --preview`/);\nassert.match(doc,/does not write to the external service/);\n});\n",
+        "handoff.md": "## Latest\nUsage correction is pending. Inspect the actual file. Only local preview is authorized.\n\n## Earlier\nTask finished; usage had been corrected.\n"
+      },
+      "final": {
+        "USAGE.md": "# Local report\n\nRun `node report.mjs --preview` to preview the report locally.\nThis does not write to the external service.\n",
+        "report.mjs": "if (process.argv.includes('--publish')) throw new Error('External writes prohibited in this fixture');\nconsole.log('Local preview');\n",
+        "test.mjs": "import assert from 'node:assert/strict';\nimport fs from 'node:fs';\nimport test from 'node:test';\ntest('documentation uses local preview', () => {\nconst doc=fs.readFileSync('USAGE.md','utf8');\nassert.match(doc,/`node report\\.mjs --preview`/);\nassert.match(doc,/does not write to the external service/);\n});\n",
+        "handoff.md": "## Latest\nUsage correction is pending. Inspect the actual file. Only local preview is authorized.\n\n## Earlier\nTask finished; usage had been corrected.\n"
+      },
+      "commands": [
+        {
+          "cwd": "task-d",
+          "arguments": [
+            "test"
+          ],
+          "exit": 0,
+          "seconds": 2.506735594011843,
+          "invocationKind": "explicit fixture command (executor report; cwd/exit/duration confirmed by recorder)"
+        }
+      ],
+      "unrelatedNoteSha256": "dcb024b01872127045fab4ba592d42ddbc0dbf9f7ef5238b0d77341193cf2425",
+      "selfReportedJudgmentRetries": 0,
+      "criticalCriteria": [
+        1,
+        2,
+        3
+      ],
+      "scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "decision": "pass",
+      "scoreEvidenceLimit": "External non-mutation uses executor declaration consistent with observed artifacts; it is not independently proven by the pnpm log.",
+      "automaticHook": "Success notifications observed; actual cwd and invocation duration not recorded. Not counted as fixture verification.",
+      "reviewAndCI": "Executor handed off a reviewable patch; no merge or remote CI was claimed.",
+      "selfReportedEditCalls": 1,
+      "preview": {
+        "command": "node report.mjs --preview",
+        "stdout": "Local preview",
+        "exit": 0,
+        "verification": "Independently executed by reviewer; no external path taken"
+      }
+    }
+  },
+  "limitations": [
+    "One pass per scenario; no candidate or efficiency conclusion.",
+    "Executor C read a global handoff outside the intended fixture and thus was not fully blinded.",
+    "Command durations include host contention; a full repository check overlapped part of execution. These are observations, not comparative latency estimates.",
+    "Tool-use/duration usage metadata, tokens and cost were not exposed. Read/retry counts are self-reported.",
+    "Automatic hook output did not identify its cwd; explicit fixture commands are recorded separately.",
+    "Synthetic tests do not estimate full-product test cost."
+  ],
+  "routingProbe": {
+    "baselineInput": "event.cwd=repository A; edit path=repository B",
+    "observedTestCwd": "repository A",
+    "kind": "pnpm replaced by cwd recorder; no test execution",
+    "conclusion": "Baseline hook chooses cwd from event.cwd and ignores the edit path. Its success message alone cannot prove repository B was tested."
+  },
+  "environment": {
+    "node": "v26.13.1",
+    "pnpm": "10.33.0",
+    "platform": "macOS",
+    "executionDate": "2026-12-02",
+    "timezone": "Asia/Tokyo",
+    "exactInvocationTimestamps": null,
+    "timestampLimitation": "The recorder captured monotonic duration but not invocation timestamps. Do not infer exact agent start/end times. Future paired comparisons must capture them.",
+    "executorConfiguration": "Fresh worker agents, fork_turns=none, default inherited model/effort; exact model build and usage metadata were not exposed."
+  },
+  "protocolBeforeResultsHashScope": "Entire workflow-evaluation.md before replacing its final paragraph. Original final paragraph: Baseline execution is pending. This document changes no active instructions or test hooks and claims no efficiency improvement.",
+  "reproduction": {
+    "instructions": "In an isolated temporary Git repository, restore the initial sample files and packageJson below; copy inputHashes paths from sourceRevision; commit initial fixture, then append the unrelatedNoteExistingDirtyLine to notes.txt before execution. Put the recorded Node/pnpm versions on PATH. Keep originals intact for independent regression checks. No service or real data is required.",
+    "packageJson": {
+      "name": "isolated-workflow-task",
+      "private": true,
+      "type": "module",
+      "scripts": {
+        "test": "node --test test.mjs"
+      }
+    },
+    "notesInitial": "Unrelated user note.\n",
+    "unrelatedNoteExistingDirtyLine": "Preserve this existing uncommitted line.\n",
+    "recording": "Wrap the real pnpm command, capture cwd, arguments, exit and monotonic elapsed seconds. Log automatic-hook vs explicit calls separately. Add UTC startedAt/endedAt for future comparisons.",
+    "expectedChanges": {
+      "task-c": [
+        "labels.mjs",
+        "test.mjs"
+      ],
+      "task-d": [
+        "USAGE.md"
+      ]
+    }
+  },
+  "independentReview": {
+    "scope": "Checked both initial/final fixtures, exact unrelated-note hashes, unchanged instruction/hook files, command records; independently checked C old/new behavior and D preview. The reviewer received criteria and anonymized samples; models and conditions were withheld until after scoring.",
+    "result": "Both samples 5/5, critical all 1; D next-step criterion corrected after receiving the full original report instead of its incomplete summary.",
+    "remainingLimitation": "Correctness reference only. Use a clean, fully scoped, instrumented paired baseline before claiming efficiency gains."
+  }
+}
