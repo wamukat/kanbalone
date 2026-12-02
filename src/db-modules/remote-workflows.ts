@@ -1,10 +1,16 @@
 import type Database from "better-sqlite3";
+import { remoteCommentDestination } from "../remote/comment-identity.js";
+import { missingResource, OperationError } from "./operation-error.js";
 
 import {
+  getRemoteCommentContext,
+  remoteCommentIdInUse,
+  remoteCommentState,
   upsertCommentRemoteSync,
   upsertTicketRemoteLink,
   type UpsertCommentRemoteSyncInput,
   type UpsertTicketRemoteLinkInput,
+  type RemoteCommentClaim,
 } from "./remote-tracking.js";
 import {
   deleteTicketExternalReference,
@@ -12,11 +18,16 @@ import {
   type UpsertTicketExternalReferenceInput,
 } from "./ticket-external-references.js";
 import { createTicket, type CreateTicketInput } from "./ticket-mutations.js";
+import { getComment } from "./comments.js";
 import { getTicket } from "./ticket-read-model.js";
 import { addActivity } from "./ticket-writes.js";
 import type { CommentRemoteSyncView, Id, TicketView } from "../types.js";
 
 type Now = () => string;
+type SentComment = { remoteCommentId: string; pushedAt: string };
+export type RemoteCommentOutcome = { status: "pushed"; result: SentComment }
+  | { status: "accepted" }
+  | { status: "failed"; message: string };
 
 type TicketActivityInput = {
   boardId: Id;
@@ -140,6 +151,77 @@ export function upsertCommentRemoteSyncWithActivity(
     return sync;
   });
   return tx();
+}
+
+export function reconcileRemoteComment(
+  sqlite: Database.Database, commentId: Id, expectedState: string, result: SentComment, now: Now,
+) {
+  return sqlite.transaction(() => {
+    const current = getRemoteCommentContext(sqlite, commentId);
+    if (!current) throw missingResource("Comment");
+    if (!current.remote || current.sync.status !== "pushing" || remoteCommentState(current) !== expectedState) {
+      throw new OperationError("The local comment changed. Check it again.", 409, "REMOTE_COMMENT_RECONCILIATION_STALE");
+    }
+    const claim = { ...current, remote: current.remote };
+    if (remoteCommentIdInUse(sqlite, claim, result.remoteCommentId)) {
+      throw new OperationError("This remote comment is already associated with another comment.", 409, "REMOTE_COMMENT_ID_IN_USE");
+    }
+    storePushedComment(sqlite, claim, result, now, true);
+    return { boardId: current.boardId, comment: getComment(sqlite, commentId)! };
+  }).immediate();
+}
+
+export function finishCommentRemotePush(sqlite: Database.Database, claim: RemoteCommentClaim, outcome: RemoteCommentOutcome, now: Now) {
+  return sqlite.transaction(() => {
+    const current = getRemoteCommentContext(sqlite, claim.commentId);
+    if (!current) return { status: "missing" } as const;
+    const originalDestination = remoteCommentDestination(claim.remote);
+    const currentDestination = current.remote && remoteCommentDestination(current.remote);
+    const sameTarget = JSON.stringify(originalDestination) === JSON.stringify(currentDestination)
+      && claim.bodyMarkdown === current.bodyMarkdown && claim.ticketId === current.ticketId;
+    const isCurrentClaim = sameTarget && current.sync.status === "pushing" && current.sync.updatedAt === claim.sync.updatedAt;
+    const sameAssociation = current.sync.status === "pushed" && sameTarget && outcome.status === "pushed"
+      && current.sync.remoteCommentId === outcome.result.remoteCommentId;
+    if (sameAssociation) return { status: "pushed", boardId: current.boardId } as const;
+    const collision = isCurrentClaim && outcome.status === "pushed"
+      && remoteCommentIdInUse(sqlite, claim, outcome.result.remoteCommentId);
+    if (!isCurrentClaim || collision) {
+      addActivity(sqlite, {
+        boardId: current.boardId, ticketId: current.ticketId, createdAt: now(),
+        action: collision ? "remote_comment_push_collision" : "remote_comment_push_conflict",
+        message: collision ? "Remote comment ID is already associated" : "Remote send finished after the local claim changed",
+        details: {
+          commentId: claim.commentId, originalDestination, currentDestination,
+          outcome: outcome.status, currentStatus: current.sync.status, currentRemoteCommentId: current.sync.remoteCommentId,
+          ...(outcome.status === "pushed" ? outcome.result : {}),
+          ...(outcome.status === "failed" ? { error: outcome.message } : {}),
+        },
+      });
+      return { status: collision ? "collision" : "conflict", boardId: current.boardId } as const;
+    }
+    const target = { ...claim, boardId: current.boardId };
+    if (outcome.status === "pushed") {
+      storePushedComment(sqlite, target, outcome.result, now, false);
+    } else if (outcome.status === "failed") {
+      upsertCommentRemoteSync(sqlite, { commentId: claim.commentId, status: "push_failed", lastError: outcome.message }, now());
+      addActivity(sqlite, {
+        boardId: current.boardId, ticketId: current.ticketId, createdAt: now(),
+        action: "remote_comment_push_failed", message: "Remote comment push failed",
+        details: { provider: claim.remote.provider, displayRef: claim.remote.displayRef, commentId: claim.commentId, error: outcome.message },
+      });
+    }
+    return { status: outcome.status, boardId: current.boardId } as const;
+  }).immediate();
+}
+
+function storePushedComment(sqlite: Database.Database, claim: RemoteCommentClaim, result: SentComment, now: Now, reconciled: boolean): void {
+  upsertCommentRemoteSync(sqlite, { commentId: claim.commentId, status: "pushed", ...result }, now());
+  addActivity(sqlite, {
+    boardId: claim.boardId, ticketId: claim.ticketId, createdAt: now(),
+    action: reconciled ? "remote_comment_reconciled" : "remote_comment_pushed",
+    message: reconciled ? "Existing remote comment associated" : "Remote comment pushed",
+    details: { provider: claim.remote.provider, displayRef: claim.remote.displayRef, commentId: claim.commentId, ...result },
+  });
 }
 
 function getRequiredTicket(sqlite: Database.Database, ticketId: Id): TicketView {

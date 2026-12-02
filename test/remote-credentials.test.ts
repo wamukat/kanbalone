@@ -380,7 +380,7 @@ test("gitlab adapter accepts work_items URLs returned by newer GitLab versions",
   }
 });
 
-test("redmine adapter fetches issue snapshots and resolves pushed journal ids", async () => {
+test("redmine adapter reports accepted writes and looks up journals only by explicit ID", async () => {
   const originalFetch = globalThis.fetch;
   const requests: Array<{ url: string; apiKey: string | null; method: string }> = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -448,8 +448,7 @@ test("redmine adapter fetches issue snapshots and resolves pushed journal ids", 
     assert.equal(issue.projectKey, "9");
     assert.equal(issue.state, "New");
 
-    const push = await adapter.postComment(
-      {
+    const link = {
         ticketId: 1,
         provider: "redmine",
         instanceUrl: "https://redmine.example.test",
@@ -466,11 +465,13 @@ test("redmine adapter fetches issue snapshots and resolves pushed journal ids", 
         lastSyncedAt: "2026-04-24T00:00:00Z",
         createdAt: "2026-04-24T00:00:00Z",
         updatedAt: "2026-04-24T00:00:00Z",
-      },
-      "Progress from Kanbalone",
-    );
-    assert.equal(push.remoteCommentId, "88");
-    assert.equal(push.pushedAt, "2026-04-24T01:00:00Z");
+    };
+    const push = await adapter.postComment(link, "Progress from Kanbalone");
+    assert.deepEqual(push, { status: "accepted" });
+    assert.equal(requests.length, 2, "posting does not search for matching journals");
+    assert.deepEqual(await adapter.fetchComment(link, "88"), {
+      remoteCommentId: "88", bodyMarkdown: "Progress from Kanbalone", createdAt: "2026-04-24T01:00:00Z", updatedAt: undefined,
+    });
     assert.deepEqual(
       requests.map((request) => ({ url: request.url, method: request.method, apiKey: request.apiKey })),
       [

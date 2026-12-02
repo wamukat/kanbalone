@@ -1,0 +1,33 @@
+{
+  "capturedDateUTC": "2026-12-02",
+  "viewport": [
+    1440,
+    1000
+  ],
+  "theme": "light",
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "dialog": {
+    "x": 360,
+    "y": 48,
+    "width": 720
+  },
+  "cancelFocus": "Check remote comment button",
+  "failureFocus": "Remote comment ID textbox",
+  "successFocusCommentId": "1",
+  "failureResourceResponses": [
+    {
+      "path": "/api/comments/1/reconcile-remote",
+      "status": 500
+    },
+    {
+      "path": "/api/comments/1",
+      "status": 200
+    }
+  ],
+  "observedHorizontalScrollWidth": 1440,
+  "existingUserDataUsed": false,
+  "allProviderCallsMocked": true
+}

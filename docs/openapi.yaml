@@ -2249,7 +2249,7 @@ paths:
   /api/comments/{commentId}/push-remote:
     post:
       summary: Push a local comment to the tracked remote issue
-      description: Posts the local comment body to the linked remote issue. Failed attempts can have succeeded remotely. Repeating without a current retryToken returns 409 without sending. Inspect the remote issue and only explicitly retry if needed; duplicates remain possible. The token binds the current body, remote link and sync state. Pushing records, including stale records or local save failure after remote success, remain unresolved and cannot be retried automatically. Already-pushed comments are rejected. No reconciliation endpoint is provided.
+      description: Posts the local comment body to the linked remote issue. Failed attempts can have succeeded remotely. Repeating without a current retryToken returns 409 without sending. Inspect the issue and only explicitly retry if needed; duplicates remain possible. Pushing records cannot be resent. Use reconciliation if you can identify an existing remote comment. Accepted sends without an ID can return 409 after a provider write, with the local comment still pushing.
       operationId: pushCommentToRemote
       parameters:
         - name: commentId
@@ -2285,7 +2285,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: The send may already have succeeded. This response never attempts a remote send.
+          description: An earlier send may have succeeded, the provider accepted this send without returning an ID, or the send completed without changing the current association. Only REMOTE_COMMENT_OUTCOME_UNKNOWN includes a retry token.
           content:
             application/json:
               schema:
@@ -2297,7 +2297,7 @@ paths:
                     type: string
                   code:
                     type: string
-                    enum: [REMOTE_COMMENT_OUTCOME_UNKNOWN, REMOTE_COMMENT_PUSH_UNRESOLVED]
+                    enum: [REMOTE_COMMENT_OUTCOME_UNKNOWN, REMOTE_COMMENT_PUSH_UNRESOLVED, REMOTE_COMMENT_PUSH_CONFLICT, REMOTE_COMMENT_ID_IN_USE]
                   details:
                     type: object
                     additionalProperties: false
@@ -2316,6 +2316,64 @@ paths:
                 else:
                   properties:
                     details: false
+        "500":
+          $ref: "#/components/responses/Error"
+
+  /api/comments/{commentId}/reconcile-remote:
+    post:
+      summary: Verify and associate an existing remote comment
+      operationId: reconcileRemoteComment
+      description: Applies only to a linked comment in pushing state. Omit confirmationToken for a read-only preview. Confirmation repeats provider lookup and atomically stores the association and history when the local claim still matches and the ID is unused for the same stored destination. Duplicate detection compares the normalized stored provider, instance, resource type, issue and project key (except Redmine project). Aliases such as a GitLab project path and numeric ID are not unified. The provider creation time is normalized to UTC. This operation never sends a remote comment. The original send attempt remains unknown.
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [remoteCommentId]
+              properties:
+                remoteCommentId:
+                  type: string
+                  maxLength: 32
+                  pattern: '^[1-9][0-9]*$'
+                confirmationToken:
+                  type: string
+                  pattern: '^[a-f0-9]{64}$'
+                updater:
+                  $ref: "#/components/schemas/OperationUpdater"
+      responses:
+        "200":
+          description: Read-only preview or persisted association
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    additionalProperties: false
+                    required: [status, remoteCommentId, destination, remoteCreatedAt, confirmationToken]
+                    properties:
+                      status: { const: preview }
+                      remoteCommentId: { type: string, maxLength: 32, pattern: '^[1-9][0-9]*$' }
+                      destination: { type: string }
+                      remoteCreatedAt: { type: string, format: date-time }
+                      confirmationToken: { type: string, pattern: '^[a-f0-9]{64}$' }
+                  - type: object
+                    additionalProperties: false
+                    required: [status, comment]
+                    properties:
+                      status: { const: applied }
+                      comment: { $ref: "#/components/schemas/Comment" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/OriginForbidden" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
 
   /api/tickets/{ticketId}/change-snapshot:
     get:

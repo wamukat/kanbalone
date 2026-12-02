@@ -1,5 +1,6 @@
 import type { TicketRemoteLinkView } from "../types.js";
-import type { RemoteCommentPushResult, RemoteIssueAdapter, RemoteIssueLookup, RemoteIssueSnapshot } from "./adapters.js";
+import type { RemoteCommentPushResult, RemoteCommentSnapshot, RemoteIssueAdapter, RemoteIssueLookup, RemoteIssueSnapshot } from "./adapters.js";
+import { matchesRemoteCommentId } from "./comment-identity.js";
 import { EnvRemoteCredentialResolver, type RemoteCredentialResolver } from "./credentials.js";
 import { fetchRemoteJson } from "./http.js";
 
@@ -20,6 +21,7 @@ type RedmineIssueResponse = {
       id: number;
       notes?: string | null;
       created_on?: string | null;
+      updated_on?: string | null;
     }>;
   };
 };
@@ -57,35 +59,35 @@ export class RedmineIssueAdapter implements RemoteIssueAdapter {
       },
       { maxRetries: 0 },
     );
+    return { status: "accepted" };
+  }
+
+  async fetchComment(link: TicketRemoteLinkView, remoteCommentId: string): Promise<RemoteCommentSnapshot | null> {
     const issue = await this.fetchIssueJson(link.instanceUrl, link.issueKey, { includeJournals: true });
-    const matchingJournal = [...(issue.journals ?? [])]
-      .filter((journal) => typeof journal.notes === "string" && journal.notes.trim() === bodyMarkdown.trim())
-      .sort((left, right) => Date.parse(right.created_on ?? "") - Date.parse(left.created_on ?? ""))[0];
-    if (!matchingJournal?.created_on) {
-      throw new Error("Redmine comment push succeeded but journal entry could not be resolved");
-    }
-    return {
-      remoteCommentId: String(matchingJournal.id),
-      pushedAt: matchingJournal.created_on,
-    };
+    if (!issue || !matchesRemoteCommentId(issue.id, link.issueKey) || !Array.isArray(issue.journals)) return null;
+    const matches = issue.journals.filter(journal => journal && matchesRemoteCommentId(journal.id, remoteCommentId));
+    const journal = matches.length === 1 ? matches[0] : null;
+    if (typeof journal?.notes !== "string" || typeof journal.created_on !== "string") return null;
+    return { remoteCommentId, bodyMarkdown: journal.notes, createdAt: journal.created_on, updatedAt: journal.updated_on };
   }
 
   private async fetchIssueJson(instanceUrl: string, issueKey: string, options: { includeJournals?: boolean } = {}) {
     const query = options.includeJournals ? "?include=journals" : "";
     const response = await this.fetchJson<RedmineIssueResponse>(
       `${normalizeRedmineApiBase(instanceUrl)}/issues/${encodeURIComponent(issueKey)}.json${query}`,
-      instanceUrl,
+      instanceUrl, {}, { requireCredential: options.includeJournals },
     );
     return response.issue;
   }
 
-  private async fetchJson<T>(url: string, instanceUrl: string, init: RequestInit = {}, options: { maxRetries?: number } = {}): Promise<T> {
+  private async fetchJson<T>(url: string, instanceUrl: string, init: RequestInit = {}, options: { maxRetries?: number; requireCredential?: boolean } = {}): Promise<T> {
     const headers = new Headers(init.headers);
     headers.set("accept", "application/json");
     if (init.body && !headers.has("content-type")) {
       headers.set("content-type", "application/json");
     }
     const credential = await this.credentialResolver.getCredential({ provider: this.provider, instanceUrl });
+    if (options.requireCredential && credential?.type !== "token") throw new Error("Redmine journal lookup requires a credential");
     if (credential?.type === "token") {
       headers.set("x-redmine-api-key", credential.token);
     }

@@ -1,0 +1,35 @@
+{
+  "commentAfterReload": {
+    "id": 1,
+    "ticketId": 1,
+    "bodyMarkdown": "Deployment notes are ready for review.",
+    "bodyHtml": "<p>Deployment notes are ready for review.</p>\n",
+    "createdAt": "2026-12-02T01:00:00.000Z",
+    "updater": null,
+    "sync": {
+      "commentId": 1,
+      "status": "pushed",
+      "remoteCommentId": "501",
+      "pushedAt": "2026-12-02T01:00:00.000Z",
+      "lastError": null,
+      "createdAt": "2026-12-02T17:40:26.929Z",
+      "updatedAt": "2026-12-02T17:42:59.318Z"
+    }
+  },
+  "reconciliationActivity": [
+    {
+      "id": 3,
+      "board_id": 1,
+      "ticket_id": 1,
+      "subject_ticket_id": 1,
+      "action": "remote_comment_reconciled",
+      "message": "Existing remote comment associated",
+      "details_json": "{\"provider\":\"github\",\"displayRef\":\"fixture/project#1\",\"commentId\":1,\"remoteCommentId\":\"501\",\"pushedAt\":\"2026-12-02T01:00:00.000Z\"}",
+      "created_at": "2026-12-02T17:42:59.319Z",
+      "updater": "\u753b\u9762"
+    }
+  ],
+  "effects": 1,
+  "lookups": 5,
+  "savedFocusCommentId": "1"
+}

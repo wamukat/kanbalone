@@ -41,6 +41,7 @@ export function createTicketCommentRenderers(ctx, options) {
               </span>
             </div>
             <div class="markdown comment-display">${comment.bodyHtml}</div>
+            ${canPushRemote && comment.sync?.status === "pushing" ? renderRemoteReconciliation(comment.id) : ""}
             ${canPushRemote && comment.sync?.status === "push_failed" && options.getRemoteRetryConfirmation?.()?.commentId === comment.id ? `
               <div class="comment-sync-error-details" role="alert" data-remote-retry-confirmation>
                 <p>${t("The previous send may have succeeded. Check the remote issue before retrying. If the comment is already there, cancel. Retrying can create a duplicate.")}</p>
@@ -66,7 +67,9 @@ export function createTicketCommentRenderers(ctx, options) {
       return `<span class="comment-sync-pill comment-sync-pill-pushed">${icon("upload")}<span>${t("Pushed")}</span></span>`;
     }
     if (comment.sync?.status === "pushing") {
-      return `<span class="comment-sync-pill comment-sync-pill-pushing" title="${ctx.escapeHtml(t("Sending or awaiting confirmation. If this persists, check the remote issue; do not resend."))}">${icon("loader-circle")}<span>${t("Pushing")}</span></span>`;
+      return `<span class="comment-sync-pill comment-sync-pill-pushing" title="${ctx.escapeHtml(t("Sending or awaiting confirmation. If this persists, check the remote issue; do not resend."))}">${icon("loader-circle")}<span>${t("Pushing")}</span></span>
+        <button type="button" class="ghost comment-sync-action" data-open-remote-reconciliation="${comment.id}"
+          aria-expanded="${options.getRemoteReconciliation()?.commentId === comment.id}">${t("Check remote comment")}</button>`;
     }
     if (comment.sync?.status === "push_failed") {
       const details = renderRemoteSyncErrorDetails(comment);
@@ -83,6 +86,32 @@ export function createTicketCommentRenderers(ctx, options) {
       `;
     }
     return `<button type="button" class="ghost comment-sync-action" data-push-comment-id="${comment.id}">${t("Push to remote")}</button>`;
+  }
+
+  function renderRemoteReconciliation(commentId) {
+    const review = options.getRemoteReconciliation();
+    if (review?.commentId !== commentId) return "";
+    const preview = review.preview;
+    const escape = ctx.escapeHtml;
+    const busy = review.pending ? "disabled" : "";
+    return `<form class="comment-reconciliation" data-remote-reconciliation tabindex="-1" aria-busy="${Boolean(review.pending)}">
+      ${preview ? `
+        <p>${escape(t("Match found on {destination}, comment #{id}.", { destination: preview.destination, id: preview.remoteCommentId }))}</p>
+        <p>${t("Confirming links this existing comment. Its original send attempt remains unknown.")}</p>
+      ` : `
+        <p>${t("Find the existing comment on the remote issue and enter its numeric ID.")}</p>
+        <label>${t("Remote comment ID")}
+          <input data-remote-reconciliation-id type="text" inputmode="numeric" maxlength="32" autocomplete="off" value="${escape(review.remoteCommentId)}" ${busy}>
+        </label>
+      `}
+      ${review.error ? `<p class="comment-sync-error-summary" role="alert">${escape(review.error)}</p>` : ""}
+      <div class="comment-edit-actions">
+        <button type="button" class="ghost" data-cancel-remote-reconciliation ${review.pending === "apply" ? "disabled" : ""}>${t("Cancel")}</button>
+        <button type="submit" class="primary-action" ${busy}>${t(preview
+          ? review.pending ? "Confirming association..." : "Confirm association"
+          : review.pending ? "Checking remote comment..." : "Verify comment ID")}</button>
+      </div>
+    </form>`;
   }
 
   function renderRemoteSyncErrorDetails(comment) {

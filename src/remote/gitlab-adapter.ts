@@ -1,5 +1,6 @@
 import type { TicketRemoteLinkView, TicketExternalReferenceView } from "../types.js";
-import type { ChangeRequestSnapshot, RemoteCommentPushResult, RemoteIssueAdapter, RemoteIssueLookup, RemoteIssueSnapshot } from "./adapters.js";
+import type { ChangeRequestSnapshot, RemoteCommentPushResult, RemoteCommentSnapshot, RemoteIssueAdapter, RemoteIssueLookup, RemoteIssueSnapshot } from "./adapters.js";
+import { matchesRemoteCommentId } from "./comment-identity.js";
 import { EnvRemoteCredentialResolver, type RemoteCredentialResolver } from "./credentials.js";
 import { fetchRemoteJson } from "./http.js";
 
@@ -18,6 +19,11 @@ type GitlabIssueResponse = {
 type GitlabCommentResponse = {
   id: number;
   created_at: string;
+  updated_at?: string | null;
+  body?: string;
+  system?: boolean;
+  noteable_type?: string;
+  noteable_iid?: number;
 };
 
 export class GitlabIssueAdapter implements RemoteIssueAdapter {
@@ -83,13 +89,28 @@ export class GitlabIssueAdapter implements RemoteIssueAdapter {
     };
   }
 
-  private async fetchJson<T>(url: string, instanceUrl: string, init: RequestInit = {}, options: { maxRetries?: number } = {}): Promise<T> {
+  async fetchComment(link: TicketRemoteLinkView, remoteCommentId: string): Promise<RemoteCommentSnapshot | null> {
+    const base = normalizeGitlabApiBase(link.instanceUrl);
+    const project = encodeURIComponent(link.projectKey);
+    const issue = encodeURIComponent(link.issueKey);
+    const comment = await this.fetchJson<GitlabCommentResponse>(
+      `${base}/projects/${project}/issues/${issue}/notes/${encodeURIComponent(remoteCommentId)}`, link.instanceUrl, {}, { requireCredential: true },
+    );
+    if (!comment || !matchesRemoteCommentId(comment.id, remoteCommentId) || comment.system !== false
+      || comment.noteable_type !== "Issue"
+      || (comment.noteable_iid !== undefined && !matchesRemoteCommentId(comment.noteable_iid, link.issueKey))
+      || typeof comment.body !== "string") return null;
+    return { remoteCommentId, bodyMarkdown: comment.body, createdAt: comment.created_at, updatedAt: comment.updated_at };
+  }
+
+  private async fetchJson<T>(url: string, instanceUrl: string, init: RequestInit = {}, options: { maxRetries?: number; requireCredential?: boolean } = {}): Promise<T> {
     const headers = new Headers(init.headers);
     headers.set("accept", "application/json");
     if (init.body && !headers.has("content-type")) {
       headers.set("content-type", "application/json");
     }
     const credential = await this.credentialResolver.getCredential({ provider: this.provider, instanceUrl });
+    if (options.requireCredential && credential?.type !== "token") throw new Error("GitLab comment lookup requires a credential");
     if (credential?.type === "token") {
       headers.set("private-token", credential.token);
     }

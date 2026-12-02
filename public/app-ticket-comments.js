@@ -8,14 +8,27 @@ export function createTicketCommentsModule(ctx) {
   let isCommentComposerOpen = false;
   let expandedRemoteErrorCommentId = null;
   let remoteRetryConfirmation = null;
+  let remoteReconciliation = null;
   const pendingRemotePushes = new Set();
   const commentRenderers = createTicketCommentRenderers(ctx, {
     getExpandedRemoteErrorCommentId: () => expandedRemoteErrorCommentId,
     getRemoteRetryConfirmation: () => remoteRetryConfirmation,
+    getRemoteReconciliation: () => remoteReconciliation,
   });
   const { humanizeRemoteSyncError, renderComments } = commentRenderers;
   const isCurrent = () => ctx.isDialogCurrent() && state.dialogMode === "view";
   ctx.imageAttachments.bind(elements.commentBody, isCurrent);
+
+  elements.ticketComments.addEventListener("input", event => {
+    if (remoteReconciliation && event.target.matches("[data-remote-reconciliation-id]")) {
+      remoteReconciliation.remoteCommentId = event.target.value;
+    }
+  });
+  elements.ticketComments.addEventListener("submit", event => {
+    if (!event.target.matches("[data-remote-reconciliation]")) return;
+    event.preventDefault();
+    void reconcileCommentRemote();
+  });
 
   elements.ticketComments.addEventListener("keydown", event => {
     const confirmation = event.target.closest?.("[data-comment-delete-confirm]");
@@ -57,6 +70,12 @@ export function createTicketCommentsModule(ctx) {
     const template = document.createElement("template");
     template.innerHTML = renderComments(comments);
     const active = document.activeElement;
+    const activeCommentId = active?.matches(".comment-item[data-comment-id]") ? active.dataset.commentId : null;
+    const restoreCommentFocus = () => {
+      if (activeCommentId && !active.isConnected && document.activeElement === document.body) {
+        list.querySelector(`[data-comment-id="${activeCommentId}"]`)?.focus({ preventScroll: true });
+      }
+    };
     const drafts = new Map();
     if (preserveEdits) {
       for (const input of inlineInputs()) {
@@ -68,6 +87,7 @@ export function createTicketCommentsModule(ctx) {
     if (drafts.size === 0) {
       for (const input of inlineInputs()) ctx.imageAttachments.reset(input);
       list.replaceChildren(template.content);
+      restoreCommentFocus();
       return;
     }
     const desiredItems = [...template.content.children].map((item) =>
@@ -83,6 +103,7 @@ export function createTicketCommentsModule(ctx) {
       if (item !== currentItem) list.insertBefore(item, currentItem ?? null);
     }
     if (active instanceof HTMLElement && list.contains(active) && document.activeElement !== active) active.focus({ preventScroll: true });
+    restoreCommentFocus();
   }
 
   function syncCommentComposer() {
@@ -111,6 +132,7 @@ export function createTicketCommentsModule(ctx) {
   function resetCommentComposer() {
     isCommentComposerOpen = false;
     remoteRetryConfirmation = null;
+    remoteReconciliation = null;
     ctx.imageAttachments.reset(elements.commentBody);
     elements.commentBody.value = "";
     elements.commentBody.readOnly = false;
@@ -231,6 +253,22 @@ export function createTicketCommentsModule(ctx) {
     const pushButton = event.target.closest("[data-push-comment-id]");
     if (pushButton) {
       await pushCommentRemote(pushButton);
+      return;
+    }
+
+    const reconciliationButton = event.target.closest("[data-open-remote-reconciliation]");
+    if (reconciliationButton) {
+      const commentId = Number(reconciliationButton.dataset.openRemoteReconciliation);
+      if (!isCurrent() || remoteReconciliation?.pending === "apply" || pendingRemotePushes.has(commentId)) return;
+      remoteRetryConfirmation = null;
+      remoteReconciliation = { commentId, remoteCommentId: "" };
+      redrawReconciliation("[data-remote-reconciliation-id]");
+      return;
+    }
+    if (event.target.closest("[data-cancel-remote-reconciliation]")) {
+      const commentId = remoteReconciliation?.commentId;
+      remoteReconciliation = null;
+      redrawReconciliation(`[data-open-remote-reconciliation="${commentId}"]`);
       return;
     }
 
@@ -455,6 +493,17 @@ export function createTicketCommentsModule(ctx) {
       if (!stillCurrent()) return;
       await ctx.refreshBoardDetail().catch(() => null);
       if (!stillCurrent()) return;
+      if (error.code === "REMOTE_COMMENT_PUSH_UNRESOLVED" || error.code === "REMOTE_COMMENT_ID_IN_USE") {
+        setCommentState("error", t("Send outcome unknown"));
+        ctx.showToast(t("Check the remote issue for an existing comment before confirming an association."), "error");
+        return;
+      }
+      if (error.code === "REMOTE_COMMENT_PUSH_CONFLICT") {
+        const message = t("The send completed after the local state changed. Check the activity.");
+        setCommentState("error", message);
+        ctx.showToast(message, "error");
+        return;
+      }
       setCommentState("error", t("Push failed"));
       if (error.code === "REMOTE_COMMENT_OUTCOME_UNKNOWN" && typeof error.details?.retryToken === "string"
         && state.dialogTicket?.comments?.some(comment => comment.id === commentId && comment.sync?.status === "push_failed")) {
@@ -468,6 +517,89 @@ export function createTicketCommentsModule(ctx) {
     } finally {
       pendingRemotePushes.delete(commentId);
       pushButton.disabled = false;
+    }
+  }
+
+  function redrawReconciliation(focusSelector, review) {
+    // Capture focus at this synchronous redraw. It may have moved during a request.
+    const activeReview = document.activeElement?.closest("[data-remote-reconciliation]");
+    const focusHere = !review || activeReview?.closest("[data-comment-id]")?.dataset.commentId === String(review.commentId);
+    syncComments(state.dialogTicket?.comments ?? []);
+    if (focusHere) elements.ticketComments.querySelector(focusSelector)?.focus({ preventScroll: true });
+  }
+
+  async function showReconciledComment(review, comment, stillCurrent, recovered = false) {
+    remoteReconciliation = null;
+    state.dialogTicket.comments = state.dialogTicket.comments.map(item => item.id === comment.id ? comment : item);
+    redrawReconciliation(`[data-comment-id="${review.commentId}"]`, review);
+    if (comment.sync.status === "pushed") {
+      const message = recovered && comment.sync.remoteCommentId
+        ? t("Current remote association is comment #{id}.", { id: comment.sync.remoteCommentId })
+        : t("Remote comment associated");
+      setCommentState("saved", message);
+      if (recovered) ctx.showToast(message);
+    } else {
+      ctx.showToast(t("The comment status changed. Check it before taking another action."), "error");
+    }
+    await ctx.refreshDialogTicket(comment.ticketId).catch(() => null);
+    if (stillCurrent()) await ctx.refreshBoardDetail().catch(() => null);
+  }
+
+  async function reconcileCommentRemote() {
+    const review = remoteReconciliation;
+    if (!review || review.pending || !isCurrent()) return;
+    const stillCurrent = ctx.captureDialogScope();
+    const isCurrentReview = () => stillCurrent() && remoteReconciliation === review;
+    const remoteCommentId = review.remoteCommentId.trim();
+    if (!/^[1-9][0-9]{0,31}$/.test(remoteCommentId)) {
+      review.error = t("Enter a positive numeric comment ID.");
+      redrawReconciliation("[data-remote-reconciliation-id]");
+      return;
+    }
+    const confirmationToken = review.preview?.confirmationToken;
+    const commentUrl = `/api/comments/${review.commentId}`;
+    review.pending = confirmationToken ? "apply" : "lookup";
+    review.error = null;
+    redrawReconciliation(confirmationToken ? "[data-remote-reconciliation]" : "[data-cancel-remote-reconciliation]", review);
+    try {
+      const result = await ctx.sendJson(`${commentUrl}/reconcile-remote`, {
+        method: "POST", body: confirmationToken ? { remoteCommentId, confirmationToken } : { remoteCommentId },
+      });
+      if (!isCurrentReview()) return;
+      review.pending = null;
+      if (result.status === "preview") {
+        review.preview = result;
+        redrawReconciliation("[data-remote-reconciliation] [type=submit]", review);
+        return;
+      }
+      await showReconciledComment(review, result.comment, stillCurrent);
+    } catch (error) {
+      if (!isCurrentReview()) return;
+      let message = reconciliationError(error.code);
+      if (confirmationToken || error.code === "REMOTE_COMMENT_RECONCILIATION_STALE") {
+        const current = await ctx.api(commentUrl).catch(() => null);
+        if (!isCurrentReview()) return;
+        if (current && current.sync.status !== "pushing") {
+          await showReconciledComment(review, current, stillCurrent, true);
+          return;
+        }
+        if (!current) message = t("Could not verify the saved result. Reload the comment and check its status before taking another action.");
+      }
+      review.pending = null;
+      review.preview = null;
+      review.error = message;
+      redrawReconciliation("[data-remote-reconciliation-id]", review);
+    }
+  }
+
+  function reconciliationError(code) {
+    switch (code) {
+      case "REMOTE_COMMENT_PUSH_BUSY": return t("A send is still running. Wait, then check the comment again.");
+      case "REMOTE_COMMENT_NOT_VERIFIED": return t("The remote comment could not be verified. Check its ID, issue and text.");
+      case "REMOTE_COMMENT_ID_IN_USE": return t("Another comment is already associated with this remote ID.");
+      case "REMOTE_COMMENT_LOOKUP_FAILED":
+      case "REMOTE_COMMENT_LOOKUP_UNSUPPORTED": return t("Could not read the remote comment. Check the issue, ID and configured credential.");
+      default: return t("Could not confirm the association. Check the comment again.");
     }
   }
 

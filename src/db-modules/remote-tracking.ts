@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type Database from "better-sqlite3";
 
 import { renderMarkdown } from "../markdown.js";
+import { remoteCommentDestination } from "../remote/comment-identity.js";
 import type {
   CommentRemoteSyncRow,
   CommentRemoteSyncView,
@@ -201,21 +202,16 @@ export function startCommentRemotePush(
   supportsProvider: (provider: string) => boolean,
 ) {
   const tx = sqlite.transaction(() => {
-    const comment = sqlite.prepare(`
-      SELECT c.ticket_id, c.body_markdown, t.board_id
-      FROM comments c JOIN tickets t ON c.ticket_id = t.id
-      WHERE c.id = ?
-    `).get(commentId) as { ticket_id: Id; body_markdown: string; board_id: Id } | undefined;
-    if (!comment) return { status: "missing" } as const;
-    const current = getCommentRemoteSync(sqlite, commentId) ?? defaultCommentRemoteSync(commentId);
+    const context = getRemoteCommentContext(sqlite, commentId);
+    if (!context) return { status: "missing" } as const;
+    const { sync: current, remote, bodyMarkdown, ticketId, boardId } = context;
     if (current.status === "pushed") return { status: "already-pushed" } as const;
     if (current.status === "pushing") return { status: "unresolved" } as const;
-    const remote = getTicketRemoteLink(sqlite, comment.ticket_id);
     if (!remote) return { status: "unlinked" } as const;
     if (!supportsProvider(remote.provider)) return { status: "unsupported-provider" } as const;
     if (current.status === "push_failed") {
       const expectedToken = createHash("sha256").update(JSON.stringify([
-        commentId, comment.body_markdown, current, remote,
+        commentId, bodyMarkdown, current, remote,
       ])).digest("hex");
       if (retryToken !== expectedToken) {
         return { status: "confirmation-required", retryToken: expectedToken } as const;
@@ -223,7 +219,7 @@ export function startCommentRemotePush(
     } else if (retryToken !== undefined) {
       return { status: "unexpected-token" } as const;
     }
-    upsertCommentRemoteSync(sqlite, {
+    const sync = upsertCommentRemoteSync(sqlite, {
       commentId,
       status: "pushing",
       remoteCommentId: null,
@@ -232,13 +228,54 @@ export function startCommentRemotePush(
     }, now);
     return {
       status: "started",
-      bodyMarkdown: comment.body_markdown,
-      ticketId: comment.ticket_id,
-      boardId: comment.board_id,
-      remote,
+      claim: { commentId, ticketId, boardId, bodyMarkdown, remote, sync },
     } as const;
   });
   return tx.immediate();
+}
+
+export function getRemoteCommentContext(sqlite: Database.Database, commentId: Id) {
+  const comment = sqlite.prepare(`
+    SELECT c.ticket_id, c.body_markdown, t.board_id
+    FROM comments c JOIN tickets t ON c.ticket_id = t.id
+    WHERE c.id = ?
+  `).get(commentId) as { ticket_id: Id; body_markdown: string; board_id: Id } | undefined;
+  if (!comment) return null;
+  return {
+    commentId,
+    ticketId: comment.ticket_id,
+    boardId: comment.board_id,
+    bodyMarkdown: comment.body_markdown,
+    sync: getCommentRemoteSync(sqlite, commentId) ?? defaultCommentRemoteSync(commentId),
+    remote: getTicketRemoteLink(sqlite, comment.ticket_id),
+  };
+}
+
+export type RemoteCommentContext = NonNullable<ReturnType<typeof getRemoteCommentContext>>;
+export type RemoteCommentClaim = RemoteCommentContext & { remote: TicketRemoteLinkView };
+
+export function remoteCommentState(context: RemoteCommentContext): string {
+  return JSON.stringify([
+    context.commentId, context.ticketId, context.boardId, context.bodyMarkdown, context.sync,
+    context.remote && remoteCommentDestination(context.remote),
+  ]);
+}
+
+export function remoteCommentIdInUse(
+  sqlite: Database.Database,
+  context: RemoteCommentClaim,
+  remoteCommentId: string,
+): boolean {
+  const links = sqlite.prepare(`
+    SELECT r.provider, r.instance_url AS instanceUrl, r.resource_type AS resourceType,
+      r.project_key AS projectKey, r.issue_key AS issueKey
+    FROM comment_remote_sync s
+    JOIN comments c ON c.id = s.comment_id
+    JOIN ticket_remote_links r ON r.ticket_id = c.ticket_id
+    WHERE s.status = 'pushed' AND s.remote_comment_id = ? AND s.comment_id <> ?
+  `).all(remoteCommentId, context.commentId) as Parameters<typeof remoteCommentDestination>[0][];
+  const destination = JSON.stringify(remoteCommentDestination(context.remote));
+  return links.some(link => JSON.stringify(remoteCommentDestination(link)) === destination);
 }
 
 function mapTicketRemoteLink(row: TicketRemoteLinkRow): TicketRemoteLinkView {
