@@ -163,6 +163,7 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 - `POST /api/boards/:boardId/remote-import` で remote tracked ticket を作成します。
 - インポート時は、別表記のリンクも外部サービスが返す現在の課題IDで照合します。同じ課題番号の旧リンクを確認できない場合や、一致するリンクが複数ある場合は、該当チケットIDを `details.ticketIds` に含む409を返します。再試行前に対象チケットと外部サービスへのアクセスを確認してください。既存リンクは保持されます。移動によって番号が変わった旧課題は、この照合の対象外になることがあります。
 - remote import で `postBacklinkComment: true` を指定した場合だけ、Kanbalone は remote issue へ backlink comment を 1 回投稿します。Kanbalone に public URL がない場合があるため `backlinkUrl` は任意です。指定する場合は absolute `http` / `https` URL が必要です。provider token には comment/write permission が必要です。
+- インポートと事前確認では、外部課題の取得失敗は従来の情報を伏せた400、予期しないローカル保存障害は一般化した500を返します。ローカルの取り込みと最終読み戻しは同じトランザクションですが、任意のbacklink送信はその確定後です。その後の履歴保存や応答で失敗すると、チケットや外部への書き込みが残る場合があります。再試行前にpreviewと既存チケットを確認してください。重複インポートは409となり、backlinkを再送しません。backlink履歴は外部呼び出しの受理・失敗を記録するもので、特定の外部コメントや外部への書き込みが無かったことを証明しません。
 - `POST /api/tickets/:ticketId/remote-refresh` で remote snapshot を更新します。
 - 更新時は保存済みの参照先を保持して現在の課題IDを記録し、確認済みリンクが別の課題に解決された場合は拒否します。コメント送信前にも現在の課題を確認します。新しいリンクを明示的に保存して確認した後、先の送信失敗を再試行する場合は、新しい宛先を確認し直して新しい再送トークンを取得してください。
 

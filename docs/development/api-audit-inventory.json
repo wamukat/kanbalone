@@ -2792,7 +2792,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Alias detection is rechecked during the immediate write transaction, with the final ticket readback covered by rollback. See evidence/remote-issue-identity.md."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Alias detection is rechecked during the immediate write transaction, with the final ticket readback covered by rollback. See evidence/remote-issue-identity.md. Local ticket, link and import-history SQL failures return generic 500 with all rows and sequence rolled back; final readback remains inside the transaction. See evidence/remote-import-errors.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2804,7 +2804,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Provider lookup failures retain sanitized 400; unexpected local reads and writes return generic 500. A backlink history failure can follow a committed import and accepted remote call; it does not create a false failure history or retry. Preview identifies the retained ticket before a repeated import returns 409. See evidence/remote-import-errors.md."
         }
       }
     },
@@ -2833,7 +2833,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Injected local query failures return generic 500 without stored changes. See evidence/remote-import-errors.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2845,7 +2845,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. A provider lookup failure retains sanitized 400, while a local query failure returns generic 500 instead of a misleading lookup failure or empty result. See evidence/remote-import-errors.md."
         }
       }
     },

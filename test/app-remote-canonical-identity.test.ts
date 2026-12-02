@@ -357,7 +357,8 @@ test("a failing final remote import readback rolls back ticket, link and sequenc
   });
   try {
     const result = await f.importIssue(app, "fixture/project");
-    assert.equal(result.statusCode, 400, "other remote import error classification is unchanged");
+    assert.equal(result.statusCode, 500);
+    assert.deepEqual(result.json(), { error: "internal server error" });
     assert.equal(injected, true);
     assert.doesNotMatch(result.body, /private readback/);
   } finally { mock.mock.restore(); }

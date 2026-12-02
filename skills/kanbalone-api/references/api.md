@@ -46,6 +46,7 @@ Task completion is independent of the ticket's lane. Activity records the number
   - Body: `{ "boardIds": [1, 2, 3] }`
 - `GET /api/boards/:boardId/export`
 - `POST /api/boards/:boardId/remote-import/preview` checks a remote issue before importing with `POST /api/boards/:boardId/remote-import`. Both resolve equivalent provider issue aliases. An ambiguous or unverified legacy candidate returns 409 with `details.ticketIds`. Review those tickets and provider access before retrying. A legacy issue moved to a different number can fall outside this check.
+  - Provider lookup failures retain sanitized 400; unexpected local storage failures return generic 500. Local import and final readback share a transaction. A backlink is attempted once after commit, so a later history or response failure may leave a ticket and remote effect. Check preview and the existing ticket before retrying; a duplicate returns 409 without another backlink. Backlink history records the call outcome, not a verified comment association or proof that no remote effect occurred.
 - `POST /api/boards/import`
   - Body: a board export payload.
   - Each successful import creates a new board. Invalid portable data, including an overlong base64 field, returns 400. A request body or decoded image over its byte limit returns 413. Unsupported media types return 415. Unexpected storage or readback failures return a generic 500.
