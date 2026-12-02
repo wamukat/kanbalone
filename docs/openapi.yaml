@@ -1250,7 +1250,7 @@ paths:
   /api/boards/{boardId}/remote-import:
     post:
       summary: Import a remote issue into a board
-      description: Creates one local ticket from a remote issue snapshot. The created ticket uses the remote title and copies the remote body into the local body for initial implementation context. Remote metadata is tracked on the ticket, but board export omits it. Import compares the provider issue ID across verified aliases, with a final check in the local write transaction.
+      description: Creates one local ticket from a remote issue snapshot. The created ticket uses the remote title and copies the remote body into the local body for initial implementation context. Remote metadata is tracked on the ticket, but board export omits it. Import compares the provider issue ID across verified aliases, with a final check and ticket readback in the local write transaction. Provider lookup failures retain sanitized 400; unexpected local storage failures return generic 500. An optional backlink runs after commit, so a later history or response failure can leave the ticket and remote effect in place. Check preview before retrying; a duplicate returns 409 without sending another backlink.
       operationId: importRemoteIssue
       parameters:
         - $ref: "#/components/parameters/BoardId"
@@ -1279,11 +1279,13 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/RemoteIssueIdentityConflict"
+        "500":
+          $ref: "#/components/responses/Error"
 
   /api/boards/{boardId}/remote-import/preview:
     post:
       summary: Preview a remote issue before import
-      description: Resolves a remote issue without creating a local ticket and reports whether the provider issue identity has already been imported. Unverified or ambiguous existing candidates return 409 with their ticket IDs.
+      description: Resolves a remote issue without creating a local ticket and reports whether the provider issue identity has already been imported. Unverified or ambiguous existing candidates return 409 with their ticket IDs. Provider lookup failures retain sanitized 400; unexpected local query failures return generic 500.
       operationId: previewRemoteIssueImport
       parameters:
         - $ref: "#/components/parameters/BoardId"
@@ -1308,6 +1310,8 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/RemoteIssueIdentityConflict"
+        "500":
+          $ref: "#/components/responses/Error"
 
   /api/boards/{boardId}/tickets/bulk-transition:
     post:

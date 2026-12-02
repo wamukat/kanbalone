@@ -150,6 +150,10 @@ The [command and collection evidence](evidence/ticket-command-contracts.md) cove
 
 Single-comment GET and HEAD expose a strong ETag. GET, HEAD, PATCH and DELETE accept an optional HTTP If-Match condition. Mutations compare against the current persisted representation inside the same transaction as the write. The [comment precondition evidence](evidence/comment-preconditions.md) covers concurrent updates, deletion, rollback, persistence and compatibility. This does not change existing operation-specific revision tokens or enable conditional writes in the browser editor.
 
+## Remote import storage follow-up
+
+The [remote import error evidence](evidence/remote-import-errors.md) separates provider lookup failures from local storage faults. Import and preview retain the existing sanitized provider failures and identity conflicts; unexpected local failures return generic 500. The final local readback remains atomic with import. Backlink history storage is outside the provider-call catch, so its failure cannot fabricate a provider failure. A post-commit failure can still leave a local ticket and remote effect; duplicate inspection precedes any retry. Other remote-operation and recovery assessments remain open.
+
 ## Task API contract follow-up
 
 The [Task API evidence](evidence/task-api-contracts.md) covers the five Task operations and selected browser workflows. It records the input and Origin boundaries, persisted state after storage faults, numbering and revision limits, and the outcomes of repeated requests. OpenAPI records the observed generic 500 for these operations. Transport-loss recovery and remaining audit axes are still under assessment.

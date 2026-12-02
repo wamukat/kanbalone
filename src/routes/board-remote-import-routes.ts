@@ -7,6 +7,7 @@ import type { RemoteAdapterRegistry, RemoteIssueAdapter, RemoteIssueSnapshot } f
 import { canonicalRemoteIssue, remoteIssueLocator } from "../remote/comment-identity.js";
 import { verifyLinkedRemoteIssue } from "../remote/verify-issue.js";
 import { sanitizeRemoteIssueLookupError } from "../remote/errors.js";
+import { sendOperationError } from "../route-helpers.js";
 import type { Id } from "../types.js";
 import type { RouteJsonSchema } from "./route-schema.js";
 
@@ -78,6 +79,7 @@ export function registerBoardRemoteImportRoutes(
         400: schemas.errorSchema,
         404: schemas.errorSchema,
         409: remoteImportConflictSchema,
+        500: schemas.errorSchema,
       },
     },
   }, async (request, reply) => {
@@ -101,14 +103,19 @@ export function registerBoardRemoteImportRoutes(
     if (!adapter) {
       return reply.code(400).send({ error: "unsupported remote provider" });
     }
+    let snapshot: RemoteIssueSnapshot;
     try {
-      const snapshot = await adapter.fetchIssue({
+      snapshot = await adapter.fetchIssue({
         provider: body.provider,
         instanceUrl: body.instanceUrl,
         projectKey: body.projectKey,
         issueKey: body.issueKey,
         url: body.url,
       });
+    } catch (error) {
+      return reply.code(400).send({ error: sanitizeRemoteIssueLookupError(error, "remote import failed") });
+    }
+    try {
       const { existingTicketId, generation } = await inspectRemoteImport(db, adapter, snapshot);
       if (existingTicketId != null) {
         return reply.code(409).send({ error: "remote issue already imported" });
@@ -144,37 +151,35 @@ export function registerBoardRemoteImportRoutes(
           backlinkRequested: Boolean(body.postBacklinkComment),
         },
       }, generation);
-      if (body.postBacklinkComment) {
-        const remote = db.getTicketRemoteLink(ticket.id);
-        if (remote) {
-          await adapter.postComment(remote, buildRemoteImportBacklinkComment(ticket.ref, backlinkUrl ?? undefined)).then(() => {
+      try {
+        if (body.postBacklinkComment) {
+          const remote = db.getTicketRemoteLink(ticket.id);
+          if (remote) {
+            let accepted = false;
+            try {
+              await adapter.postComment(remote, buildRemoteImportBacklinkComment(ticket.ref, backlinkUrl ?? undefined));
+              accepted = true;
+            } catch {
+              // A provider-call failure does not prove that no remote write occurred.
+            }
+            // A local history failure must not be classified as a provider failure.
             db.addTicketActivity({
               boardId,
               ticketId: ticket.id,
-              action: "remote_backlink_posted",
-              message: "Remote backlink comment posted",
+              action: accepted ? "remote_backlink_posted" : "remote_backlink_failed",
+              message: accepted ? "Remote backlink comment posted" : "Remote backlink comment failed",
               details: {
                 provider: remote.provider,
                 displayRef: remote.displayRef,
                 hasBacklinkUrl: Boolean(backlinkUrl),
               },
             });
-          }).catch(() => {
-            db.addTicketActivity({
-              boardId,
-              ticketId: ticket.id,
-              action: "remote_backlink_failed",
-              message: "Remote backlink comment failed",
-              details: {
-                provider: remote.provider,
-                displayRef: remote.displayRef,
-                hasBacklinkUrl: Boolean(backlinkUrl),
-              },
-            });
-          });
+          }
         }
+      } finally {
+        // The local import committed even if its subsequent backlink history failed.
+        publishBoardEvent(boardId);
       }
-      publishBoardEvent(boardId);
       return reply.code(201).send(serializeTicket(ticket));
     } catch (error) {
       if (isRemoteIdentityConflict(error)) {
@@ -183,7 +188,10 @@ export function registerBoardRemoteImportRoutes(
       if (error instanceof RemoteIssueAlreadyLinkedError) {
         return reply.code(409).send({ error: "remote issue already imported" });
       }
-      return reply.code(400).send({ error: sanitizeRemoteIssueLookupError(error, "remote import failed") });
+      if (error instanceof OperationError) {
+        return reply.code(400).send({ error: sanitizeRemoteIssueLookupError(error, "remote import failed") });
+      }
+      return sendOperationError(reply, error);
     }
   });
 
@@ -196,6 +204,7 @@ export function registerBoardRemoteImportRoutes(
         400: schemas.errorSchema,
         404: schemas.errorSchema,
         409: remoteImportConflictSchema,
+        500: schemas.errorSchema,
       },
     },
   }, async (request, reply) => {
@@ -215,21 +224,26 @@ export function registerBoardRemoteImportRoutes(
     if (!adapter) {
       return reply.code(400).send({ error: "unsupported remote provider" });
     }
+    let snapshot: RemoteIssueSnapshot;
     try {
-      const snapshot = await adapter.fetchIssue({
+      snapshot = await adapter.fetchIssue({
         provider: body.provider,
         instanceUrl: body.instanceUrl,
         projectKey: body.projectKey,
         issueKey: body.issueKey,
         url: body.url,
       });
+    } catch (error) {
+      return reply.code(400).send({ error: sanitizeRemoteIssueLookupError(error, "remote import preview failed") });
+    }
+    try {
       const { existingTicketId } = await inspectRemoteImport(db, adapter, snapshot);
       return serializeRemoteImportPreview(db, snapshot, existingTicketId);
     } catch (error) {
       if (isRemoteIdentityConflict(error)) {
         return reply.code(409).send({ error: error.message, code: error.code, details: error.details });
       }
-      return reply.code(400).send({ error: sanitizeRemoteIssueLookupError(error, "remote import preview failed") });
+      return sendOperationError(reply, error);
     }
   });
 }
