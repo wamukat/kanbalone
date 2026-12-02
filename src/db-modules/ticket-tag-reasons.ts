@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { missingResource, OperationError } from "./operation-error.js";
 
 import { mapTicketTagReason } from "./mappers.js";
 import { addActivity } from "./ticket-writes.js";
@@ -22,20 +23,20 @@ export function setTicketTagReason(
     .prepare("SELECT id, board_id FROM tickets WHERE id = ?")
     .get(input.ticketId) as { id: Id; board_id: Id } | undefined;
   if (!ticket) {
-    throw new Error("Ticket not found");
+    throw missingResource("Ticket");
   }
   const tag = sqlite
     .prepare("SELECT id, board_id FROM tags WHERE id = ?")
     .get(input.tagId) as { id: Id; board_id: Id } | undefined;
   if (!tag || tag.board_id !== ticket.board_id) {
-    throw new Error("Tag does not belong to board");
+    throw new OperationError("Tag does not belong to board", 400, "TAG_BOARD_MISMATCH");
   }
   if (input.reasonCommentId != null) {
     const comment = sqlite
       .prepare("SELECT id, ticket_id FROM comments WHERE id = ?")
       .get(input.reasonCommentId) as { id: Id; ticket_id: Id } | undefined;
     if (!comment || comment.ticket_id !== input.ticketId) {
-      throw new Error("Reason comment does not belong to ticket");
+      throw new OperationError("Reason comment does not belong to ticket", 400, "REASON_COMMENT_TICKET_MISMATCH");
     }
   }
 
@@ -93,7 +94,7 @@ export function removeTicketTag(
     .prepare("SELECT id, board_id FROM tickets WHERE id = ?")
     .get(ticketId) as { id: Id; board_id: Id } | undefined;
   if (!ticket) {
-    throw new Error("Ticket not found");
+    throw missingResource("Ticket");
   }
   const before = readTicketHistory(sqlite, [ticketId], { tags: true }).get(ticketId);
   const result = sqlite.prepare("DELETE FROM ticket_tags WHERE ticket_id = ? AND tag_id = ?").run(ticketId, tagId);
@@ -114,7 +115,7 @@ export function removeTicketTag(
 
 export function listTicketTagReasons(sqlite: Database.Database, ticketId: Id): TicketTagReasonView[] {
   if (!hasTicket(sqlite, ticketId)) {
-    throw new Error("Ticket not found");
+    throw missingResource("Ticket");
   }
   const rows = sqlite
     .prepare(

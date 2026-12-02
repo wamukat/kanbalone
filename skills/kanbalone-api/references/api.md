@@ -116,7 +116,9 @@ Read/update/delete:
 
 - `GET /api/tickets/:ticketId`
 - `PATCH /api/tickets/:ticketId`
-  - Partial body. Supported fields: `laneId`, `parentTicketId`, `title`, `bodyMarkdown`, `isArchived`, `priority`, `tagIds`, `blockerIds`.
+  - Partial body. Content fields include `laneId`, `parentTicketId`, `childTicketIds`, `title`, `bodyMarkdown`, `appendMarkdown`, `isArchived`, `priority`, `tagIds`, `newTagNames`, `blockerIds`, and `relatedIds`. Do not combine `bodyMarkdown` with `appendMarkdown`. Child edits require the current edit token and parent expectations for newly selected children; preserve Group conflict controls.
+  - Relation IDs replace complete sets; omission preserves them. Parent/blocker/related fields accept null to clear; child/tag IDs require arrays. `newTagNames` adds to the selected tags. The legacy `blockedBy` read field describes inverse dependents. See the bilingual API guide for the read/write mapping.
+  - `GET /api/tickets/:ticketId/tag-reasons` reads attached tags and metadata. `POST /api/tickets/:ticketId/tags/:tagId` attaches a same-board tag and replaces all reason metadata; omitted values clear it and repeated POST can record activity. `DELETE` on that URI removes membership/reason, not the board tag. General ticket create/PATCH currently lacks the dedicated POST's tag-board check; use same-board tag IDs.
 - `DELETE /api/tickets/:ticketId`
 
 Transition by lane name:

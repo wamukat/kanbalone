@@ -396,8 +396,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Removes membership and reason metadata, retains the board tag, and repeats with 204 without another removal history entry; checked by test/app-relation-contracts.test.ts. See evidence/relation-tag-contracts.md."
         },
         "httpRetry": {
           "status": "pending",
@@ -413,7 +413,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
+          "reason": "Save/read/clear/reopen and selected storage-failure rollback cases are verified; see evidence/relation-tag-contracts.md. Other concurrency and failure points remain pending."
         },
         "boundaries": {
           "status": "pending",
@@ -1795,8 +1795,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Expanded parent/children, prerequisite blockers, inverse blockedBy and symmetric related reads match the writable ID mapping; test/app-relation-contracts.test.ts verifies set/read/clear and inverse readback. See evidence/relation-tag-contracts.md."
         },
         "httpRetry": {
           "status": "pending",
@@ -1812,7 +1812,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Save/read/clear/reopen and selected storage-failure rollback cases are verified; see evidence/relation-tag-contracts.md. Other concurrency and failure points remain pending."
         },
         "boundaries": {
           "status": "pending",
@@ -1835,8 +1835,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Reads attached tags with or without reason metadata; test/app-relation-contracts.test.ts verifies replacement, clearing, retained metadata and reopen readback. See evidence/relation-tag-contracts.md."
         },
         "httpRetry": {
           "status": "pending",
@@ -1852,11 +1852,11 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Save/read/clear/reopen and selected storage-failure rollback cases are verified; see evidence/relation-tag-contracts.md. Other concurrency and failure points remain pending."
         },
         "boundaries": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Reports attached tags including foreign-board membership accepted by general ticket writes; that write-side finding is tracked separately. Other read boundaries remain pending."
         },
         "specialOperations": {
           "status": "pending",
@@ -2271,8 +2271,8 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "boundaries": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "finding",
+          "reason": "General ticket tagIds accepts and persists foreign-board tag membership, unlike dedicated reason POST. A separate follow-up must enforce atomic ownership and assess existing-data compatibility; see evidence/relation-tag-contracts.md."
         },
         "specialOperations": {
           "status": "pending",
@@ -2928,8 +2928,8 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "boundaries": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "finding",
+          "reason": "General ticket tagIds accepts and persists foreign-board tag membership, unlike dedicated reason POST. A separate follow-up must enforce atomic ownership and assess existing-data compatibility; see evidence/relation-tag-contracts.md."
         },
         "specialOperations": {
           "status": "pending",
@@ -3779,8 +3779,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Command attaches an existing same-board tag and replaces all reason metadata; omission clears metadata and repeated POST records activity. test/app-relation-contracts.test.ts verifies these separately from board tag creation. See evidence/relation-tag-contracts.md."
         },
         "httpRetry": {
           "status": "pending",
@@ -3796,11 +3796,11 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Save/read/clear/reopen and selected storage-failure rollback cases are verified; see evidence/relation-tag-contracts.md. Other concurrency and failure points remain pending."
         },
         "boundaries": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Foreign-board tags and foreign-ticket reason comments reject with 400 without stored changes in test/app-relation-contracts.test.ts. Other boundary cases remain pending."
         },
         "specialOperations": {
           "status": "pending",

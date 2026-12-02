@@ -1,4 +1,5 @@
 import { ticketGroupFields } from "./groups.js";
+import { missingResource } from "./operation-error.js";
 import type Database from "better-sqlite3";
 
 import { getBoard } from "./board.js";
@@ -111,7 +112,7 @@ export function getTicket(sqlite: Database.Database, ticketId: Id): TicketView |
 export function getTicketRelations(sqlite: Database.Database, ticketId: Id): TicketRelationsView {
   const row = getTicketRow(sqlite, ticketId);
   if (!row) {
-    throw new Error("Ticket not found");
+    throw missingResource("Ticket");
   }
   const parent = row.parent_ticket_id == null ? null : getParentsForTicketIds(sqlite, [ticketId]).get(ticketId) ?? null;
   return {

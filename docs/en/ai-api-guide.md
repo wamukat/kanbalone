@@ -403,3 +403,22 @@ For new HTTP conditions use 412 for a failed condition and 428 when a required c
 | Ticket archive state | `expectedArchiveVersion` and `expectedBoardId` from ticket detail | Missing 400. Changed archive state or board returns 409. |
 
 The comment ETag represents the current JSON, including rendered Markdown and sync state. Identical representations keep the same tag even after an intervening edit or a save of the same text. This condition does not prevent duplicate operations. `If-Match: *` checks existence only. After 409 or 412, choose what to do based on a new read of the affected resource rather than attaching a new token to an old write.
+
+### Relations and tag membership
+
+Read `GET /api/tickets/:id/relations` for expanded relations and use ticket PATCH with IDs. GET objects are not writable request bodies.
+
+| Read field | Set or replace | Clear |
+| --- | --- | --- |
+| `parent` | `parentTicketId` with the parent's ID | `parentTicketId: null` |
+| `children` | `childTicketIds` is the complete desired set; include the edit token and expectations for newly selected children | `childTicketIds: []` with the current edit token |
+| `blockers` | `blockerIds` is the complete set of tickets this ticket depends on | `blockerIds: []` or `null` |
+| `blockedBy` | This legacy field lists tickets that depend on this ticket. Edit those tickets' `blockerIds` | Remove this ID from those tickets' complete blocker sets |
+| `related` | `relatedIds` replaces this ticket's symmetric links; the other tickets reflect the change | `relatedIds: []` or `null` |
+| Ticket `tags` | `tagIds` replaces membership; `newTagNames` adds resolved tag IDs to that selection, or to the current selection if `tagIds` is omitted | `tagIds: []` removes membership and its reason metadata |
+
+Omission preserves each existing relation or tag selection. `tagIds` and `childTicketIds` do not accept null. Duplicate blocker/related IDs are collapsed and self-links are ignored; parent/child validation has its own constraints. Use IDs belonging to the intended board and retain the existing Group conflict and child-edit safeguards. Do not write `blockedBy` or copy the expanded relation objects back into PATCH. Known boundary limitation: general ticket create/PATCH currently accepts foreign-board `tagIds`, unlike the dedicated reason POST. Do not rely on that acceptance; ownership enforcement and existing-data compatibility are tracked separately.
+
+`GET /api/tickets/:id/tag-reasons` lists currently attached tags, including tags without reason metadata. `POST /api/tickets/:id/tags/:tagId` attaches an existing same-board tag and replaces all its reason metadata. Omitted or null `reason`, `details` and `reasonCommentId` clear those values; blank reason text becomes null. A reason comment must belong to this ticket. Sending `{}` retains the membership and clears its reason metadata. Repeating POST records another reason-setting activity, so it remains a command rather than gaining a PUT alias. These reason writes retain their existing last-writer behavior and have no condition token.
+
+`DELETE /api/tickets/:id/tags/:tagId` removes both membership and reason metadata, but never deletes the board's tag. Repeating it for an existing ticket returns 204 without adding removal history. Replacing `tagIds` preserves metadata for retained tags and removes metadata for excluded tags. After an ambiguous response, read the membership and reasons before repeating a command.
