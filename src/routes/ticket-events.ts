@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 
-import { getBodyRecord, getBodyString } from "../route-helpers.js";
+import { getBodyRecord, getBodyString, sendOperationError } from "../route-helpers.js";
 import type { RegisterTicketRoutesContext } from "./ticket-route-context.js";
 
 export function registerTicketEventRoutes(app: FastifyInstance, ctx: RegisterTicketRoutesContext): void {
@@ -12,13 +12,14 @@ export function registerTicketEventRoutes(app: FastifyInstance, ctx: RegisterTic
       response: {
         200: schemas.ticketEventsResponseSchema,
         404: schemas.errorSchema,
+        500: schemas.errorSchema,
       },
     },
   }, async (request, reply) => {
     try {
       return { events: db.listTicketEvents(getIdParam(request.params, "ticketId")) };
-    } catch {
-      return reply.code(404).send({ error: "ticket not found" });
+    } catch (error) {
+      return sendOperationError(reply, error, true);
     }
   });
 
@@ -30,6 +31,7 @@ export function registerTicketEventRoutes(app: FastifyInstance, ctx: RegisterTic
         201: schemas.ticketEventSchema,
         400: schemas.errorSchema,
         404: schemas.errorSchema,
+        500: schemas.errorSchema,
       },
     },
   }, async (request, reply) => {
@@ -58,9 +60,7 @@ export function registerTicketEventRoutes(app: FastifyInstance, ctx: RegisterTic
       }
       return reply.code(201).send(event);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "ticket event create failed";
-      const code = message === "Ticket not found" ? 404 : 400;
-      return reply.code(code).send({ error: message.toLowerCase() });
+      return sendOperationError(reply, error, true);
     }
   });
 }

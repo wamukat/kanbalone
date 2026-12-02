@@ -176,6 +176,10 @@ Bulk:
 - `POST /api/boards/:boardId/tickets/bulk-archive`
   - Body: `{ "ticketIds": [1, 2], "isArchived": true }`
 
+## Structured events
+
+For structured events, use GET/POST `/api/tickets/:ticketId/events`. Event insertion and board timestamp update are atomic, including result readback. Repeating POST creates another event; after an ambiguous response, inspect the list before retrying. Unexpected creation/listing and activity-list failures return generic 500; genuine absence remains 404.
+
 ## Paged ticket lists
 
 Pagination is available starting with v1.1.0-rc.1. Existing requests without `limit` and `cursor` still return the full list in the existing order and response shape. Use documentation matching your running release.

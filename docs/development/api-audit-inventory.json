@@ -1594,7 +1594,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Known missing tickets retain 404; unexpected storage failures return generic 500. See evidence/ticket-event-atomicity.md. Other input and response contracts remain pending."
         },
         "collections": {
           "status": "pending",
@@ -1602,7 +1602,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Storage read failures are distinguished from absence. See evidence/ticket-event-atomicity.md. Broader integrity assessment remains pending."
         },
         "boundaries": {
           "status": "pending",
@@ -1767,7 +1767,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Known missing tickets retain 404; unexpected storage failures return generic 500. See evidence/ticket-event-atomicity.md. Other input and response contracts remain pending."
         },
         "collections": {
           "status": "pending",
@@ -1775,7 +1775,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Storage read failures are distinguished from absence. See evidence/ticket-event-atomicity.md. Broader integrity assessment remains pending."
         },
         "boundaries": {
           "status": "pending",
@@ -3678,7 +3678,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Known missing tickets retain 404; unexpected storage failures return generic 500. See evidence/ticket-event-atomicity.md. Other input and response contracts remain pending."
         },
         "collections": {
           "status": "pending",
@@ -3686,7 +3686,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Post-insert board-update and readback faults roll back all 28 fixture tables including sqlite_sequence, with reopen verification. See evidence/ticket-event-atomicity.md. Broader concurrency and response-loss recovery remain pending."
         },
         "boundaries": {
           "status": "pending",

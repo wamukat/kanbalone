@@ -130,6 +130,10 @@ The board read/rename/delete/reorder, lane rename/delete/reorder, tag create/ren
 
 The [ticket and Group error classification evidence](evidence/ticket-group-operation-errors.md) records the follow-up for ticket writes and previews, bulk commands, lane ticket reorder, and Group CRUD, history and membership. Its isolated checks cover SQL rollback, untyped errors that resemble domain failures, and preserved Group conflict details and preconditions. Saved views, Tasks, portable import, ticket events and provider-specific error handling remain under separate assessment.
 
+## Event transaction follow-up
+
+The [event transaction evidence](evidence/ticket-event-atomicity.md) covers event insertion, board update and result readback rollback, plus event/activity failure classification. It preserves retained activity for deleted tickets and does not add event idempotency or prove that every failed response means no commit occurred.
+
 ## Comment preconditions follow-up
 
 Single-comment GET and HEAD expose a strong ETag. GET, HEAD, PATCH and DELETE accept an optional HTTP If-Match condition. Mutations compare against the current persisted representation inside the same transaction as the write. The [comment precondition evidence](evidence/comment-preconditions.md) covers concurrent updates, deletion, rollback, persistence and compatibility. This does not change existing operation-specific revision tokens or enable conditional writes in the browser editor.
