@@ -348,7 +348,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/RemoteDiagnosticResult"
         "400":
-          description: Invalid input returns error; a failed diagnostic returns the diagnostic result with provider/status
+          description: JSON parsing or schema validation rejection returns error; failures handled by the diagnostic route return the diagnostic result with provider/status
           content:
             application/json:
               schema:

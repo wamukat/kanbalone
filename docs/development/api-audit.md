@@ -23,6 +23,8 @@ Generate a candidate inventory with `node scripts/summarize-api-audit.mjs covera
 
 ## Assessment rules
 
+An operation's optional `assessmentRevision` identifies a later contract assessment; `sourceRevision` and `testEvidence` still identify the captured execution inventory. Preserve those assessed cells when refreshing execution evidence instead of replacing them with the generator's pending defaults.
+
 Each operation is evaluated on eight axes: resource model/symmetry; HTTP and retry; input/output; collections; persistence/concurrency/atomicity; ownership and deployment boundaries; special operations; consumers/history/recovery. Use `verified`, `finding`, `not-applicable` with a reason, or `pending`. Mere route coverage is not verification of these axes. Unchecked cells remain pending, and the audit must remain open while in-scope cells are pending.
 
 The operation inventory records the implementation, available test evidence and pending work. Resource profiles below give the appropriate lifecycle rather than requiring CRUD everywhere:
@@ -67,6 +69,14 @@ No product behavior, storage schema or UI is changed by the initial surface guar
 `GET /api/comments/{commentId}` returns the same comment view as the ticket comment list. Creation supplies a relative `Location` header. `test/app-comment-resource.test.ts` verifies create/Location/read/list agreement, reads without activity writes, edit/read, database reopen, delete/missing/repeated delete, invalid identifiers and the existing read-only behavior after a mocked remote push. The full instrumented test run observes successful responses for all 90 current operations.
 
 This resolves the missing single-resource read and Location contract. It does not introduce optimistic locking or resolve ambiguous external sends. The inventory keeps the broader eight-axis assessments pending; resource lifecycle test coverage alone does not close the whole audit. No UI layout or storage schema changes are involved.
+
+## System and diagnostic contract assessment
+
+The three system configuration/liveness GETs and the diagnostic POST now have operation-specific assessment reasons and source revisions in the inventory. Static handler/consumer checks are distinguished from mocked tests and the separate required container smoke check. Health is liveness, not database or upstream readiness; provider metadata exposes presence flags, not credential values.
+
+An isolated diagnostic POST with missing or invalid fields previously returned 500 because its 400 serializer required diagnostic-result fields that the generic `{error}` response lacks. The runtime now accepts both 400 forms, and OpenAPI describes them. `test/app-diagnostic-validation.test.ts` covers invalid JSON, empty/null/array/missing/type-invalid bodies, zero adapter calls, and retained unsupported/missing-credential diagnostic results. Existing reachability and sanitized provider-failure tests remain in `test/app-system.test.ts`.
+
+Unknown-field removal and scalar coercion remain findings for this POST: numbers, booleans and null can be coerced to strings before validation. Full transport and returned-URL boundary assessment remain pending; the serializer repair does not close them or the whole audit.
 
 ## Browser-origin boundary follow-up
 
