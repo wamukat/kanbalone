@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { sendOperationError } from "../route-helpers.js";
 
 import type { RegisterTicketRoutesContext } from "./ticket-route-context.js";
 
@@ -16,8 +17,8 @@ export function registerTicketTagReasonRoutes(app: FastifyInstance, ctx: Registe
   }, async (request, reply) => {
     try {
       return { tags: db.listTicketTagReasons(getIdParam(request.params, "ticketId")) };
-    } catch {
-      return reply.code(404).send({ error: "ticket not found" });
+    } catch (error) {
+      return sendOperationError(reply, error, true);
     }
   });
 
@@ -61,9 +62,7 @@ export function registerTicketTagReasonRoutes(app: FastifyInstance, ctx: Registe
       }
       return result;
     } catch (error) {
-      const message = error instanceof Error ? error.message : "ticket tag reason set failed";
-      const code = message === "Ticket not found" ? 404 : 400;
-      return reply.code(code).send({ error: message.toLowerCase() });
+      return sendOperationError(reply, error, true);
     }
   });
 
@@ -91,8 +90,8 @@ export function registerTicketTagReasonRoutes(app: FastifyInstance, ctx: Registe
       );
       publishBoardEvent(result.boardId);
       return reply.code(204).send();
-    } catch {
-      return reply.code(404).send({ error: "ticket not found" });
+    } catch (error) {
+      return sendOperationError(reply, error, true);
     }
   });
 }

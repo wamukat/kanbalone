@@ -1950,10 +1950,12 @@ paths:
   /api/tickets/{ticketId}/relations:
     get:
       summary: Get ticket relations
+      description: Expanded read-only links. Set IDs through ticket PATCH. blockers are prerequisites of this ticket; the legacy blockedBy field lists tickets that depend on this ticket. related links are symmetric.
       operationId: getTicketRelations
       parameters:
         - $ref: "#/components/parameters/TicketId"
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "200":
           description: Ticket relations
           content:
@@ -2466,11 +2468,12 @@ paths:
   /api/tickets/{ticketId}/tag-reasons:
     get:
       summary: List ticket tag reasons
-      description: Returns the ticket's currently attached tags with optional reason metadata.
+      description: Returns the ticket's currently attached tags, including tags with no reason metadata. Membership and reason metadata are separate from the board's tag definitions.
       operationId: listTicketTagReasons
       parameters:
         - $ref: "#/components/parameters/TicketId"
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "200":
           description: Tag reason list
           content:
@@ -2483,7 +2486,7 @@ paths:
   /api/tickets/{ticketId}/tags/{tagId}:
     post:
       summary: Attach tag with optional reason
-      description: Attaches an existing board tag to the ticket and upserts reason metadata for that tag.
+      description: Attaches an existing same-board tag and replaces all reason metadata. Omitted or null metadata clears it; an empty object keeps membership with no reason. A reason comment must belong to this ticket. Repeating the command can add activity and update timestamps. No condition token is supported.
       operationId: setTicketTagReason
       parameters:
         - $ref: "#/components/parameters/TicketId"
@@ -2496,6 +2499,7 @@ paths:
               unevaluatedProperties: false
               $ref: "#/components/schemas/TicketTagReasonSetBody"
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "200":
           description: Attached tag reason
@@ -2509,6 +2513,7 @@ paths:
           $ref: "#/components/responses/Error"
     delete:
       summary: Remove tag from ticket
+      description: Removes membership and its reason metadata without deleting the board tag. An already absent membership on an existing ticket returns 204 without another removal history entry.
       operationId: removeTicketTag
       parameters:
         - $ref: "#/components/parameters/TicketId"
@@ -2516,6 +2521,7 @@ paths:
       requestBody:
         $ref: '#/components/requestBodies/OptionalOperationUpdater'
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "204":
           description: Removed
@@ -4728,6 +4734,7 @@ components:
       properties:
         laneId: { type: integer, minimum: 1 }
         parentTicketId:
+          description: On update, omission preserves the parent and null detaches it.
           type: [integer, "null"]
           minimum: 1
         title: { type: string, minLength: 1 }
@@ -4742,7 +4749,7 @@ components:
           items:
             type: integer
             minimum: 1
-          description: Existing tag IDs to assign. On update, supplying this array replaces the previous selection. Omission keeps it.
+          description: Existing tag IDs to assign. Use tags belonging to the ticket board; general ticket create/update currently does not enforce tag ownership (known audit follow-up). On update, this array replaces membership, omission keeps it, and an empty array clears it. Metadata for retained tags is preserved; removed membership also removes its reason metadata. Null is not accepted.
         newTagNames:
           type: array
           items:
@@ -4756,11 +4763,13 @@ components:
             tagIds selection, or to the current selection when tagIds is omitted on update.
             An empty array adds no tags. Ticket previews never create or assign tags.
         blockerIds:
+          description: Complete set of prerequisite IDs. On update, omission preserves it; null or an empty array clears it. Duplicate IDs are collapsed and self-links are ignored.
           type: [array, "null"]
           items:
             type: integer
             minimum: 1
         relatedIds:
+          description: Complete set of symmetric related IDs for this ticket. On update, omission preserves it; null or an empty array clears it on both sides. Duplicate IDs are collapsed and self-links are ignored.
           type: [array, "null"]
           items:
             type: integer

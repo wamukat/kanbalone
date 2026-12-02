@@ -125,3 +125,9 @@ The board read/rename/delete/reorder, lane rename/delete/reorder, tag create/ren
 ## Comment preconditions follow-up
 
 Single-comment GET and HEAD expose a strong ETag. GET, HEAD, PATCH and DELETE accept an optional HTTP If-Match condition. Mutations compare against the current persisted representation inside the same transaction as the write. The [comment precondition evidence](evidence/comment-preconditions.md) covers concurrent updates, deletion, rollback, persistence and compatibility. This does not change existing operation-specific revision tokens or enable conditional writes in the browser editor.
+
+## Relations and tag contract follow-up
+
+The bilingual guides map expanded relation reads to ID-based mutations, including the legacy inverse `blockedBy` field, omission/null/empty values, complete-set updates, and tag membership versus reason replacement. Existing methods remain compatible; the tag-reason POST still records a command and gains no PUT alias. The [contract evidence](evidence/relation-tag-contracts.md) covers save/read/clear/reopen behavior and fixes the confirmed tag-reason failure classification without claiming the whole error audit is complete.
+
+The relation review reproduced cross-board `tagIds` acceptance in general ticket creation/PATCH, unlike dedicated tag-reason POST. A separate follow-up owns atomic validation and existing-data compatibility. The relation mapping does not mark this ownership boundary verified; see `evidence/relation-tag-contracts.md`.

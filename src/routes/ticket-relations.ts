@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { sendOperationError } from "../route-helpers.js";
 
 import { ticketRelationCandidateQuerySchema, ticketRelationCandidatesResponseSchema } from "./schemas/ticket.js";
 import type { RegisterTicketRoutesContext } from "./ticket-route-context.js";
@@ -51,8 +52,8 @@ export function registerTicketRelationRoutes(app: FastifyInstance, ctx: Register
         blockedBy: relations.blockedBy.map(serializeTicketRelation),
         related: relations.related.map(serializeTicketRelation),
       };
-    } catch {
-      return reply.code(404).send({ error: "ticket not found" });
+    } catch (error) {
+      return sendOperationError(reply, error, true);
     }
   });
 }
