@@ -176,6 +176,7 @@ See [working examples](./api-examples.md#ticket-tasks) and [backup and transfer 
 - `GET /api/remote-diagnostics` returns configured/missing credential status per provider.
 - `POST /api/remote-diagnostics` accepts a provider plus remote issue lookup fields and checks whether the configured credential can read that issue.
 - Diagnostic results are token-safe and return statuses such as `reachable`, `auth_failed`, `permission_failed`, `not_found`, or `missing_credential`.
+- HTTP 400 has two forms: input rejected by JSON parsing or schema validation returns `{error}` before contacting a provider; failures handled by the diagnostic route retain `{provider,hasCredential,status,message?}`. Existing scalar type coercion still applies before schema rejection; not every OpenAPI type mismatch produces `{error}`.
 - Diagnostic checks require an exact credential scope for the target instance; wildcard credentials are not used for user-supplied diagnostic URLs.
 - Credential scopes are normalized per provider: GitHub and GitLab use the URL origin, while Redmine keeps the path so subpath instances such as `https://redmine.example.test/redmine` can use separate credentials.
 - Wildcard credentials are not used for GitHub or GitLab. Configure an explicit origin credential for each GitHub Enterprise or self-hosted GitLab instance.

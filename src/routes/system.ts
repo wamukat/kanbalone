@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { classifyRemoteError, humanizeRemoteDiagnosticError } from "../remote/errors.js";
 import type { ConfiguredRemoteCredentialScope } from "../remote/credentials.js";
 import type { RemoteAdapterRegistry } from "../remote/adapters.js";
+import { errorSchema } from "./schemas/common.js";
 
 type AppMeta = {
   name: string;
@@ -137,7 +138,7 @@ export function registerSystemRoutes(app: FastifyInstance, appMeta: AppMeta): vo
       body: remoteDiagnosticBodySchema,
       response: {
         200: remoteDiagnosticResponseSchema,
-        400: remoteDiagnosticResponseSchema,
+        400: { anyOf: [remoteDiagnosticResponseSchema, errorSchema] },
       },
     },
   }, async (request, reply) => {

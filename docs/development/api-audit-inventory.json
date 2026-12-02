@@ -1337,39 +1337,40 @@
         "test/app-request-errors.test.ts (200)": 3
       },
       "assessment": {
+        "dataIntegrity": {
+          "status": "not-applicable",
+          "reason": "src/routes/system.ts handlers do not access the database or write local state; persistence and concurrent updates are not part of these resources."
+        },
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Fixed liveness result, not database/provider readiness. src/routes/system.ts registerSystemRoutes; test/app-request-errors.test.ts checks JSON and bodyless GET variants."
         },
         "httpRetry": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "GET returns 200 without writes or upstream requests; repeated reads are safe. No conditional-update contract. src/routes/system.ts; test/app-request-errors.test.ts."
         },
         "inputOutput": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "No required request parameters. Runtime and OpenAPI expose required boolean ok. src/routes/system.ts healthResponseSchema; docs/openapi.yaml /api/health."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
-        },
-        "dataIntegrity": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "Single fixed liveness object; no collection or pagination."
         },
         "boundaries": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Response contains only ok, with no IDs or secrets. src/routes/system.ts. Deployment remains the documented trusted-network model, not authentication."
         },
         "specialOperations": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "No external fetch, SSE, attachment or transfer behavior; liveness does not assert provider readiness."
         },
         "consumersRecovery": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "scripts/smoke-image.mjs consumes health; test/docker-smoke.test.ts tests that consumer with a stub. Real container validation remains the separate required Docker persistence smoke check."
         }
-      }
+      },
+      "assessmentRevision": "35104eb16c5dd4021277c0aa06c20b90b06df102"
     },
     {
       "operation": "GET /api/lanes/:laneId/ticket-counts",
@@ -1418,39 +1419,40 @@
         "test/app-system.test.ts (200)": 1
       },
       "assessment": {
+        "dataIntegrity": {
+          "status": "not-applicable",
+          "reason": "src/routes/system.ts handlers do not access the database or write local state; persistence and concurrent updates are not part of these resources."
+        },
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Application name/version and configured-provider metadata; no editable resource. src/routes/system.ts, src/app.ts; test/app-system.test.ts meta endpoint test."
         },
         "httpRetry": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "GET reads startup configuration without writes or external requests; repeated reads are safe. src/routes/system.ts."
         },
         "inputOutput": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Runtime/OpenAPI agree on name, version and remoteProviders fields. test/app-system.test.ts compares the full response including package version."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
-        },
-        "dataIntegrity": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Returns all three built-in providers in application registration order; no user-sized collection or pagination. src/app.ts; test/app-system.test.ts."
         },
         "boundaries": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Provider metadata serializes only id/hasCredential; fixture tokens are absent from the exact response assertion. test/app-system.test.ts meta endpoint test."
         },
         "specialOperations": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "Reads local startup metadata; does not verify credentials against an upstream service."
         },
         "consumersRecovery": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "public/app.js reads metadata at startup and catches failures with a warning; no mutation or recovery write. docs/en/ai-api-guide.md describes provider visibility."
         }
-      }
+      },
+      "assessmentRevision": "35104eb16c5dd4021277c0aa06c20b90b06df102"
     },
     {
       "operation": "GET /api/remote-diagnostics",
@@ -1458,39 +1460,40 @@
         "test/app-system.test.ts (200)": 1
       },
       "assessment": {
+        "dataIntegrity": {
+          "status": "not-applicable",
+          "reason": "src/routes/system.ts handlers do not access the database or write local state; persistence and concurrent updates are not part of these resources."
+        },
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Configuration status projection, distinct from POST reachability checks. src/routes/system.ts; test/app-system.test.ts remote diagnostics report configured providers test."
         },
         "httpRetry": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "GET maps startup metadata without writes or provider calls; repeated reads are safe. src/routes/system.ts."
         },
         "inputOutput": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Runtime/OpenAPI specify providers with id, hasCredential and configured/missing_credential status. Full response asserted in test/app-system.test.ts."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
-        },
-        "dataIntegrity": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Complete bounded built-in provider list, stable registration order, no pagination. src/app.ts and src/routes/system.ts; test/app-system.test.ts."
         },
         "boundaries": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "No token value is read into the response; fixed provider IDs and credential-presence flags only. Exact response assertion in test/app-system.test.ts."
         },
         "specialOperations": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "No remote probe; use POST for reachability. src/routes/system.ts."
         },
         "consumersRecovery": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Documented API-client read in both ai-api-guide.md files; no in-product UI caller is required. Re-fetching is safe and does not attempt repair."
         }
-      }
+      },
+      "assessmentRevision": "35104eb16c5dd4021277c0aa06c20b90b06df102"
     },
     {
       "operation": "GET /api/tickets/:ticketId",
@@ -3397,39 +3400,40 @@
         "test/app-system.test.ts (400)": 4
       },
       "assessment": {
+        "dataIntegrity": {
+          "status": "not-applicable",
+          "reason": "src/routes/system.ts handlers do not access the database or write local state; persistence and concurrent updates are not part of these resources."
+        },
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "One requested remote issue diagnostic, not creation of a stored diagnostic resource. src/routes/system.ts; test/app-system.test.ts."
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "POST handler performs a remote read and no local writes; shared transport deadlines, retries and redirects need assessment against the final transport remediation revision."
         },
         "inputOutput": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "finding",
+          "reason": "Input rejected by JSON parsing/schema validation now returns serializable 400 {error}, while handler failures retain the diagnostic shape: test/app-diagnostic-validation.test.ts, OpenAPI oneOf. F2 silent unknown-field removal and scalar coercion remain: provider numbers/booleans/null become strings and may reach the handler despite OpenAPI type mismatch. This fix does not make all input handling verified."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
-        },
-        "dataIntegrity": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "One issue lookup and one diagnostic result, no collection or pagination."
         },
         "boundaries": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Exact-scope credentials, wildcard rejection and sanitized errors are covered by test/app-system.test.ts; complete upstream redirect and returned-URL boundary assessment remains open."
         },
         "specialOperations": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Mock tests classify provider failures/missing credentials. Complete real transport delay/redirect/invalid-response assessment is tracked separately; not closed by serialization repair."
         },
         "consumersRecovery": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Bilingual API guide documents both 400 forms. test/app-diagnostic-validation.test.ts proves invalid input makes zero adapter calls and retains unsupported/missing-credential result fields."
         }
-      }
+      },
+      "assessmentRevision": "35104eb16c5dd4021277c0aa06c20b90b06df102"
     },
     {
       "operation": "POST /api/tickets/:ticketId/change-preview",
