@@ -201,8 +201,10 @@ For automation that modifies tickets, finish collecting the list before writing,
 ## Comments And Activity
 
 - `GET /api/tickets/:ticketId/comments`
+- `GET /api/comments/:commentId` returns the same Comment representation; missing/deleted IDs return 404. Reading does not lock it or change remote editing restrictions.
 - `POST /api/tickets/:ticketId/comments`
   - Body: `{ "bodyMarkdown": "Comment text" }`
+  - Returns 201 with `Location: /api/comments/:commentId` for direct readback.
 - `PATCH /api/comments/:commentId`
   - Body: `{ "bodyMarkdown": "Updated text" }`
 - `DELETE /api/comments/:commentId`

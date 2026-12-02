@@ -1,10 +1,11 @@
 {
-  "sourceRevision": "a77c43c2456c0890a7564cc2fa7351feb153ca96",
+  "sourceRevision": "29049113151606879364ec911e349b6f7d55285f",
   "scope": "Explicit /api/ methods; all HEAD and Web/static routes excluded. Coverage is not contract verification.",
   "operations": [
     {
       "operation": "DELETE /api/boards/:boardId",
       "testEvidence": {
+        "test/app-browser-origin.test.ts (403)": 1,
         "test/app-request-errors.test.ts (204)": 3,
         "test/app-request-errors.test.ts (400)": 1,
         "test/app-ticket-tasks.test.ts (204)": 1
@@ -47,6 +48,9 @@
     {
       "operation": "DELETE /api/comments/:commentId",
       "testEvidence": {
+        "test/app-comment-resource.test.ts (204)": 1,
+        "test/app-comment-resource.test.ts (400)": 1,
+        "test/app-comment-resource.test.ts (404)": 1,
         "test/app-operation-updater.test.ts (204)": 1,
         "test/app-remote-ticket-api.test.ts (400)": 1,
         "test/app-ticket-api.test.ts (204)": 1,
@@ -519,6 +523,7 @@
       "testEvidence": {
         "test/api-board-contract.test.ts (200)": 6,
         "test/app-attachments.test.ts (200)": 1,
+        "test/app-browser-origin.test.ts (200)": 2,
         "test/app-operation-updater.test.ts (200)": 2,
         "test/app-ordering-api.test.ts (200)": 1,
         "test/app-ticket-tasks.test.ts (200)": 2
@@ -1039,6 +1044,48 @@
       }
     },
     {
+      "operation": "GET /api/comments/:commentId",
+      "testEvidence": {
+        "test/app-comment-resource.test.ts (200)": 5,
+        "test/app-comment-resource.test.ts (400)": 1,
+        "test/app-comment-resource.test.ts (404)": 2
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
       "operation": "GET /api/custom-views",
       "testEvidence": {
         "test/app-custom-view-api.test.ts (200)": 1
@@ -1286,6 +1333,7 @@
     {
       "operation": "GET /api/health",
       "testEvidence": {
+        "test/app-browser-origin.test.ts (200)": 1,
         "test/app-request-errors.test.ts (200)": 3
       },
       "assessment": {
@@ -1504,6 +1552,7 @@
       "testEvidence": {
         "test/app-activity-api.test.ts (200)": 1,
         "test/app-board-api.test.ts (200)": 1,
+        "test/app-comment-resource.test.ts (200)": 2,
         "test/app-operation-updater.test.ts (200)": 18,
         "test/app-ordering-api.test.ts (200)": 11,
         "test/app-remote-ticket-api.test.ts (200)": 2,
@@ -1637,6 +1686,8 @@
     {
       "operation": "GET /api/tickets/:ticketId/comments",
       "testEvidence": {
+        "test/app-browser-origin.test.ts (200)": 2,
+        "test/app-comment-resource.test.ts (200)": 3,
         "test/app-feedback-api.test.ts (200)": 4,
         "test/app-feedback-api.test.ts (400)": 4,
         "test/app-feedback-api.test.ts (404)": 1,
@@ -1890,7 +1941,8 @@
       "operation": "PATCH /api/boards/:boardId",
       "testEvidence": {
         "test/api-board-contract.test.ts (200)": 1,
-        "test/api-board-contract.test.ts (404)": 1
+        "test/api-board-contract.test.ts (404)": 1,
+        "test/app-browser-origin.test.ts (403)": 1
       },
       "assessment": {
         "resourceModel": {
@@ -1930,6 +1982,8 @@
     {
       "operation": "PATCH /api/comments/:commentId",
       "testEvidence": {
+        "test/app-comment-resource.test.ts (200)": 1,
+        "test/app-comment-resource.test.ts (400)": 1,
         "test/app-operation-updater.test.ts (200)": 2,
         "test/app-remote-ticket-api.test.ts (400)": 1,
         "test/app-ticket-api.test.ts (200)": 1,
@@ -2396,6 +2450,9 @@
         "test/app-attachments.test.ts (201)": 3,
         "test/app-board-api.test.ts (201)": 5,
         "test/app-board-api.test.ts (400)": 1,
+        "test/app-browser-origin.test.ts (201)": 6,
+        "test/app-browser-origin.test.ts (403)": 12,
+        "test/app-comment-resource.test.ts (201)": 2,
         "test/app-group-api.test.ts (201)": 5,
         "test/app-operation-updater.test.ts (201)": 3,
         "test/app-ordering-api.test.ts (201)": 9,
@@ -2619,6 +2676,8 @@
     {
       "operation": "POST /api/boards/:boardId/remote-import",
       "testEvidence": {
+        "test/app-browser-origin.test.ts (201)": 1,
+        "test/app-comment-resource.test.ts (201)": 1,
         "test/app-operation-updater.test.ts (201)": 1,
         "test/app-remote-import-api.test.ts (201)": 4,
         "test/app-remote-import-api.test.ts (400)": 2,
@@ -2755,6 +2814,7 @@
         "test/app-attachments.test.ts (201)": 2,
         "test/app-board-api.test.ts (201)": 2,
         "test/app-board-api.test.ts (400)": 3,
+        "test/app-comment-resource.test.ts (201)": 1,
         "test/app-group-api.test.ts (201)": 9,
         "test/app-operation-updater.test.ts (201)": 5,
         "test/app-ordering-api.test.ts (201)": 7,
@@ -3074,6 +3134,9 @@
     {
       "operation": "POST /api/comments/:commentId/push-remote",
       "testEvidence": {
+        "test/app-browser-origin.test.ts (200)": 1,
+        "test/app-browser-origin.test.ts (403)": 1,
+        "test/app-comment-resource.test.ts (200)": 1,
         "test/app-remote-provider-api.test.ts (200)": 2,
         "test/app-remote-ticket-api.test.ts (200)": 5,
         "test/app-remote-ticket-api.test.ts (400)": 3,
@@ -3411,6 +3474,8 @@
       "testEvidence": {
         "test/app-attachments.test.ts (201)": 1,
         "test/app-board-api.test.ts (201)": 1,
+        "test/app-browser-origin.test.ts (201)": 1,
+        "test/app-comment-resource.test.ts (201)": 2,
         "test/app-custom-view-api.test.ts (201)": 1,
         "test/app-operation-updater.test.ts (201)": 2,
         "test/app-remote-provider-api.test.ts (201)": 2,
@@ -3710,6 +3775,7 @@
     {
       "operation": "PUT /api/boards/:boardId/completion-lanes",
       "testEvidence": {
+        "test/app-browser-origin.test.ts (403)": 1,
         "test/lane-completion.test.ts (200)": 2,
         "test/lane-completion.test.ts (400)": 2,
         "test/lane-completion.test.ts (409)": 3
