@@ -316,6 +316,7 @@ export function migrate(sqlite: Database.Database): void {
 
   ensureTicketRemoteLinksShape(sqlite);
   ensureCommentRemoteSyncShape(sqlite);
+  migrateRemoteIdentity(sqlite);
   migrateGroups(sqlite);
   for (const table of ["activity_logs", "comments", "group_activity_logs"]) {
     const columns = sqlite.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
@@ -331,6 +332,24 @@ export function migrate(sqlite: Database.Database): void {
   migrateCustomViews(sqlite);
   migrateTicketContentActivity(sqlite);
   migrateTicketChangeSnapshots(sqlite);
+}
+
+function migrateRemoteIdentity(sqlite: Database.Database): void {
+  for (const [table, names] of [
+    ["ticket_remote_links", ["canonical_issue_id", "canonical_project_id"]],
+    ["comment_remote_sync", ["canonical_destination"]],
+  ] as const) {
+    const columns = sqlite.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    for (const name of names) {
+      if (!columns.some(column => column.name === name)) sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${name} TEXT`);
+    }
+  }
+  sqlite.exec(`
+    CREATE INDEX IF NOT EXISTS ticket_remote_links_canonical_issue_idx
+    ON ticket_remote_links(provider, resource_type, canonical_issue_id);
+    CREATE INDEX IF NOT EXISTS comment_remote_sync_remote_id_idx
+    ON comment_remote_sync(remote_comment_id) WHERE status = 'pushed';
+  `);
 }
 
 function ensureTicketRemoteLinksShape(sqlite: Database.Database): void {

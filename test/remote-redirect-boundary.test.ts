@@ -64,7 +64,7 @@ test("redirected GitLab imports do not persist and comment pushes retain failed 
     if (req.method === "POST") posts++;
     if (redirect || req.method === "POST") { res.writeHead(307, { location: targetUrl }); res.end(); return; }
     res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify({ iid: 1, web_url: `${sourceUrl}/a/b/-/issues/1`, title: "Synthetic", description: "Remote body", state: "opened", updated_at: "2026-12-02T00:00:00Z" }));
+    res.end(JSON.stringify({ id: 101, project_id: 24, iid: 1, web_url: `${sourceUrl}/a/b/-/issues/1`, title: "Synthetic", description: "Remote body", state: "opened", updated_at: "2026-12-02T00:00:00Z" }));
   });
   const sourceUrl = await listen(source);
   const adapter = new GitlabIssueAdapter({ getCredential: async () => ({ type: "token", token: "fixture-token" }) });

@@ -1,10 +1,11 @@
 import type { ChangeRequestSnapshot, RemoteCommentPushResult, RemoteCommentSnapshot, RemoteIssueAdapter, RemoteIssueLookup, RemoteIssueSnapshot } from "./adapters.js";
-import { matchesRemoteCommentId } from "./comment-identity.js";
+import { effectiveRemoteInstance, githubProjectSegments, matchesRemoteCommentId, readProviderId, remoteIssueNumber } from "./comment-identity.js";
 import { EnvRemoteCredentialResolver, type RemoteCredentialResolver } from "./credentials.js";
 import { fetchRemoteJson } from "./http.js";
 import type { TicketRemoteLinkView, TicketExternalReferenceView } from "../types.js";
 
 type GithubIssueResponse = {
+  id: number;
   number: number;
   html_url: string;
   title: string;
@@ -28,17 +29,21 @@ export class GithubIssueAdapter implements RemoteIssueAdapter {
 
   async fetchIssue(input: RemoteIssueLookup): Promise<RemoteIssueSnapshot> {
     const parsed = parseGithubLookup(input);
+    const { project, number } = githubIssuePath(parsed);
     const issue = await this.fetchJson<GithubIssueResponse>(
-      `${parsed.apiBase}/repos/${parsed.projectKey}/issues/${parsed.issueKey}`,
+      `${parsed.apiBase}/repos/${project}/issues/${number}`,
       parsed.instanceUrl,
     );
+    const canonicalIssueId = readProviderId(issue?.id);
+    if (!canonicalIssueId || readProviderId(issue.number) !== number) throw new Error("Invalid GitHub issue identity");
     return {
       provider: this.provider,
       instanceUrl: parsed.instanceUrl,
       resourceType: "issue",
       projectKey: parsed.projectKey,
-      issueKey: parsed.issueKey,
-      displayRef: `${parsed.projectKey}#${parsed.issueKey}`,
+      issueKey: number,
+      canonicalIssueId,
+      displayRef: `${parsed.projectKey}#${number}`,
       url: issue.html_url,
       title: issue.title,
       bodyMarkdown: issue.body ?? "",
@@ -67,9 +72,9 @@ export class GithubIssueAdapter implements RemoteIssueAdapter {
   }
 
   async postComment(link: TicketRemoteLinkView, bodyMarkdown: string): Promise<RemoteCommentPushResult> {
-    const apiBase = normalizeGithubApiBase(link.instanceUrl);
+    const issueUrl = githubLinkedIssueUrl(link);
     const response = await this.fetchJson<GithubCommentResponse>(
-      `${apiBase}/repos/${link.projectKey}/issues/${link.issueKey}/comments`,
+      `${issueUrl}/comments`,
       link.instanceUrl,
       {
         method: "POST",
@@ -77,21 +82,25 @@ export class GithubIssueAdapter implements RemoteIssueAdapter {
       },
       { maxRetries: 0 },
     );
+    const remoteCommentId = readProviderId(response?.id);
+    if (!remoteCommentId || (response.issue_url != null && !matchesGithubIssueUrl(response.issue_url, issueUrl))) {
+      return { status: "accepted" };
+    }
     return {
-      remoteCommentId: String(response.id),
+      remoteCommentId,
       pushedAt: response.created_at,
     };
   }
 
   async fetchComment(link: TicketRemoteLinkView, remoteCommentId: string): Promise<RemoteCommentSnapshot | null> {
     const base = normalizeGithubApiBase(link.instanceUrl);
-    const project = link.projectKey.split("/").map(encodeURIComponent).join("/");
+    const { project, number } = githubIssuePath(link);
     const comment = await this.fetchJson<GithubCommentResponse>(
       `${base}/repos/${project}/issues/comments/${encodeURIComponent(remoteCommentId)}`, link.instanceUrl, {}, { requireCredential: true },
     );
-    const issueUrl = `${base}/repos/${project}/issues/${encodeURIComponent(link.issueKey)}`;
+    const issueUrl = `${base}/repos/${project}/issues/${number}`;
     if (!comment || !matchesRemoteCommentId(comment.id, remoteCommentId)
-      || typeof comment.issue_url !== "string" || comment.issue_url.toLowerCase() !== issueUrl.toLowerCase()
+      || !matchesGithubIssueUrl(comment.issue_url, issueUrl)
       || typeof comment.body !== "string") return null;
     return { remoteCommentId, bodyMarkdown: comment.body, createdAt: comment.created_at, updatedAt: comment.updated_at };
   }
@@ -114,8 +123,9 @@ export class GithubIssueAdapter implements RemoteIssueAdapter {
 function parseGithubLookup(input: RemoteIssueLookup): { instanceUrl: string; apiBase: string; projectKey: string; issueKey: string } {
   if (input.url) {
     const url = new URL(input.url);
-    const parts = url.pathname.replace(/^\/+/, "").split("/");
-    if (parts.length < 4 || parts[2] !== "issues") {
+    const raw = rawGithubPath(input.url);
+    const parts = raw?.slice(1).replace(/\/$/, "").split("/");
+    if (!parts || parts.length !== 4 || parts[2] !== "issues") {
       throw new Error("Invalid GitHub issue URL");
     }
     return {
@@ -137,10 +147,39 @@ function parseGithubLookup(input: RemoteIssueLookup): { instanceUrl: string; api
   };
 }
 
-function normalizeGithubApiBase(instanceUrl: string): string {
-  const url = new URL(instanceUrl);
-  if (url.host === "github.com") {
-    return "https://api.github.com";
+// Keep encoded path segments visible to validation. URL.pathname can remove
+// dot segments or interpret backslashes before the adapter sees them.
+function rawGithubPath(url: string): string | undefined {
+  return /^https?:\/\/[^/?#\\]+(\/[^?#]*)?(?:[?#][\s\S]*)?$/i.exec(url.trim())?.[1];
+}
+
+function githubIssuePath(link: { projectKey: string; issueKey: string }) {
+  const project = githubProjectSegments(link.projectKey)?.map(encodeURIComponent).join("/");
+  const number = remoteIssueNumber("github", link.issueKey);
+  if (!project || !number) throw new Error("Invalid GitHub issue URL");
+  return { project, number };
+}
+
+function githubLinkedIssueUrl(link: TicketRemoteLinkView): string {
+  const { project, number } = githubIssuePath(link);
+  return `${normalizeGithubApiBase(link.instanceUrl)}/repos/${project}/issues/${number}`;
+}
+
+function matchesGithubIssueUrl(value: unknown, expected: string): boolean {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value);
+    if (url.search || url.hash || url.username || url.password) return false;
+    const match = /^(\/(?:api\/v3\/)?repos)\/([^/]+)\/([^/]+)\/issues\/([^/]+)$/i.exec(rawGithubPath(value) ?? "");
+    if (!match) return false;
+    const { project, number } = githubIssuePath({ projectKey: `${match[2]}/${match[3]}`, issueKey: match[4] });
+    return `${url.origin}${match[1]}/${project}/issues/${number}`.toLowerCase() === expected.toLowerCase();
+  } catch {
+    return false;
   }
-  return `${url.origin}/api/v3`;
+}
+
+function normalizeGithubApiBase(instanceUrl: string): string {
+  const base = effectiveRemoteInstance("github", instanceUrl);
+  return base === "https://api.github.com" ? base : `${base}/api/v3`;
 }

@@ -1,10 +1,12 @@
 import type { TicketRemoteLinkView, TicketExternalReferenceView } from "../types.js";
 import type { ChangeRequestSnapshot, RemoteCommentPushResult, RemoteCommentSnapshot, RemoteIssueAdapter, RemoteIssueLookup, RemoteIssueSnapshot } from "./adapters.js";
-import { matchesRemoteCommentId } from "./comment-identity.js";
+import { decimalRemoteId, matchesRemoteCommentId, readProviderId } from "./comment-identity.js";
 import { EnvRemoteCredentialResolver, type RemoteCredentialResolver } from "./credentials.js";
 import { fetchRemoteJson } from "./http.js";
 
 type GitlabIssueResponse = {
+  id: number;
+  project_id: number;
   iid: number;
   web_url: string;
   title: string;
@@ -24,6 +26,7 @@ type GitlabCommentResponse = {
   system?: boolean;
   noteable_type?: string;
   noteable_iid?: number;
+  noteable_id?: number;
 };
 
 export class GitlabIssueAdapter implements RemoteIssueAdapter {
@@ -33,17 +36,28 @@ export class GitlabIssueAdapter implements RemoteIssueAdapter {
 
   async fetchIssue(input: RemoteIssueLookup): Promise<RemoteIssueSnapshot> {
     const parsed = parseGitlabLookup(input);
+    const requestedNumber = decimalRemoteId(parsed.issueKey);
+    if (!requestedNumber) throw new Error("Invalid GitLab issue number");
+    const requestedProjectId = decimalRemoteId(parsed.projectKey);
     const issue = await this.fetchJson<GitlabIssueResponse>(
-      `${parsed.apiBase}/projects/${encodeURIComponent(parsed.projectKey)}/issues/${encodeURIComponent(parsed.issueKey)}`,
+      `${parsed.apiBase}/projects/${encodeURIComponent(requestedProjectId ?? parsed.projectKey)}/issues/${requestedNumber}`,
       parsed.instanceUrl,
     );
-    const issueKey = String(issue.iid ?? parsed.issueKey);
+    const issueKey = readProviderId(issue?.iid);
+    const canonicalIssueId = readProviderId(issue?.id);
+    const canonicalProjectId = readProviderId(issue?.project_id);
+    if (!issueKey || issueKey !== requestedNumber || !canonicalIssueId || !canonicalProjectId ||
+        (requestedProjectId && requestedProjectId !== canonicalProjectId)) {
+      throw new Error("Invalid GitLab issue identity");
+    }
     return {
       provider: this.provider,
       instanceUrl: parsed.instanceUrl,
       resourceType: "issue",
       projectKey: parsed.projectKey,
       issueKey,
+      canonicalIssueId,
+      canonicalProjectId,
       displayRef: issue.references?.full ?? `${parsed.projectKey}#${issueKey}`,
       url: issue.web_url,
       title: issue.title,
@@ -67,15 +81,16 @@ export class GitlabIssueAdapter implements RemoteIssueAdapter {
     return this.fetchIssue({
       provider: this.provider,
       instanceUrl: link.instanceUrl,
-      projectKey: link.projectKey,
+      projectKey: link.canonicalProjectId ?? link.projectKey,
       issueKey: link.issueKey,
     });
   }
 
   async postComment(link: TicketRemoteLinkView, bodyMarkdown: string): Promise<RemoteCommentPushResult> {
     const apiBase = normalizeGitlabApiBase(link.instanceUrl);
+    const number = decimalRemoteId(link.issueKey) ?? link.issueKey;
     const response = await this.fetchJson<GitlabCommentResponse>(
-      `${apiBase}/projects/${encodeURIComponent(link.projectKey)}/issues/${encodeURIComponent(link.issueKey)}/notes`,
+      `${apiBase}/projects/${encodeURIComponent(link.canonicalProjectId ?? link.projectKey)}/issues/${encodeURIComponent(number)}/notes`,
       link.instanceUrl,
       {
         method: "POST",
@@ -83,22 +98,32 @@ export class GitlabIssueAdapter implements RemoteIssueAdapter {
       },
       { maxRetries: 0 },
     );
+    const remoteCommentId = readProviderId(response?.id);
+    if (!remoteCommentId || response.system === true ||
+        (response.noteable_type != null && response.noteable_type !== "Issue") ||
+        (response.noteable_iid != null && !matchesRemoteCommentId(response.noteable_iid, number)) ||
+        (response.noteable_id != null && link.canonicalIssueId !== undefined &&
+         !matchesRemoteCommentId(response.noteable_id, link.canonicalIssueId))) {
+      return { status: "accepted" };
+    }
     return {
-      remoteCommentId: String(response.id),
+      remoteCommentId,
       pushedAt: response.created_at,
     };
   }
 
   async fetchComment(link: TicketRemoteLinkView, remoteCommentId: string): Promise<RemoteCommentSnapshot | null> {
     const base = normalizeGitlabApiBase(link.instanceUrl);
-    const project = encodeURIComponent(link.projectKey);
-    const issue = encodeURIComponent(link.issueKey);
+    const project = encodeURIComponent(link.canonicalProjectId ?? link.projectKey);
+    const number = decimalRemoteId(link.issueKey) ?? link.issueKey;
+    const issue = encodeURIComponent(number);
     const comment = await this.fetchJson<GitlabCommentResponse>(
       `${base}/projects/${project}/issues/${issue}/notes/${encodeURIComponent(remoteCommentId)}`, link.instanceUrl, {}, { requireCredential: true },
     );
     if (!comment || !matchesRemoteCommentId(comment.id, remoteCommentId) || comment.system !== false
       || comment.noteable_type !== "Issue"
-      || (comment.noteable_iid !== undefined && !matchesRemoteCommentId(comment.noteable_iid, link.issueKey))
+      || (comment.noteable_iid !== undefined && !matchesRemoteCommentId(comment.noteable_iid, number))
+      || (link.canonicalIssueId !== undefined && !matchesRemoteCommentId(comment.noteable_id, link.canonicalIssueId))
       || typeof comment.body !== "string") return null;
     return { remoteCommentId, bodyMarkdown: comment.body, createdAt: comment.created_at, updatedAt: comment.updated_at };
   }

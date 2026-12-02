@@ -1,9 +1,14 @@
 import type Database from "better-sqlite3";
-import { remoteCommentDestination } from "../remote/comment-identity.js";
+import { canonicalRemoteIssue, remoteIssueLocator } from "../remote/comment-identity.js";
 import { missingResource, OperationError } from "./operation-error.js";
 
 import {
   getRemoteCommentContext,
+  findRemoteImportCandidates,
+  remoteImportGeneration,
+  getTicketRemoteLink,
+  remoteLinkGeneration,
+  recordRemoteObservation,
   remoteCommentIdInUse,
   remoteCommentState,
   upsertCommentRemoteSync,
@@ -11,6 +16,7 @@ import {
   type UpsertCommentRemoteSyncInput,
   type UpsertTicketRemoteLinkInput,
   type RemoteCommentClaim,
+  type VerifiedRemoteTarget,
 } from "./remote-tracking.js";
 import {
   deleteTicketExternalReference,
@@ -43,8 +49,16 @@ export function createTrackedTicketFromRemote(
   remote: Omit<UpsertTicketRemoteLinkInput, "ticketId">,
   activity: Omit<TicketActivityInput, "boardId" | "ticketId"> | undefined,
   now: Now,
+  expectedCandidates?: string,
 ): TicketView {
   const tx = sqlite.transaction(() => {
+    if (expectedCandidates !== undefined) {
+      const current = findRemoteImportCandidates(sqlite, remote);
+      if (remoteImportGeneration(current) !== expectedCandidates) {
+        throw new OperationError("Remote issue links changed. Check the import again.", 409,
+          "REMOTE_ISSUE_IDENTITY_CHANGED", { ticketIds: current.map(link => link.ticketId) });
+      }
+    }
     const ticket = createTicket(sqlite, input, now);
     upsertTicketRemoteLink(sqlite, {
       ...remote,
@@ -58,9 +72,9 @@ export function createTrackedTicketFromRemote(
         createdAt: now(),
       });
     }
-    return ticket.id;
+    return getRequiredTicket(sqlite, ticket.id);
   });
-  return getRequiredTicket(sqlite, tx());
+  return tx.immediate();
 }
 
 export function upsertTicketExternalReferenceWithActivity(
@@ -113,9 +127,16 @@ export function refreshTrackedTicketFromRemote(
   input: UpsertTicketRemoteLinkInput,
   activity: Omit<TicketActivityInput, "ticketId"> | undefined,
   now: Now,
+  expectedLink?: string,
 ): TicketView {
   const tx = sqlite.transaction(() => {
     getRequiredTicket(sqlite, ticketId);
+    if (expectedLink !== undefined) {
+      const current = getTicketRemoteLink(sqlite, ticketId);
+      if (!current || remoteLinkGeneration(current) !== expectedLink) {
+        throw new OperationError("The local link changed. Check it again.", 409, "REMOTE_ISSUE_IDENTITY_CHANGED");
+      }
+    }
     sqlite.prepare("UPDATE tickets SET title = ?, updated_at = ? WHERE id = ?").run(input.title, now(), ticketId);
     upsertTicketRemoteLink(sqlite, input, now());
     if (activity) {
@@ -130,7 +151,7 @@ export function refreshTrackedTicketFromRemote(
     }
     return ticketId;
   });
-  return getRequiredTicket(sqlite, tx());
+  return getRequiredTicket(sqlite, tx.immediate());
 }
 
 export function upsertCommentRemoteSyncWithActivity(
@@ -154,15 +175,16 @@ export function upsertCommentRemoteSyncWithActivity(
 }
 
 export function reconcileRemoteComment(
-  sqlite: Database.Database, commentId: Id, expectedState: string, result: SentComment, now: Now,
+  sqlite: Database.Database, commentId: Id, proof: VerifiedRemoteTarget, result: SentComment, now: Now,
 ) {
   return sqlite.transaction(() => {
     const current = getRemoteCommentContext(sqlite, commentId);
     if (!current) throw missingResource("Comment");
-    if (!current.remote || current.sync.status !== "pushing" || remoteCommentState(current) !== expectedState) {
+    if (!current.remote || current.sync.status !== "pushing" || remoteCommentState(current) !== proof.expectedState ||
+        (current.canonicalDestination && current.canonicalDestination !== proof.destination)) {
       throw new OperationError("The local comment changed. Check it again.", 409, "REMOTE_COMMENT_RECONCILIATION_STALE");
     }
-    const claim = { ...current, remote: current.remote };
+    const claim = { ...current, remote: recordRemoteObservation(sqlite, current.remote, proof, now()) };
     if (remoteCommentIdInUse(sqlite, claim, result.remoteCommentId)) {
       throw new OperationError("This remote comment is already associated with another comment.", 409, "REMOTE_COMMENT_ID_IN_USE");
     }
@@ -175,9 +197,13 @@ export function finishCommentRemotePush(sqlite: Database.Database, claim: Remote
   return sqlite.transaction(() => {
     const current = getRemoteCommentContext(sqlite, claim.commentId);
     if (!current) return { status: "missing" } as const;
-    const originalDestination = remoteCommentDestination(claim.remote);
-    const currentDestination = current.remote && remoteCommentDestination(current.remote);
-    const sameTarget = JSON.stringify(originalDestination) === JSON.stringify(currentDestination)
+    const originalDestination = remoteIssueLocator(claim.remote);
+    const currentDestination = current.remote && remoteIssueLocator(current.remote);
+    const originalCanonicalDestination = claim.canonicalDestination ?? canonicalRemoteIssue(claim.remote);
+    const currentCanonicalDestination = current.remote && canonicalRemoteIssue(current.remote);
+    const sameTarget = (originalCanonicalDestination !== null
+      ? originalCanonicalDestination === currentCanonicalDestination
+      : JSON.stringify(originalDestination) === JSON.stringify(currentDestination))
       && claim.bodyMarkdown === current.bodyMarkdown && claim.ticketId === current.ticketId;
     const isCurrentClaim = sameTarget && current.sync.status === "pushing" && current.sync.updatedAt === claim.sync.updatedAt;
     const sameAssociation = current.sync.status === "pushed" && sameTarget && outcome.status === "pushed"
@@ -203,7 +229,10 @@ export function finishCommentRemotePush(sqlite: Database.Database, claim: Remote
     if (outcome.status === "pushed") {
       storePushedComment(sqlite, target, outcome.result, now, false);
     } else if (outcome.status === "failed") {
-      upsertCommentRemoteSync(sqlite, { commentId: claim.commentId, status: "push_failed", lastError: outcome.message }, now());
+      upsertCommentRemoteSync(sqlite, {
+        commentId: claim.commentId, status: "push_failed",
+        canonicalDestination: claim.canonicalDestination, lastError: outcome.message,
+      }, now());
       addActivity(sqlite, {
         boardId: current.boardId, ticketId: current.ticketId, createdAt: now(),
         action: "remote_comment_push_failed", message: "Remote comment push failed",
@@ -215,7 +244,9 @@ export function finishCommentRemotePush(sqlite: Database.Database, claim: Remote
 }
 
 function storePushedComment(sqlite: Database.Database, claim: RemoteCommentClaim, result: SentComment, now: Now, reconciled: boolean): void {
-  upsertCommentRemoteSync(sqlite, { commentId: claim.commentId, status: "pushed", ...result }, now());
+  upsertCommentRemoteSync(sqlite, {
+    commentId: claim.commentId, status: "pushed", canonicalDestination: canonicalRemoteIssue(claim.remote), ...result,
+  }, now());
   addActivity(sqlite, {
     boardId: claim.boardId, ticketId: claim.ticketId, createdAt: now(),
     action: reconciled ? "remote_comment_reconciled" : "remote_comment_pushed",

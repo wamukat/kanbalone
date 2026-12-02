@@ -16,6 +16,9 @@ import { registerTicketReorderRoutes } from "./ticket-reorder.js";
 import { registerTicketTagReasonRoutes } from "./ticket-tag-reasons.js";
 import { registerTicketTaskRoutes } from "./ticket-tasks.js";
 import { sanitizeRemoteRefreshError } from "../remote/errors.js";
+import { verifyLinkedRemoteIssue } from "../remote/verify-issue.js";
+import { remoteLinkGeneration } from "../db-modules/remote-tracking.js";
+import { OperationError } from "../db-modules/operation-error.js";
 import type {
   RegisterTicketRoutesContext,
   TicketMoveBody,
@@ -200,34 +203,16 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
       return reply.code(400).send({ error: "unsupported remote provider" });
     }
     try {
-      const snapshot = await adapter.refreshIssue(remote);
-      if (
-        snapshot.provider !== remote.provider ||
-        snapshot.instanceUrl !== remote.instanceUrl ||
-        snapshot.resourceType !== remote.resourceType ||
-        snapshot.projectKey !== remote.projectKey ||
-        snapshot.issueKey !== remote.issueKey
-      ) {
-        db.addTicketActivity({
-          boardId: ticket.boardId,
-          ticketId,
-          action: "remote_refresh_failed",
-          message: "Remote issue refresh failed",
-          details: {
-            provider: remote.provider,
-            displayRef: remote.displayRef,
-            error: "remote refresh returned a different issue",
-          },
-        });
-        return reply.code(400).send({ error: "remote refresh returned a different issue" });
-      }
+      const { snapshot } = await verifyLinkedRemoteIssue(adapter, remote);
       const updated = db.refreshTrackedTicketFromRemote(ticketId, {
         ticketId,
-        provider: snapshot.provider,
-        instanceUrl: snapshot.instanceUrl,
-        resourceType: snapshot.resourceType,
-        projectKey: snapshot.projectKey,
-        issueKey: snapshot.issueKey,
+        provider: remote.provider,
+        instanceUrl: remote.instanceUrl,
+        resourceType: remote.resourceType,
+        projectKey: remote.projectKey,
+        issueKey: remote.issueKey,
+        canonicalIssueId: snapshot.canonicalIssueId,
+        canonicalProjectId: snapshot.canonicalProjectId,
         displayRef: snapshot.displayRef,
         url: snapshot.url,
         title: snapshot.title,
@@ -245,11 +230,14 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
           state: snapshot.state,
           remoteUpdatedAt: snapshot.updatedAt,
         },
-      });
+      }, remoteLinkGeneration(remote));
       publishBoardEvent(updated.boardId);
       return serializeTicket(updated);
     } catch (error) {
-      const message = sanitizeRemoteRefreshError(error);
+      const identityMismatch = error instanceof OperationError && error.code === "REMOTE_ISSUE_IDENTITY_UNVERIFIED";
+      const staleLink = error instanceof OperationError && error.code === "REMOTE_ISSUE_IDENTITY_CHANGED";
+      const message = identityMismatch ? "remote refresh returned a different issue"
+        : staleLink ? error.message : sanitizeRemoteRefreshError(error);
       db.addTicketActivity({
         boardId: ticket.boardId,
         ticketId,
@@ -261,7 +249,8 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
           error: message,
         },
       });
-      return reply.code((error as { statusCode?: number }).statusCode === 409 ? 409 : 400).send({ error: message });
+      return reply.code(staleLink || (!identityMismatch && (error as { statusCode?: number }).statusCode === 409) ? 409 : 400)
+        .send({ error: message });
     }
   });
 

@@ -2784,7 +2784,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. The verified issue record ID is used internally. Unverified or ambiguous legacy candidates return 409 with a code and ticket IDs. See evidence/remote-issue-identity.md."
         },
         "collections": {
           "status": "pending",
@@ -2792,7 +2792,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Alias detection is rechecked during the immediate write transaction, with the final ticket readback covered by rollback. See evidence/remote-issue-identity.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2825,7 +2825,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. An unresolved or ambiguous candidate set returns 409 instead of selecting one existing ticket. See evidence/remote-issue-identity.md."
         },
         "collections": {
           "status": "pending",
@@ -2837,7 +2837,7 @@
         },
         "boundaries": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Alias resolution is a provider read and leaves legacy rows untouched. See evidence/remote-issue-identity.md."
         },
         "specialOperations": {
           "status": "pending",
@@ -3258,7 +3258,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "test/app-remote-retry.test.ts and test/app-remote-reconciliation.test.ts cover atomic claim, conditional finalization, late outcomes, duplicate IDs within the same normalized stored destination and history rollback. Provider aliases, cascading deletion and older writers remain outside these checks."
+          "reason": "test/app-remote-retry.test.ts and test/app-remote-reconciliation.test.ts cover atomic claim, conditional finalization, late outcomes, duplicate IDs within the same normalized stored destination and history rollback. Provider aliases, cascading deletion and older writers remain outside these checks. The identity follow-up checks provider-observed destinations before claim and stores the destination of the actual operation. See evidence/remote-issue-identity.md."
         },
         "boundaries": {
           "status": "pending",
@@ -3270,7 +3270,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "The bilingual browser and API guidance describe explicit retry for push_failed and the separate reconciliation of pushing. Browser tests cover cancellation and persisted results. Older incorrect associations remain outside the repair."
+          "reason": "The bilingual browser and API guidance describe explicit retry for push_failed and the separate reconciliation of pushing. Browser tests cover cancellation and persisted results. Older incorrect associations remain outside the repair. A raw-only link change rejects retry without a token. A saved and verified new link requires fresh review and a new token. See evidence/remote-issue-identity.md."
         }
       },
       "assessmentRevision": "5bca59b8d1e337ab8d80138876e4a557a5aa963b plus the remote comment reconciliation follow-up recorded in api-audit.md"
@@ -3297,7 +3297,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "test/app-remote-reconciliation.test.ts checks all-table rollback, restart, stale remote and local data, and cross-app late results. The provider read and local commit do not share a transaction."
+          "reason": "test/app-remote-reconciliation.test.ts checks all-table rollback, restart, stale remote and local data, and cross-app late results. The provider read and local commit do not share a transaction. An operation-time identity prevents reassociation to a different verified issue. GitLab alias collisions and conservative handling of unverifiable legacy associations are covered in evidence/remote-issue-identity.md."
         },
         "boundaries": {
           "status": "pending",
@@ -3819,7 +3819,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Refresh compares the verified issue and the stored link before writing, preserving the old locator. See evidence/remote-issue-identity.md."
         },
         "boundaries": {
           "status": "pending",

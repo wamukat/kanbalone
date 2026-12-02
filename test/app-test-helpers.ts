@@ -1,8 +1,10 @@
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 
 import type { RemoteIssueAdapter, RemoteIssueSnapshot } from "../src/remote/adapters.js";
+import { remoteIssueLocator } from "../src/remote/comment-identity.js";
 
 export function createDbFile(): string {
   return path.join(fs.mkdtempSync(path.join(os.tmpdir(), "kanbalone-test-")), "test.sqlite");
@@ -20,15 +22,23 @@ export function createMockRemoteAdapter(
   onPostComment?(bodyMarkdown: string): void;
 },
 ): RemoteIssueAdapter {
+  const fixtureId = (value: unknown) => String(createHash("sha256").update(JSON.stringify(value)).digest().readUInt32BE() + 1);
+  const withFixtureIdentity = (snapshot: RemoteIssueSnapshot): RemoteIssueSnapshot => ({
+    ...snapshot,
+    canonicalIssueId: snapshot.canonicalIssueId ?? fixtureId(remoteIssueLocator(snapshot)),
+    ...(snapshot.provider === "gitlab" ? {
+      canonicalProjectId: snapshot.canonicalProjectId ?? (/^[1-9]\d*$/.test(snapshot.projectKey) ? snapshot.projectKey : fixtureId(snapshot.projectKey)),
+    } : {}),
+  });
   return {
     provider,
     async fetchIssue(input) {
       options.onFetch?.(input);
-      return options.initial;
+      return withFixtureIdentity(options.initial);
     },
     async refreshIssue(link) {
       options.onRefresh?.(link);
-      return options.refreshed ?? options.initial;
+      return withFixtureIdentity(options.refreshed ?? options.initial);
     },
     async postComment(_link, bodyMarkdown) {
       options.onPostComment?.(bodyMarkdown);

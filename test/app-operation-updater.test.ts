@@ -82,7 +82,7 @@ test("mutation history attributes the original request and rejects invalid metad
 test("overlapping requests retain distinct updaters across remote adapter awaits", { timeout: 10_000 }, async t => {
   const snapshot: RemoteIssueSnapshot = {
     provider: "github", instanceUrl: "https://github.com", resourceType: "issue", projectKey: "synthetic/board",
-    issueKey: "1", displayRef: "synthetic/board#1", url: "https://github.com/synthetic/board/issues/1", title: "Imported",
+    issueKey: "1", canonicalIssueId: "1001", displayRef: "synthetic/board#1", url: "https://github.com/synthetic/board/issues/1", title: "Imported",
     bodyMarkdown: "Remote fixtures", state: "open", updatedAt: null,
   };
   let beginFetch!: () => void;

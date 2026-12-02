@@ -121,10 +121,11 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 - remote tracked ticket では comment に `sync` metadata が付きます。
 - `POST /api/comments/:commentId/push-remote` で remote issue に comment を反映できます。
 - 失敗しても外部では作成済みの可能性があります。再要求は409 `REMOTE_COMMENT_OUTCOME_UNKNOWN` と `details.retryToken` を返し、送信しません。外部の課題を確認し、コメントがあれば再送しないでください。確認後に限り `{ "retryToken": "<現在のtoken>" }` を明示して再送できます。tokenは本文・送信先・同期状態に対応し、変更後は再確認が必要です。従来の `push_failed` の無条件再送からの互換性変更であり、重複が絶対に起きない保証ではありません。
-- 古い `pushing` や、外部では成功したもののローカル保存に失敗した記録は未確定のまま保持します。送信を再要求しても、再送せず409 `REMOTE_COMMENT_PUSH_UNRESOLVED` が返ります。RedmineのPUTが受理されてジャーナルIDが得られない場合は、最初の送信でもこの409が返ることがあります。インポート後のバックリンクは引き続き別に一度だけ送信します。
+- 古い `pushing` や、外部では成功したもののローカル保存に失敗した記録は未確定のまま保持します。送信を再要求しても、再送せず409 `REMOTE_COMMENT_PUSH_UNRESOLVED` が返ります。外部サービスの成功応答を正常に読み取れても、有効なコメントIDがない場合や、応答が示す親課題が宛先と矛盾する場合は、最初の要求でもこの409を返します。RedmineのPUTが受理されてジャーナルIDを得られない場合も同じです。インポート後のバックリンクは引き続き別に一度だけ送信します。
 - 外部に既存のコメントを見つけたら、`POST /api/comments/:commentId/reconcile-remote` に `{ "remoteCommentId": "501" }` を送ります。設定済みの認証情報で連携先の課題にある指定IDを取得し、現在のMarkdownと完全一致するかを照合します。プレビューは読み取り専用で、`status: "preview"`、送信先、外部での作成時刻、`confirmationToken` を返します。
 - 送信先とIDを確認してから、同じIDと `confirmationToken` を送ります。外部を再取得し、ローカルの状態が一致する場合に関連付けと履歴を同時に保存します。成功時は `status: "applied"` と保存済みコメントが返ります。`pushedAt` は外部コメントの作成時刻です。関連付けを確定しても、どの送信で作られたかは不明のままです。
-- 外部本文の変更やローカル状態の競合があれば、コメントを読み直してから再照合してください。重複チェックは正規化した保存済みの送信先が一致する場合に適用されます。GitLabのプロジェクトパスと数値IDのような別表記は別々に扱います。確定の応答が届かなければ、次の操作の前にコメントを読み直し、保存済みの関連付けを確認してください。取得失敗時はローカル状態を保持します。確認トークンは変更を検出するもので、権限は付与しません。再起動後も照合できます。この操作では外部送信や再送可能な状態へのリセットは行いません。
+- 外部本文の変更やローカル状態の競合があれば、コメントを読み直してから再照合してください。重複判定では、関連付け時に確認した課題IDを使い、GitLabのパスと数値IDのような別表記も照合します。課題IDを記録していない旧関連付けがあると、同じprovider・instance・resource typeで同じコメントIDの再利用が拒否されることがあります。確定の応答が届かなければ、次の操作の前にコメントを読み直し、保存済みの関連付けを確認してください。取得失敗時はローカル状態を保持します。確認トークンは変更を検出するもので、権限は付与しません。再起動後も照合できます。この操作では外部送信や再送可能な状態へのリセットは行いません。
+- 送信時の宛先が記録されている試行は、その宛先でのみ照合できます。リンクが変わった場合は元のリンクを復元し、宛先を確認してから照合してください。宛先の記録がない旧試行では、現在の課題で明示的に選んだコメントを関連付けられます。その一致だけでは過去の送信先や結果は確定できません。
 
 編集や削除の前にコメントを単件取得し、引用符を含む `ETag` を保持してください。その値を `If-Match` に指定すると、現在の表現と一致する場合だけ変更できます。不一致は412 `COMMENT_PRECONDITION_FAILED` で、保存されません。再試行前に最新のコメントを取得し、変更内容を確認してください。参照でロックは取得せず、外部送信済みなどの編集・削除制約も維持します。現在のブラウザ編集を含む `If-Match` なしの呼び出しは従来どおりです。
 
@@ -160,8 +161,10 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 - `remote.bodyMarkdown` / `remote.bodyHtml` は remote 側 snapshot です。
 - `POST /api/boards/:boardId/remote-import/preview` で import 前に remote issue を解決し、duplicate status を確認します。
 - `POST /api/boards/:boardId/remote-import` で remote tracked ticket を作成します。
+- インポート時は、別表記のリンクも外部サービスが返す現在の課題IDで照合します。同じ課題番号の旧リンクを確認できない場合や、一致するリンクが複数ある場合は、該当チケットIDを `details.ticketIds` に含む409を返します。再試行前に対象チケットと外部サービスへのアクセスを確認してください。既存リンクは保持されます。移動によって番号が変わった旧課題は、この照合の対象外になることがあります。
 - remote import で `postBacklinkComment: true` を指定した場合だけ、Kanbalone は remote issue へ backlink comment を 1 回投稿します。Kanbalone に public URL がない場合があるため `backlinkUrl` は任意です。指定する場合は absolute `http` / `https` URL が必要です。provider token には comment/write permission が必要です。
 - `POST /api/tickets/:ticketId/remote-refresh` で remote snapshot を更新します。
+- 更新時は保存済みの参照先を保持して現在の課題IDを記録し、確認済みリンクが別の課題に解決された場合は拒否します。コメント送信前にも現在の課題を確認します。新しいリンクを明示的に保存して確認した後、先の送信失敗を再試行する場合は、新しい宛先を確認し直して新しい再送トークンを取得してください。
 
 ### 9. External references は tracking しない provenance
 

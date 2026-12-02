@@ -1250,7 +1250,7 @@ paths:
   /api/boards/{boardId}/remote-import:
     post:
       summary: Import a remote issue into a board
-      description: Creates one local ticket from a remote issue snapshot. The created ticket uses the remote title and copies the remote body into the local body for initial implementation context. Remote metadata is tracked on the ticket, but board export omits it.
+      description: Creates one local ticket from a remote issue snapshot. The created ticket uses the remote title and copies the remote body into the local body for initial implementation context. Remote metadata is tracked on the ticket, but board export omits it. Import compares the provider issue ID across verified aliases, with a final check in the local write transaction.
       operationId: importRemoteIssue
       parameters:
         - $ref: "#/components/parameters/BoardId"
@@ -1278,12 +1278,12 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          $ref: "#/components/responses/Error"
+          $ref: "#/components/responses/RemoteIssueIdentityConflict"
 
   /api/boards/{boardId}/remote-import/preview:
     post:
       summary: Preview a remote issue before import
-      description: Resolves a remote issue without creating a local ticket and reports whether the remote issue has already been imported.
+      description: Resolves a remote issue without creating a local ticket and reports whether the provider issue identity has already been imported. Unverified or ambiguous existing candidates return 409 with their ticket IDs.
       operationId: previewRemoteIssueImport
       parameters:
         - $ref: "#/components/parameters/BoardId"
@@ -1306,6 +1306,8 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/RemoteIssueIdentityConflict"
 
   /api/boards/{boardId}/tickets/bulk-transition:
     post:
@@ -1767,7 +1769,7 @@ paths:
   /api/tickets/{ticketId}/remote-refresh:
     post:
       summary: Refresh remote issue snapshot
-      description: Re-fetches remote title/body/state for a tracked ticket. The local bodyMarkdown is not overwritten.
+      description: Re-fetches title, body and state after checking the current provider issue ID. A different issue is rejected when the link already has a recorded identity. The saved locator and local bodyMarkdown are retained.
       operationId: refreshRemoteIssue
       parameters:
         - $ref: "#/components/parameters/TicketId"
@@ -1785,6 +1787,9 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+          description: The stored link changed during the provider lookup.
 
   /api/tickets/{ticketId}/change-request-links:
     post:
@@ -2280,7 +2285,7 @@ paths:
   /api/comments/{commentId}/push-remote:
     post:
       summary: Push a local comment to the tracked remote issue
-      description: Posts the local comment body to the linked remote issue. Failed attempts can have succeeded remotely. Repeating without a current retryToken returns 409 without sending. Inspect the issue and only explicitly retry if needed; duplicates remain possible. Pushing records cannot be resent. Use reconciliation if you can identify an existing remote comment. Accepted sends without an ID can return 409 after a provider write, with the local comment still pushing.
+      description: Verifies the linked issue identity before sending the local comment body. A saved and verified new link requires a new retry token. Failed attempts can have succeeded remotely. Repeating without a current retryToken returns 409 without sending. Inspect the issue and only explicitly retry if needed; duplicates remain possible. Pushing records cannot be resent. Use reconciliation if you can identify an existing remote comment. A readable provider success response without a usable comment ID or with a contradictory parent can return 409 with the local comment still pushing.
       operationId: pushCommentToRemote
       parameters:
         - name: commentId
@@ -2316,7 +2321,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: An earlier send may have succeeded, the provider accepted this send without returning an ID, or the send completed without changing the current association. Only REMOTE_COMMENT_OUTCOME_UNKNOWN includes a retry token.
+          description: An earlier send may have succeeded, the provider accepted this send without a verified comment association, the send completed without changing the association, or the current issue could not be verified. Only REMOTE_COMMENT_OUTCOME_UNKNOWN includes a retry token.
           content:
             application/json:
               schema:
@@ -2328,7 +2333,7 @@ paths:
                     type: string
                   code:
                     type: string
-                    enum: [REMOTE_COMMENT_OUTCOME_UNKNOWN, REMOTE_COMMENT_PUSH_UNRESOLVED, REMOTE_COMMENT_PUSH_CONFLICT, REMOTE_COMMENT_ID_IN_USE]
+                    enum: [REMOTE_COMMENT_OUTCOME_UNKNOWN, REMOTE_COMMENT_PUSH_UNRESOLVED, REMOTE_COMMENT_PUSH_CONFLICT, REMOTE_COMMENT_ID_IN_USE, REMOTE_ISSUE_IDENTITY_UNVERIFIED]
                   details:
                     type: object
                     additionalProperties: false
@@ -2354,7 +2359,7 @@ paths:
     post:
       summary: Verify and associate an existing remote comment
       operationId: reconcileRemoteComment
-      description: Applies only to a linked comment in pushing state. Omit confirmationToken for a read-only preview. Confirmation repeats provider lookup and atomically stores the association and history when the local claim still matches and the ID is unused for the same stored destination. Duplicate detection compares the normalized stored provider, instance, resource type, issue and project key (except Redmine project). Aliases such as a GitLab project path and numeric ID are not unified. The provider creation time is normalized to UTC. This operation never sends a remote comment. The original send attempt remains unknown.
+      description: Applies only to a linked comment in pushing state. Omit confirmationToken for a read-only preview. Confirmation repeats provider lookup and atomically stores the association and history when the local claim still matches and the ID is unused for that provider issue. An operation with a recorded destination cannot be reconciled against a different issue. Legacy attempts without a recorded destination can establish a current association only. Legacy pushed IDs without a recorded destination can block reuse of the same comment ID in the stored provider, instance and resource type. The provider creation time is normalized to UTC. This operation never sends a remote comment. The original send attempt remains unknown.
       parameters:
         - name: commentId
           in: path
@@ -3096,6 +3101,27 @@ components:
         type: string
         pattern: "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
   responses:
+    RemoteIssueIdentityConflict:
+      description: A duplicate issue, a changed candidate set, or existing links that could not be uniquely verified.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+              error: { type: string }
+              code:
+                type: string
+                enum: [REMOTE_ISSUE_IDENTITY_CHANGED, REMOTE_ISSUE_IDENTITY_UNVERIFIED, REMOTE_ISSUE_IDENTITY_AMBIGUOUS]
+              details:
+                type: object
+                additionalProperties: false
+                required: [ticketIds]
+                properties:
+                  ticketIds:
+                    type: array
+                    items: { type: integer, minimum: 1 }
     CommentPreconditionFailed:
       description: No strong tag in If-Match matches the current comment. No change was made. Re-read and review the comment before retrying.
       content:

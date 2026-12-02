@@ -45,6 +45,7 @@ Task completion is independent of the ticket's lane. Activity records the number
 - `POST /api/boards/reorder`
   - Body: `{ "boardIds": [1, 2, 3] }`
 - `GET /api/boards/:boardId/export`
+- `POST /api/boards/:boardId/remote-import/preview` checks a remote issue before importing with `POST /api/boards/:boardId/remote-import`. Both resolve equivalent provider issue aliases. An ambiguous or unverified legacy candidate returns 409 with `details.ticketIds`. Review those tickets and provider access before retrying. A legacy issue moved to a different number can fall outside this check.
 - `POST /api/boards/import`
   - Body: a board export payload.
   - Each successful import creates a new board. Invalid portable data, including an overlong base64 field, returns 400. A request body or decoded image over its byte limit returns 413. Unsupported media types return 415. Unexpected storage or readback failures return a generic 500.
@@ -215,10 +216,12 @@ Request bodies use strict JSON types. Do not copy read-only fields from a GET re
 - `DELETE /api/comments/:commentId`
 - To avoid overwriting concurrent comment changes, read the single comment before editing or deleting. The helper prints JSON, so use `curl -i "$BASE/api/comments/$COMMENT_ID"` to obtain the quoted `ETag`. After reviewing the comment, set `COMMENT_ETAG` to that quoted value and send it as `--header "If-Match: $COMMENT_ETAG"` with PATCH or DELETE. A 412 `COMMENT_PRECONDITION_FAILED` requires a fresh read and a review of the change before retrying. Do not remove the condition to bypass a conflict. Calls that omit the header retain the unguarded behavior.
 - `POST /api/comments/:commentId/push-remote` sends a local comment to its linked remote issue. Omit the request body on the first send or provide the optional `updater`. Success returns the comment with `sync.status: "pushed"`.
+  - The current provider issue is verified before sending. After an explicit link change has been saved and verified, review the new destination and get a new token before retrying a failed send.
   - A failed attempt may already have posted the comment. Another request without a current token returns 409 `REMOTE_COMMENT_OUTCOME_UNKNOWN` with `details.retryToken` and sends nothing. Check the remote issue before deciding. If the comment is already there, stop. If it is missing and the user chooses to proceed, send `{ "retryToken": "<current token>" }`. A retry can still create a duplicate. If the token changed, check again before resending.
-  - An in-flight or unresolved `pushing` record returns 409 `REMOTE_COMMENT_PUSH_UNRESOLVED` without a retry token. An accepted Redmine request without a journal ID can also return this 409 on the first send. Inspect the remote issue instead of resending.
+  - An in-flight or unresolved `pushing` record returns 409 `REMOTE_COMMENT_PUSH_UNRESOLVED` without a retry token. A readable provider success response without a usable comment ID or with a contradictory parent can return this 409 on the first send. Inspect the remote issue before taking further action.
 - `POST /api/comments/:commentId/reconcile-remote` associates an existing remote comment with a local `pushing` record. Preview with `{ "remoteCommentId": "501" }`. Review the returned destination and ID with the user before explicitly applying `{ "remoteCommentId": "501", "confirmationToken": "<preview token>" }`. Apply verifies the current remote comment again and returns `{ "status": "applied", "comment": ... }`. After an unknown apply response, GET the comment and check its sync state before making another request. A match establishes a current association. The original send attempt is still unknown. Neither preview nor apply sends an external comment.
-  - Duplicate detection applies within the same normalized stored destination. Project aliases such as the GitLab project path and numeric ID are checked separately.
+  - Duplicate detection uses the provider issue identity confirmed at association time. Equivalent GitLab project paths and numeric IDs share the same issue. Older associations without a recorded issue identity can block reuse of the same comment ID in the stored provider, instance and resource type.
+  - A pushing attempt with a recorded destination can only be reconciled at that destination. Restore and verify the original link if it changed. A legacy attempt without a recorded destination can be explicitly associated on the current issue, with no proof of the earlier send.
 - `GET /api/tickets/:ticketId/activity`
 - `GET /api/tickets/:ticketId/relations`
 
