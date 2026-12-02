@@ -9,8 +9,9 @@ import test from "node:test";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import type { FastifyInstance, FastifySchema } from "fastify";
 import { buildApp } from "../src/app.js";
+import type { BoardDetailView, BoardExport } from "../src/types.js";
 
-test("OpenAPI closes registered JSON request objects without closing shared response bases", async () => {
+test("OpenAPI closes registered JSON request objects without closing shared response bases", async t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "kanbalone-request-schema-"));
   const require = createRequire(import.meta.url);
   const cliPackage = require.resolve("@redocly/cli/package.json");
@@ -141,6 +142,79 @@ test("OpenAPI closes registered JSON request objects without closing shared resp
     assert.equal(validateConflict(uncertain), false);
     assert.equal(validateConflict(unresolved), true);
     assert.equal(validateConflict({ ...unresolved, details: { retryToken } }), false);
+
+    await t.test("portable imports allow an omitted completion flag while outputs require a Boolean", async () => {
+      const validateImport = request("POST", "/api/boards/import");
+      const validateExport = compile(document.paths["/api/boards/{boardId}/export"].get.responses["200"].content["application/json"].schema);
+      const validateLegacyExport = compile(document.components.schemas.LegacyBoardExport);
+      const validateLane = compile(document.components.schemas.Lane);
+      const created = await app.inject({ method: "POST", url: "/api/boards", payload: { name: "Portable lane fixture", laneNames: ["Todo", "Done"] } });
+      assert.equal(created.statusCode, 201, created.body);
+      const { board, lanes } = created.json<BoardDetailView>();
+      const done = lanes.find(lane => lane.name === "Done")!;
+      const setCompletion = await app.inject({ method: "PATCH", url: `/api/lanes/${done.id}`, payload: { isCompletionLane: true } });
+      assert.equal(setCompletion.statusCode, 200, setCompletion.body);
+      const ticket = await app.inject({ method: "POST", url: `/api/boards/${board.id}/tickets`, payload: { title: "Completed fixture", laneId: done.id } });
+      assert.equal(ticket.statusCode, 201, ticket.body);
+      const output = await app.inject(`/api/boards/${board.id}/export`);
+      assert.equal(output.statusCode, 200, output.body);
+      const source = output.json<BoardExport>();
+      assert.equal(validateExport(source), true, JSON.stringify(validateExport.errors));
+      assert.equal(validateImport({ ...source, attachments: [] }), false, "format 2 forbids a manifest");
+      assert.equal(validateImport({ ...source, formatVersion: 3 }), false, "format 3 requires a manifest");
+      assert.equal(validateImport({ ...source, formatVersion: 4 }), false, "format 4 requires Task data");
+
+      type LaneInput = Omit<BoardExport["lanes"][number], "isCompletionLane"> & { isCompletionLane?: boolean | null | "false" };
+      type ImportFixture = Omit<BoardExport, "lanes"> & { lanes: LaneInput[] };
+      for (const version of [undefined, 2, 3, 4] as const) {
+        for (const flag of [undefined, false, true, null, "false"] as const) {
+          const input: ImportFixture = structuredClone(source);
+          const sourceLane = input.lanes.find(lane => lane.id === done.id)!;
+          const sourceTicket = input.tickets[0];
+          const label = `${version ?? "unversioned"} / ${flag === undefined ? "omitted" : JSON.stringify(flag)}`;
+          input.formatVersion = version;
+          if (flag === undefined) delete sourceLane.isCompletionLane;
+          else sourceLane.isCompletionLane = flag;
+          if (flag === false) {
+            sourceTicket.isResolved = false;
+            sourceTicket.resolvedAt = null;
+          }
+          if (version === undefined) {
+            delete input.formatVersion;
+            delete input.groups;
+            delete sourceTicket.groupId;
+            sourceTicket.isCompleted = sourceTicket.isResolved;
+            delete (sourceTicket as Partial<typeof sourceTicket>).isResolved;
+          }
+          if (version === 3) input.attachments = [];
+          if (version === 4) sourceTicket.taskState = { lastNumber: 1, tasks: [{ number: 1, revision: 1, done: false, bodyMarkdown: "Task fixture" }] };
+
+          const booleanFlag = typeof flag === "boolean";
+          const validInput = flag === undefined || booleanFlag;
+          const outputContract = version === undefined ? validateLegacyExport : validateExport;
+          assert.equal(validateLane(sourceLane), booleanFlag, label + " Lane output");
+          assert.equal(outputContract(input), booleanFlag, label + " export output");
+          assert.equal(validateImport(input), validInput, label + " OpenAPI import " + JSON.stringify(validateImport.errors));
+
+          const before = validInput ? null : (await app.inject("/api/boards")).body;
+          const imported = await app.inject({ method: "POST", url: "/api/boards/import", payload: input });
+          assert.equal(imported.statusCode, validInput ? 201 : 400, label + " runtime " + imported.body);
+          if (!validInput) {
+            assert.equal((await app.inject("/api/boards")).body, before, label + " must not leave a board");
+            continue;
+          }
+          const saved = imported.json<BoardDetailView>();
+          const savedBoard = (await app.inject(`/api/boards/${saved.board.id}`)).json<BoardDetailView>();
+          const savedLane = savedBoard.lanes.find(lane => lane.name === "Done")!;
+          const savedTicket = (await app.inject(`/api/tickets/${saved.tickets[0].id}`)).json<BoardDetailView["tickets"][number]>();
+          assert.equal(savedLane.isCompletionLane, flag === true, label + " stored lane flag");
+          assert.equal(savedTicket.isResolved, flag !== false, label + " stored completion");
+          const ticketLane = savedBoard.lanes.find(lane => lane.id === savedTicket.laneId)!;
+          assert.equal(ticketLane.name, flag === undefined ? "Completed (migration)" : savedLane.name, label + " stored ticket lane");
+          assert.equal(ticketLane.isCompletionLane, flag !== false, label + " stored ticket lane flag");
+        }
+      }
+    });
   } finally {
     await app.close();
     fs.rmSync(directory, { recursive: true, force: true });

@@ -463,7 +463,7 @@ paths:
   /api/boards/import:
     post:
       summary: Import a board
-      description: Accepts legacy, version 2 and portable version 3 boards up to 64 MiB. Version 3 validates every embedded image digest, media type and rendered local reference before committing the board.
+      description: Accepts unversioned boards and formats 2, 3 and 4 up to 64 MiB. Imports with images validate the embedded digests, media types and rendered local references before committing. A lane may omit isCompletionLane. If it does, the original lane remains a regular lane and any resolved tickets from it move to a separate completion lane.
       operationId: importBoard
       requestBody:
         required: true
@@ -3575,13 +3575,11 @@ components:
       - descriptionMarkdown
       - createdAt
       - updatedAt
-    LegacyBoardExport:
+    LegacyBoardTransfer:
       properties:
         board:
           $ref: '#/components/schemas/Board'
         lanes:
-          items:
-            $ref: '#/components/schemas/Lane'
           type: array
         tags:
           items:
@@ -3603,15 +3601,33 @@ components:
       - tags
       - tickets
       type: object
+    LegacyBoardExport:
+      allOf:
+      - $ref: '#/components/schemas/LegacyBoardTransfer'
+      - type: object
+        properties:
+          lanes:
+            type: array
+            items:
+              $ref: '#/components/schemas/Lane'
     BoardImport:
       type: object
       properties:
         updater:
           $ref: '#/components/schemas/OperationUpdater'
       oneOf:
-      - $ref: '#/components/schemas/BoardExport'
       - allOf:
-        - $ref: '#/components/schemas/LegacyBoardExport'
+        - $ref: '#/components/schemas/VersionedBoardTransfer'
+        - &board_import_lanes
+          type: object
+          properties:
+            lanes:
+              type: array
+              items:
+                $ref: '#/components/schemas/BoardImportLane'
+      - allOf:
+        - $ref: '#/components/schemas/LegacyBoardTransfer'
+        - *board_import_lanes
         - not:
             anyOf:
             - properties:
@@ -3636,13 +3652,17 @@ components:
       required: [id, name, createdAt, updatedAt]
     Lane:
       type: object
-      properties:
+      properties: &lane_properties
         id: { type: integer }
         boardId: { type: integer }
         name: { type: string }
         position: { type: integer }
         isCompletionLane: { type: boolean }
       required: [id, boardId, name, position, isCompletionLane]
+    BoardImportLane:
+      type: object
+      properties: *lane_properties
+      required: [id, boardId, name, position]
     LaneTicketCounts:
       type: object
       required: [ticketCount, archivedTicketCount]
@@ -4724,14 +4744,22 @@ components:
                 $ref: "#/components/schemas/Ticket"
           required: [tickets]
     BoardExport:
+      description: Format 2 carries Groups and tickets. Format 3 also embeds referenced local images. Format 4 preserves Task records and the highest allocated Task numbers and embeds local images when referenced. Import remaps ticket IDs and validates parent/child Group membership. Use a database backup to preserve existing activity history.
+      allOf:
+      - $ref: '#/components/schemas/VersionedBoardTransfer'
+      - type: object
+        properties:
+          lanes:
+            type: array
+            items:
+              $ref: '#/components/schemas/Lane'
+    VersionedBoardTransfer:
       type: object
       properties:
         board:
           $ref: '#/components/schemas/Board'
         lanes:
           type: array
-          items:
-            $ref: '#/components/schemas/Lane'
         tags:
           type: array
           items:
@@ -4814,4 +4842,3 @@ components:
                 not:
                   properties: { taskState: {} }
                   required: [taskState]
-      description: Format 2 carries Groups and tickets. Format 3 also embeds referenced local images. Format 4 preserves Task records and the highest allocated Task numbers and embeds local images when referenced. Import remaps ticket IDs and validates parent/child Group membership. Use a database backup to preserve existing activity history.

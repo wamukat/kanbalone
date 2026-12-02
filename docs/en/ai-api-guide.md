@@ -195,6 +195,8 @@ Check the operation's OpenAPI bounds before sending a request. Identifiers with 
 
 This changes clients that depended on silent field removal or body type conversion. Send only writable fields rather than copying a GET representation, correct misspelled query parameters, and send properly typed JSON. URL path/query values retain their existing conversion because they arrive as text. The supported `updater` field is still validated before operation-schema validation. Portable board import retains its separate versioned parser and compatibility rules; schemas that permit extra fields remain open.
 
+Portable board import accepts lanes without `isCompletionLane`. The imported original lane is a regular lane, and any resolved tickets from it move to a separate completion lane. Supply a Boolean when setting the flag explicitly. Board and lane responses and export payloads always include it.
+
 ### Search Tickets In A Board
 
 Add query parameters to `GET /api/boards/:boardId/tickets`.
