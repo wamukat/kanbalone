@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { missingResource, OperationError, rethrowTagWriteError } from "./operation-error.js";
 
 import { mapBoard, mapLane, mapTag } from "./mappers.js";
 import {
@@ -80,14 +81,14 @@ export function updateBoard(sqlite: Database.Database, boardId: Id, name: string
     .prepare("UPDATE boards SET name = ?, updated_at = ? WHERE id = ?")
     .run(name, updatedAt, boardId);
   if (result.changes === 0) {
-    throw new Error("Board not found");
+    throw missingResource("Board");
   }
   return getBoard(sqlite, boardId)!;
 }
 
 export function deleteBoard(sqlite: Database.Database, boardId: Id): void {
   sqlite.transaction(() => {
-    if (!getBoard(sqlite, boardId)) throw new Error("Board not found");
+    if (!getBoard(sqlite, boardId)) throw missingResource("Board");
     sqlite.prepare("DELETE FROM tickets WHERE board_id=?").run(boardId);
     sqlite.prepare("DELETE FROM groups WHERE board_id=?").run(boardId);
     sqlite.prepare("DELETE FROM boards WHERE id=?").run(boardId);
@@ -118,7 +119,7 @@ export function getLane(sqlite: Database.Database, laneId: Id): LaneView | null 
 export function updateLane(sqlite: Database.Database, laneId: Id, input: string | { name?: string; isCompletionLane?: boolean }): LaneView {
   return sqlite.transaction(() => {
     const current = getLane(sqlite, laneId);
-    if (!current) throw new Error("Lane not found");
+    if (!current) throw missingResource("Lane");
     const fields = typeof input === "string" ? { name: input } : input;
     sqlite.prepare("UPDATE lanes SET name = ?, is_completion_lane = ? WHERE id = ?")
       .run(fields.name ?? current.name, Number(fields.isCompletionLane ?? current.isCompletionLane), laneId);
@@ -154,7 +155,7 @@ export function deleteLane(sqlite: Database.Database, laneId: Id): Id {
   return sqlite.transaction(() => {
     const lane = getLane(sqlite, laneId);
     const counts = getLaneTicketCounts(sqlite, laneId);
-    if (!lane || !counts) throw new Error("Lane not found");
+    if (!lane || !counts) throw missingResource("Lane");
     if (counts.ticketCount > 0) throw new LaneNotEmptyError(counts);
 
     sqlite.prepare("DELETE FROM lanes WHERE id = ?").run(laneId);
@@ -166,7 +167,7 @@ export function deleteLane(sqlite: Database.Database, laneId: Id): Id {
 export function reorderLanes(sqlite: Database.Database, boardId: Id, laneIds: Id[]): LaneView[] {
   const lanes = listLanes(sqlite, boardId);
   if (lanes.length !== laneIds.length || lanes.some((lane) => !laneIds.includes(lane.id))) {
-    throw new Error("Lane order does not match board lanes");
+    throw new OperationError("Lane order does not match board lanes", 400, "INVALID_LANE_ORDER");
   }
   const stmt = sqlite.prepare("UPDATE lanes SET position = ? WHERE id = ?");
   const tx = sqlite.transaction(() => {
@@ -179,7 +180,7 @@ export function reorderLanes(sqlite: Database.Database, boardId: Id, laneIds: Id
 export function reorderBoards(sqlite: Database.Database, boardIds: Id[]): BoardView[] {
   const boards = listBoards(sqlite);
   if (boards.length !== boardIds.length || boards.some((board) => !boardIds.includes(board.id))) {
-    throw new Error("Board order does not match boards");
+    throw new OperationError("Board order does not match boards", 400, "INVALID_BOARD_ORDER");
   }
   const stmt = sqlite.prepare("UPDATE boards SET position = ? WHERE id = ?");
   const tx = sqlite.transaction(() => {
@@ -197,10 +198,14 @@ export function listTags(sqlite: Database.Database, boardId: Id): TagView[] {
 }
 
 export function createTag(sqlite: Database.Database, input: CreateTagInput): TagView {
-  const result = sqlite
-    .prepare("INSERT INTO tags (board_id, name, color) VALUES (?, ?, ?)")
-    .run(input.boardId, input.name, input.color ?? DEFAULT_TAG_COLOR);
-  return getTag(sqlite, Number(result.lastInsertRowid))!;
+  try {
+    const result = sqlite
+      .prepare("INSERT INTO tags (board_id, name, color) VALUES (?, ?, ?)")
+      .run(input.boardId, input.name, input.color ?? DEFAULT_TAG_COLOR);
+    return getTag(sqlite, Number(result.lastInsertRowid))!;
+  } catch (error) {
+    return rethrowTagWriteError(error);
+  }
 }
 
 export function getTag(sqlite: Database.Database, tagId: Id): TagView | null {
@@ -211,17 +216,21 @@ export function getTag(sqlite: Database.Database, tagId: Id): TagView | null {
 export function updateTag(sqlite: Database.Database, tagId: Id, input: { name?: string; color?: string }): TagView {
   const current = getTag(sqlite, tagId);
   if (!current) {
-    throw new Error("Tag not found");
+    throw missingResource("Tag");
   }
-  sqlite
-    .prepare("UPDATE tags SET name = ?, color = ? WHERE id = ?")
-    .run(input.name ?? current.name, input.color ?? current.color, tagId);
+  try {
+    sqlite
+      .prepare("UPDATE tags SET name = ?, color = ? WHERE id = ?")
+      .run(input.name ?? current.name, input.color ?? current.color, tagId);
+  } catch (error) {
+    rethrowTagWriteError(error);
+  }
   return getTag(sqlite, tagId)!;
 }
 
 export function deleteTag(sqlite: Database.Database, tagId: Id): void {
   const result = sqlite.prepare("DELETE FROM tags WHERE id = ?").run(tagId);
   if (result.changes === 0) {
-    throw new Error("Tag not found");
+    throw missingResource("Tag");
   }
 }

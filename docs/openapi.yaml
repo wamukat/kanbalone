@@ -386,6 +386,7 @@ paths:
                   uniqueItems: true
                   items: { type: integer, minimum: 1 }
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "200":
           description: All boards in the saved order
@@ -495,6 +496,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/BoardId"
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "200":
           description: Board shell
           content:
@@ -521,6 +523,7 @@ paths:
                   minLength: 1
               required: [name]
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "200":
           description: Updated board
@@ -540,6 +543,7 @@ paths:
       requestBody:
         $ref: '#/components/requestBodies/OptionalOperationUpdater'
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "204":
           description: Deleted
@@ -641,6 +645,7 @@ paths:
                     minimum: 1
               required: [laneIds]
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "200":
           description: Reordered lanes
@@ -737,6 +742,7 @@ paths:
                   description: Determines completion for all tickets in this lane, including archived tickets.
               minProperties: 1
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "200":
           description: Updated lane
@@ -754,6 +760,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/LaneId"
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "204":
           description: Deleted
@@ -829,6 +836,7 @@ paths:
                   type: string
               required: [name]
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "201":
           description: Created tag
@@ -863,6 +871,8 @@ paths:
                 color:
                   type: string
       responses:
+        "500": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "200":
           description: Updated tag
@@ -880,6 +890,7 @@ paths:
       requestBody:
         $ref: '#/components/requestBodies/OptionalOperationUpdater'
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "204":
           description: Deleted
@@ -1968,6 +1979,7 @@ paths:
           description: Timestamp order, with comment ID as tie breaker. Default is newest first.
           schema: { type: string, enum: [asc, desc], default: desc }
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "200":
           description: Comment list
           content:
@@ -2004,6 +2016,7 @@ paths:
                   minLength: 1
               required: [bodyMarkdown]
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "201":
           description: Created comment
@@ -2184,6 +2197,7 @@ paths:
                   minLength: 1
               required: [bodyMarkdown]
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "200":
           description: Updated comment
@@ -2208,6 +2222,7 @@ paths:
       requestBody:
         $ref: '#/components/requestBodies/OptionalOperationUpdater'
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "204":
           description: Deleted
@@ -2972,13 +2987,15 @@ components:
               - $ref: '#/components/schemas/CustomViewDefinition'
               - $ref: '#/components/schemas/CustomViewSummary'
     Error:
-      description: Error response
+      description: Error response. A code is supplied for classified domain failures; validation and unexpected failures may contain only error.
       content:
         application/json:
           schema:
             type: object
             properties:
               error:
+                type: string
+              code:
                 type: string
             required: [error]
     GroupError:

@@ -1,4 +1,5 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
+import { OperationError } from "./db-modules/operation-error.js";
 
 import type { TicketMutationBody } from "./routes/ticket-route-context.js";
 import type { Id } from "./types.js";
@@ -16,6 +17,17 @@ export function setErrorHandler(app: FastifyInstance): void {
     const status = error instanceof Error && "statusCode" in error ? error.statusCode : undefined;
     reply.code(typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 599 ? status : 500)
       .send({ error: message });
+  });
+}
+
+export function sendOperationError(reply: FastifyReply, error: unknown, lowercase = false): unknown {
+  if (!(error instanceof OperationError)) {
+    reply.log.error({ err: error }, "Operation failed");
+    return reply.code(500).send({ error: "internal server error" });
+  }
+  return reply.code(error.statusCode).send({
+    error: lowercase ? error.message.toLowerCase() : error.message,
+    code: error.code,
   });
 }
 

@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 
 import type { RegisterTicketRoutesContext } from "./ticket-route-context.js";
 import { getRemoteErrorMessage, sanitizeRemoteCommentPushError } from "../remote/errors.js";
-import { getBodyRecord, getBodyString } from "../route-helpers.js";
+import { getBodyRecord, getBodyString, sendOperationError } from "../route-helpers.js";
 
 const retryTokenPattern = "^[a-f0-9]{64}$";
 const retryTokenFormat = new RegExp(retryTokenPattern);
@@ -33,8 +33,8 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
     try {
       const query = request.query as { limit?: number; order?: "asc" | "desc" };
       return { comments: db.listComments(getIdParam(request.params, "ticketId"), query) };
-    } catch {
-      return reply.code(404).send({ error: "ticket not found" });
+    } catch (error) {
+      return sendOperationError(reply, error, true);
     }
   });
 
@@ -63,8 +63,8 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
         publishBoardEvent(ticket.boardId);
       }
       return reply.code(201).header("Location", `/api/comments/${comment.id}`).send(comment);
-    } catch {
-      return reply.code(404).send({ error: "ticket not found" });
+    } catch (error) {
+      return sendOperationError(reply, error, true);
     }
   });
 
@@ -105,9 +105,7 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
       }
       return comment;
     } catch (error) {
-      const message = error instanceof Error ? error.message : "comment update failed";
-      const code = message === "Comment not found" ? 404 : 400;
-      return reply.code(code).send({ error: message.toLowerCase() });
+      return sendOperationError(reply, error, true);
     }
   });
 
@@ -234,9 +232,7 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
       publishBoardEvent(deleted.boardId);
       return reply.code(204).send();
     } catch (error) {
-      const message = error instanceof Error ? error.message : "comment not found";
-      const code = message === "Comment not found" ? 404 : 400;
-      return reply.code(code).send({ error: message.toLowerCase() });
+      return sendOperationError(reply, error, true);
     }
   });
 }

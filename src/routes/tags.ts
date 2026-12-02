@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 
 import type { KanbanDb } from "../db.js";
-import { getBodyString } from "../route-helpers.js";
+import { getBodyString, sendOperationError } from "../route-helpers.js";
 import type { Id } from "../types.js";
 import type { RouteJsonSchema } from "./route-schema.js";
 
@@ -64,8 +64,8 @@ export function registerTagRoutes(app: FastifyInstance, ctx: RegisterTagRoutesCo
       const tag = db.createTag({ boardId, name, color: getBodyString(request.body, "color") });
       publishBoardEvent(boardId);
       return reply.code(201).send(tag);
-    } catch {
-      return reply.code(409).send({ error: "tag already exists" });
+    } catch (error) {
+      return sendOperationError(reply, error, true);
     }
   });
 
@@ -77,6 +77,7 @@ export function registerTagRoutes(app: FastifyInstance, ctx: RegisterTagRoutesCo
         200: schemas.tagViewSchema,
         400: schemas.errorSchema,
         404: schemas.errorSchema,
+        409: schemas.errorSchema,
       },
     },
   }, async (request, reply) => {
@@ -87,8 +88,8 @@ export function registerTagRoutes(app: FastifyInstance, ctx: RegisterTagRoutesCo
       });
       publishBoardEvent(tag.boardId);
       return tag;
-    } catch {
-      return reply.code(404).send({ error: "tag not found" });
+    } catch (error) {
+      return sendOperationError(reply, error, true);
     }
   });
 
@@ -110,8 +111,8 @@ export function registerTagRoutes(app: FastifyInstance, ctx: RegisterTagRoutesCo
       db.deleteTag(tagId);
       publishBoardEvent(tag.boardId);
       return reply.code(204).send();
-    } catch {
-      return reply.code(404).send({ error: "tag not found" });
+    } catch (error) {
+      return sendOperationError(reply, error, true);
     }
   });
 }
