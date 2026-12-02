@@ -64,7 +64,7 @@ export function registerGroupRoutes(app: FastifyInstance, { db, publishBoardEven
     } catch (error) { return sendGroupError(reply, error); }
   });
   for (const preview of [true, false]) {
-    app.route({ method: preview ? "POST" : "PUT", url: `/api/boards/:boardId/group-memberships${preview ? "/preview" : ""}`,
+    app.route({ method: preview ? "POST" : ["PATCH", "PUT"], url: `/api/boards/:boardId/group-memberships${preview ? "/preview" : ""}`,
       schema: { params: idParamsSchema("boardId"), body: groupMembershipSchema, response: { 200: groupPreviewSchema, ...errors } },
       handler: async (request, reply) => {
         try {

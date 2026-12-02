@@ -329,13 +329,15 @@ Groupは1つのボードに属し、チケットの所属は最大1つです。�
 | 所属チケット取得 | `GET /api/boards/:boardId/tickets?groupId=7&archived=all` |
 | 未所属チケット検索 | `GET /api/boards/:boardId/tickets?ungrouped=true&q=guide` |
 | 所属変更preview | `POST /api/boards/:boardId/group-memberships/preview` |
-| 所属変更確定 | `PUT /api/boards/:boardId/group-memberships` |
+| 所属変更確定 | `PATCH /api/boards/:boardId/group-memberships` |
 | 新規作成preview | `POST /api/boards/:boardId/tickets/preview` |
 | 編集preview | `POST /api/tickets/:ticketId/change-preview` |
 
+所属変更は部分更新です。選択したチケットと親子で接続するチケットが対象となり、無関係な所属は保持します。`PUT` は同じ部分更新を行う互換エイリアスとして維持します。変更成功後に古い `expectedToken` を再送すると、書込みなしの409になります。応答が不明な場合は保存結果を取得し、新たな変更前にpreviewを取り直してください。新しいpreviewのトークンで同じ所属を再確定すると、所属と履歴は変更しませんが、ボード更新時刻と通常の通知は更新します。どちらのメソッドもボード全体の所属を置換しません。
+
 Groupは空、または未完了かつ未アーカイブのチケットが1件以上あるとactiveです。手動のGroupアーカイブ・完了はありません。`status=all` はinactiveを含める指定で、チケット取得のアーカイブ条件は変えません。Groupの並び順の既定は作成順の昇順です。同順位ではIDで安定化します。
 
-**所属変更:** `{ticketIds:[...],groupId:7}`、解除なら `{ticketIds:[...],groupId:null}` をpreviewします。返された対象をアーカイブ済みも含めて確認し、同じbodyに `expectedToken` を加えて確定します。子を指定しても親・兄弟へ対象が広がり、一括で更新します。別の非null Groupへの直接変更は拒否します。「解除→追加」で移してください。同じGroupへの追加はno-opです。通常のチケットPATCHで `groupId` を書き換えないでください。
+**所属変更:** `{ticketIds:[...],groupId:7}`、解除なら `{ticketIds:[...],groupId:null}` をpreviewします。返された対象をアーカイブ済みも含めて確認し、同じbodyに `expectedToken` を加えて確定します。子を指定しても親・兄弟へ対象が広がり、一括で更新します。別の非null Groupへの直接変更は拒否します。「解除→追加」で移してください。同じGroupへの追加は所属と履歴を変更しませんが、ボード更新時刻と通常の通知は更新します。通常のチケットPATCHで `groupId` を書き換えないでください。
 
 **親子関係の編集:** 編集開始時にチケット詳細を取得し、`editToken` を保持します。`childTicketIds` は子の最終集合、`expectedEditToken` は取得時のtoken、`expectedSelectedParents` は新たに追加する各子の選択時の `{ticketId,parentTicketId}` です。本体の保存・子の解除・追加を別々のPATCHに分けず、1回のPATCHで保存します。全編集内容をpreviewし、Groupが競合する場合は候補を選び、同じ編集bodyに `groupResolution:{groupId}` と返された `expectedToken` を加えて確定します。候補が3つ以上になる場合もあります。
 
