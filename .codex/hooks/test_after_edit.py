@@ -1,52 +1,424 @@
+"""Record Codex edits and verify the current sources in a Git worktree."""
+
+import argparse
+from collections import defaultdict
+from contextlib import contextmanager
+from datetime import datetime, timezone
+import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
 
 
-def main():
-    event = json.load(sys.stdin)
-    root = subprocess.check_output(
-        ["git", "rev-parse", "--show-toplevel"],
-        cwd=event["cwd"],
-        text=True,
-    ).strip()
-    with tempfile.TemporaryFile() as log:
+RECEIPT = "kanbalone-verification.json"
+FULL_CHECK = ["pnpm", "check"]
+PATCH_HEADER = re.compile(r"\*\*\* (Add File|Update File|Delete File|Move to): (.+)")
+TEST = re.compile(r"test/[\w-]+\.test\.ts", re.ASCII)
+CODE_MARKUP = re.compile(
+    rb"`|^[ \t]*~{3}|^(?: {4}|\t)[ \t]*\S|<(?:pre|code|script)\b",
+    re.MULTILINE | re.IGNORECASE,
+)
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def git(cwd, *args, check=True):
+    return subprocess.run(
+        ["git", *args], cwd=cwd, capture_output=True, check=check,
+        env={**os.environ, "LC_ALL": "C"},
+    )
+
+
+def root_at(directory):
+    while not directory.is_dir() and directory != directory.parent:
+        directory = directory.parent
+    result = git(directory, "rev-parse", "--show-toplevel", check=False)
+    if result.returncode:
+        if b"not a git repository" in result.stderr:
+            return None
+        raise ValueError("Git could not resolve the affected worktree.")
+    return Path(os.fsdecode(result.stdout.rstrip(b"\n"))).resolve()
+
+
+def receipt_path(root):
+    git_dir = git(root, "rev-parse", "--absolute-git-dir").stdout.rstrip(b"\n")
+    return Path(os.fsdecode(git_dir)) / RECEIPT
+
+
+@contextmanager
+def lock(receipt, suffix=".lock", blocking=True):
+    with receipt.with_name(receipt.name + suffix).open("a") as handle:
+        operation = fcntl.LOCK_EX if blocking else fcntl.LOCK_EX | fcntl.LOCK_NB
+        fcntl.flock(handle, operation)
+        yield
+
+
+def read_receipt(path):
+    try:
+        return json.loads(path.read_text())
+    except FileNotFoundError:
+        return {}
+
+
+def write_receipt(path, receipt):
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as output:
+        temporary = Path(output.name)
         try:
-            process = subprocess.Popen(
-                ["pnpm", "test"],
-                cwd=Path(root),
-                stdin=subprocess.DEVNULL,
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                start_new_session=True,
-            )
-            process.wait(timeout=540)
-        except subprocess.TimeoutExpired:
+            json.dump(receipt, output, indent=2)
+            output.write("\n")
+            output.close()
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def patch_paths(event):
+    if not isinstance(event, dict) or event.get("tool_name") != "apply_patch":
+        return None
+    payload = event.get("tool_input")
+    command = payload.get("command") if isinstance(payload, dict) else None
+    if not isinstance(command, str):
+        return None
+    lines = command.strip().split("\n")
+    if lines[0].rstrip("\r") != "*** Begin Patch" or lines[-1] != "*** End Patch":
+        return None
+    paths = []
+    previous = None
+    for raw_line in lines[1:-1]:
+        line = raw_line.rstrip("\r")
+        header = PATCH_HEADER.fullmatch(line)
+        if header:
+            operation, path = header.groups()
+            if path != path.strip() or "\0" in path or (operation == "Move to" and previous != "Update File"):
+                return None
+            paths.append(Path(path))
+            previous = operation
+        elif line == "*** End of File" or line.startswith(("+", "-", " ", "@@")) or not line:
+            previous = None
+        else:
+            return None
+    return paths or None
+
+
+def record_edit(root, paths, unknown=False):
+    path = receipt_path(root)
+    with lock(path):
+        receipt = read_receipt(path)
+        receipt.update(
+            state="pending", updated_at=now(), cwd=str(root),
+            paths=sorted(set(receipt.get("paths", [])) | set(paths)),
+            unknown_scope=unknown or receipt.get("unknown_scope", False),
+        )
+        write_receipt(path, receipt)
+
+
+def record_hook():
+    event = json.load(sys.stdin)
+    if isinstance(event, dict) and event.get("tool_target_is_remote"):
+        return hook_message("Remote edit scope unconfirmed locally. Verify in the affected remote worktree.")
+    paths = patch_paths(event)
+    cwd = event.get("cwd") if isinstance(event, dict) else None
+    if not isinstance(cwd, str) or not Path(cwd).is_absolute():
+        paths = None
+        cwd = None
+    if paths is None:
+        root = root_at(Path(cwd)) if cwd else None
+        if root:
+            record_edit(root, [], unknown=True)
+        return hook_message(
+            "Edit scope unconfirmed. Confirm the affected worktree(s) and run full verification there."
+        )
+
+    by_root = defaultdict(set)
+    outside = set()
+    for path in paths:
+        path = Path(cwd) / path
+        # Resolve directory aliases but keep the leaf name for deletes and moves.
+        location = path.parent.resolve() / path.name
+        locations = {location}
+        if location.is_symlink():
+            locations.add(location.resolve())
+        for location in locations:
+            root = root_at(location.parent)
+            if root is None:
+                outside.add(location)
+            else:
+                by_root[root].add(location.relative_to(root).as_posix())
+    messages = []
+    for root, paths in sorted(by_root.items()):
+        record_edit(root, paths)
+        messages.append(f"Verification pending in {root} ({len(paths)} edited path(s)).")
+    if outside:
+        messages.append(f"{len(outside)} edited path(s) outside Git worktrees. Review those changes separately.")
+    return hook_message(" ".join(messages))
+
+
+def hook_message(message):
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PostToolUse",
+        "additionalContext": message,
+    }}))
+    return 0
+
+
+def add_blob(digest, name, mode, object_id):
+    digest.update(name + b"\0" + mode + b" " + object_id + b"\0")
+
+
+def blob_hash(algorithm, size):
+    return hashlib.new(algorithm, f"blob {size}\0".encode())
+
+
+def validate_symlink(root, path, raw_target, files):
+    location = path.parent / raw_target
+    target = Path(os.path.normpath(location))
+    try:
+        if (
+            target.is_relative_to(root)
+            and os.fsencode(target.relative_to(root)) in files
+            and not target.is_symlink()
+            and target.is_file()
+            and location.resolve(strict=True) == target
+        ):
+            return
+    except (FileNotFoundError, RuntimeError):
+        pass
+    raise ValueError(f"Symlink {path.relative_to(root)} must target a regular file included in the worktree fingerprint.")
+
+
+def source_fingerprint(root):
+    # Use Git's blob identities so a verified snapshot can be compared with HEAD.
+    algorithm = git(root, "rev-parse", "--show-object-format").stdout.decode().strip()
+    files = set(git(
+        root, "ls-files", "--cached", "--others", "--exclude-standard", "-z",
+    ).stdout.split(b"\0")) - {b""}
+    digest = hashlib.sha256()
+    for name in sorted(files):
+        path = root / os.fsdecode(name)
+        if not path.parent.resolve().is_relative_to(root):
+            raise ValueError("A tracked path has a directory alias outside the worktree.")
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            # The same content must hash identically after committing a deletion.
+            continue
+        if stat.S_ISLNK(mode):
+            target = os.readlink(path)
+            validate_symlink(root, path, target, files)
+            data = os.fsencode(target)
+            identity = blob_hash(algorithm, len(data))
+            identity.update(data)
+            git_mode = b"120000"
+        elif stat.S_ISREG(mode):
+            with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as source:
+                identity = blob_hash(algorithm, os.fstat(source.fileno()).st_size)
+                for chunk in iter(lambda: source.read(128 * 1024), b""):
+                    identity.update(chunk)
+            git_mode = b"100755" if mode & stat.S_IXUSR else b"100644"
+        else:
+            raise ValueError("Source fingerprint requires regular files and symlinks.")
+        add_blob(digest, name, git_mode, identity.hexdigest().encode())
+    return digest.hexdigest()
+
+
+def commit_fingerprint(root, head):
+    tree = git(root, "ls-tree", "-r", "-z", head).stdout.split(b"\0")
+    entries = {}
+    expected_index = set()
+    for entry in filter(None, tree):
+        header, name = entry.split(b"\t", 1)
+        mode, kind, object_id = header.split(b" ")
+        if kind != b"blob":
+            return None
+        entries[name] = (mode, object_id)
+        expected_index.add(mode + b" " + object_id + b" 0\t" + name)
+    index = set(git(root, "ls-files", "--stage", "-z").stdout.split(b"\0")) - {b""}
+    if index != expected_index:
+        return None
+    digest = hashlib.sha256()
+    for name, (mode, object_id) in sorted(entries.items()):
+        add_blob(digest, name, mode, object_id)
+    return digest.hexdigest()
+
+
+def simple_markdown(root, path):
+    name = Path(path)
+    if name.suffix != ".md" or name.stem.lower() in {"agents", "skill", "claude"}:
+        return False
+    if "/" in path and not path.startswith("docs/"):
+        return False
+    if any(term in name.stem.lower() for term in ("schema", "example")):
+        return False
+    current = root / path
+    if current.is_symlink() or not current.parent.resolve().is_relative_to(root):
+        return False
+    old = git(root, "show", f"HEAD:{path}", check=False).stdout
+    new = current.read_bytes() if current.is_file() else b""
+    return not (CODE_MARKUP.search(old) or CODE_MARKUP.search(new))
+
+
+def plan(root, receipt, tests, full):
+    if full or receipt.get("unknown_scope") or not receipt.get("paths"):
+        return "full", [FULL_CHECK]
+    # Git status can omit changes on paths marked assume-unchanged or skip-worktree.
+    index = git(root, "ls-files", "-v", "-z").stdout.split(b"\0")
+    if any(entry[:1] == b"S" or entry[:1].islower() for entry in index):
+        return "full", [FULL_CHECK]
+    dirty = git(root, "status", "--porcelain=v1", "--untracked-files=all", "--no-renames", "-z")
+    paths = set(receipt["paths"])
+    paths.update(os.fsdecode(entry[3:]) for entry in dirty.stdout.split(b"\0") if entry)
+    if not tests and all(simple_markdown(root, path) for path in paths):
+        return "docs", [["git", "diff", "--check", "HEAD"], ["pnpm", "docs:build"]]
+    if paths.issubset(tests) and all(TEST.fullmatch(t) and (root / t).is_file() for t in tests):
+        return "unit", [["pnpm", "exec", "node", "--import", "tsx", "--test", *tests]]
+    return "full", [FULL_CHECK]
+
+
+def run(command, root, timeout):
+    result = {"command": command, "started_at": now(), "exit": None}
+    try:
+        process = subprocess.Popen(
+            command, cwd=root, stdin=subprocess.DEVNULL, start_new_session=True,
+        )
+        try:
+            result["exit"] = process.wait(timeout=timeout)
+        except (subprocess.TimeoutExpired, KeyboardInterrupt) as error:
             try:
                 os.killpg(process.pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
-            process.wait()
-            print("pnpm test timed out; verification is incomplete.", file=sys.stderr)
-            return 2
-        if process.returncode:
-            size = log.tell()
-            log.seek(max(0, size - 12000))
-            print(log.read().decode(errors="replace"), file=sys.stderr)
-            print("pnpm test failed; investigate before completion.", file=sys.stderr)
-            return 2
-    print(json.dumps({"hookSpecificOutput": {
-        "hookEventName": "PostToolUse",
-        "additionalContext": "Post-edit pnpm test passed."
-    }}))
-    return 0
+            result.update(exit=process.wait(), error=(
+                "timed out" if isinstance(error, subprocess.TimeoutExpired) else "interrupted"
+            ))
+    except OSError:
+        result["error"] = "could not start"
+    result["finished_at"] = now()
+    return result
 
-try:
-    sys.exit(main())
-except (OSError, subprocess.SubprocessError, ValueError, KeyError) as error:
-    print(f"Verification could not run: {error}", file=sys.stderr)
-    sys.exit(2)
+
+def verify(root, path, args):
+    with lock(path, ".run.lock", blocking=False):
+        with lock(path):
+            receipt = read_receipt(path)
+            try:
+                before = source_fingerprint(root)
+            except (OSError, ValueError) as error:
+                receipt.update(state="pending", updated_at=now(), cwd=str(root), reason=str(error))
+                write_receipt(path, receipt)
+                print(f"Verification incomplete. {error}", file=sys.stderr)
+                return 1
+            level, commands = plan(root, receipt, args.test, args.action == "full")
+            attempt = {
+                "level": level, "commands": commands, "results": [],
+                "fingerprint": before, "cwd": str(root), "started_at": now(),
+            }
+            receipt.pop("reason", None)
+            receipt.update(state="running", attempt=attempt, updated_at=now())
+            write_receipt(path, receipt)
+        print(f"Running {level} verification in {root}", flush=True)
+        success = True
+        for command in commands:
+            result = run(command, root, args.timeout)
+            attempt["results"].append(result)
+            if result["exit"] != 0 or result.get("error"):
+                success = False
+                break
+        with lock(path):
+            receipt = read_receipt(path)
+            try:
+                after = source_fingerprint(root)
+            except (OSError, subprocess.SubprocessError, ValueError):
+                after = None
+            attempt.update(finished_at=now(), final_fingerprint=after)
+            if receipt["state"] != "running" or before != after:
+                state = "pending"
+                attempt["error"] = "source changed or could not be fingerprinted during verification"
+            elif success:
+                state = "verified"
+                receipt.update(paths=[], unknown_scope=False)
+            else:
+                state = "failed"
+            receipt.update(state=state, attempt=attempt, updated_at=now())
+            write_receipt(path, receipt)
+        detail = attempt.get("error") or result.get("error")
+        print(f"{level} verification {state}" + (f" ({detail})" if detail else ""))
+        return 0 if state == "verified" else 1
+
+
+def status(root, path, require_full, require_commit):
+    with lock(path):
+        receipt = read_receipt(path)
+        state = receipt.get("state", "pending")
+        attempt = receipt.get("attempt", {})
+        if state == "verified":
+            try:
+                if attempt.get("fingerprint") != source_fingerprint(root):
+                    state = "pending"
+                    receipt["reason"] = "source differs from the verified fingerprint"
+            except (OSError, ValueError) as error:
+                state = "pending"
+                receipt["reason"] = str(error)
+        full_verified = state == "verified" and attempt.get("level") == "full"
+        receipt["full_verified"] = full_verified
+        if require_commit:
+            head = git(root, "rev-parse", "--verify", "HEAD", check=False).stdout.strip()
+            commit_verified = bool(
+                full_verified and head and attempt["fingerprint"] == commit_fingerprint(root, os.fsdecode(head))
+                and git(root, "rev-parse", "--verify", "HEAD", check=False).stdout.strip() == head
+            )
+            receipt.update(commit_verified=commit_verified, head=os.fsdecode(head) or None)
+            if full_verified and not commit_verified:
+                receipt["commit_reason"] = (
+                    "HEAD, index and verified worktree contents must agree. "
+                    "For unrelated local changes, verify the candidate in a clean isolated worktree."
+                )
+        print(json.dumps({**receipt, "state": state, "cwd": str(root)}, indent=2))
+    if require_commit:
+        return 0 if commit_verified else 1
+    return 0 if state == "verified" and (not require_full or full_verified) else 1
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action")
+    commands.add_parser("record", help="read a PostToolUse event from stdin")
+    for action in ("unit", "full"):
+        command = commands.add_parser(action)
+        command.add_argument("--timeout", type=int, default=540, help="seconds per verification command")
+        if action == "unit":
+            command.add_argument("--test", action="append", default=[], help="a related test file")
+        else:
+            command.set_defaults(test=[])
+    status_parser = commands.add_parser("status")
+    status_parser.add_argument("--require-full", action="store_true")
+    status_parser.add_argument("--require-commit", action="store_true", help="require full verification of HEAD and a matching index")
+    args = parser.parse_args()
+    if args.action in (None, "record"):
+        return record_hook()
+    root = root_at(Path.cwd())
+    if root is None:
+        raise ValueError("Run verification from the affected Git worktree.")
+    if args.action == "status":
+        return status(root, receipt_path(root), args.require_full, args.require_commit)
+    if args.timeout < 1:
+        parser.error("--timeout must be positive")
+    return verify(root, receipt_path(root), args)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except BlockingIOError:
+        sys.exit("Verification is already running in this worktree.")
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError) as error:
+        print(f"Verification incomplete. Confirm the worktree and run full verification. {error}", file=sys.stderr)
+        sys.exit(2)

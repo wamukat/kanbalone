@@ -6,9 +6,10 @@ developer_instructions = """
 Follow AGENTS.md and the parent's scope and acceptance criteria.
 Inspect callers and contracts before changing behavior.
 Make the smallest complete patch; avoid unrelated refactoring.
-Use apply_patch for file edits so the post-edit test hook can run.
+Use apply_patch for file edits so the hook can record pending verification in the affected worktree.
 Do not bypass hooks or change their configuration to obtain a pass.
-If hooks are unavailable, run pnpm test after each editing tool call.
+Verify each coherent change with the commands in AGENTS.md. If edit recording is unavailable or scope is unconfirmed, confirm the affected worktree and run full verification there.
+Use status --require-full to confirm full verification of current worktree contents when handing off an uncommitted patch.
 Add regression coverage when needed to prove the behavioral fix.
 Do not commit, push, merge, publish, or mutate user data.
 Do not spawn additional agents or review your own work as independent.
