@@ -40,7 +40,19 @@ export function createTicketActionsModule(ctx, options) {
     if (!state.activeBoardId || state.editorSaving || !options.canSaveBody()) {
       return;
     }
-    const tagIds = options.getSelectedTagIds();
+    const tagIds = [...state.editorTagIds];
+    const originalTags = state.editorOriginalTags;
+    const ticketBoardId = state.dialogTicket?.boardId;
+    const hasForeignTags = originalTags.some(tag => tag.boardId !== ticketBoardId);
+    const preserveForeignTags = hasForeignTags && !state.editorRemoveForeignTags;
+    if (preserveForeignTags) {
+      const originalIds = new Set(originalTags.filter(tag => tag.boardId === ticketBoardId).map(tag => tag.id));
+      if (state.editorTagDraftNames.length || tagIds.length !== originalIds.size || tagIds.some(id => !originalIds.has(id))) {
+        ctx.showToast(t("To change tags, choose to remove the tags from other boards first."), "error");
+        elements.ticketTagRepairButton.focus();
+        return;
+      }
+    }
     const blockerIds = [...state.editorBlockerIds];
     const relatedIds = [...state.editorRelatedIds];
     const nextParentTicketId = elements.ticketParent.value ? Number(elements.ticketParent.value) : null;
@@ -50,7 +62,7 @@ export function createTicketActionsModule(ctx, options) {
       parentTicketId: nextParentTicketId,
       priority: Number(elements.ticketPriority.value || 0),
       bodyMarkdown: elements.ticketBody.value,
-      tagIds,
+      ...(!preserveForeignTags ? { tagIds } : {}),
       ...(state.editorTagDraftNames.length ? { newTagNames: [...state.editorTagDraftNames] } : {}),
       blockerIds,
       relatedIds,
@@ -60,6 +72,7 @@ export function createTicketActionsModule(ctx, options) {
       : `/api/boards/${state.activeBoardId}/tickets`;
     const method = state.editingTicketId ? "PATCH" : "POST";
     const editingTicketId = state.editingTicketId;
+    let scope = options.captureDialogScope();
     const creationGroup = state.editorCreateGroup;
     if (editingTicketId) {
       payload.childTicketIds = nextParentTicketId == null ? [...state.editorChildIds] : [];
@@ -77,15 +90,20 @@ export function createTicketActionsModule(ctx, options) {
       setSaveState("saving", t("Saving..."));
       if (editingTicketId || nextParentTicketId != null || creationGroup) {
         const preview = await ctx.sendJson(editingTicketId ? `${endpoint}/change-preview` : `${endpoint}/preview`, { method: "POST", body: payload });
+        if (!scope()) return null;
         const resolution = await chooseGroupResolution(ctx, preview);
+        if (!scope()) return null;
         if (resolution === null) { clearSaveState(); return null; }
         if (resolution) payload.groupResolution = resolution;
         payload.expectedToken = preview.expectedToken;
       }
       savedTicket = await ctx.api(endpoint, { method, body: JSON.stringify(payload) });
       if (editingTicketId) {
+        if (!scope()) return savedTicket;
         await options.refreshDialogTicket(editingTicketId, savedTicket);
+        if (!scope()) return savedTicket;
         options.setDialogMode("view");
+        scope = options.captureDialogScope();
         setSaveState("saved", t("Saved"));
       } else {
         resumeBoardUpdates = ctx.deferBoardUpdatesDuringCreationRefresh(savedTicket.boardId);
@@ -97,6 +115,7 @@ export function createTicketActionsModule(ctx, options) {
       if (!editingTicketId && creationGroup && savedTicket.groupId != null && savedTicket.groupId !== creationGroup.id) await ctx.openGroup?.(savedTicket.groupId);
       return savedTicket;
     } catch (error) {
+      if (editingTicketId && !scope()) return savedTicket;
       if (savedTicket) {
         if (elements.editorDialog.open && state.dialogMode === "edit") options.closeEditor();
         ctx.showToast(t("Ticket saved, but the view could not refresh. Reload to continue."), "error");
@@ -109,7 +128,7 @@ export function createTicketActionsModule(ctx, options) {
       elements.editorForm.inert = wasInert;
       state.editorSaving = false;
       resumeBoardUpdates?.();
-      options.restoreActionFocus?.(elements.editorForm.querySelector("button[type=submit]"));
+      if (!editingTicketId || scope()) options.restoreActionFocus?.(elements.editorForm.querySelector("button[type=submit]"));
     }
   }
 

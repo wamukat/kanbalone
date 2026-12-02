@@ -14,8 +14,11 @@ import { getPriorityInputValue } from "./app-priority.js";
 export function createEditorModule(ctx) {
   const { state, elements } = ctx;
 
-  function getSelectedTagIds() {
-    return [...state.editorTagIds];
+  function hydrateEditorTags(ticket) {
+    state.editorOriginalTags = ticket?.tags ?? [];
+    state.editorTagIds = state.editorOriginalTags.filter(tag => tag.boardId === ticket.boardId).map(tag => tag.id);
+    state.editorRemoveForeignTags = false;
+    state.editorTagDraftNames = [];
   }
 
   let relationsModule;
@@ -41,6 +44,7 @@ export function createEditorModule(ctx) {
       ...[state.editorTagIds, state.editorBlockerIds, state.editorRelatedIds, state.editorChildIds]
         .map((ids) => [...ids].sort((a, b) => a - b)),
       [...state.editorTagDraftNames].sort(),
+      state.editorRemoveForeignTags,
     ]);
   }
 
@@ -181,7 +185,6 @@ export function createEditorModule(ctx) {
     refreshRecoveredTicket: (id) => refreshDialogTicket(id, null, { onlyIfPristine: true }),
     confirmDiscardChanges,
     closeEditor,
-    getSelectedTagIds,
     canSaveBody: () => imageAttachments.canSave(elements.ticketBody),
     restoreActionFocus,
     refreshDialogTicket,
@@ -321,8 +324,7 @@ export function createEditorModule(ctx) {
     invalidateOpening();
     state.editingTicketId = null;
     state.dialogMode = "view";
-    state.editorTagIds = [];
-    state.editorTagDraftNames = [];
+    hydrateEditorTags(null);
     state.editorBlockerIds = [];
     state.editorRelatedIds = [];
     state.editorChildIds = [];
@@ -403,8 +405,7 @@ export function createEditorModule(ctx) {
     elements.ticketTitle.disabled = Boolean(ticket.remote);
     elements.ticketLane.value = String(ticket.laneId);
     elements.ticketParent.value = ticket.parentTicketId == null ? "" : String(ticket.parentTicketId);
-    state.editorTagIds = ticket.tags.map((tag) => tag.id);
-    state.editorTagDraftNames = [];
+    hydrateEditorTags(ticket);
     state.editorBlockerIds = [...ticket.blockerIds];
     state.editorRelatedIds = [...ticket.relatedIds];
     state.editorChildIds = ticket.children.map((child) => child.id);
@@ -597,8 +598,7 @@ export function createEditorModule(ctx) {
     if (!ticketId && defaultLaneId != null) {
       elements.ticketLane.value = String(defaultLaneId);
     }
-    state.editorTagIds = ticket?.tags.map((entry) => entry.id) ?? [];
-    state.editorTagDraftNames = [];
+    hydrateEditorTags(ticket);
     state.editorBlockerIds = ticket?.blockerIds ?? [];
     state.editorRelatedIds = ticket?.relatedIds ?? [];
     state.editorChildIds = ticket?.children.map((entry) => entry.id) ?? [];

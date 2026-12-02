@@ -78,7 +78,7 @@ import {
   getTicketExternalReferences,
   type UpsertTicketExternalReferenceInput,
 } from "./db-modules/ticket-external-references.js";
-import { addActivity } from "./db-modules/ticket-writes.js";
+import { addActivity, validateTicketTagSelection } from "./db-modules/ticket-writes.js";
 import { historyDetails, readTicketHistory, recordTicketPeerHistory, ticketChanges } from "./db-modules/ticket-history.js";
 import {
   getCommentRemoteSync,
@@ -297,10 +297,18 @@ export class KanbanDb {
         const { appendMarkdown, ...fields } = input;
         input = { ...fields, bodyMarkdown: ticket.bodyMarkdown + appendMarkdown };
       }
-      return groups.planTicketGroupChange(this.sqlite, ticketId, input).preview;
+      const plan = groups.planTicketGroupChange(this.sqlite, ticketId, input);
+      validateTicketTagSelection(this.sqlite, plan.boardId, input.tagIds, input.newTagNames?.length ? ticketId : undefined);
+      return plan.preview;
     })();
   }
-  previewTicketCreate(input: CreateTicketInput) { return this.sqlite.transaction(() => groups.planTicketGroupChange(this.sqlite, null, input).preview)(); }
+  previewTicketCreate(input: CreateTicketInput) {
+    return this.sqlite.transaction(() => {
+      const plan = groups.planTicketGroupChange(this.sqlite, null, input);
+      validateTicketTagSelection(this.sqlite, plan.boardId, input.tagIds);
+      return plan.preview;
+    })();
+  }
 
   listTicketSummaries(boardId: Id, filters: ListTicketsFilters = {}): TicketSummaryView[] {
     return listTicketSummaryRecords(this.sqlite, boardId, filters);

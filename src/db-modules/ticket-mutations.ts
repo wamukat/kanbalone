@@ -16,6 +16,7 @@ import {
   replaceTicketTags,
   resolveTicketTagNames,
   validateParentTicket,
+  validateTicketTagSelection,
 } from "./ticket-writes.js";
 import { getTicketRemoteLink } from "./remote-tracking.js";
 import { recordTicketContentActivity } from "./ticket-content-activity.js";
@@ -136,6 +137,7 @@ export function createTicket(
   const createdAt = now();
   const tx = sqlite.transaction(() => {
     const groupPlan = planTicketGroupChange(sqlite, null, input, true);
+    validateTicketTagSelection(sqlite, input.boardId, input.tagIds);
     const knownPeers = affectedEditTickets(input, groupPlan);
     const peerBefore = readTicketHistory(sqlite, knownPeers, { relations: true });
     const position = nextTicketPosition(sqlite, input.laneId);
@@ -213,6 +215,7 @@ export function updateTicket(
     const nextLaneId = input.laneId ?? current.laneId;
     const nextBoardId = input.boardId ?? current.boardId;
     const groupPlan = planTicketGroupChange(sqlite, ticketId, input, true);
+    validateTicketTagSelection(sqlite, nextBoardId, input.tagIds, input.newTagNames?.length ? ticketId : undefined);
     const boardChanged = nextBoardId !== current.boardId;
     const affectedIds = affectedEditTickets(input, groupPlan, current);
     const historyOptions = {

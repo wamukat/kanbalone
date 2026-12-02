@@ -1,6 +1,136 @@
 import { expect, test } from "@playwright/test";
+import { KanbanDb } from "../../src/db.js";
 
 import { createBoard, createTag, createTicket, startTestApp, showCurrentTicket } from "./helpers.js";
+
+test("the editor preserves legacy tag reasons until an explicit repair saves", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const { baseUrl, dbFile, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Local", laneNames: ["Todo"] });
+    const other = await createBoard(page.request, baseUrl, { name: "Other", laneNames: ["Todo"] });
+    const local = await createTag(page.request, baseUrl, board.id, { name: "Release" });
+    const foreign = await createTag(page.request, baseUrl, other.board.id, { name: "External review " + "W".repeat(120) });
+    const ticket = await createTicket(page.request, baseUrl, board.id, {
+      title: "Review deployment checklist", laneId: lanes[0].id, bodyMarkdown: "Initial", tagIds: [local.id],
+    });
+    const second = await createTicket(page.request, baseUrl, board.id, { title: "Unrelated ticket", laneId: lanes[0].id });
+    const db = new KanbanDb(dbFile);
+    try {
+      db.sqlite.prepare("INSERT INTO ticket_tags (ticket_id, tag_id) VALUES (?, ?)").run(ticket.id, foreign.id);
+      const addReason = db.sqlite.prepare("INSERT INTO ticket_tag_reasons (ticket_id, tag_id, reason, updated_at) VALUES (?, ?, ?, ?)");
+      addReason.run(ticket.id, foreign.id, "Keep foreign reason", ticket.updatedAt);
+      addReason.run(ticket.id, local.id, "Keep local reason", ticket.updatedAt);
+    } finally {
+      db.close();
+    }
+    const url = `${baseUrl}/api/tickets/${ticket.id}`;
+    const reasons = async () => (await (await page.request.get(`${url}/tag-reasons`)).json()).tags;
+    const initial = await reasons();
+    const localReason = initial.find((entry: { tag: { id: number } }) => entry.tag.id === local.id);
+    const saved = () => page.waitForResponse(response => response.url() === url && response.request().method() === "PATCH");
+    const edit = () => page.locator("#header-edit-button").click();
+    const save = page.locator("#save-ticket-button");
+    const stage = page.getByRole("button", { name: "Remove tags from other boards" });
+    const undo = page.getByRole("button", { name: "Keep tags from other boards" });
+    const help = page.locator("#ticket-tag-repair-help");
+    const editor = page.locator("#editor-dialog");
+    const body = page.locator("#ticket-body");
+    await page.goto(`${baseUrl}/tickets/${ticket.id}`);
+    await edit();
+    await expect(page.locator("#ticket-tag-foreign-names")).toHaveText(foreign.name);
+    const width = await page.locator(".editor-scroll").evaluate(element => ({ visible: element.clientWidth, content: element.scrollWidth }));
+    expect(width.content).toBeLessThanOrEqual(width.visible);
+    await stage.click();
+    await expect(help).toContainText("Saving will remove these tags and their reasons");
+    expect(await reasons()).toEqual(initial);
+    await undo.click();
+    await page.locator("#cancel-edit-button").click();
+    await expect(page.locator("#ticket-view-meta")).toContainText(foreign.name);
+    await edit();
+    await expect(stage).toBeVisible();
+    expect(await reasons()).toEqual(initial);
+
+    const search = page.locator("#ticket-tag-search");
+    await search.fill("Draft needing repair");
+    await search.press("Enter");
+    await save.click();
+    await expect(page.locator("#toast")).toContainText("choose to remove the tags");
+    expect(await reasons()).toEqual(initial);
+    await page.getByRole("button", { name: "Remove unsaved tag: Draft needing repair" }).click();
+    await body.fill("Revised body");
+    const previewResponse = page.waitForResponse(response => response.url() === `${url}/change-preview`);
+    const bodySaved = saved();
+    await save.click();
+    expect((await previewResponse).request().postDataJSON()).not.toHaveProperty("tagIds");
+    expect((await bodySaved).request().postDataJSON()).not.toHaveProperty("tagIds");
+    await expect(page.locator("#ticket-view-meta")).toContainText(foreign.name);
+    await expect(page.locator("#header-edit-button")).toBeFocused();
+    expect(await reasons()).toEqual(initial);
+
+    await edit();
+    let markPreviewStarted!: () => void;
+    let releasePreview!: () => void;
+    const previewStarted = new Promise<void>(resolve => { markPreviewStarted = resolve; });
+    const previewReleased = new Promise<void>(resolve => { releasePreview = resolve; });
+    let staleWrites = 0;
+    const pausePreview = async (route: import("@playwright/test").Route) => {
+      const response = await route.fetch();
+      markPreviewStarted();
+      await previewReleased;
+      await route.fulfill({ response });
+    };
+    const trackStaleWrites = async (route: import("@playwright/test").Route) => {
+      if (route.request().method() === "PATCH") staleWrites++;
+      await route.continue();
+    };
+    await page.route(`${url}/change-preview`, pausePreview);
+    await page.route(url, trackStaleWrites);
+    await body.fill("Abandoned body");
+    await save.click();
+    await previewStarted;
+    try {
+      // Invalidate the dialog directly while normal navigation is locked by the pending save.
+      await editor.evaluate((dialog: HTMLDialogElement) => dialog.close());
+      await expect(editor).not.toHaveJSProperty("open", true);
+    } finally {
+      releasePreview();
+    }
+    await expect(page.locator("#editor-form")).not.toHaveJSProperty("inert", true);
+    expect(staleWrites).toBe(0);
+    expect((await (await page.request.get(url)).json()).bodyMarkdown).toBe("Revised body");
+    await page.unroute(`${url}/change-preview`, pausePreview);
+    await page.unroute(url, trackStaleWrites);
+    await page.getByText(second.title, { exact: true }).click();
+    await edit();
+    await expect(stage).toBeHidden();
+
+    await page.goto(`${baseUrl}/tickets/${ticket.id}`);
+    await edit();
+    await stage.click();
+    await page.route(url, async route => {
+      if (route.request().method() === "PATCH") await route.fulfill({ status: 503, json: { error: "Simulated save failure" } });
+      else await route.continue();
+    });
+    await save.click();
+    await expect(page.locator("#editor-save-state")).toHaveText("Save failed");
+    await expect(undo).toBeVisible();
+    expect(await reasons()).toEqual(initial);
+    await page.unroute(url);
+    const repaired = saved();
+    await save.click();
+    const response = await repaired;
+    expect(response.status()).toBe(200);
+    expect(response.request().postDataJSON().tagIds).toEqual([local.id]);
+    await page.reload();
+    await showCurrentTicket(page);
+    await expect(page.locator("#ticket-view-meta")).toContainText(local.name);
+    await expect(page.locator("#ticket-view-meta")).not.toContainText(foreign.name);
+    expect(await reasons()).toEqual([localReason]);
+  } finally {
+    await close();
+  }
+});
 
 test("the ticket editor discards only draft tags and keeps them on failed save", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);

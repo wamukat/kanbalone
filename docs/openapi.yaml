@@ -4749,7 +4749,12 @@ components:
           items:
             type: integer
             minimum: 1
-          description: Existing tag IDs to assign. Use tags belonging to the ticket board; general ticket create/update currently does not enforce tag ownership (known audit follow-up). On update, this array replaces membership, omission keeps it, and an empty array clears it. Metadata for retained tags is preserved; removed membership also removes its reason metadata. Null is not accepted.
+          description: >
+            Existing tag IDs to assign. Missing tags and tags from another board return 400
+            TAG_BOARD_MISMATCH on create, update and their previews. On update, this array
+            replaces membership; omission with no new tag names preserves existing membership,
+            including older cross-board links. An empty array clears membership. Retained tags
+            keep their reason metadata; removed tags lose it. Null is not accepted.
         newTagNames:
           type: array
           items:
@@ -4761,7 +4766,9 @@ components:
             A same-board exact name is reused first, followed by a case-insensitive match.
             Unmatched names are created without a color. Resolved tags are added to the
             tagIds selection, or to the current selection when tagIds is omitted on update.
-            An empty array adds no tags. Ticket previews never create or assign tags.
+            Adding names to an existing cross-board selection without replacing that selection
+            returns 400 TAG_BOARD_MISMATCH. An empty array adds no tags. Previews validate
+            ownership without creating or assigning tags; the write validates it again.
         blockerIds:
           description: Complete set of prerequisite IDs. On update, omission preserves it; null or an empty array clears it. Duplicate IDs are collapsed and self-links are ignored.
           type: [array, "null"]

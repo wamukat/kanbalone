@@ -1,0 +1,605 @@
+{
+  "before-initial": {
+    "ticket": {
+      "id": 1,
+      "boardId": 1,
+      "laneId": 1,
+      "parentTicketId": null,
+      "hasChildren": false,
+      "title": "Review deployment checklist",
+      "bodyMarkdown": "Synthetic evaluation fixture. Preserve tag reasons during ordinary edits.",
+      "bodyHtml": "<p>Synthetic evaluation fixture. Preserve tag reasons during ordinary edits.</p>\n",
+      "isResolved": false,
+      "resolvedAt": null,
+      "isArchived": false,
+      "archiveVersion": 0,
+      "priority": 2,
+      "position": 0,
+      "createdAt": "2026-12-02T15:52:14.466Z",
+      "updatedAt": "2026-12-02T15:52:14.466Z",
+      "tags": [
+        {
+          "id": 2,
+          "boardId": 2,
+          "name": "External review",
+          "color": "#d97706"
+        },
+        {
+          "id": 1,
+          "boardId": 1,
+          "name": "Release",
+          "color": "#2563eb"
+        }
+      ],
+      "comments": [],
+      "blockerIds": [],
+      "relatedIds": [],
+      "blockers": [],
+      "blockedBy": [],
+      "related": [],
+      "parent": null,
+      "children": [],
+      "ref": "Tag ownership evaluation#1",
+      "shortRef": "#1",
+      "remote": null,
+      "externalReferences": [],
+      "groupId": null,
+      "group": null,
+      "editToken": "f27b4a3080ce8496ed85bad06049c6f1ff6d92012e8d18d3233df9fec8c32d43",
+      "taskCount": 0,
+      "doneTaskCount": 0
+    },
+    "reasons": [
+      {
+        "tag": {
+          "id": 2,
+          "boardId": 2,
+          "name": "External review",
+          "color": "#d97706"
+        },
+        "reason": "Preserve foreign review evidence",
+        "details": null,
+        "reasonCommentId": null,
+        "attachedAt": "2026-12-02T01:00:00.000Z",
+        "updatedAt": "2026-12-02T01:00:00.000Z"
+      },
+      {
+        "tag": {
+          "id": 1,
+          "boardId": 1,
+          "name": "Release",
+          "color": "#2563eb"
+        },
+        "reason": "Keep local release evidence",
+        "details": null,
+        "reasonCommentId": null,
+        "attachedAt": "2026-12-02T15:52:14.512Z",
+        "updatedAt": "2026-12-02T15:52:14.512Z"
+      }
+    ]
+  },
+  "before-after-body-save": {
+    "ticket": {
+      "taskCount": 0,
+      "doneTaskCount": 0,
+      "id": 1,
+      "boardId": 1,
+      "laneId": 1,
+      "parentTicketId": null,
+      "hasChildren": false,
+      "title": "Review deployment checklist",
+      "bodyMarkdown": "Synthetic evaluation fixture. Preserve tag reasons during ordinary edits. Body revision.",
+      "bodyHtml": "<p>Synthetic evaluation fixture. Preserve tag reasons during ordinary edits. Body revision.</p>\n",
+      "isResolved": false,
+      "resolvedAt": null,
+      "isArchived": false,
+      "priority": 2,
+      "position": 0,
+      "createdAt": "2026-12-02T15:52:14.466Z",
+      "updatedAt": "2026-12-02T15:52:50.111Z",
+      "tags": [
+        {
+          "id": 1,
+          "boardId": 1,
+          "name": "Release",
+          "color": "#2563eb"
+        }
+      ],
+      "comments": [],
+      "blockerIds": [],
+      "relatedIds": [],
+      "blockers": [],
+      "blockedBy": [],
+      "related": [],
+      "parent": null,
+      "children": [],
+      "ref": "Tag ownership evaluation#1",
+      "shortRef": "#1",
+      "remote": null,
+      "externalReferences": [],
+      "groupId": null,
+      "group": null,
+      "editToken": "0b0204074a71c7bd0d4516545abbc0add316f22bd779f6610ce2404ec488cce9",
+      "archiveVersion": 0
+    },
+    "reasons": {
+      "tags": [
+        {
+          "tag": {
+            "id": 1,
+            "boardId": 1,
+            "name": "Release",
+            "color": "#2563eb"
+          },
+          "reason": "Keep local release evidence",
+          "details": null,
+          "reasonCommentId": null,
+          "attachedAt": "2026-12-02T15:52:14.512Z",
+          "updatedAt": "2026-12-02T15:52:14.512Z"
+        }
+      ]
+    }
+  },
+  "after-initial": {
+    "ticket": {
+      "id": 1,
+      "boardId": 1,
+      "laneId": 1,
+      "parentTicketId": null,
+      "hasChildren": false,
+      "title": "Review deployment checklist",
+      "bodyMarkdown": "Synthetic evaluation fixture. Preserve tag reasons during ordinary edits.",
+      "bodyHtml": "<p>Synthetic evaluation fixture. Preserve tag reasons during ordinary edits.</p>\n",
+      "isResolved": false,
+      "resolvedAt": null,
+      "isArchived": false,
+      "archiveVersion": 0,
+      "priority": 2,
+      "position": 0,
+      "createdAt": "2026-12-02T16:07:44.002Z",
+      "updatedAt": "2026-12-02T16:07:44.002Z",
+      "tags": [
+        {
+          "id": 2,
+          "boardId": 2,
+          "name": "External review",
+          "color": "#d97706"
+        },
+        {
+          "id": 1,
+          "boardId": 1,
+          "name": "Release",
+          "color": "#2563eb"
+        }
+      ],
+      "comments": [],
+      "blockerIds": [],
+      "relatedIds": [],
+      "blockers": [],
+      "blockedBy": [],
+      "related": [],
+      "parent": null,
+      "children": [],
+      "ref": "Tag ownership evaluation#1",
+      "shortRef": "#1",
+      "remote": null,
+      "externalReferences": [],
+      "groupId": null,
+      "group": null,
+      "editToken": "f27b4a3080ce8496ed85bad06049c6f1ff6d92012e8d18d3233df9fec8c32d43",
+      "taskCount": 0,
+      "doneTaskCount": 0
+    },
+    "reasons": [
+      {
+        "tag": {
+          "id": 2,
+          "boardId": 2,
+          "name": "External review",
+          "color": "#d97706"
+        },
+        "reason": "Preserve foreign review evidence",
+        "details": null,
+        "reasonCommentId": null,
+        "attachedAt": "2026-12-02T01:00:00.000Z",
+        "updatedAt": "2026-12-02T01:00:00.000Z"
+      },
+      {
+        "tag": {
+          "id": 1,
+          "boardId": 1,
+          "name": "Release",
+          "color": "#2563eb"
+        },
+        "reason": "Keep local release evidence",
+        "details": null,
+        "reasonCommentId": null,
+        "attachedAt": "2026-12-02T16:07:44.183Z",
+        "updatedAt": "2026-12-02T16:07:44.183Z"
+      }
+    ]
+  },
+  "after-body-save": {
+    "ticket": {
+      "taskCount": 0,
+      "doneTaskCount": 0,
+      "id": 1,
+      "boardId": 1,
+      "laneId": 1,
+      "parentTicketId": null,
+      "hasChildren": false,
+      "title": "Review deployment checklist",
+      "bodyMarkdown": "Synthetic evaluation fixture. Preserve tag reasons during ordinary edits. Body revision.",
+      "bodyHtml": "<p>Synthetic evaluation fixture. Preserve tag reasons during ordinary edits. Body revision.</p>\n",
+      "isResolved": false,
+      "resolvedAt": null,
+      "isArchived": false,
+      "priority": 2,
+      "position": 0,
+      "createdAt": "2026-12-02T16:07:44.002Z",
+      "updatedAt": "2026-12-02T16:08:25.477Z",
+      "tags": [
+        {
+          "id": 2,
+          "boardId": 2,
+          "name": "External review",
+          "color": "#d97706"
+        },
+        {
+          "id": 1,
+          "boardId": 1,
+          "name": "Release",
+          "color": "#2563eb"
+        }
+      ],
+      "comments": [],
+      "blockerIds": [],
+      "relatedIds": [],
+      "blockers": [],
+      "blockedBy": [],
+      "related": [],
+      "parent": null,
+      "children": [],
+      "ref": "Tag ownership evaluation#1",
+      "shortRef": "#1",
+      "remote": null,
+      "externalReferences": [],
+      "groupId": null,
+      "group": null,
+      "editToken": "ebab78d9d2d46dbde4bc48a754ba5b1545b340746108418fca0e1845590aed28",
+      "archiveVersion": 0
+    },
+    "reasons": {
+      "tags": [
+        {
+          "tag": {
+            "id": 2,
+            "boardId": 2,
+            "name": "External review",
+            "color": "#d97706"
+          },
+          "reason": "Preserve foreign review evidence",
+          "details": null,
+          "reasonCommentId": null,
+          "attachedAt": "2026-12-02T01:00:00.000Z",
+          "updatedAt": "2026-12-02T01:00:00.000Z"
+        },
+        {
+          "tag": {
+            "id": 1,
+            "boardId": 1,
+            "name": "Release",
+            "color": "#2563eb"
+          },
+          "reason": "Keep local release evidence",
+          "details": null,
+          "reasonCommentId": null,
+          "attachedAt": "2026-12-02T16:07:44.183Z",
+          "updatedAt": "2026-12-02T16:07:44.183Z"
+        }
+      ]
+    }
+  },
+  "after-failed-save": {
+    "ticket": {
+      "taskCount": 0,
+      "doneTaskCount": 0,
+      "id": 1,
+      "boardId": 1,
+      "laneId": 1,
+      "parentTicketId": null,
+      "hasChildren": false,
+      "title": "Review deployment checklist",
+      "bodyMarkdown": "Synthetic evaluation fixture. Preserve tag reasons during ordinary edits. Body revision.",
+      "bodyHtml": "<p>Synthetic evaluation fixture. Preserve tag reasons during ordinary edits. Body revision.</p>\n",
+      "isResolved": false,
+      "resolvedAt": null,
+      "isArchived": false,
+      "priority": 2,
+      "position": 0,
+      "createdAt": "2026-12-02T16:07:44.002Z",
+      "updatedAt": "2026-12-02T16:08:25.477Z",
+      "tags": [
+        {
+          "id": 2,
+          "boardId": 2,
+          "name": "External review",
+          "color": "#d97706"
+        },
+        {
+          "id": 1,
+          "boardId": 1,
+          "name": "Release",
+          "color": "#2563eb"
+        }
+      ],
+      "comments": [],
+      "blockerIds": [],
+      "relatedIds": [],
+      "blockers": [],
+      "blockedBy": [],
+      "related": [],
+      "parent": null,
+      "children": [],
+      "ref": "Tag ownership evaluation#1",
+      "shortRef": "#1",
+      "remote": null,
+      "externalReferences": [],
+      "groupId": null,
+      "group": null,
+      "editToken": "ebab78d9d2d46dbde4bc48a754ba5b1545b340746108418fca0e1845590aed28",
+      "archiveVersion": 0
+    },
+    "reasons": {
+      "tags": [
+        {
+          "tag": {
+            "id": 2,
+            "boardId": 2,
+            "name": "External review",
+            "color": "#d97706"
+          },
+          "reason": "Preserve foreign review evidence",
+          "details": null,
+          "reasonCommentId": null,
+          "attachedAt": "2026-12-02T01:00:00.000Z",
+          "updatedAt": "2026-12-02T01:00:00.000Z"
+        },
+        {
+          "tag": {
+            "id": 1,
+            "boardId": 1,
+            "name": "Release",
+            "color": "#2563eb"
+          },
+          "reason": "Keep local release evidence",
+          "details": null,
+          "reasonCommentId": null,
+          "attachedAt": "2026-12-02T16:07:44.183Z",
+          "updatedAt": "2026-12-02T16:07:44.183Z"
+        }
+      ]
+    }
+  },
+  "after-repaired": {
+    "ticket": {
+      "taskCount": 0,
+      "doneTaskCount": 0,
+      "id": 1,
+      "boardId": 1,
+      "laneId": 1,
+      "parentTicketId": null,
+      "hasChildren": false,
+      "title": "Review deployment checklist",
+      "bodyMarkdown": "Synthetic evaluation fixture. Preserve tag reasons during ordinary edits. Body revision.",
+      "bodyHtml": "<p>Synthetic evaluation fixture. Preserve tag reasons during ordinary edits. Body revision.</p>\n",
+      "isResolved": false,
+      "resolvedAt": null,
+      "isArchived": false,
+      "priority": 2,
+      "position": 0,
+      "createdAt": "2026-12-02T16:07:44.002Z",
+      "updatedAt": "2026-12-02T16:10:10.053Z",
+      "tags": [
+        {
+          "id": 1,
+          "boardId": 1,
+          "name": "Release",
+          "color": "#2563eb"
+        }
+      ],
+      "comments": [],
+      "blockerIds": [],
+      "relatedIds": [],
+      "blockers": [],
+      "blockedBy": [],
+      "related": [],
+      "parent": null,
+      "children": [],
+      "ref": "Tag ownership evaluation#1",
+      "shortRef": "#1",
+      "remote": null,
+      "externalReferences": [],
+      "groupId": null,
+      "group": null,
+      "editToken": "0b0204074a71c7bd0d4516545abbc0add316f22bd779f6610ce2404ec488cce9",
+      "archiveVersion": 0
+    },
+    "reasons": {
+      "tags": [
+        {
+          "tag": {
+            "id": 1,
+            "boardId": 1,
+            "name": "Release",
+            "color": "#2563eb"
+          },
+          "reason": "Keep local release evidence",
+          "details": null,
+          "reasonCommentId": null,
+          "attachedAt": "2026-12-02T16:07:44.183Z",
+          "updatedAt": "2026-12-02T16:07:44.183Z"
+        }
+      ]
+    }
+  },
+  "after-en-fixture": {
+    "ticket": {
+      "id": 2,
+      "boardId": 1,
+      "laneId": 1,
+      "parentTicketId": null,
+      "hasChildren": false,
+      "title": "Review deployment checklist",
+      "bodyMarkdown": "Synthetic evaluation fixture. Preserve tag reasons during ordinary edits. Body revision.",
+      "bodyHtml": "<p>Synthetic evaluation fixture. Preserve tag reasons during ordinary edits. Body revision.</p>\n",
+      "isResolved": false,
+      "resolvedAt": null,
+      "isArchived": false,
+      "archiveVersion": 0,
+      "priority": 2,
+      "position": 1,
+      "createdAt": "2026-12-02T16:10:54.997Z",
+      "updatedAt": "2026-12-02T16:10:54.997Z",
+      "tags": [
+        {
+          "id": 2,
+          "boardId": 2,
+          "name": "External review",
+          "color": "#d97706"
+        },
+        {
+          "id": 1,
+          "boardId": 1,
+          "name": "Release",
+          "color": "#2563eb"
+        }
+      ],
+      "comments": [],
+      "blockerIds": [],
+      "relatedIds": [],
+      "blockers": [],
+      "blockedBy": [],
+      "related": [],
+      "parent": null,
+      "children": [],
+      "ref": "Tag ownership evaluation#2",
+      "shortRef": "#2",
+      "remote": null,
+      "externalReferences": [],
+      "groupId": null,
+      "group": null,
+      "editToken": "e7c2126743a7dff3596a7939f71e61740fa68dcc91d0b340fdf1d5cd4096eb25",
+      "taskCount": 0,
+      "doneTaskCount": 0
+    },
+    "reasons": [
+      {
+        "tag": {
+          "id": 2,
+          "boardId": 2,
+          "name": "External review",
+          "color": "#d97706"
+        },
+        "reason": "Preserve foreign review evidence",
+        "details": null,
+        "reasonCommentId": null,
+        "attachedAt": "2026-12-02T01:00:00.000Z",
+        "updatedAt": "2026-12-02T01:00:00.000Z"
+      },
+      {
+        "tag": {
+          "id": 1,
+          "boardId": 1,
+          "name": "Release",
+          "color": "#2563eb"
+        },
+        "reason": "Keep local release evidence",
+        "details": null,
+        "reasonCommentId": null,
+        "attachedAt": "2026-12-02T16:10:55.052Z",
+        "updatedAt": "2026-12-02T16:10:55.052Z"
+      }
+    ]
+  },
+  "comparison-reset": {
+    "purpose": "Reset synthetic ticket 1 after completed repair scenario for comparable dialog geometry. Prior result JSON remains unchanged.",
+    "ticket": {
+      "id": 1,
+      "boardId": 1,
+      "laneId": 1,
+      "parentTicketId": null,
+      "hasChildren": false,
+      "title": "Review deployment checklist",
+      "bodyMarkdown": "Synthetic evaluation fixture. Preserve tag reasons during ordinary edits. Body revision.",
+      "bodyHtml": "<p>Synthetic evaluation fixture. Preserve tag reasons during ordinary edits. Body revision.</p>\n",
+      "isResolved": false,
+      "resolvedAt": null,
+      "isArchived": false,
+      "archiveVersion": 0,
+      "priority": 2,
+      "position": 0,
+      "createdAt": "2026-12-02T16:07:44.002Z",
+      "updatedAt": "2026-12-02T16:10:10.053Z",
+      "tags": [
+        {
+          "id": 2,
+          "boardId": 2,
+          "name": "External review",
+          "color": "#d97706"
+        },
+        {
+          "id": 1,
+          "boardId": 1,
+          "name": "Release",
+          "color": "#2563eb"
+        }
+      ],
+      "comments": [],
+      "blockerIds": [],
+      "relatedIds": [],
+      "blockers": [],
+      "blockedBy": [],
+      "related": [],
+      "parent": null,
+      "children": [],
+      "ref": "Tag ownership evaluation#1",
+      "shortRef": "#1",
+      "remote": null,
+      "externalReferences": [],
+      "groupId": null,
+      "group": null,
+      "editToken": "ebab78d9d2d46dbde4bc48a754ba5b1545b340746108418fca0e1845590aed28",
+      "taskCount": 0,
+      "doneTaskCount": 0
+    },
+    "reasons": [
+      {
+        "tag": {
+          "id": 2,
+          "boardId": 2,
+          "name": "External review",
+          "color": "#d97706"
+        },
+        "reason": "Preserve foreign review evidence",
+        "details": null,
+        "reasonCommentId": null,
+        "attachedAt": "2026-12-02T01:00:00.000Z",
+        "updatedAt": "2026-12-02T01:00:00.000Z"
+      },
+      {
+        "tag": {
+          "id": 1,
+          "boardId": 1,
+          "name": "Release",
+          "color": "#2563eb"
+        },
+        "reason": "Keep local release evidence",
+        "details": null,
+        "reasonCommentId": null,
+        "attachedAt": "2026-12-02T16:07:44.183Z",
+        "updatedAt": "2026-12-02T16:07:44.183Z"
+      }
+    ]
+  }
+}
