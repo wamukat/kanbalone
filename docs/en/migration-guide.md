@@ -1,5 +1,7 @@
 # Migrating Completion State To Lanes
 
+For adopting optional conditional comment writes, see [comment preconditions](#comment-preconditions-migration).
+
 This guide covers the change from per-ticket completion flags to completion determined by the ticket's lane. It is intended for users and for AI agents asked to perform an upgrade.
 
 **Lane-based completion migration was introduced in v0.10.0.** It applies when upgrading a v0.9.x or earlier database to v0.10.0 or later.
@@ -434,3 +436,16 @@ Startup adds Task and numbering tables without changing existing ticket contents
 A board with Task data exports as format 4. An allocated number counts as Task data even after every Task on its ticket is deleted. The export carries live Tasks, their revisions and each ticket's highest allocated number. It embeds referenced local images, including those used only in Task Markdown. Versions that do not support format 4 reject the export. Use the matching or a later compatible version to import it. Earlier export formats continue to import.
 
 Portable JSON transfers current Task content and numbering. For Task history, including deleted Markdown and the recorded updater, use a full [database and attachment backup](#database-and-image-backup). Restore the pre-upgrade backup with the prior version for rollback. Keep a current backup if you need to recover Tasks recorded after the upgrade.
+
+<a id="comment-preconditions-migration"></a>
+## Optional comment preconditions
+
+Conditional comment writes require no database migration or stored token conversion. Existing clients that omit `If-Match`, including the current browser editor, retain their previous unguarded behavior. To adopt the guard in an API client:
+
+1. Read `GET /api/comments/:commentId` and retain its quoted `ETag` alongside the representation reviewed for the edit or deletion.
+2. Send that unchanged tag in `If-Match` on PATCH or DELETE. A valid nonmatching tag returns `412 COMMENT_PRECONDITION_FAILED`; read and reconcile the current comment instead of attaching a fresh tag to the old request. A deleted comment returns 404 and is not recreated. Existing remote read-only restrictions still return 400.
+3. After a lost response, read the comment and activity before retrying. A matching tag or `If-Match: *` does not identify a previously committed operation. Identical representations can have the same tag after an intervening edit or backup restoration.
+
+When connecting to an older server without the single-comment ETag contract, do not assume that it enforces `If-Match`. Require a supporting server for guarded writes or explicitly retain the older unguarded behavior. Rolling back the client does not require a database change, but removing the header removes the concurrency protection.
+
+Keep existing Group, Custom View, Task, archive and multi-ticket preview conditions. They protect different state and retain their established 400/409/428 responses. Do not replace preview tokens with a comment ETag. See the Concurrent changes section of [the API guide](./ai-api-guide.md) for the per-operation rules.

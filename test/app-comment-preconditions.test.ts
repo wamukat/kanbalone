@@ -140,3 +140,60 @@ test("comment mutations compare inside the write transaction and leave state unc
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("guarded comment delete races preserve one committed mutation across reopen and stale retries", async t => {
+  for (const methods of [["PATCH", "DELETE"], ["DELETE", "PATCH"], ["DELETE", "DELETE"]] as const) {
+    await t.test(methods.join(" vs "), async t => {
+      const directory = fs.mkdtempSync(path.join(os.tmpdir(), "kanbalone-comment-race-"));
+      const dbFile = path.join(directory, "test.sqlite");
+      const open = () => buildApp({ dbFile, remoteAdapters: {}, remoteCredentialProviders: [], remoteCredentialScopes: [] });
+      let apps = [open(), open()];
+      const sqlite = new Database(dbFile);
+      t.after(async () => {
+        await Promise.all(apps.map(app => app.close()));
+        sqlite.close();
+        fs.rmSync(directory, { recursive: true, force: true });
+      });
+      await Promise.all(apps.map(app => app.ready()));
+      const { url } = await fixture(apps[0]);
+      const initial = await readComment(apps[0], url);
+      const stored = () => (sqlite.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name").all() as { name: string }[])
+        .map(({ name }) => [name, sqlite.prepare(`SELECT * FROM "${name.replaceAll('"', '""')}"`).all()
+          .map(row => JSON.stringify(row)).sort()]);
+      assert.ok(stored().some(([name]) => name === "sqlite_sequence"));
+      const request = (app: App, method: "PATCH" | "DELETE") => app.inject({
+        method, url, headers: { "If-Match": initial.etag },
+        ...(method === "PATCH" ? { payload: { bodyMarkdown: "Race winner" } } : {}),
+      });
+      const responses = await Promise.all(methods.map((method, index) => request(apps[index], method)));
+      const deleted = responses.some(response => response.statusCode === 204);
+      if (methods[0] === methods[1]) {
+        assert.deepEqual(responses.map(response => response.statusCode).sort(), [204, 404]);
+      } else {
+        const edit = responses[methods.findIndex(method => method === "PATCH")];
+        const deletion = responses[methods.findIndex(method => method === "DELETE")];
+        assert.deepEqual([edit.statusCode, deletion.statusCode], deleted ? [404, 204] : [200, 412]);
+        if (!deleted) assert.equal(deletion.json().code, "COMMENT_PRECONDITION_FAILED");
+      }
+      const actions = sqlite.prepare("SELECT action FROM activity_logs WHERE subject_ticket_id = ? AND action IN ('comment_updated', 'comment_deleted')")
+        .all(initial.comment.ticketId) as { action: string }[];
+      assert.deepEqual(actions, [{ action: deleted ? "comment_deleted" : "comment_updated" }]);
+      const state = await apps[0].inject(url);
+      assert.equal(state.statusCode, deleted ? 404 : 200);
+      if (!deleted) assert.equal(state.json().bodyMarkdown, "Race winner");
+      const after = stored();
+      for (const method of methods) {
+        const repeated = await request(apps[1], method);
+        assert.equal(repeated.statusCode, deleted ? 404 : 412);
+        assert.deepEqual(stored(), after, "a losing or repeated request must not add history or restore a deleted comment");
+      }
+      await Promise.all(apps.map(app => app.close()));
+      apps = [open()];
+      const reopened = await apps[0].inject(url);
+      assert.equal(reopened.statusCode, state.statusCode);
+      assert.equal(reopened.body, state.body);
+      assert.deepEqual(stored(), after);
+      t.diagnostic(`${methods.join("/")}: ${responses.map(response => response.statusCode).join("/")}; one history mutation, all stored rows preserved on retry and reopen`);
+    });
+  }
+});

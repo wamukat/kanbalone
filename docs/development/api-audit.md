@@ -156,6 +156,8 @@ The [command and collection evidence](evidence/ticket-command-contracts.md) cove
 
 Single-comment GET and HEAD expose a strong ETag. GET, HEAD, PATCH and DELETE accept an optional HTTP If-Match condition. Mutations compare against the current persisted representation inside the same transaction as the write. The [comment precondition evidence](evidence/comment-preconditions.md) covers concurrent updates, deletion, rollback, persistence and compatibility. This does not change existing operation-specific revision tokens or enable conditional writes in the browser editor.
 
+The [concurrent mutation assessment](evidence/concurrency-contract-assessment.md) maps the compatible common policy to existing Group, Custom View, Task and ticket guards, adds guarded comment deletion-race checks, and links bilingual client migration guidance. This completes the bounded policy and representative concurrency checks, not every operation's integrity or recovery axis. The wider inventory remains pending where evidence is incomplete.
+
 ## Remote import storage follow-up
 
 The [remote import error evidence](evidence/remote-import-errors.md) separates provider lookup failures from local storage faults. Import and preview retain the existing sanitized provider failures and identity conflicts; unexpected local failures return generic 500. The final local readback remains atomic with import. Backlink history storage is outside the provider-call catch, so its failure cannot fabricate a provider failure. A post-commit failure can still leave a local ticket and remote effect; duplicate inspection precedes any retry. Other remote-operation and recovery assessments remain open.
