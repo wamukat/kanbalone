@@ -23,6 +23,8 @@ Generate a candidate inventory with `node scripts/summarize-api-audit.mjs covera
 
 ## Assessment rules
 
+The [evidence reconciliation](evidence/api-audit-reconciliation.md) records the assessment at `a77d624199a86e49bceb1b223deb39d7e45f4ecf`: 42 verified, 31 not-applicable and 663 pending cells across 92 operations. It maps existing evidence to 21 newly decided cells, preserves partial checks as pending, groups the remaining work, and defines the next 12-cell milestone. These are assessment counts, not defect counts or a claim of completed audit.
+
 An operation's optional `assessmentRevision` identifies a later contract assessment; `sourceRevision` and `testEvidence` still identify the captured execution inventory. Preserve those assessed cells when refreshing execution evidence instead of replacing them with the generator's pending defaults.
 
 Each operation is evaluated on eight axes: resource model/symmetry; HTTP and retry; input/output; collections; persistence/concurrency/atomicity; ownership and deployment boundaries; special operations; consumers/history/recovery. Use `verified`, `finding`, `not-applicable` with a reason, or `pending`. Mere route coverage is not verification of these axes. Unchecked cells remain pending, and the audit must remain open while in-scope cells are pending.
@@ -66,9 +68,9 @@ No product behavior, storage schema or UI is changed by the initial surface guar
 
 ## Comment resource follow-up
 
-`GET /api/comments/{commentId}` returns the same comment view as the ticket comment list. Creation supplies a relative `Location` header. `test/app-comment-resource.test.ts` verifies create/Location/read/list agreement, reads without activity writes, edit/read, database reopen, delete/missing/repeated delete, invalid identifiers and the existing read-only behavior after a mocked remote push. The full instrumented test run observes successful responses for all 90 current operations.
+`GET /api/comments/{commentId}` returns the same comment view as the ticket comment list. Creation supplies a relative `Location` header. `test/app-comment-resource.test.ts` verifies create/Location/read/list agreement, reads without activity writes, edit/read, database reopen, delete/missing/repeated delete, invalid identifiers and the existing read-only behavior after a mocked remote push. At that historical stage, the instrumented run observed successful responses for all 90 then-existing operations; the current inventory has 92.
 
-This resolves the missing single-resource read and Location contract. It does not introduce optimistic locking or resolve ambiguous external sends. The inventory keeps the broader eight-axis assessments pending; resource lifecycle test coverage alone does not close the whole audit. No UI layout or storage schema changes are involved.
+That change resolved the missing single-resource read and Location contract without introducing optimistic locking or resolving ambiguous external sends. Later follow-ups added optional preconditions and separate remote recovery contracts. The [evidence reconciliation](evidence/api-audit-reconciliation.md) now decides 14 ordinary-comment cells; the remaining axes stay pending. Resource lifecycle coverage alone does not close the whole audit. No UI layout or storage schema changes were involved in the original resource follow-up.
 
 ## System and diagnostic contract assessment
 
