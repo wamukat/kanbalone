@@ -45,6 +45,9 @@ importers:
       '@types/sanitize-html':
         specifier: ^2.16.2
         version: 2.16.2
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
       css-tree:
         specifier: ^3.2.1
         version: 3.2.1

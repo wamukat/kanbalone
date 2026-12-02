@@ -35,7 +35,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CustomViewDefinition' }
+            schema: { $ref: '#/components/schemas/CustomViewDefinition' , unevaluatedProperties: false}
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "201": { $ref: '#/components/responses/CustomView' }
@@ -62,6 +62,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               allOf:
                 - $ref: '#/components/schemas/CustomViewDefinition'
                 - type: object
@@ -133,10 +134,11 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               required: [definition]
               properties:
-                definition: { $ref: '#/components/schemas/CustomViewDefinition' }
+                definition: { $ref: '#/components/schemas/CustomViewDefinition' , unevaluatedProperties: false}
                 limit: { type: integer, minimum: 1, maximum: 100, default: 50 }
                 cursor: { type: string, minLength: 1, maxLength: 4096 }
       responses:
@@ -339,6 +341,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               $ref: "#/components/schemas/RemoteDiagnosticRequest"
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
@@ -430,6 +433,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               properties:
                 name:
@@ -507,6 +511,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               properties:
                 name:
@@ -589,6 +594,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               properties:
                 name:
@@ -622,6 +628,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               properties:
                 laneIds:
@@ -715,6 +722,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               properties:
                 name:
@@ -807,6 +815,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               properties:
                 name:
@@ -840,6 +849,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               properties:
                 name:
@@ -1015,6 +1025,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               allOf:
                 - $ref: '#/components/schemas/TicketCreate'
               properties:
@@ -1226,6 +1237,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               allOf:
                 - $ref: "#/components/schemas/RemoteIssueImport"
               properties:
@@ -1258,6 +1270,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               $ref: "#/components/schemas/RemoteIssueImport"
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
@@ -1283,6 +1296,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               description: Resolve or reopen by destination lane. Completion flags are rejected with 400.
               not:
@@ -1335,6 +1349,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               required: [ticketIds, isArchived]
               properties:
@@ -1380,6 +1395,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               properties:
                 updater:
@@ -1499,6 +1515,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               allOf:
                 - $ref: '#/components/schemas/TicketUpdate'
               properties:
@@ -1608,6 +1625,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               description: Resolve or reopen by destination lane. Completion flags are rejected with 400.
               not:
@@ -1650,6 +1668,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               properties:
                 updater:
@@ -1832,6 +1851,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               $ref: "#/components/schemas/TicketExternalReferenceSet"
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
@@ -1878,6 +1898,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               properties:
                 updater:
@@ -1959,6 +1980,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               properties:
                 updater:
@@ -2136,6 +2158,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               properties:
                 updater:
@@ -2337,6 +2360,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               $ref: "#/components/schemas/TicketEventCreateBody"
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
@@ -2381,6 +2405,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               $ref: "#/components/schemas/TicketTagReasonSetBody"
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
@@ -2569,6 +2594,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               $ref: '#/components/schemas/GroupMembershipRequest'
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
@@ -2594,6 +2620,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               $ref: '#/components/schemas/GroupMembershipApply'
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
@@ -2619,6 +2646,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               $ref: '#/components/schemas/GroupMembershipApply'
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
@@ -2645,6 +2673,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               $ref: '#/components/schemas/TicketCreate'
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
@@ -2671,6 +2700,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               $ref: '#/components/schemas/TicketUpdate'
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
@@ -2694,6 +2724,7 @@ paths:
         content:
           application/json:
             schema:
+              unevaluatedProperties: false
               type: object
               properties:
                 bodyMarkdown:
@@ -3029,6 +3060,7 @@ components:
           type: array
           description: One rule per configured board. An unconfigured board contributes zero matches, including newly added boards in all scope.
           items:
+            additionalProperties: false
             type: object
             required: [boardId, mode, tagIds]
             dependentRequired:
@@ -3229,6 +3261,7 @@ components:
       - required: [descriptionMarkdown]
       additionalProperties: false
     GroupResolution:
+      additionalProperties: false
       type: object
       properties:
         groupId: *schemaid001x1
@@ -3237,6 +3270,10 @@ components:
     GroupMembershipRequest:
       type: object
       properties:
+        expectedToken:
+          type: string
+          minLength: 1
+          description: Optional and ignored during preview; required when applying membership changes.
         ticketIds:
           type: array
           minItems: 1
@@ -4477,6 +4514,7 @@ components:
           expectedSelectedParents:
             type: array
             items:
+              additionalProperties: false
               type: object
               properties:
                 ticketId: *schemaid001x2
