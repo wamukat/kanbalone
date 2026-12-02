@@ -41,6 +41,12 @@ export function createTicketCommentRenderers(ctx, options) {
               </span>
             </div>
             <div class="markdown comment-display">${comment.bodyHtml}</div>
+            ${canPushRemote && comment.sync?.status === "push_failed" && options.getRemoteRetryConfirmation?.()?.commentId === comment.id ? `
+              <div class="comment-sync-error-details" role="alert" data-remote-retry-confirmation>
+                <p>${t("The previous send may have succeeded. Check the remote issue before retrying. If the comment is already there, cancel. Retrying can create a duplicate.")}</p>
+                <button type="button" class="ghost" data-cancel-remote-retry>${t("Cancel")}</button>
+                <button type="button" class="ghost" data-push-comment-id="${comment.id}" data-confirm-remote-retry>${t("I checked remote; retry")}</button>
+              </div>` : ""}
             <form class="comment-edit-form" data-comment-edit-form hidden>
               <textarea data-comment-edit-body rows="5" aria-label="${t("Comment")}">${ctx.escapeHtml(comment.bodyMarkdown)}</textarea>
               <div class="comment-edit-actions">
@@ -60,7 +66,7 @@ export function createTicketCommentRenderers(ctx, options) {
       return `<span class="comment-sync-pill comment-sync-pill-pushed">${icon("upload")}<span>${t("Pushed")}</span></span>`;
     }
     if (comment.sync?.status === "pushing") {
-      return `<span class="comment-sync-pill comment-sync-pill-pushing">${icon("loader-circle")}<span>${t("Pushing")}</span></span>`;
+      return `<span class="comment-sync-pill comment-sync-pill-pushing" title="${ctx.escapeHtml(t("Sending or awaiting confirmation. If this persists, check the remote issue; do not resend."))}">${icon("loader-circle")}<span>${t("Pushing")}</span></span>`;
     }
     if (comment.sync?.status === "push_failed") {
       const details = renderRemoteSyncErrorDetails(comment);
@@ -71,8 +77,8 @@ export function createTicketCommentRenderers(ctx, options) {
           class="ghost comment-sync-pill comment-sync-pill-failed comment-sync-failed-toggle"
           data-toggle-remote-error-details-id="${comment.id}"
           aria-expanded="${String(expanded)}"
-        >${icon("circle-alert")}<span>${t("Push failed")}</span></button>
-        <button type="button" class="ghost comment-sync-action" data-push-comment-id="${comment.id}">${t("Retry push")}</button>
+        >${icon("circle-alert")}<span>${t("Send outcome unknown")}</span></button>
+        <button type="button" class="ghost comment-sync-action" data-push-comment-id="${comment.id}">${t("Review before retry")}</button>
         ${details}
       `;
     }

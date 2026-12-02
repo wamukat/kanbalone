@@ -2201,7 +2201,7 @@ paths:
   /api/comments/{commentId}/push-remote:
     post:
       summary: Push a local comment to the tracked remote issue
-      description: Posts the local comment body to the linked remote issue and marks the comment as pushed. Already-pushed and in-progress comments are rejected to avoid duplicate remote comments.
+      description: Posts the local comment body to the linked remote issue. Failed attempts can have succeeded remotely. Repeating without a current retryToken returns 409 without sending. Inspect the remote issue and only explicitly retry if needed; duplicates remain possible. The token binds the current body, remote link and sync state. Pushing records, including stale records or local save failure after remote success, remain unresolved and cannot be retried automatically. Already-pushed comments are rejected. No reconciliation endpoint is provided.
       operationId: pushCommentToRemote
       parameters:
         - name: commentId
@@ -2210,7 +2210,19 @@ paths:
           schema:
             type: integer
       requestBody:
-        $ref: '#/components/requestBodies/OptionalOperationUpdater'
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                retryToken:
+                  type: string
+                  pattern: '^[a-f0-9]{64}$'
+                  description: Current token from 409 details; sending it explicitly acknowledges checking the remote issue and the risk of duplication.
+                updater:
+                  $ref: '#/components/schemas/OperationUpdater'
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "200":
@@ -2224,7 +2236,37 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          $ref: "#/components/responses/Error"
+          description: The send may already have succeeded. This response never attempts a remote send.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [error, code]
+                properties:
+                  error:
+                    type: string
+                  code:
+                    type: string
+                    enum: [REMOTE_COMMENT_OUTCOME_UNKNOWN, REMOTE_COMMENT_PUSH_UNRESOLVED]
+                  details:
+                    type: object
+                    additionalProperties: false
+                    required: [retryToken]
+                    properties:
+                      retryToken:
+                        type: string
+                        pattern: '^[a-f0-9]{64}$'
+                if:
+                  properties:
+                    code: { const: REMOTE_COMMENT_OUTCOME_UNKNOWN }
+                then:
+                  properties:
+                    details: {}
+                  required: [details]
+                else:
+                  properties:
+                    details: false
 
   /api/tickets/{ticketId}/change-snapshot:
     get:

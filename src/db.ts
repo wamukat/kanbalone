@@ -461,8 +461,8 @@ export class KanbanDb {
     return upsertCommentRemoteSyncWithActivity(this.sqlite, input, activity, this.now.bind(this));
   }
 
-  startCommentRemotePush(commentId: Id): { sync: CommentRemoteSyncView; started: boolean } {
-    return startCommentRemotePush(this.sqlite, commentId, this.now());
+  startCommentRemotePush(commentId: Id, retryToken: string | undefined, supportsProvider: (provider: string) => boolean) {
+    return startCommentRemotePush(this.sqlite, commentId, this.now(), retryToken, supportsProvider);
   }
 
   addTicketActivity(input: {

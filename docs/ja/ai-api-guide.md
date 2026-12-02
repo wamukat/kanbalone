@@ -120,6 +120,8 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 - `DELETE /api/comments/:commentId` で削除できます。
 - remote tracked ticket では comment に `sync` metadata が付きます。
 - `POST /api/comments/:commentId/push-remote` で remote issue に comment を反映できます。
+- 失敗しても外部では作成済みの可能性があります。再要求は409 `REMOTE_COMMENT_OUTCOME_UNKNOWN` と `details.retryToken` を返し、送信しません。外部の課題を確認し、コメントがあれば再送しないでください。確認後に限り `{ "retryToken": "<現在のtoken>" }` を明示して再送できます。tokenは本文・送信先・同期状態に対応し、変更後は再確認が必要です。従来の `push_failed` の無条件再送からの互換性変更であり、重複が絶対に起きない保証ではありません。
+- 古い記録や外部成功後のローカル保存失敗を含む `pushing` は409 `REMOTE_COMMENT_PUSH_UNRESOLVED` です。経過時間だけでは送信失敗と判断できません。外部を確認して未確定記録を保持してください。自動引継ぎや照合用APIは未提供です。既存の同期状態値・保存形式は維持します。Redmineでジャーナルの書き込み後に確認用の取得が失敗した場合も、送信結果は不明です。送信前の入力検証に失敗した場合は同期状態を変更しません。インポート後のバックリンクは別の単発送信です。失敗してもインポートは作成済みで、重複インポートは拒否します。
 
 参照によるロックはなく、外部送信済みコメント等の編集・削除制約も変わりません。変更後は再取得して保存結果を確認してください。同時編集の扱いは既存の更新契約を維持します。
 

@@ -2,7 +2,12 @@ import type { FastifyInstance } from "fastify";
 
 import type { RegisterTicketRoutesContext } from "./ticket-route-context.js";
 import { getRemoteErrorMessage, sanitizeRemoteCommentPushError } from "../remote/errors.js";
-import { getBodyString } from "../route-helpers.js";
+import { getBodyRecord, getBodyString } from "../route-helpers.js";
+
+const retryTokenPattern = "^[a-f0-9]{64}$";
+const retryTokenFormat = new RegExp(retryTokenPattern);
+const outcomeUnknown = "REMOTE_COMMENT_OUTCOME_UNKNOWN";
+const pushUnresolved = "REMOTE_COMMENT_PUSH_UNRESOLVED";
 
 export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterTicketRoutesContext): void {
   const { db, getIdParam, publishBoardEvent, remoteAdapters, schemas } = ctx;
@@ -113,84 +118,105 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
         200: schemas.commentViewSchema,
         400: schemas.errorSchema,
         404: schemas.errorSchema,
-        409: schemas.errorSchema,
+        409: {
+          type: "object",
+          required: ["error", "code"],
+          additionalProperties: false,
+          properties: {
+            error: { type: "string" },
+            code: { type: "string", enum: [outcomeUnknown, pushUnresolved] },
+            details: {
+              type: "object",
+              required: ["retryToken"],
+              additionalProperties: false,
+              properties: { retryToken: { type: "string", pattern: retryTokenPattern } },
+            },
+          },
+        },
       },
     },
   }, async (request, reply) => {
+    // Optional body: preserve the body-less first-send API and validate without coercion.
+    const body = request.body;
+    const input = getBodyRecord(body);
+    if ((body !== undefined && body !== input) || Object.keys(input).some(key => key !== "retryToken")) {
+      return reply.code(400).send({ error: "expected an optional object containing retryToken" });
+    }
+    const { retryToken } = input;
+    if (retryToken !== undefined && (typeof retryToken !== "string" || !retryTokenFormat.test(retryToken))) {
+      return reply.code(400).send({ error: "retryToken must contain 64 lowercase hexadecimal characters" });
+    }
     const commentId = getIdParam(request.params, "commentId");
-    const comment = db.getComment(commentId);
-    if (!comment) {
-      return reply.code(404).send({ error: "comment not found" });
+    const push = db.startCommentRemotePush(commentId, retryToken, provider => Object.hasOwn(remoteAdapters, provider));
+    switch (push.status) {
+      case "missing":
+        return reply.code(404).send({ error: "comment not found" });
+      case "unlinked":
+        return reply.code(400).send({ error: "ticket is not linked to a remote issue" });
+      case "unsupported-provider":
+        return reply.code(400).send({ error: "unsupported remote provider" });
+      case "already-pushed":
+        return reply.code(400).send({ error: "comment already pushed to remote" });
+      case "unexpected-token":
+        return reply.code(400).send({ error: "retryToken is only accepted after an uncertain send" });
+      case "confirmation-required":
+        return reply.code(409).send({
+          error: "The previous send may have succeeded. Check the remote issue before explicitly retrying; a retry can create a duplicate.",
+          code: outcomeUnknown,
+          details: { retryToken: push.retryToken },
+        });
+      case "unresolved":
+        return reply.code(409).send({
+          error: "Comment push is in progress or its outcome is unresolved. Check the remote issue and do not resend.",
+          code: pushUnresolved,
+        });
     }
-    if (comment.sync.status === "pushed") {
-      return reply.code(400).send({ error: "comment already pushed to remote" });
-    }
-    const ticket = db.getTicket(comment.ticketId);
-    if (!ticket) {
-      return reply.code(404).send({ error: "ticket not found" });
-    }
-    const remote = db.getTicketRemoteLink(ticket.id);
-    if (!remote) {
-      return reply.code(400).send({ error: "ticket is not linked to a remote issue" });
-    }
-    const adapter = remoteAdapters[remote.provider];
-    if (!adapter) {
-      return reply.code(400).send({ error: "unsupported remote provider" });
-    }
-    const pushStart = db.startCommentRemotePush(commentId);
-    if (pushStart.sync.status === "pushed") {
-      return reply.code(400).send({ error: "comment already pushed to remote" });
-    }
-    if (!pushStart.started) {
-      return reply.code(409).send({ error: "comment push already in progress" });
-    }
+    const { ticketId, remote, bodyMarkdown } = push;
+    const currentBoardId = () => db.getTicket(ticketId)?.boardId ?? push.boardId;
+    let result;
     try {
-      const result = await adapter.postComment(remote, comment.bodyMarkdown);
-      const updatedSync = db.upsertCommentRemoteSync({
-        commentId,
-        status: "pushed",
-        remoteCommentId: result.remoteCommentId,
-        pushedAt: result.pushedAt,
-        lastError: null,
-      }, {
-        boardId: ticket.boardId,
-        ticketId: ticket.id,
-        action: "remote_comment_pushed",
-        message: "Remote comment pushed",
-        details: {
-          provider: remote.provider,
-          displayRef: remote.displayRef,
-          commentId,
-          remoteCommentId: result.remoteCommentId,
-          pushedAt: result.pushedAt,
-        },
-      });
-      publishBoardEvent(ticket.boardId);
-      return {
-        ...comment,
-        sync: updatedSync,
-      };
+      result = await remoteAdapters[remote.provider].postComment(remote, bodyMarkdown);
     } catch (error) {
       const message = sanitizeRemoteCommentPushError(getRemoteErrorMessage(error));
+      const boardId = currentBoardId();
       const failedSync = db.upsertCommentRemoteSync({
         commentId,
         status: "push_failed",
         lastError: message,
       }, {
-        boardId: ticket.boardId,
-        ticketId: ticket.id,
+        boardId,
+        ticketId,
         action: "remote_comment_push_failed",
         message: "Remote comment push failed",
-        details: {
-          provider: remote.provider,
-          displayRef: remote.displayRef,
-          commentId,
-          error: message,
-        },
+        details: { provider: remote.provider, displayRef: remote.displayRef, commentId, error: message },
       });
-      publishBoardEvent(ticket.boardId);
+      publishBoardEvent(boardId);
       return reply.code(400).send({ error: failedSync.lastError ?? "remote comment push failed" });
     }
+    // A local persistence failure after remote success must retain pushing. It is
+    // not evidence of a failed remote send and must never enable a blind retry.
+    const boardId = currentBoardId();
+    db.upsertCommentRemoteSync({
+      commentId,
+      status: "pushed",
+      remoteCommentId: result.remoteCommentId,
+      pushedAt: result.pushedAt,
+      lastError: null,
+    }, {
+      boardId,
+      ticketId,
+      action: "remote_comment_pushed",
+      message: "Remote comment pushed",
+      details: {
+        provider: remote.provider,
+        displayRef: remote.displayRef,
+        commentId,
+        remoteCommentId: result.remoteCommentId,
+        pushedAt: result.pushedAt,
+      },
+    });
+    publishBoardEvent(boardId);
+    return db.getComment(commentId);
   });
 
   app.delete("/api/comments/:commentId", {

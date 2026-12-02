@@ -780,7 +780,7 @@ test("remote comment push failures persist push_failed sync state", async () => 
   }
 });
 
-test("remote comment push can recover stale pushing state", async () => {
+test("remote comment push never automatically retries stale pushing state", async () => {
   const dbFile = createDbFile();
   let postCount = 0;
   const app = buildApp({
@@ -848,10 +848,9 @@ test("remote comment push can recover stale pushing state", async () => {
       method: "POST",
       url: `/api/comments/${comment.id}/push-remote`,
     });
-    assert.equal(response.statusCode, 200);
-    assert.equal(response.json().sync.status, "pushed");
-    assert.equal(response.json().sync.remoteCommentId, "gh-comment-406");
-    assert.equal(postCount, 1);
+    assert.equal(response.statusCode, 409);
+    assert.equal(response.json().code, "REMOTE_COMMENT_PUSH_UNRESOLVED");
+    assert.equal(postCount, 0);
   } finally {
     await app.close();
   }
@@ -957,7 +956,7 @@ test("remote comment push rejects concurrent duplicate attempts", async () => {
       url: `/api/comments/${comment.id}/push-remote`,
     });
     assert.equal(secondPush.statusCode, 409);
-    assert.equal(secondPush.json().error, "comment push already in progress");
+    assert.equal(secondPush.json().code, "REMOTE_COMMENT_PUSH_UNRESOLVED");
 
     releasePost?.();
     const firstPushResponse = await firstPush;

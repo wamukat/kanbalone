@@ -7,8 +7,11 @@ export function createTicketCommentsModule(ctx) {
   let commentStateTimer = null;
   let isCommentComposerOpen = false;
   let expandedRemoteErrorCommentId = null;
+  let remoteRetryConfirmation = null;
+  const pendingRemotePushes = new Set();
   const commentRenderers = createTicketCommentRenderers(ctx, {
     getExpandedRemoteErrorCommentId: () => expandedRemoteErrorCommentId,
+    getRemoteRetryConfirmation: () => remoteRetryConfirmation,
   });
   const { humanizeRemoteSyncError, renderComments } = commentRenderers;
   const isCurrent = () => ctx.isDialogCurrent() && state.dialogMode === "view";
@@ -107,6 +110,7 @@ export function createTicketCommentsModule(ctx) {
 
   function resetCommentComposer() {
     isCommentComposerOpen = false;
+    remoteRetryConfirmation = null;
     ctx.imageAttachments.reset(elements.commentBody);
     elements.commentBody.value = "";
     elements.commentBody.readOnly = false;
@@ -217,6 +221,13 @@ export function createTicketCommentsModule(ctx) {
       return;
     }
 
+    if (event.target.closest("[data-cancel-remote-retry]")) {
+      const commentId = remoteRetryConfirmation?.commentId;
+      remoteRetryConfirmation = null;
+      syncComments(state.dialogTicket?.comments ?? []);
+      elements.ticketComments.querySelector(`[data-push-comment-id="${commentId}"]`)?.focus();
+      return;
+    }
     const pushButton = event.target.closest("[data-push-comment-id]");
     if (pushButton) {
       await pushCommentRemote(pushButton);
@@ -272,6 +283,15 @@ export function createTicketCommentsModule(ctx) {
     const item = editButton.closest(".comment-item");
     if (!item) {
       return;
+    }
+    const commentId = Number(item.dataset.commentId);
+    if (pendingRemotePushes.has(commentId)) {
+      ctx.showToast(t("Pushing to remote..."), "error");
+      return;
+    }
+    if (remoteRetryConfirmation?.commentId === commentId) {
+      remoteRetryConfirmation = null;
+      item.querySelector("[data-remote-retry-confirmation]")?.remove();
     }
     const toggleButton = item.querySelector("[data-toggle-comment-actions]");
     const menu = item.querySelector(".inline-action-menu");
@@ -400,23 +420,53 @@ export function createTicketCommentsModule(ctx) {
 
   async function pushCommentRemote(pushButton) {
     const commentId = Number(pushButton.dataset.pushCommentId);
-    if (!Number.isInteger(commentId)) {
+    if (!Number.isInteger(commentId) || !isCurrent() || pendingRemotePushes.has(commentId)) {
       return;
     }
+    const editForm = pushButton.closest(".comment-item")?.querySelector("[data-comment-edit-form]");
+    if (editForm && !editForm.hidden) {
+      ctx.showToast(t("Save or cancel the comment edit before sending"), "error");
+      editForm.querySelector("[data-comment-edit-body]")?.focus();
+      return;
+    }
+    const ticketId = state.editingTicketId;
+    const stillCurrent = ctx.captureDialogScope();
+    pendingRemotePushes.add(commentId);
     try {
       pushButton.disabled = true;
       setCommentState("saving", t("Pushing to remote..."));
-      await ctx.api(`/api/comments/${commentId}/push-remote`, { method: "POST" });
-      await ctx.refreshDialogTicket();
+      const retryToken = pushButton.hasAttribute("data-confirm-remote-retry") && remoteRetryConfirmation?.commentId === commentId
+        ? remoteRetryConfirmation.retryToken : undefined;
+      remoteRetryConfirmation = null;
+      if (retryToken) syncComments(state.dialogTicket?.comments ?? []);
+      await ctx.api(`/api/comments/${commentId}/push-remote`, {
+        method: "POST", ...(retryToken ? { body: JSON.stringify({ retryToken }) } : {}),
+      });
+      if (!stillCurrent()) return;
+      await ctx.refreshDialogTicket(ticketId);
+      if (!stillCurrent()) return;
       await ctx.refreshBoardDetail();
+      if (!stillCurrent()) return;
       expandedRemoteErrorCommentId = null;
       setCommentState("saved", t("Pushed to remote"));
     } catch (error) {
-      await ctx.refreshDialogTicket().catch(() => null);
+      if (!stillCurrent()) return;
+      await ctx.refreshDialogTicket(ticketId).catch(() => null);
+      if (!stillCurrent()) return;
       await ctx.refreshBoardDetail().catch(() => null);
+      if (!stillCurrent()) return;
       setCommentState("error", t("Push failed"));
+      if (error.code === "REMOTE_COMMENT_OUTCOME_UNKNOWN" && typeof error.details?.retryToken === "string"
+        && state.dialogTicket?.comments?.some(comment => comment.id === commentId && comment.sync?.status === "push_failed")) {
+        remoteRetryConfirmation = { commentId, retryToken: error.details.retryToken };
+        syncComments(state.dialogTicket.comments);
+        elements.ticketComments.querySelector("[data-cancel-remote-retry]")?.focus();
+        clearCommentState();
+        return;
+      }
       ctx.showToast(humanizeRemoteSyncError(error.message), "error");
     } finally {
+      pendingRemotePushes.delete(commentId);
       pushButton.disabled = false;
     }
   }

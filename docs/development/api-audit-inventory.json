@@ -3220,38 +3220,39 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "This is an explicit send command on a local comment and its tracked issue, not remote comment CRUD. Local comment GET exposes sync without another send. See src/routes/ticket-comments.ts and test/app-comment-resource.test.ts."
         },
         "httpRetry": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Body-less first send, conditional 409 with no send, stale and concurrent token rejection, and recorded success are checked in test/app-remote-retry.test.ts. Explicit retries can still duplicate an accepted remote comment."
         },
         "inputOutput": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "The optional closed JSON object rejects null, arrays, unknown fields and invalid tokens. Operation updater still works. The 409 details distinguish a token-bearing uncertain failure from unresolved pushing. See docs/openapi.yaml and test/app-remote-retry.test.ts."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "Acts on one comment identified by path. No collection, sort, projection or paging."
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "test/app-remote-retry.test.ts covers atomic claim, no-write refusals, board move attribution, restart and local activity failure. Ticket/board cascades during a send and provider-side reconciliation remain separate."
         },
         "boundaries": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "The operation uses a stored tracked link and the shared origin guard. test/app-browser-origin.test.ts covers foreign origin rejection with no outbound call. The whole provider and deployment boundary is not reassessed by the retry fix."
         },
         "specialOperations": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Mocked accepted writes with lost responses are covered. The Redmine confirmation read uses the same adapter error path. Provider-specific readback and unresolved-state recovery are open."
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "The bilingual browser flow and API/skill guidance cover cancellation, explicit retry and persistence. No reconciliation action exists for an unresolved pushing record."
         }
-      }
+      },
+      "assessmentRevision": "9d8ece7e4ba4a6a22fcef2e09ea499783757a164 plus the remote comment retry follow-up recorded in api-audit.md"
     },
     {
       "operation": "POST /api/custom-views",

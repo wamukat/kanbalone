@@ -1,0 +1,23 @@
+{
+  "stage": "review/edit guard, draft cancelled, confirmation cancelled",
+  "effects": {
+    "effects": 1
+  },
+  "comment": {
+    "id": 1,
+    "ticketId": 1,
+    "bodyMarkdown": "Deployment notes are ready for review.",
+    "bodyHtml": "<p>Deployment notes are ready for review.</p>\n",
+    "createdAt": "2026-12-02T01:00:00.000Z",
+    "updater": null,
+    "sync": {
+      "commentId": 1,
+      "status": "push_failed",
+      "remoteCommentId": null,
+      "pushedAt": null,
+      "lastError": "Remote comment push failed. Check the provider URL, issue reference, permissions, and server logs.",
+      "createdAt": "2026-12-02T13:35:52.565Z",
+      "updatedAt": "2026-12-02T13:36:29.983Z"
+    }
+  }
+}
