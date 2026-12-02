@@ -120,6 +120,10 @@ The browser reads the current comment if the confirmation response fails and sho
 
 The [remote issue identity evidence](evidence/remote-issue-identity.md) covers current provider record IDs in import, refresh, comment send and reconciliation. The checks distinguish equivalent GitLab project aliases from matching numbers on different instances, preserve legacy links and history, and record the issue used for a new comment operation. Earlier alias limitations are resolved for verified current issue identities. Historical transfer with a different number and provenance of old sends remain open.
 
+## Remote issue refresh errors
+
+The [remote refresh evidence](evidence/remote-refresh-errors.md) compares provider lookup failures, a stale local link and unexpected local errors. Ticket and link updates, success activity and final readback share an immediate transaction. The tests cover four rollback points, a failure to record provider-failure activity, and board notifications. The wider refresh assessment and ambiguous transport outcomes remain under assessment.
+
 ## Request bounds follow-up
 
 OpenAPI now describes the existing length and numeric bounds on affected JSON bodies and the relevant ID bounds and pattern on URL parameters. The Custom View request adds safe integer bounds without changing its shared response definition. The Task Markdown request and operation updater also describe the existing well-formed Unicode requirement. Runtime validation and the portable board format are unchanged.

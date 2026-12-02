@@ -149,9 +149,9 @@ export function refreshTrackedTicketFromRemote(
         createdAt: now(),
       });
     }
-    return ticketId;
+    return getRequiredTicket(sqlite, ticketId);
   });
-  return getRequiredTicket(sqlite, tx.immediate());
+  return tx.immediate();
 }
 
 export function upsertCommentRemoteSyncWithActivity(
