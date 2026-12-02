@@ -129,7 +129,11 @@ test("saved views retain deleted references by ID, and all-off and unconfigured 
     { boardId: first.board.id, kind: "missing_tag", tagId: tag.id },
     { boardId: second.board.id, kind: "missing_board" },
   ]);
-  const scopedAll = (await query(all)).json();
+  assert.equal((await query(all)).statusCode, 400, "response metadata is not part of a query definition");
+  const allDefinition = { ...all };
+  delete allDefinition.id;
+  delete allDefinition.version;
+  const scopedAll = (await query(allDefinition)).json();
   assert.equal(scopedAll.total, 0);
   assert.deepEqual(scopedAll.warnings, [noMatch.warnings[0], { boardId: replacementBoard.board.id, kind: "unset" }, noMatch.warnings[1]]);
   assert.deepEqual(scopedAll.boardCounts.map((row: { boardId: number }) => row.boardId), [first.board.id, replacementBoard.board.id]);
@@ -335,7 +339,11 @@ test("custom view lane selections combine with tags and completion and legacy sa
   const unfiltered = await app.inject({ method: "PUT", url, payload: { ...legacy, sort: "position_asc",
     rules: [{ ...legacy.rules[0], laneMode: "all", laneIds: [] }], expectedVersion: updated.version } });
   assert.equal(unfiltered.statusCode, 200, unfiltered.body);
-  assert.equal((await query(unfiltered.json())).json().total, 3);
+  assert.equal((await query(unfiltered.json())).statusCode, 400);
+  const unfilteredDefinition = { ...unfiltered.json() };
+  delete unfilteredDefinition.id;
+  delete unfilteredDefinition.version;
+  assert.equal((await query(unfilteredDefinition)).json().total, 3);
   assert.equal(unfiltered.json().sort, "position_asc");
 
   db.updateLane(replacement.id, "Renamed lane");

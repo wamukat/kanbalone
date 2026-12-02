@@ -177,12 +177,20 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 - `GET /api/remote-diagnostics` は provider ごとの credential 設定有無を返します。
 - `POST /api/remote-diagnostics` は provider と remote issue lookup を受け取り、設定済み credential でその issue を読めるか確認します。
 - 診断結果は token を含まず、`reachable`、`auth_failed`、`permission_failed`、`not_found`、`missing_credential` などの status を返します。
-- HTTP 400には2種類の形式があります。JSON解析またはスキーマ検証で拒否された入力は、プロバイダーへ通信する前に `{error}` を返します。診断ルートが処理する失敗は、既存の `{provider,hasCredential,status,message?}` 形式を維持します。従来のスカラー型変換が検証拒否より前に行われるため、OpenAPIとの型不一致がすべて `{error}` になるわけではありません。
+- HTTP 400には2種類の形式があります。JSON解析またはスキーマ検証で拒否された入力は、プロバイダーへ通信する前に `{error}` を返します。診断ルートが処理する失敗は、既存の `{provider,hasCredential,status,message?}` 形式を維持します。JSON本文の項目を別の型へ自動変換しません。
 - 診断実行では target instance に対する exact scope の credential が必要です。user が指定した diagnostic URL に wildcard credential は使いません。
 - credential scope は provider ごとに正規化します。GitHub/GitLab は URL origin 単位、Redmine は path を保持するため、`https://redmine.example.test/redmine` のような subpath instance に別 credential を割り当てられます。
 - GitHub/GitLab では wildcard credential を使いません。GitHub Enterprise や self-hosted GitLab は instance ごとに explicit origin credential を設定します。
 
 ## よくある操作パターン
+
+### 要求の検証と互換性
+
+チケット更新と変更previewには、少なくとも1つの書込み項目が必要です。updaterや競合確認・解決用の情報だけでは変更要求になりません。Custom Viewのqueryには定義項目だけを送り、保存済み応答の `id` と `version` は含めないでください。
+
+JSON本文は文書で定義した型で送信してください。数値・真偽値・nullを文字列に変換したり、数値の文字列を数値に変換したりしません。nullableと定義した項目のnullは引き続き有効です。チケット本文の消去はnullではなく `bodyMarkdown: ""` を指定します。要求スキーマが `additionalProperties: false` を指定する箇所では、入れ子のオブジェクトや厳密なクエリスキーマを含め、未知の項目をHTTP 400で拒否します。空の変更要求にも、各操作の必須項目・項目数の制約を適用します。
+
+従来の項目黙殺や本文の型変換に依存したクライアントは修正が必要です。GET表現を丸ごと送り返さず書込み可能な項目だけを送信し、クエリ名の誤記を直し、正しい型のJSONを指定してください。URLのpath/query値はテキストで届くため従来の型変換を維持します。対応する `updater` 項目も操作スキーマの検証前に引き続き検証します。ボードのportable importは別の版管理されたパーサーと互換性規則を維持し、追加項目を許すスキーマも維持します。
 
 ### ボード内のチケットを検索したい
 

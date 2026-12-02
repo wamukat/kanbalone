@@ -1,5 +1,5 @@
 {
-  "sourceRevision": "7a20321a76702d7e24b7e481cf40b76eb1b4925f",
+  "sourceRevision": "30970af396996ebb68bed591375b7f0cc07381b9",
   "scope": "Explicit /api/ methods; all HEAD and Web/static routes excluded. Coverage is not contract verification.",
   "operations": [
     {
@@ -658,6 +658,7 @@
         "test/app-group-api.test.ts (200)": 1,
         "test/app-operation-updater.test.ts (200)": 1,
         "test/app-remote-ticket-api.test.ts (200)": 1,
+        "test/app-request-validation.test.ts (200)": 24,
         "test/app-ticket-archive.test.ts (200)": 1,
         "test/app-ticket-tasks.test.ts (200)": 3,
         "test/completion-time.test.ts (200)": 1,
@@ -996,6 +997,8 @@
         "test/app-group-api.test.ts (400)": 1,
         "test/app-ordering-api.test.ts (200)": 11,
         "test/app-remote-ticket-api.test.ts (200)": 7,
+        "test/app-request-validation.test.ts (200)": 2,
+        "test/app-request-validation.test.ts (400)": 1,
         "test/app-ticket-api.test.ts (200)": 2,
         "test/app-ticket-pagination.test.ts (200)": 226,
         "test/app-ticket-pagination.test.ts (400)": 50,
@@ -1006,7 +1009,8 @@
         "test/change-request-status.test.ts (200)": 1,
         "test/completion-time.test.ts (200)": 1,
         "test/lane-completion.test.ts (200)": 2,
-        "test/lane-completion.test.ts (400)": 4
+        "test/lane-completion.test.ts (400)": 4,
+        "test/remote-redirect-boundary.test.ts (200)": 2
       },
       "assessment": {
         "resourceModel": {
@@ -1088,7 +1092,8 @@
     {
       "operation": "GET /api/custom-views",
       "testEvidence": {
-        "test/app-custom-view-api.test.ts (200)": 1
+        "test/app-custom-view-api.test.ts (200)": 1,
+        "test/app-request-validation.test.ts (200)": 1
       },
       "assessment": {
         "resourceModel": {
@@ -1505,6 +1510,7 @@
         "test/app-operation-updater.test.ts (200)": 1,
         "test/app-ordering-api.test.ts (200)": 2,
         "test/app-remote-ticket-api.test.ts (200)": 2,
+        "test/app-request-validation.test.ts (200)": 23,
         "test/app-ticket-api.test.ts (200)": 5,
         "test/app-ticket-archive.test.ts (200)": 9,
         "test/app-ticket-history.test.ts (200)": 1,
@@ -1562,6 +1568,7 @@
         "test/app-operation-updater.test.ts (200)": 18,
         "test/app-ordering-api.test.ts (200)": 11,
         "test/app-remote-ticket-api.test.ts (200)": 2,
+        "test/app-request-validation.test.ts (200)": 24,
         "test/app-ticket-api.test.ts (200)": 2,
         "test/app-ticket-api.test.ts (404)": 1,
         "test/app-ticket-history.test.ts (200)": 21,
@@ -1701,7 +1708,8 @@
         "test/app-remote-ticket-api.test.ts (200)": 3,
         "test/app-ticket-api.test.ts (200)": 2,
         "test/app-ticket-api.test.ts (404)": 1,
-        "test/app-ticket-history.test.ts (200)": 1
+        "test/app-ticket-history.test.ts (200)": 1,
+        "test/remote-redirect-boundary.test.ts (200)": 1
       },
       "assessment": {
         "resourceModel": {
@@ -1948,7 +1956,8 @@
       "testEvidence": {
         "test/api-board-contract.test.ts (200)": 1,
         "test/api-board-contract.test.ts (404)": 1,
-        "test/app-browser-origin.test.ts (403)": 1
+        "test/app-browser-origin.test.ts (403)": 1,
+        "test/app-request-validation.test.ts (400)": 1
       },
       "assessment": {
         "resourceModel": {
@@ -2033,6 +2042,7 @@
         "test/app-comment-resource.test.ts (400)": 1,
         "test/app-operation-updater.test.ts (200)": 2,
         "test/app-remote-ticket-api.test.ts (400)": 1,
+        "test/app-request-validation.test.ts (400)": 1,
         "test/app-ticket-api.test.ts (200)": 1,
         "test/app-ticket-history.test.ts (200)": 2
       },
@@ -2077,7 +2087,8 @@
         "test/api-helper.test.ts (200)": 1,
         "test/app-group-api.test.ts (200)": 1,
         "test/app-group-api.test.ts (409)": 1,
-        "test/app-operation-updater.test.ts (400)": 1
+        "test/app-operation-updater.test.ts (400)": 1,
+        "test/app-request-validation.test.ts (400)": 1
       },
       "assessment": {
         "resourceModel": {
@@ -2120,6 +2131,7 @@
         "test/app-board-api.test.ts (200)": 1,
         "test/app-group-api.test.ts (200)": 1,
         "test/app-ordering-api.test.ts (200)": 1,
+        "test/app-request-validation.test.ts (400)": 1,
         "test/app-ticket-api.test.ts (200)": 1,
         "test/lane-completion.test.ts (200)": 1
       },
@@ -2162,7 +2174,8 @@
       "operation": "PATCH /api/tags/:tagId",
       "testEvidence": {
         "test/api-board-contract.test.ts (200)": 1,
-        "test/api-board-contract.test.ts (404)": 1
+        "test/api-board-contract.test.ts (404)": 1,
+        "test/app-request-validation.test.ts (400)": 1
       },
       "assessment": {
         "resourceModel": {
@@ -2219,6 +2232,8 @@
         "test/app-remote-provider-api.test.ts (200)": 2,
         "test/app-remote-ticket-api.test.ts (200)": 1,
         "test/app-remote-ticket-api.test.ts (400)": 1,
+        "test/app-request-validation.test.ts (200)": 1,
+        "test/app-request-validation.test.ts (400)": 17,
         "test/app-ticket-api.test.ts (200)": 6,
         "test/app-ticket-archive.test.ts (200)": 4,
         "test/app-ticket-history.test.ts (200)": 4,
@@ -2231,6 +2246,7 @@
         "test/app-ticket-tasks.test.ts (200)": 2,
         "test/app-ticket-visit.test.ts (200)": 3,
         "test/completion-time.test.ts (200)": 1,
+        "test/completion-time.test.ts (400)": 1,
         "test/lane-completion.test.ts (400)": 10
       },
       "assessment": {
@@ -2510,6 +2526,7 @@
         "test/app-request-errors.test.ts (201)": 3,
         "test/app-request-errors.test.ts (400)": 4,
         "test/app-request-errors.test.ts (415)": 1,
+        "test/app-request-validation.test.ts (201)": 2,
         "test/app-ticket-api.test.ts (201)": 1,
         "test/app-ticket-archive.test.ts (201)": 4,
         "test/app-ticket-history.test.ts (201)": 5,
@@ -2518,7 +2535,8 @@
         "test/app-ticket-tasks.test.ts (201)": 7,
         "test/app-ticket-visit.test.ts (201)": 2,
         "test/change-request-links.test.ts (201)": 1,
-        "test/change-request-status.test.ts (201)": 3
+        "test/change-request-status.test.ts (201)": 3,
+        "test/remote-redirect-boundary.test.ts (201)": 1
       },
       "assessment": {
         "resourceModel": {
@@ -2605,7 +2623,8 @@
         "test/app-group-api.test.ts (201)": 12,
         "test/app-group-api.test.ts (409)": 1,
         "test/app-membership-methods.test.ts (201)": 2,
-        "test/app-operation-updater.test.ts (201)": 1
+        "test/app-operation-updater.test.ts (201)": 1,
+        "test/app-request-validation.test.ts (201)": 1
       },
       "assessment": {
         "resourceModel": {
@@ -2734,7 +2753,9 @@
         "test/app-remote-import-api.test.ts (409)": 2,
         "test/app-remote-provider-api.test.ts (201)": 2,
         "test/app-remote-ticket-api.test.ts (201)": 9,
-        "test/app-remote-ticket-api.test.ts (409)": 1
+        "test/app-remote-ticket-api.test.ts (409)": 1,
+        "test/remote-redirect-boundary.test.ts (201)": 1,
+        "test/remote-redirect-boundary.test.ts (400)": 1
       },
       "assessment": {
         "resourceModel": {
@@ -2818,6 +2839,7 @@
         "test/api-board-contract.test.ts (201)": 1,
         "test/app-activity-api.test.ts (201)": 3,
         "test/app-board-api.test.ts (201)": 2,
+        "test/app-request-validation.test.ts (201)": 1,
         "test/app-ticket-history.test.ts (201)": 3,
         "test/app-ticket-metadata-api.test.ts (201)": 3,
         "test/app-ticket-tag-drafts.test.ts (201)": 4
@@ -2870,6 +2892,7 @@
         "test/app-operation-updater.test.ts (201)": 5,
         "test/app-ordering-api.test.ts (201)": 7,
         "test/app-remote-ticket-api.test.ts (201)": 23,
+        "test/app-request-validation.test.ts (201)": 2,
         "test/app-ticket-api.test.ts (201)": 4,
         "test/app-ticket-api.test.ts (400)": 1,
         "test/app-ticket-archive.test.ts (201)": 3,
@@ -3100,6 +3123,7 @@
         "test/app-operation-updater.test.ts (201)": 1,
         "test/app-operation-updater.test.ts (400)": 1,
         "test/app-remote-ticket-api.test.ts (201)": 1,
+        "test/app-request-validation.test.ts (201)": 1,
         "test/app-ticket-tasks.test.ts (201)": 3,
         "test/app-ticket-tasks.test.ts (400)": 7
       },
@@ -3191,7 +3215,8 @@
         "test/app-remote-provider-api.test.ts (200)": 2,
         "test/app-remote-ticket-api.test.ts (200)": 5,
         "test/app-remote-ticket-api.test.ts (400)": 3,
-        "test/app-remote-ticket-api.test.ts (409)": 1
+        "test/app-remote-ticket-api.test.ts (409)": 1,
+        "test/remote-redirect-boundary.test.ts (400)": 1
       },
       "assessment": {
         "resourceModel": {
@@ -3232,7 +3257,8 @@
       "operation": "POST /api/custom-views",
       "testEvidence": {
         "test/app-custom-view-api.test.ts (201)": 5,
-        "test/app-custom-view-api.test.ts (400)": 5
+        "test/app-custom-view-api.test.ts (400)": 5,
+        "test/app-request-validation.test.ts (400)": 1
       },
       "assessment": {
         "resourceModel": {
@@ -3273,7 +3299,7 @@
       "operation": "POST /api/custom-views/query",
       "testEvidence": {
         "test/app-custom-view-api.test.ts (200)": 48,
-        "test/app-custom-view-api.test.ts (400)": 5,
+        "test/app-custom-view-api.test.ts (400)": 7,
         "test/app-custom-view-api.test.ts (409)": 4
       },
       "assessment": {
@@ -3396,6 +3422,7 @@
     {
       "operation": "POST /api/remote-diagnostics",
       "testEvidence": {
+        "test/app-diagnostic-validation.test.ts (400)": 13,
         "test/app-system.test.ts (200)": 2,
         "test/app-system.test.ts (400)": 4
       },
@@ -3413,8 +3440,8 @@
           "reason": "POST handler performs a remote read and no local writes; shared transport deadlines, retries and redirects need assessment against the final transport remediation revision."
         },
         "inputOutput": {
-          "status": "finding",
-          "reason": "Input rejected by JSON parsing/schema validation now returns serializable 400 {error}, while handler failures retain the diagnostic shape: test/app-diagnostic-validation.test.ts, OpenAPI oneOf. F2 silent unknown-field removal and scalar coercion remain: provider numbers/booleans/null become strings and may reach the handler despite OpenAPI type mismatch. This fix does not make all input handling verified."
+          "status": "pending",
+          "reason": "Unknown fields and JSON body coercion are now rejected before handler work; invalid requests retain the generic400 shape. test/app-diagnostic-validation.test.ts and test/app-request-validation.test.ts verify this. Full upstream snapshot response-contract assessment remains pending; the input defects are resolved without claiming all outputs verified."
         },
         "collections": {
           "status": "not-applicable",
@@ -3433,7 +3460,7 @@
           "reason": "Bilingual API guide documents both 400 forms. test/app-diagnostic-validation.test.ts proves invalid input makes zero adapter calls and retains unsupported/missing-credential result fields."
         }
       },
-      "assessmentRevision": "35104eb16c5dd4021277c0aa06c20b90b06df102"
+      "assessmentRevision": "30970af396996ebb68bed591375b7f0cc07381b9"
     },
     {
       "operation": "POST /api/tickets/:ticketId/change-preview",
@@ -3533,10 +3560,12 @@
         "test/app-operation-updater.test.ts (201)": 2,
         "test/app-remote-provider-api.test.ts (201)": 2,
         "test/app-remote-ticket-api.test.ts (201)": 8,
+        "test/app-request-validation.test.ts (201)": 1,
         "test/app-ticket-api.test.ts (201)": 2,
         "test/app-ticket-archive.test.ts (201)": 1,
         "test/app-ticket-history.test.ts (201)": 2,
-        "test/app-ticket-visit.test.ts (201)": 2
+        "test/app-ticket-visit.test.ts (201)": 2,
+        "test/remote-redirect-boundary.test.ts (201)": 1
       },
       "assessment": {
         "resourceModel": {
