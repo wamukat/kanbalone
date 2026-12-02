@@ -6,6 +6,16 @@ Before upgrading an existing database, read the [completion-state migration guid
 
 This API is a local, single-user Kanbalone API. The base URL is usually `http://127.0.0.1:3000`.
 
+## Browser origin policy
+
+For `POST`, `PUT`, `PATCH` and `DELETE` API requests, an `Origin` header must exactly match the server request's scheme, host and port. A different, opaque (`null`) or malformed Origin returns 403 with `code: ORIGIN_NOT_ALLOWED` before any database or provider action. Requests marked `Sec-Fetch-Site: cross-site` or `same-site` are also rejected: same-site still identifies a different origin. GET/HEAD remain readable; this does not enable CORS.
+
+CLI and API helpers normally omit Origin and remain supported. Do not add an unrelated browser Origin to automation requests. A rejected request has not run; correct the URL/deployment configuration before retrying.
+
+For a TLS-terminating proxy, set `KANBALONE_PUBLIC_ORIGIN` to the exact external HTTP(S) origin, for example `https://kanbalone.example` or `http://192.168.1.20:3457`. No trailing slash, path, query or credentials are allowed. When set, this replaces the request-origin comparison; other browser origins are rejected. Both supplied Compose files forward the environment variable. The proxy must preserve the browser Origin. Forwarded and X-Forwarded headers are not trusted for this decision. A direct LAN URL whose origin already matches the request does not need this setting.
+
+This is a browser cross-origin write boundary, not authentication or complete DNS-rebinding protection. Keep Kanbalone on trusted networks. Existing clients sending a foreign Origin and proxy deployments whose public origin differs must update their configuration when adopting this behavior.
+
 ## Paged ticket lists
 
 Pagination is available starting with v1.1.0-rc.1. Existing requests without `limit` and `cursor` still return the full list in the existing order and response shape. Use documentation matching your running release.

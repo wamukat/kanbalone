@@ -4,6 +4,10 @@ Use these endpoints with a base URL such as `http://127.0.0.1:3000`.
 
 When a user gives a page URL such as `http://127.0.0.1:3000/boards/4`, use `http://127.0.0.1:3000` as the API origin and `4` as the board ID.
 
+## Browser request boundary
+
+CLI/helper requests normally omit `Origin`. For POST/PUT/PATCH/DELETE, a foreign, null or invalid Origin (or `Sec-Fetch-Site: cross-site` / `same-site`) returns 403 `ORIGIN_NOT_ALLOWED` before the operation runs. Correct the deployment URL/configuration before retrying. Proxies with a different public origin use `KANBALONE_PUBLIC_ORIGIN`; see the matching release's AI API guide. This does not add authentication or CORS support.
+
 ## Operation updater
 
 Use the optional top-level JSON `updater` field on operations that write ticket or Group activity. This includes ticket creation, edits, transitions, moves, archival changes, deletion and bulk changes. A position change records activity when it moves a ticket to a different lane. The field also applies to comment creation, edits, push and deletion, tag reason changes, external reference changes, board and remote issue imports, remote issue refresh, and Group creation, edit, deletion and membership changes.

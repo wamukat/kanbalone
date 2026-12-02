@@ -5,6 +5,7 @@ import fastifyStatic from "@fastify/static";
 
 import { readPackageMeta } from "./app-meta.js";
 import { BoardEventHub } from "./board-event-hub.js";
+import { registerBrowserOriginGuard } from "./browser-origin.js";
 import { boardTransferByteLimit } from "./db-modules/attachment-transfer.js";
 import { KanbanDb } from "./db.js";
 import { registerOperationUpdater } from "./operation-updater.js";
@@ -40,6 +41,7 @@ import { registerWebRoutes } from "./routes/web.js";
 type BuildAppOptions = {
   dbFile: string;
   staticDir?: string;
+  publicOrigin?: string;
   remoteAdapters?: RemoteAdapterRegistry;
   remoteCredentialProviders?: string[];
   remoteCredentialScopes?: ConfiguredRemoteCredentialScope[];
@@ -47,6 +49,7 @@ type BuildAppOptions = {
 
 export function buildApp(options: BuildAppOptions): FastifyInstance {
   const app = fastify({ logger: false, bodyLimit: boardTransferByteLimit });
+  registerBrowserOriginGuard(app, options.publicOrigin);
   const parseJson = app.getDefaultJsonParser("error", "error");
   app.addContentTypeParser<string>("application/json", { parseAs: "string" }, (request, body, done) => {
     if (body === "" && request.method === "DELETE" && !request.routeOptions.schema?.body) {

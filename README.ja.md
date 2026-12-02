@@ -86,6 +86,8 @@ KANBAN_PORT=3457 docker compose -f docker-compose.image.yml up
 
 Windows では、Docker Desktop または Rancher Desktop with WSL2 を使い、named volume の構成を維持してください。
 
+ブラウザからのAPI変更要求は同一Originに限定します。リバースプロキシで外部のscheme・host・portが変わる場合は、サーバ環境（Composeでは起動前の環境変数）に`KANBALONE_PUBLIC_ORIGIN=https://kanbalone.example`を設定してください。末尾の`/`を付けない正確なOriginを指定します。[ブラウザ要求の方針](docs/ja/ai-api-guide.md#ブラウザoriginの方針)を参照してください。OriginヘッダーのないCLI要求は引き続き利用できます。認証機能ではないため、信頼できないネットワークへ直接公開しないでください。
+
 
 ## Local Development
 

@@ -87,6 +87,8 @@ On Windows, use Docker Desktop or Rancher Desktop with WSL2 and keep the named v
 
 Kanbalone does not include authentication. Do not expose it directly to untrusted networks.
 
+Browser API writes require the same origin. If a reverse proxy changes the public scheme, host or port, set `KANBALONE_PUBLIC_ORIGIN=https://kanbalone.example` in the server environment (or before starting Compose). Use the exact origin without a trailing slash. See the [browser request policy](docs/en/ai-api-guide.md#browser-origin-policy). CLI requests without an Origin header keep working.
+
 ## Local Development
 
 ```bash
