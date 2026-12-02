@@ -379,7 +379,11 @@ paths:
                 properties:
                   boards:
                     type: array
-                    items: { $ref: '#/components/schemas/Board' }
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/Board'
+                        - type: object
+                          required: [position]
         "400": { $ref: '#/components/responses/Error' }
 
   /api/boards:
@@ -3372,7 +3376,7 @@ components:
         position: { type: integer, minimum: 0 }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
-      required: [id, name, position, createdAt, updatedAt]
+      required: [id, name, createdAt, updatedAt]
     Lane:
       type: object
       properties:
