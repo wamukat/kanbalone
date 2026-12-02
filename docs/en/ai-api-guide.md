@@ -382,3 +382,7 @@ Saved cross-board views have separate definition and query APIs. They do not cha
 ### Add and safely unlink MR/PR URLs
 
 For additive URL linking use `POST /api/tickets/:ticketId/change-request-links` with `{ "url": "https://github.com/owner/repo/pull/42" }`. The server generates a kind, rejects normalized duplicates with 409, and makes no external request. To unlink, send `DELETE /api/tickets/:ticketId/change-request-links/:referenceId` with `{ "expectedRevision": 0 }`, using the reference revision from your latest GET. Changed, deleted or re-added references return 409; the external MR/PR is unchanged. Legacy kind-based PUT/DELETE remain compatible; every PUT increments revision, including identical replacements.
+
+### Operation errors and recovery
+
+Database failures previously reported as missing resources or invalid input now return a generic 500 in board read/rename/delete/reorder, lane rename/delete/reorder, tag create/rename/delete, and comment list/create/edit/delete. Duplicate tag creation or renaming returns 409 `TAG_NAME_EXISTS`. Classified domain failures can include a `code` alongside `error`; clients must still accept responses containing only `error`. Existing read-only comment restrictions retain 400 and add `COMMENT_READ_ONLY`. A 500 or lost response does not prove that no write occurred: read the current state before retrying a mutation. Existing revision and preview-token requirements are unchanged. Other operation families, including portable import, retain their own error rules.

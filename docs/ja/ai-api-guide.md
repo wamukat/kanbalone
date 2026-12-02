@@ -384,3 +384,7 @@ Groupのエラーコード（スキーマ検証や汎用エラーでは `code` �
 ### MR/PR URLの追加と安全な解除
 
 URLから既存参照を上書きせず追加するには `POST /api/tickets/:ticketId/change-request-links` に `{ "url": "https://github.com/owner/repo/pull/42" }` を送ります。正規化重複は409、外部通信なし、kindは内部生成です。解除は `DELETE /api/tickets/:ticketId/change-request-links/:referenceId` と `{ "expectedRevision": 0 }`。直前GETで得た参照の `revision` を使います。参照の変更・削除・再追加は409で拒否し、外部MR/PR自体は変更しません。従来のkind指定PUT/DELETEは互換のままで、PUTは同値でもrevisionを増やします。
+
+### 操作エラーと復旧
+
+ボードの取得・名前変更・削除・並べ替え、レーンの名前変更・削除・並べ替え、タグの作成・変更・削除、コメントの一覧・作成・編集・削除で、従来は対象なしや入力不正としていたDB障害を汎用メッセージの500で返します。タグの重複作成・重複名への変更は409 `TAG_NAME_EXISTS` です。分類済みの業務エラーには `error` に加えて `code` を含む場合がありますが、`error` のみの応答にも対応してください。送信済み・送信中コメントの変更禁止は従来の400を維持し、`COMMENT_READ_ONLY` を追加します。500や応答消失だけでは未保存と断定できません。更新を再試行する前に現在の状態を読み直してください。既存のリビジョン・preview token要件は変更しません。ボードのportable importなど、他の操作には個別のエラー規則が引き続き適用されます。

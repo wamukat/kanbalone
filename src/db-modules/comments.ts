@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { missingResource, OperationError } from "./operation-error.js";
 
 import { currentOperationUpdater } from "../operation-updater.js";
 import { mapActivityLog, mapComment } from "./mappers.js";
@@ -32,7 +33,7 @@ export function addComment(
 ): CommentView {
   const boardId = getTicketBoardId(sqlite, input.ticketId);
   if (!boardId) {
-    throw new Error("Ticket not found");
+    throw missingResource("Ticket");
   }
   const createdAt = input.historical?.createdAt ?? now;
   const updater = input.historical ? input.historical.updater : currentOperationUpdater();
@@ -67,13 +68,13 @@ export type ListCommentsOptions = { limit?: number; order?: "asc" | "desc" };
 
 export function listComments(sqlite: Database.Database, ticketId: Id, options: ListCommentsOptions = {}): CommentView[] {
   if (!hasTicket(sqlite, ticketId)) {
-    throw new Error("Ticket not found");
+    throw missingResource("Ticket");
   }
   if (options.limit === undefined && options.order === undefined) {
     return getCommentsForTicketIds(sqlite, [ticketId]).get(ticketId) ?? [];
   }
   if (options.limit !== undefined && (!Number.isInteger(options.limit) || options.limit < 1 || options.limit > 100)) {
-    throw new Error("limit must be an integer from 1 to 100");
+    throw new OperationError("limit must be an integer from 1 to 100", 400, "INVALID_COMMENT_LIMIT");
   }
   return getCommentsForTicketIds(sqlite, [ticketId], options).get(ticketId) ?? [];
 }
@@ -109,14 +110,14 @@ export function updateComment(
     )
     .get(input.commentId) as (CommentRow & { board_id: Id }) | undefined;
   if (!current) {
-    throw new Error("Comment not found");
+    throw missingResource("Comment");
   }
   const sync = getCommentRemoteSync(sqlite, current.id);
   if (sync?.status === "pushed") {
-    throw new Error("Pushed comments are read-only");
+    throw new OperationError("Pushed comments are read-only", 400, "COMMENT_READ_ONLY");
   }
   if (sync?.status === "pushing") {
-    throw new Error("Comments being pushed are read-only");
+    throw new OperationError("Comments being pushed are read-only", 400, "COMMENT_READ_ONLY");
   }
   sqlite
     .prepare("UPDATE comments SET body_markdown = ? WHERE id = ?")
@@ -157,14 +158,14 @@ export function deleteComment(sqlite: Database.Database, commentId: Id, now: str
     )
     .get(commentId) as { id: Id; ticket_id: Id; board_id: Id; body_markdown: string } | undefined;
   if (!current) {
-    throw new Error("Comment not found");
+    throw missingResource("Comment");
   }
   const sync = getCommentRemoteSync(sqlite, current.id);
   if (sync?.status === "pushed") {
-    throw new Error("Pushed comments cannot be deleted");
+    throw new OperationError("Pushed comments cannot be deleted", 400, "COMMENT_READ_ONLY");
   }
   if (sync?.status === "pushing") {
-    throw new Error("Comments being pushed cannot be deleted");
+    throw new OperationError("Comments being pushed cannot be deleted", 400, "COMMENT_READ_ONLY");
   }
   sqlite.prepare("DELETE FROM comments WHERE id = ?").run(commentId);
   insertActivity(sqlite, {

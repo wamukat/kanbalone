@@ -29,7 +29,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
         },
         "boundaries": {
           "status": "pending",
@@ -41,7 +41,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending."
         }
       }
     },
@@ -75,7 +75,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
         },
         "boundaries": {
           "status": "pending",
@@ -87,7 +87,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending."
         }
       }
     },
@@ -118,7 +118,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
         },
         "boundaries": {
           "status": "pending",
@@ -130,7 +130,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending."
         }
       }
     },
@@ -164,7 +164,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
         },
         "boundaries": {
           "status": "pending",
@@ -176,7 +176,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending."
         }
       }
     },
@@ -206,7 +206,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
         },
         "boundaries": {
           "status": "pending",
@@ -218,7 +218,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending."
         }
       }
     },
@@ -246,7 +246,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
         },
         "boundaries": {
           "status": "pending",
@@ -258,7 +258,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending."
         }
       }
     },
@@ -291,7 +291,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
         },
         "boundaries": {
           "status": "pending",
@@ -303,7 +303,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending."
         }
       }
     },
@@ -333,7 +333,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
         },
         "boundaries": {
           "status": "pending",
@@ -345,7 +345,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending."
         }
       }
     },
@@ -373,7 +373,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
         },
         "boundaries": {
           "status": "pending",
@@ -385,7 +385,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending."
         }
       }
     },
@@ -413,7 +413,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
         },
         "boundaries": {
           "status": "pending",
@@ -425,7 +425,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending."
         }
       }
     },
@@ -457,7 +457,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
         },
         "boundaries": {
           "status": "pending",
@@ -469,7 +469,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending."
         }
       }
     },
@@ -502,7 +502,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
         },
         "boundaries": {
           "status": "pending",
@@ -514,7 +514,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending."
         }
       }
     },

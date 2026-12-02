@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 
 import { LaneNotEmptyError } from "../db-modules/board.js";
 import type { KanbanDb } from "../db.js";
-import { getBodyBoolean, getBodyNumberArray, getBodyString } from "../route-helpers.js";
+import { getBodyBoolean, getBodyNumberArray, getBodyString, sendOperationError } from "../route-helpers.js";
 import type { Id } from "../types.js";
 import type { RouteJsonSchema } from "./route-schema.js";
 
@@ -121,8 +121,8 @@ export function registerLaneRoutes(app: FastifyInstance, ctx: RegisterLaneRoutes
       const lane = db.updateLane(getIdParam(request.params, "laneId"), { name, isCompletionLane });
       publishBoardEvent(lane.boardId);
       return lane;
-    } catch {
-      return reply.code(404).send({ error: "lane not found" });
+    } catch (error) {
+      return sendOperationError(reply, error, true);
     }
   });
 
@@ -158,10 +158,7 @@ export function registerLaneRoutes(app: FastifyInstance, ctx: RegisterLaneRoutes
       if (error instanceof LaneNotEmptyError) {
         return reply.code(409).send({ error: "lane is not empty", details: error.counts });
       }
-      if (error instanceof Error && error.message === "Lane not found") {
-        return reply.code(404).send({ error: "lane not found" });
-      }
-      throw error;
+      return sendOperationError(reply, error, true);
     }
   });
 
@@ -185,8 +182,7 @@ export function registerLaneRoutes(app: FastifyInstance, ctx: RegisterLaneRoutes
       publishBoardEvent(boardId);
       return { lanes };
     } catch (error) {
-      const message = error instanceof Error ? error.message : "lane reorder failed";
-      return reply.code(400).send({ error: message });
+      return sendOperationError(reply, error);
     }
   });
 }

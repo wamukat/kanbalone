@@ -3,7 +3,7 @@ import type { ServerResponse } from "node:http";
 import type { FastifyInstance } from "fastify";
 
 import type { KanbanDb } from "../db.js";
-import { getBodyNumberArray, getBodyRecord, getBodyString } from "../route-helpers.js";
+import { getBodyNumberArray, getBodyRecord, getBodyString, sendOperationError } from "../route-helpers.js";
 import { registerBoardRemoteImportRoutes } from "./board-remote-import-routes.js";
 import type { RemoteAdapterRegistry } from "../remote/adapters.js";
 import type { BoardDetailView, BoardExport, Id } from "../types.js";
@@ -133,8 +133,8 @@ export function registerBoardRoutes(app: FastifyInstance, ctx: RegisterBoardRout
   }, async (request, reply) => {
     try {
       return db.getBoardShell(getIdParam(request.params, "boardId"));
-    } catch {
-      return reply.code(404).send({ error: "board not found" });
+    } catch (error) {
+      return sendOperationError(reply, error, true);
     }
   });
 
@@ -157,8 +157,8 @@ export function registerBoardRoutes(app: FastifyInstance, ctx: RegisterBoardRout
       const board = db.updateBoard(getIdParam(request.params, "boardId"), name);
       publishBoardEvent(board.id);
       return board;
-    } catch {
-      return reply.code(404).send({ error: "board not found" });
+    } catch (error) {
+      return sendOperationError(reply, error, true);
     }
   });
 
@@ -176,8 +176,8 @@ export function registerBoardRoutes(app: FastifyInstance, ctx: RegisterBoardRout
       db.deleteBoard(boardId);
       publishBoardEvent(boardId, "board_deleted");
       return reply.code(204).send();
-    } catch {
-      return reply.code(404).send({ error: "board not found" });
+    } catch (error) {
+      return sendOperationError(reply, error, true);
     }
   });
 
@@ -199,8 +199,7 @@ export function registerBoardRoutes(app: FastifyInstance, ctx: RegisterBoardRout
       publishGlobalBoardUpdate();
       return { boards };
     } catch (error) {
-      const message = error instanceof Error ? error.message : "board reorder failed";
-      return reply.code(400).send({ error: message });
+      return sendOperationError(reply, error);
     }
   });
 

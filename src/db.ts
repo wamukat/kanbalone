@@ -1,5 +1,6 @@
 import { listGroupTicketPage, listTicketPage, listTicketReferencePage, listTicketRelationCandidatePage, type PageOptions, type TicketPageOptions } from "./db-modules/ticket-pagination.js";
 import * as groups from "./db-modules/groups.js";
+import { missingResource } from "./db-modules/operation-error.js";
 import { setCompletionLanes, type CompletionLaneExpectation } from "./db-modules/lane-completion.js";
 import { reorderLaneTickets as reorderLaneTicketRecords } from "./db-modules/ticket-positioning.js";
 import { AttachmentStore } from "./attachments.js";
@@ -169,7 +170,7 @@ export class KanbanDb {
   getBoardShell(boardId: Id): BoardShellView {
     const board = this.getBoard(boardId);
     if (!board) {
-      throw new Error("Board not found");
+      throw missingResource("Board");
     }
 
     return {
