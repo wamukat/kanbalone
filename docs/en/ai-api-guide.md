@@ -191,6 +191,8 @@ Ticket updates and change previews require at least one writable mutation field;
 
 JSON request bodies must use their documented types: numbers, booleans and null are not converted into strings, and numeric strings are not converted into numbers. An explicitly nullable field still accepts null; clearing a ticket body requires `bodyMarkdown: ""`, not null. Unknown fields are rejected with HTTP 400 wherever the request schema sets `additionalProperties: false`, including nested objects and strict query schemas. Empty mutations must satisfy the operation's existing required fields and property-count constraints.
 
+Check the operation's OpenAPI bounds before sending a request. Identifiers with a minimum of 1 cannot be zero. Custom View IDs and version preconditions, and Task ticket IDs and revisions, use positive integers up to `9007199254740991`. Names and comment bodies with a minimum length of 1 cannot be empty. A ticket's position can be zero. These constraints describe the server's existing behavior.
+
 This changes clients that depended on silent field removal or body type conversion. Send only writable fields rather than copying a GET representation, correct misspelled query parameters, and send properly typed JSON. URL path/query values retain their existing conversion because they arrive as text. The supported `updater` field is still validated before operation-schema validation. Portable board import retains its separate versioned parser and compatibility rules; schemas that permit extra fields remain open.
 
 ### Search Tickets In A Board
