@@ -21,46 +21,36 @@ export async function fetchRemoteJson<T>(
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
 
   for (let attempt = 0; ; attempt += 1) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    let readingSuccessfulBody = false;
     try {
-      const response = await fetchWithTimeout(fetchImpl, url, init, timeoutMs);
+      const response = await fetchImpl(url, { ...init, signal: controller.signal });
       if (response.ok) {
         if (response.status === 204) {
           return undefined as T;
         }
-        return response.json() as Promise<T>;
+        readingSuccessfulBody = true;
+        return await response.json() as T;
       }
       const shouldRetry = isRetryableStatus(response.status) && attempt < maxRetries;
-      if (shouldRetry) {
-        await delay(retryDelayMs);
-        continue;
+      if (!shouldRetry) {
+        const text = await response.text();
+        throw new Error(`${options.providerLabel} request failed: ${response.status} ${text}`.trim());
       }
-      const text = await response.text();
-      throw new Error(`${options.providerLabel} request failed: ${response.status} ${text}`.trim());
     } catch (error) {
-      if (isAbortError(error)) {
+      if (controller.signal.aborted || isAbortError(error)) {
         throw new Error(`${options.providerLabel} request timed out after ${timeoutMs}ms`);
       }
-      if (attempt < maxRetries && isRetryableFetchError(error)) {
-        await delay(retryDelayMs);
-        continue;
-      }
-      throw error;
+      // Successful body failures previously escaped the retry loop; retain that contract.
+      if (readingSuccessfulBody || attempt >= maxRetries || !isRetryableFetchError(error)) throw error;
+    } finally {
+      clearTimeout(timeout);
+      // Release unread response bodies as well, including retryable error responses.
+      controller.abort();
     }
-  }
-}
-
-async function fetchWithTimeout(
-  fetchImpl: typeof fetch,
-  url: string,
-  init: RequestInit,
-  timeoutMs: number,
-): Promise<Response> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetchImpl(url, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timeout);
+    // The previous attempt and any unread body are closed before backoff starts.
+    await delay(retryDelayMs);
   }
 }
 

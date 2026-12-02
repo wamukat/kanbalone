@@ -24,6 +24,10 @@ Use `limit=1..200` and repeat the returned `page.nextCursor` to get the next pag
 
 See [pagination examples and retry rules](./api-examples.md#paged-ticket-lists). Collect all pages before full-set decisions or mutations; discard partial results on 409 and retry at most twice. Pages are flat ticket collections, not whole parent/child trees.
 
+## Remote request deadlines
+
+Remote provider HTTP requests use a 15-second deadline per attempt, including response-body reading. Existing retry limits still apply; comment POSTs are not automatically retried. A timeout does not prove an external write failed: inspect the remote issue before retrying a comment whose outcome is unknown.
+
 ## Codex Skill
 
 Kanbalone ships with a Codex skill for API-only kanban operations at `skills/kanbalone-api`.
