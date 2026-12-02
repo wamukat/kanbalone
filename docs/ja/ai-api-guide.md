@@ -177,6 +177,7 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 - `GET /api/remote-diagnostics` は provider ごとの credential 設定有無を返します。
 - `POST /api/remote-diagnostics` は provider と remote issue lookup を受け取り、設定済み credential でその issue を読めるか確認します。
 - 診断結果は token を含まず、`reachable`、`auth_failed`、`permission_failed`、`not_found`、`missing_credential` などの status を返します。
+- HTTP 400には2種類の形式があります。不正JSONや要求項目の不正はプロバイダーへ通信する前に `{error}` を返します。診断を実行した結果の失敗は、既存の `{provider,hasCredential,status,message?}` 形式を維持します。
 - 診断実行では target instance に対する exact scope の credential が必要です。user が指定した diagnostic URL に wildcard credential は使いません。
 - credential scope は provider ごとに正規化します。GitHub/GitLab は URL origin 単位、Redmine は path を保持するため、`https://redmine.example.test/redmine` のような subpath instance に別 credential を割り当てられます。
 - GitHub/GitLab では wildcard credential を使いません。GitHub Enterprise や self-hosted GitLab は instance ごとに explicit origin credential を設定します。

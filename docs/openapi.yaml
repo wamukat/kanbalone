@@ -348,11 +348,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/RemoteDiagnosticResult"
         "400":
-          description: Diagnostic failed or the provider is unsupported/missing credentials
+          description: Invalid input returns error; a failed diagnostic returns the diagnostic result with provider/status
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/RemoteDiagnosticResult"
+                oneOf:
+                - $ref: "#/components/schemas/RemoteDiagnosticResult"
+                - type: object
+                  required: [error]
+                  additionalProperties: false
+                  properties:
+                    error:
+                      type: string
         "500":
           $ref: "#/components/responses/Error"
 
