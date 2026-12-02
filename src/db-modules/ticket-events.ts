@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { OperationError } from "./operation-error.js";
 
 import { mapTicketEvent } from "./mappers.js";
 import type { Id, TicketEventRow, TicketEventView } from "../types.js";
@@ -19,11 +20,15 @@ export function addTicketEvent(
   input: CreateTicketEventInput,
   now: string,
 ): TicketEventView {
+  return sqlite.transaction(() => addTicketEventInTransaction(sqlite, input, now)).immediate();
+}
+
+function addTicketEventInTransaction(sqlite: Database.Database, input: CreateTicketEventInput, now: string): TicketEventView {
   const ticket = sqlite
     .prepare("SELECT id, board_id FROM tickets WHERE id = ?")
     .get(input.ticketId) as { id: Id; board_id: Id } | undefined;
   if (!ticket) {
-    throw new Error("Ticket not found");
+    throw new OperationError("Ticket not found", 404);
   }
   const result = sqlite
     .prepare(
@@ -43,14 +48,17 @@ export function addTicketEvent(
       JSON.stringify(input.data ?? {}),
       now,
     );
+  if (result.changes !== 1) throw new Error("Ticket event insert did not create exactly one row");
   const eventId = Number(result.lastInsertRowid);
   touchBoard(sqlite, ticket.board_id, now);
-  return getTicketEvent(sqlite, eventId)!;
+  const event = getTicketEvent(sqlite, eventId);
+  if (!event) throw new Error("Created ticket event could not be read back");
+  return event;
 }
 
 export function listTicketEvents(sqlite: Database.Database, ticketId: Id): TicketEventView[] {
   if (!hasTicket(sqlite, ticketId)) {
-    throw new Error("Ticket not found");
+    throw new OperationError("Ticket not found", 404);
   }
   const rows = sqlite
     .prepare("SELECT * FROM ticket_events WHERE ticket_id = ? ORDER BY created_at DESC, id DESC")
@@ -69,5 +77,6 @@ function hasTicket(sqlite: Database.Database, ticketId: Id): boolean {
 }
 
 function touchBoard(sqlite: Database.Database, boardId: Id, updatedAt: string): void {
-  sqlite.prepare("UPDATE boards SET updated_at = ? WHERE id = ?").run(updatedAt, boardId);
+  const result = sqlite.prepare("UPDATE boards SET updated_at = ? WHERE id = ?").run(updatedAt, boardId);
+  if (result.changes !== 1) throw new Error("Ticket event board update did not affect exactly one row");
 }

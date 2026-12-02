@@ -226,7 +226,7 @@ export function listActivity(sqlite: Database.Database, ticketId: Id, compact = 
     .prepare("SELECT 1 FROM activity_logs WHERE subject_ticket_id = ? LIMIT 1")
     .get(ticketId) != null;
   if (!hasTicket(sqlite, ticketId) && !hasActivity) {
-    throw new Error("Ticket not found");
+    throw new OperationError("Ticket not found", 404);
   }
   const fields = compact ? `id, board_id, ticket_id, subject_ticket_id, action, message,
     updater, created_at, ${compactActivityDetails} AS details_json` : "*";

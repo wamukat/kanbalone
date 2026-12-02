@@ -2438,6 +2438,7 @@ paths:
             minimum: 0
             maximum: 9007199254740991
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "200":
           description: Activity list
           content:
@@ -2500,6 +2501,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/TicketId"
       responses:
+        "500": { $ref: "#/components/responses/Error" }
         "200":
           description: Event list
           content:
@@ -2510,7 +2512,7 @@ paths:
           $ref: "#/components/responses/Error"
     post:
       summary: Add structured ticket event
-      description: Stores a source-specific event for AI and automation workflows without changing the regular activity log shape.
+      description: Stores a source-specific event for AI and automation workflows without changing the regular activity log shape. Event insertion, board timestamp update and result readback share one transaction. Repeated successful requests create separate events; after a lost response, read the current events before deciding whether to retry.
       operationId: addTicketEvent
       parameters:
         - $ref: "#/components/parameters/TicketId"
@@ -2529,6 +2531,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TicketEvent"
+        "500": { $ref: "#/components/responses/Error" }
         "400":
           $ref: "#/components/responses/Error"
         "404":

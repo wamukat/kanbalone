@@ -394,6 +394,8 @@ The common error handler suppresses internal exception text in 5xx responses and
 
 Ticket creation, update and previews, deletion, transition, position, move, bulk transition/move/archive, lane ticket reorder, and Group CRUD, activity and membership distinguish expected domain rejections from unexpected operation failures. Unexpected operation failures in these routes return `500` with `{"error":"internal server error"}`. Existing Group conflict details and preconditions retain their status and fields. Read the current state after a failed response before deciding whether to retry, especially when several tickets may have changed.
 
+Structured event creation commits the event, board timestamp update and result readback together. Event creation/listing and activity listing return a generic 500 for unexpected failures while retaining 404 for genuinely missing tickets. Retained activity remains readable after ticket deletion. Event creation has no idempotency key: repeated successful requests create separate events. A lost response or a failure after commit can leave a saved event; read the event list before deciding whether to retry.
+
 ### Concurrent changes
 
 For new HTTP conditions use 412 for a failed condition and 428 when a required condition is absent. Existing operations retain their status codes and their own scope of comparison.

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { sendOperationError } from "../route-helpers.js";
 
 import type { RegisterTicketRoutesContext } from "./ticket-route-context.js";
 import { positiveIntegerSchema } from "./schemas/common.js";
@@ -31,6 +32,7 @@ export function registerTicketActivityRoutes(app: FastifyInstance, ctx: Register
         200: schemas.activityLogsResponseSchema,
         400: schemas.errorSchema,
         404: schemas.errorSchema,
+        500: schemas.errorSchema,
       },
     },
   }, async (request, reply) => {
@@ -44,8 +46,8 @@ export function registerTicketActivityRoutes(app: FastifyInstance, ctx: Register
       return after !== undefined && through !== undefined
         ? db.listActivityInterval(ticketId, compact, { after, through })
         : { activity: db.listActivity(ticketId, compact) };
-    } catch {
-      return reply.code(404).send({ error: "ticket not found" });
+    } catch (error) {
+      return sendOperationError(reply, error, true);
     }
   });
 
