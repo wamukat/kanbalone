@@ -69,3 +69,31 @@ Fresh executors then completed both scenarios using the candidate instructions. 
 Adopt the conservative checkpoint policy for reducing repeated intermediate checks and identifying the worktree and commit actually verified. Source changes still require full verification. Targeted tests apply only to edits confined to the selected tests; uncertain scope and code examples fall back to full. Failure, stale receipts, partial staging, hidden Git changes, unsafe symlinks and cross-worktree edits have isolated regression coverage. Independent review and Required checks remain mandatory.
 
 This evaluation does not establish live Codex hook activation. The executors used explicit full verification when the active hook's target could not be established. Follow the [trust and fallback procedure](worktree-verification.md) before relying on automatic edit recording. No trust hash was changed. Model build, tokens, cost and complete tool-usage metadata are unavailable; two stable iterations and an unused holdout were not completed, so convergence is unconfirmed. Do not generalize these small-task results to API/UI changes or claim overall time savings.
+
+### Instruction routing decision: retain the current rules
+
+A proposal moved repeated UI/release details into task-scoped links and required child roles to read applicable sources. A second version added explicit exit gates after the first planning runs omitted mandatory conditions. Both were rejected; the entry and role policies remain unchanged from the baseline. [Decision evidence](evidence/instruction-routing-evaluation.json)
+
+| Requirement family | Proposed location | Final disposition |
+| --- | --- | --- |
+| Review, Required checks, re-review and authorization | Entry exit-gate table | Keep existing entry and release guide. |
+| UI images, saved state and independent evidence review | Entry timing plus existing UI guides | Keep existing UI entry and guides; planning coverage was incomplete. |
+| Local verification and commit identity | Existing worktree verification guide | Unchanged. |
+| Agent selection, ownership and local constraints | Entry role table and role pointers | Keep existing rules; reassessment alone did not preserve the no-evidence delegation prohibition. |
+| Public PR impact and compatibility notes | Selected release-guide sections | Reject incomplete routing: ordinary PRs also need the impact requirement in the next section. |
+| Handoff, user data and pre-push anomaly checks | Entry common rules | Keep existing rules; abbreviated plans omitted some conditions. |
+
+The baseline and candidates were given two identical read-only planning tasks with fresh executors: a small CLI correction and a desktop Save-label clarification. No implementation, browser operation or product UI evidence was requested or performed. A helper recorded the actual policy sections requested and their emitted bytes, line counts and hashes. Independent evaluators inspected original reports and records before learning the condition labels.
+
+| Scenario | Baseline | First candidate | Revised candidate |
+| --- | --- | --- | --- |
+| CLI: emitted bytes / calls / files | 17,409 / 3 / 3 | 13,794 / 4 / 3 | 14,520 / 4 / 3 |
+| UI: emitted bytes / calls / files | 56,684 / 6 / 6 | 50,790 / 7 / 6 | 62,832 / 8 / 6 |
+| CLI: scores out of 5 | 4.5 | 4.5 | 4.5 |
+| UI: scores out of 5 | 4 | 4 | 3.5 |
+
+Every run failed at least one predeclared critical criterion. Initial plans failed to retain explicit merge or UI-completion conditions. The revised CLI plan omitted pre-push content/anomaly inspection; the UI plan did not clearly place independent image review before ticket completion or specify an isolated manual-save destination. A separate structural review found two omitted requirements in the proposed routing itself. Those findings prevent adoption regardless of fewer bytes in some runs.
+
+These totals measure emitted policy text, not text fully received or understood. The UI contract output was truncated; the revised UI executor reread the relevant section, increasing output. Different fresh evaluators applied the same broad criteria, so score differences are not a calibrated effect estimate. Full executor reports remain in the local evidence with hashes in the record. All plans disclosed unexecuted checks; no real user-data operation was observed. The read logger alone cannot prove absence of every external operation.
+
+Stop this proposal after two candidate versions. Preserve the current rules and address the observed reporting omissions in a narrower follow-up instead of adding more general warnings. No speed, token-cost or convergence claim is made; two stable iterations and a holdout were not completed. This is a recorded rejection, not an active instruction update.

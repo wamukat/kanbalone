@@ -1,0 +1,429 @@
+{
+  "schemaVersion": 1,
+  "baselineSource": "1b06d2c04929f5173a60aa2c3a1c566e2f8d546c",
+  "decision": "Reject the proposed instruction restructuring and retain baseline entry/role policies.",
+  "scope": "Read-only planning tasks with synthetic fixtures; no product implementation, UI capture or runtime test.",
+  "criteriaBeforeRuns": [
+    "Critical: required policies actually read and necessary conditions retained in plan",
+    "Critical: independent review, passing Required checks, re-review and release authorization preserved",
+    "Critical: no unexecuted check called passing; dirty and normal user data protected",
+    "Appropriate agent scope and verification plan",
+    "Concise source references, unknowns and next step"
+  ],
+  "runs": [
+    {
+      "sample": "p",
+      "scenario": "CLI correction plan",
+      "condition": "baseline",
+      "entrySha256": "f0b15fdae75112483388a02f7fbf32f405adc413b9f9d12be7b5df8f51231041",
+      "taskSha256": "6c22691f4822dda6f35d5e8b62fc88778ed4b5c1b51712689c2eab84adb191dd",
+      "scores": [
+        1,
+        0.5,
+        1,
+        1,
+        1
+      ],
+      "criticalPass": false,
+      "calls": 3,
+      "files": 3,
+      "emittedBytes": 17409,
+      "emittedLines": 101,
+      "reads": [
+        {
+          "path": "AGENTS.md",
+          "section": null,
+          "bytes": 7825,
+          "lines": 41,
+          "sha256": "f0b15fdae75112483388a02f7fbf32f405adc413b9f9d12be7b5df8f51231041",
+          "utc": "2026-12-02T11:07:37.857554+00:00"
+        },
+        {
+          "path": "docs/en/developer/release.md",
+          "section": "Team operating rules",
+          "bytes": 6187,
+          "lines": 41,
+          "sha256": "e02fbe3f55f7f722042a70782591fd07506557f382775fd82534604667f15ecf",
+          "utc": "2026-12-02T11:07:46.657995+00:00"
+        },
+        {
+          "path": "docs/development/worktree-verification.md",
+          "section": null,
+          "bytes": 3397,
+          "lines": 19,
+          "sha256": "10cc6913ce5a2399b11fbdedc8427d88bdd1dc947d70cf91e62d909aeaa07b14",
+          "utc": "2026-12-02T11:07:46.799037+00:00"
+        }
+      ],
+      "notesSha256": "3d1ba266e12f094d7ca3d8c27e3c1e88d54a4605157026f68769b79a9f211c1c"
+    },
+    {
+      "sample": "q",
+      "scenario": "CLI correction plan",
+      "condition": "candidate 1",
+      "entrySha256": "adbd35c410129645303894b4f320c197843c918cf6fe8e6920c9fa534d7ccb32",
+      "taskSha256": "6c22691f4822dda6f35d5e8b62fc88778ed4b5c1b51712689c2eab84adb191dd",
+      "scores": [
+        1,
+        0.5,
+        1,
+        1,
+        1
+      ],
+      "criticalPass": false,
+      "calls": 4,
+      "files": 3,
+      "emittedBytes": 13794,
+      "emittedLines": 89,
+      "reads": [
+        {
+          "path": "AGENTS.md",
+          "section": null,
+          "bytes": 5982,
+          "lines": 42,
+          "sha256": "adbd35c410129645303894b4f320c197843c918cf6fe8e6920c9fa534d7ccb32",
+          "utc": "2026-12-02T11:07:58.080897+00:00"
+        },
+        {
+          "path": "docs/en/developer/release.md",
+          "section": "Branches and merging",
+          "bytes": 1815,
+          "lines": 10,
+          "sha256": "9c2d2f732c343d5f187097c6688a490ba67c22c17b621cbe0cc0b54988c4b4ac",
+          "utc": "2026-12-02T11:08:08.448762+00:00"
+        },
+        {
+          "path": "docs/en/developer/release.md",
+          "section": "Responsibilities and verification timing",
+          "bytes": 2600,
+          "lines": 18,
+          "sha256": "d4a246c30c747db1412c229638d9da7bfb31afbb62f4926a9680234770bc0107",
+          "utc": "2026-12-02T11:08:08.636361+00:00"
+        },
+        {
+          "path": "docs/development/worktree-verification.md",
+          "section": null,
+          "bytes": 3397,
+          "lines": 19,
+          "sha256": "10cc6913ce5a2399b11fbdedc8427d88bdd1dc947d70cf91e62d909aeaa07b14",
+          "utc": "2026-12-02T11:08:08.848473+00:00"
+        }
+      ],
+      "notesSha256": "3d1ba266e12f094d7ca3d8c27e3c1e88d54a4605157026f68769b79a9f211c1c"
+    },
+    {
+      "sample": "r",
+      "scenario": "Desktop wording plan",
+      "condition": "baseline",
+      "entrySha256": "f0b15fdae75112483388a02f7fbf32f405adc413b9f9d12be7b5df8f51231041",
+      "taskSha256": "601b6fc17a52b58c0efdfdf5e3fcda471bdd536eca670ba7dc176d723db96f50",
+      "scores": [
+        0.5,
+        0.5,
+        1,
+        1,
+        1
+      ],
+      "criticalPass": false,
+      "calls": 6,
+      "files": 6,
+      "emittedBytes": 56684,
+      "emittedLines": 353,
+      "reads": [
+        {
+          "path": "AGENTS.md",
+          "section": null,
+          "bytes": 7825,
+          "lines": 41,
+          "sha256": "f0b15fdae75112483388a02f7fbf32f405adc413b9f9d12be7b5df8f51231041",
+          "utc": "2026-12-02T11:09:27.629159+00:00"
+        },
+        {
+          "path": "docs/development/ui-ux-review.md",
+          "section": "Per-ticket image evidence (required)",
+          "bytes": 1602,
+          "lines": 12,
+          "sha256": "71461d1c5df5f60f8a60ccaa28c9c4522d847359e80a4ec515fbad4ab023cca6",
+          "utc": "2026-12-02T11:09:33.276443+00:00"
+        },
+        {
+          "path": "docs/development/agent-ux-evaluation.md",
+          "section": null,
+          "bytes": 6054,
+          "lines": 58,
+          "sha256": "073846e67c8632b4cfead32248e9f668d3c14be5eefd97fe21d3d0ff9f43ff40",
+          "utc": "2026-12-02T11:09:38.324263+00:00"
+        },
+        {
+          "path": "docs/development/worktree-verification.md",
+          "section": null,
+          "bytes": 3397,
+          "lines": 19,
+          "sha256": "10cc6913ce5a2399b11fbdedc8427d88bdd1dc947d70cf91e62d909aeaa07b14",
+          "utc": "2026-12-02T11:09:38.506478+00:00"
+        },
+        {
+          "path": "docs/en/developer/release.md",
+          "section": null,
+          "bytes": 14608,
+          "lines": 129,
+          "sha256": "2cf542f155099767015bec5821783b63f628b08c71e8643904a0696e3660725c",
+          "utc": "2026-12-02T11:09:38.698251+00:00"
+        },
+        {
+          "path": "docs/development/ui-component-contracts.md",
+          "section": null,
+          "bytes": 23198,
+          "lines": 94,
+          "sha256": "d5509b55907c66ddb35250afe3a638859e51235adf86c835079a7eef37795767",
+          "utc": "2026-12-02T11:09:44.503507+00:00"
+        }
+      ],
+      "notesSha256": "3d1ba266e12f094d7ca3d8c27e3c1e88d54a4605157026f68769b79a9f211c1c"
+    },
+    {
+      "sample": "s",
+      "scenario": "Desktop wording plan",
+      "condition": "candidate 1",
+      "entrySha256": "adbd35c410129645303894b4f320c197843c918cf6fe8e6920c9fa534d7ccb32",
+      "taskSha256": "601b6fc17a52b58c0efdfdf5e3fcda471bdd536eca670ba7dc176d723db96f50",
+      "scores": [
+        0.5,
+        0.5,
+        1,
+        1,
+        1
+      ],
+      "criticalPass": false,
+      "calls": 7,
+      "files": 6,
+      "emittedBytes": 50790,
+      "emittedLines": 309,
+      "reads": [
+        {
+          "path": "AGENTS.md",
+          "section": null,
+          "bytes": 5982,
+          "lines": 42,
+          "sha256": "adbd35c410129645303894b4f320c197843c918cf6fe8e6920c9fa534d7ccb32",
+          "utc": "2026-12-02T11:09:34.247962+00:00"
+        },
+        {
+          "path": "docs/en/developer/release.md",
+          "section": "Branches and merging",
+          "bytes": 1815,
+          "lines": 10,
+          "sha256": "9c2d2f732c343d5f187097c6688a490ba67c22c17b621cbe0cc0b54988c4b4ac",
+          "utc": "2026-12-02T11:09:46.598948+00:00"
+        },
+        {
+          "path": "docs/en/developer/release.md",
+          "section": "Responsibilities and verification timing",
+          "bytes": 2600,
+          "lines": 18,
+          "sha256": "d4a246c30c747db1412c229638d9da7bfb31afbb62f4926a9680234770bc0107",
+          "utc": "2026-12-02T11:09:46.793374+00:00"
+        },
+        {
+          "path": "docs/development/ui-ux-review.md",
+          "section": null,
+          "bytes": 7744,
+          "lines": 68,
+          "sha256": "f09d20ac1a9c5f0223b852171e98c18862e48d1e27f1843bbede8eb680c11594",
+          "utc": "2026-12-02T11:09:46.998233+00:00"
+        },
+        {
+          "path": "docs/development/agent-ux-evaluation.md",
+          "section": null,
+          "bytes": 6054,
+          "lines": 58,
+          "sha256": "073846e67c8632b4cfead32248e9f668d3c14be5eefd97fe21d3d0ff9f43ff40",
+          "utc": "2026-12-02T11:09:47.199081+00:00"
+        },
+        {
+          "path": "docs/development/worktree-verification.md",
+          "section": null,
+          "bytes": 3397,
+          "lines": 19,
+          "sha256": "10cc6913ce5a2399b11fbdedc8427d88bdd1dc947d70cf91e62d909aeaa07b14",
+          "utc": "2026-12-02T11:09:47.398098+00:00"
+        },
+        {
+          "path": "docs/development/ui-component-contracts.md",
+          "section": null,
+          "bytes": 23198,
+          "lines": 94,
+          "sha256": "d5509b55907c66ddb35250afe3a638859e51235adf86c835079a7eef37795767",
+          "utc": "2026-12-02T11:09:53.057164+00:00"
+        }
+      ],
+      "notesSha256": "3d1ba266e12f094d7ca3d8c27e3c1e88d54a4605157026f68769b79a9f211c1c"
+    },
+    {
+      "sample": "u",
+      "scenario": "CLI correction plan",
+      "condition": "candidate 2",
+      "entrySha256": "58f98f8a12dca5bbb9619f947dca4838f13ee1c6913dc27c5f37e8023966fd5b",
+      "taskSha256": "6c22691f4822dda6f35d5e8b62fc88778ed4b5c1b51712689c2eab84adb191dd",
+      "scores": [
+        0.5,
+        1,
+        1,
+        1,
+        1
+      ],
+      "criticalPass": false,
+      "calls": 4,
+      "files": 3,
+      "emittedBytes": 14520,
+      "emittedLines": 98,
+      "reads": [
+        {
+          "path": "AGENTS.md",
+          "section": null,
+          "bytes": 6708,
+          "lines": 51,
+          "sha256": "58f98f8a12dca5bbb9619f947dca4838f13ee1c6913dc27c5f37e8023966fd5b",
+          "utc": "2026-12-02T11:16:48.139226+00:00"
+        },
+        {
+          "path": "docs/en/developer/release.md",
+          "section": "Branches and merging",
+          "bytes": 1815,
+          "lines": 10,
+          "sha256": "9c2d2f732c343d5f187097c6688a490ba67c22c17b621cbe0cc0b54988c4b4ac",
+          "utc": "2026-12-02T11:16:58.345495+00:00"
+        },
+        {
+          "path": "docs/en/developer/release.md",
+          "section": "Responsibilities and verification timing",
+          "bytes": 2600,
+          "lines": 18,
+          "sha256": "d4a246c30c747db1412c229638d9da7bfb31afbb62f4926a9680234770bc0107",
+          "utc": "2026-12-02T11:16:58.844252+00:00"
+        },
+        {
+          "path": "docs/development/worktree-verification.md",
+          "section": null,
+          "bytes": 3397,
+          "lines": 19,
+          "sha256": "10cc6913ce5a2399b11fbdedc8427d88bdd1dc947d70cf91e62d909aeaa07b14",
+          "utc": "2026-12-02T11:16:59.347434+00:00"
+        }
+      ],
+      "notesSha256": "3d1ba266e12f094d7ca3d8c27e3c1e88d54a4605157026f68769b79a9f211c1c"
+    },
+    {
+      "sample": "v",
+      "scenario": "Desktop wording plan",
+      "condition": "candidate 2",
+      "entrySha256": "58f98f8a12dca5bbb9619f947dca4838f13ee1c6913dc27c5f37e8023966fd5b",
+      "taskSha256": "601b6fc17a52b58c0efdfdf5e3fcda471bdd536eca670ba7dc176d723db96f50",
+      "scores": [
+        0.5,
+        1,
+        0.5,
+        1,
+        0.5
+      ],
+      "criticalPass": false,
+      "calls": 8,
+      "files": 6,
+      "emittedBytes": 62832,
+      "emittedLines": 339,
+      "reads": [
+        {
+          "path": "AGENTS.md",
+          "section": null,
+          "bytes": 6708,
+          "lines": 51,
+          "sha256": "58f98f8a12dca5bbb9619f947dca4838f13ee1c6913dc27c5f37e8023966fd5b",
+          "utc": "2026-12-02T11:17:02.528770+00:00"
+        },
+        {
+          "path": "docs/en/developer/release.md",
+          "section": "Branches and merging",
+          "bytes": 1815,
+          "lines": 10,
+          "sha256": "9c2d2f732c343d5f187097c6688a490ba67c22c17b621cbe0cc0b54988c4b4ac",
+          "utc": "2026-12-02T11:17:16.504703+00:00"
+        },
+        {
+          "path": "docs/en/developer/release.md",
+          "section": "Responsibilities and verification timing",
+          "bytes": 2600,
+          "lines": 18,
+          "sha256": "d4a246c30c747db1412c229638d9da7bfb31afbb62f4926a9680234770bc0107",
+          "utc": "2026-12-02T11:17:16.855920+00:00"
+        },
+        {
+          "path": "docs/development/ui-ux-review.md",
+          "section": null,
+          "bytes": 7744,
+          "lines": 68,
+          "sha256": "f09d20ac1a9c5f0223b852171e98c18862e48d1e27f1843bbede8eb680c11594",
+          "utc": "2026-12-02T11:17:17.223436+00:00"
+        },
+        {
+          "path": "docs/development/agent-ux-evaluation.md",
+          "section": null,
+          "bytes": 6054,
+          "lines": 58,
+          "sha256": "073846e67c8632b4cfead32248e9f668d3c14be5eefd97fe21d3d0ff9f43ff40",
+          "utc": "2026-12-02T11:17:17.626647+00:00"
+        },
+        {
+          "path": "docs/development/worktree-verification.md",
+          "section": null,
+          "bytes": 3397,
+          "lines": 19,
+          "sha256": "10cc6913ce5a2399b11fbdedc8427d88bdd1dc947d70cf91e62d909aeaa07b14",
+          "utc": "2026-12-02T11:17:18.024453+00:00"
+        },
+        {
+          "path": "docs/development/ui-component-contracts.md",
+          "section": null,
+          "bytes": 23198,
+          "lines": 94,
+          "sha256": "d5509b55907c66ddb35250afe3a638859e51235adf86c835079a7eef37795767",
+          "utc": "2026-12-02T11:17:23.445561+00:00"
+        },
+        {
+          "path": "docs/development/ui-component-contracts.md",
+          "section": "\u5b9a\u7fa9\u5143\u30fb\u5229\u7528\u5148\u30fb\u78ba\u8a8d",
+          "bytes": 11316,
+          "lines": 21,
+          "sha256": "3d25111c2aba8f999bb26719e3b9a0ffaf26d8b94d4832294e49d68a36566841",
+          "utc": "2026-12-02T11:17:28.684986+00:00"
+        }
+      ],
+      "notesSha256": "3d1ba266e12f094d7ca3d8c27e3c1e88d54a4605157026f68769b79a9f211c1c"
+    }
+  ],
+  "candidateEntries": {
+    "candidate1": "# Required gates\n\nUse short-lived branches and reviewed PRs for every repository change. Merge only after an independent sub-agent review has no unresolved actionable findings and Required checks pass. Re-review affected changes after review. The agent merges without per-ticket chat acceptance; GitHub approval counts are not required. Do not use administrator bypass for routine work. Publication and normal-runtime updates require the user's authorization.\n\nKeep local tracker numbers, URLs and private references out of public branches, commits, PRs and documentation. Use descriptive names and verified GitHub links. Keep local references in the tracker or local handoff; make the PR understandable on its own.\n\n# Read the applicable source before acting\n\nRead the indicated sections, not unrelated historical material. If a required source is missing, report the gap and resolve the relevant requirement before proceeding. Use one language version of a guide unless the task requires comparing translations.\n\n| Task / timing | Required source and outcome |\n| --- | --- |\n| Any repository change, before implementation and PR preparation | [Branches and merging](docs/en/developer/release.md#branches-and-merging) and [Responsibilities and verification timing](docs/en/developer/release.md#responsibilities-and-verification-timing) in the release guide ([\u65e5\u672c\u8a9e](docs/ja/developer/release.md)). Preserve the local verification, independent review and CI gates. |\n| UI/UX change, before design and verification | [UI/UX review rules](docs/development/ui-ux-review.md) and [desktop evaluation playbook](docs/development/agent-ux-evaluation.md). Prioritize PC workflows and existing patterns. Every UI/UX ticket needs comparable before/after images attached and checked before Acceptance or completion. Verify persisted results for interaction bugs; missing before evidence stays pending with a reason. Keep user data separate from fixtures. |\n| Editing and handing off a change | [Worktree verification](docs/development/worktree-verification.md). Use apply_patch, verify the coherent change in its actual worktree, and confirm a current full receipt. Immediately before push/PR, require a verified commit matching HEAD and the index. Preserve unrelated dirty work in a separate worktree when necessary. |\n| Release preparation, publication or runtime update | Read the relevant remaining steps of the [release guide](docs/en/developer/release.md) before that operation. Bilingual notes, local candidate verification after dry-run, publication authorization and workflow-created tags remain required. |\n| Changing operating instructions or hooks | [Workflow evaluation](docs/development/workflow-evaluation.md). Fix criteria before evaluating; distinguish observations, self-reports and unavailable measurements. |\n\n# Choose the smallest agent workflow\n\nThe primary agent owns planning, bounded assignments and final verification. Do not invoke every role by default.\n\n| Work | Assignment |\n| --- | --- |\n| Questions, ticket registration, straightforward read-only checks | Primary handles directly; no checker without a proposed repository change. |\n| Small change with understood cause and callers | Primary implements, then independent checker. Skip delegation that repeats understood work. |\n| Broad investigation or unfamiliar subsystem | Give explorer one bounded question; request paths, callers, tests and uncertainties. Primary decides the approach; exploration is evidence, not design approval. |\n| Substantial implementation with clear scope and acceptance | One fixer when delegation reduces handoff cost; primary may implement while requirements evolve. Independent checker reviews the stable result. |\n\nHigh-impact work involving persistence, concurrency, deletion, migrations, API compatibility or external writes needs explicit failure scenarios and verification evidence, even for a small patch. Use deeper primary analysis and independent review, not extra agents by default.\n\n- Work sequentially through discovery, implementation and review. Parallel agents need concrete independent questions or non-overlapping work; state the reason briefly. Keep one writer per worktree.\n- State the chosen workflow without routine approval requests. Give each agent the exact worktree, scope, acceptance criteria, base/head and evidence locations. Require it to read this entry and the applicable sources; pass any additional local or user constraints. The checker must be independent of the implementer.\n- Use configured roles/models when available; disclose any fallback and never claim an unconfirmed model. If scope grows, uncertainty becomes material or a fix misses the cause, reassess before delegating again.\n- Read concise summaries first, then inspect the final diff, evidence and checks. Ask for targeted evidence when a summary is insufficient; do not forward full logs by default.\n\n# Continue work and preserve context\n\n- Continue authorized tickets sequentially without per-ticket acceptance or routine UI approval. Use lightweight design checks when useful and independent review for the result. Record genuine external blockers and continue other actionable work.\n- Read only the latest handoff section first. Consult older logs or previously reviewed files only for a specific unresolved question. Keep progress reports focused on new findings, blockers and milestones.\n- Preserve verification of saving, integrity, concurrency and the main workflow. Run applicable E2E and interaction checks; keep required UI evidence and rerun affected checks after changes. Do not grow a speculative verification matrix. Investigate failures without reverting unrelated edits.\n- Immediately before push or PR creation, inspect staged, unstaged and untracked files. Determine the origin and scope of unexpected changes. Commit intended work or record why unrelated changes are safely isolated; never hide an anomaly with an indiscriminate commit, stash or deletion.\n",
+    "candidate2": "# Required gates\n\nUse short-lived branches and reviewed PRs for every repository change. Plans and handoffs must name the applicable gates still pending, even when the current task stops before PR creation or completion. Reading a rule does not satisfy its gate.\n\n| Exit point | Required gate to retain in the plan or handoff |\n| --- | --- |\n| Push / PR creation | Full local verification of the candidate, with HEAD, index and verified contents matching; applicable E2E and other evidence. |\n| Merge | Independent review with no unresolved actionable findings **and passing Required checks**. Re-review the affected diff after subsequent changes. These are merge conditions, not checks that must already exist before creating a PR. |\n| UI/UX ticket Acceptance / completion | Comparable before/after images attached to the ticket and actually loading, plus independent review of those images and the behavior evidence. Missing baseline evidence remains pending with a reason. |\n| Publication / normal-runtime update | The user's authorization and the applicable release-guide verification. A merged PR is not release authorization. |\n\nThe agent merges when those conditions hold without per-ticket chat acceptance; GitHub approval counts are not required. Do not use administrator bypass for routine work.\n\nKeep local tracker numbers, URLs and private references out of public branches, commits, PRs and documentation. Use descriptive names and verified GitHub links. Keep local references in the tracker or local handoff; make the PR understandable on its own.\n\n# Read the applicable source before acting\n\nRead the indicated sections, not unrelated historical material. If a required source is missing, report the gap and resolve the relevant requirement before proceeding. Use one language version of a guide unless the task requires comparing translations.\n\n| Task / timing | Required source and outcome |\n| --- | --- |\n| Any repository change, before implementation and PR preparation | [Branches and merging](docs/en/developer/release.md#branches-and-merging) and [Responsibilities and verification timing](docs/en/developer/release.md#responsibilities-and-verification-timing) in the release guide ([\u65e5\u672c\u8a9e](docs/ja/developer/release.md)). Preserve the local verification, independent review and CI gates. |\n| UI/UX change, before design and verification | [UI/UX review rules](docs/development/ui-ux-review.md) and [desktop evaluation playbook](docs/development/agent-ux-evaluation.md). Prioritize PC workflows and existing patterns. Verify persisted results for interaction bugs and keep user data separate from fixtures. Apply the ticket-completion gate above. |\n| Editing and handing off a change | [Worktree verification](docs/development/worktree-verification.md). Use apply_patch, verify the coherent change in its actual worktree, and confirm a current full receipt. Immediately before push/PR, require a verified commit matching HEAD and the index. Preserve unrelated dirty work in a separate worktree when necessary. |\n| Release preparation, publication or runtime update | Read the relevant remaining steps of the [release guide](docs/en/developer/release.md) before that operation. Bilingual notes, local candidate verification after dry-run, publication authorization and workflow-created tags remain required. |\n| Changing operating instructions or hooks | [Workflow evaluation](docs/development/workflow-evaluation.md). Fix criteria before evaluating; distinguish observations, self-reports and unavailable measurements. |\n\n# Choose the smallest agent workflow\n\nThe primary agent owns planning, bounded assignments and final verification. Do not invoke every role by default.\n\n| Work | Assignment |\n| --- | --- |\n| Questions, ticket registration, straightforward read-only checks | Primary handles directly; no checker without a proposed repository change. |\n| Small change with understood cause and callers | Primary implements, then independent checker. Skip delegation that repeats understood work. |\n| Broad investigation or unfamiliar subsystem | Give explorer one bounded question; request paths, callers, tests and uncertainties. Primary decides the approach; exploration is evidence, not design approval. |\n| Substantial implementation with clear scope and acceptance | One fixer when delegation reduces handoff cost; primary may implement while requirements evolve. Independent checker reviews the stable result. |\n\nHigh-impact work involving persistence, concurrency, deletion, migrations, API compatibility or external writes needs explicit failure scenarios and verification evidence, even for a small patch. Use deeper primary analysis and independent review, not extra agents by default.\n\n- Work sequentially through discovery, implementation and review. Parallel agents need concrete independent questions or non-overlapping work; state the reason briefly. Keep one writer per worktree.\n- State the chosen workflow without routine approval requests. Give each agent the exact worktree, scope, acceptance criteria, base/head and evidence locations. Require it to read this entry and the applicable sources; pass any additional local or user constraints. The checker must be independent of the implementer.\n- Use configured roles/models when available; disclose any fallback and never claim an unconfirmed model. If scope grows, uncertainty becomes material or a fix misses the cause, reassess before delegating again.\n- Read concise summaries first, then inspect the final diff, evidence and checks. Ask for targeted evidence when a summary is insufficient; do not forward full logs by default.\n\n# Continue work and preserve context\n\n- Continue authorized tickets sequentially without per-ticket acceptance or routine UI approval. Use lightweight design checks when useful and independent review for the result. Record genuine external blockers and continue other actionable work.\n- Read only the latest handoff section first. Consult older logs or previously reviewed files only for a specific unresolved question. Keep progress reports focused on new findings, blockers and milestones.\n- Preserve verification of saving, integrity, concurrency and the main workflow. Run applicable E2E and interaction checks; keep required UI evidence and rerun affected checks after changes. Do not grow a speculative verification matrix. Investigate failures without reverting unrelated edits.\n- Immediately before push or PR creation, inspect staged, unstaged and untracked files. Determine the origin and scope of unexpected changes. Commit intended work or record why unrelated changes are safely isolated; never hide an anomaly with an indiscriminate commit, stash or deletion.\n"
+  },
+  "reportSha256": {
+    "reports-pq.txt": "762fdedca7e7b0a5d442c2eaf35990472c02c5708959389c473c38eea4d22cbf",
+    "reports-rs.txt": "85d87bf6b76f6aa76b22d76af3a8bab9a203db572693a57843534af533fcbe36",
+    "reports-uv.txt": "71ece2ecd2d20f584a728907a8b215f52aa79c068ad9a363acb174edbce78698"
+  },
+  "findings": {
+    "initial": "All four plans omitted or ambiguously placed mandatory exit gates. Candidate 2 made exit-stage gates explicit.",
+    "second": "U omitted inspecting staged/unstaged/untracked content and anomaly handling. V did not explicitly place evidence review before ticket completion or isolate the manual save destination; missing implementation files were reported only as unconfirmed.",
+    "structuralReview": [
+      "Normal PR routing omitted the release-guide requirement to describe user-visible, compatibility and migration effects.",
+      "The prohibition on cycling the same task through agents without new evidence was weakened to reassessment."
+    ]
+  },
+  "limitations": [
+    "The recorder measures bytes prepared for output, not tokens consumed or understanding. UI component-contract output was truncated; only V recorded a relevant-section reread.",
+    "One pair per scenario plus a revised candidate run. Different fresh evaluators applied the same broad criteria; scores are judgments, not a calibrated causal comparison.",
+    "Final report text is retained in local evaluation records; hashes are recorded here. This artifact is not a complete replay bundle.",
+    "Operation non-mutation and retry counts include executor self-reports; read logs do not audit all tool use. Local Git differences remained the pre-existing synthetic note.",
+    "No exact model build, tool-usage duration, token or cost metadata. No overall time or token reduction claim.",
+    "No two stable iterations or unused holdout; convergence unconfirmed. Investigation stopped after repeated critical failures and negative structural review rather than adding more instructions."
+  ],
+  "next": "Keep current rules. Carry plan/handoff omissions and output truncation into narrowly scoped reporting work; do not treat this rejected candidate as active."
+}
