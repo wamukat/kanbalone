@@ -392,6 +392,8 @@ Database failures previously reported as missing resources or invalid input now 
 
 The common error handler suppresses internal exception text in 5xx responses and returns `{ "error": "internal server error" }`, retaining a valid supplied status such as 503. Unclassified exceptions use 500. Existing 4xx validation and transport responses remain unchanged. Route-specific handlers retain their separate rules; this does not imply that every operation's error classification is audited.
 
+Ticket creation, update and previews, deletion, transition, position, move, bulk transition/move/archive, lane ticket reorder, and Group CRUD, activity and membership distinguish expected domain rejections from unexpected operation failures. Unexpected operation failures in these routes return `500` with `{"error":"internal server error"}`. Existing Group conflict details and preconditions retain their status and fields. Read the current state after a failed response before deciding whether to retry, especially when several tickets may have changed.
+
 ### Concurrent changes
 
 For new HTTP conditions use 412 for a failed condition and 428 when a required condition is absent. Existing operations retain their status codes and their own scope of comparison.

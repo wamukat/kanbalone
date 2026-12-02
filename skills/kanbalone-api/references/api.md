@@ -114,6 +114,8 @@ Create:
 
 Read/update/delete:
 
+- Ticket mutations and previews, ticket movement and bulk operations, lane ticket reorder and Group operations return a generic 500 for unexpected failures. Check the current ticket, lane or Group membership before retrying. Existing domain rejections, revision checks and preview tokens still apply.
+
 - `GET /api/tickets/:ticketId`
 - `PATCH /api/tickets/:ticketId`
   - Partial body. Content fields include `laneId`, `parentTicketId`, `childTicketIds`, `title`, `bodyMarkdown`, `appendMarkdown`, `isArchived`, `priority`, `tagIds`, `newTagNames`, `blockerIds`, and `relatedIds`. Do not combine `bodyMarkdown` with `appendMarkdown`. Child edits require the current edit token and parent expectations for newly selected children; preserve Group conflict controls.

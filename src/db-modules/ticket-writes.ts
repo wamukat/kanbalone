@@ -15,23 +15,23 @@ export function validateParentTicket(
     return null;
   }
   if (ticketId != null && parentTicketId === ticketId) {
-    throw new Error("Ticket cannot be its own parent");
+    throw new OperationError("Ticket cannot be its own parent", 400);
   }
   const parent = sqlite
     .prepare("SELECT id, board_id, parent_ticket_id FROM tickets WHERE id = ?")
     .get(parentTicketId) as { id: Id; board_id: Id; parent_ticket_id: Id | null } | undefined;
   if (!parent || parent.board_id !== boardId) {
-    throw new Error("Parent ticket does not belong to board");
+    throw new OperationError("Parent ticket does not belong to board", 400);
   }
   if (parent.parent_ticket_id != null) {
-    throw new Error("Child ticket cannot be a parent");
+    throw new OperationError("Child ticket cannot be a parent", 400);
   }
   if (ticketId != null) {
     const childCount = sqlite
       .prepare("SELECT COUNT(*) AS count FROM tickets WHERE parent_ticket_id = ?")
       .get(ticketId) as { count: number };
     if (childCount.count > 0) {
-      throw new Error("Ticket with children cannot become a child");
+      throw new OperationError("Ticket with children cannot become a child", 400);
     }
   }
   return parentTicketId;
@@ -117,7 +117,7 @@ export function resolveTicketTagNames(sqlite: Database.Database, boardId: Id, na
   const resolved = new Map<string, Id>();
   for (const value of names) {
     const name = value.trim();
-    if (!name) throw new Error("Tag name is required");
+    if (!name) throw new OperationError("Tag name is required", 400);
     const key = name.toLowerCase();
     if (resolved.has(key)) continue;
     const id = exact.get(name) ?? byCaseFoldedName.get(key) ?? createTag(sqlite, { boardId, name, color: "" }).id;
@@ -146,7 +146,7 @@ export function replaceTicketBlockers(
       )
       .all(boardId, ...nextBlockerIds) as Array<{ id: Id }>;
     if (validIds.length !== nextBlockerIds.length) {
-      throw new Error("Blocker ticket does not belong to board");
+      throw new OperationError("Blocker ticket does not belong to board", 400);
     }
     const reverseLinks = sqlite
       .prepare(
@@ -159,7 +159,7 @@ export function replaceTicketBlockers(
       )
       .all(ticketId, ...nextBlockerIds) as Array<{ ticket_id: Id }>;
     if (reverseLinks.length > 0) {
-      throw new Error("Blocker would create a deadlock");
+      throw new OperationError("Blocker would create a deadlock", 400);
     }
   }
   sqlite.prepare("DELETE FROM ticket_blockers WHERE ticket_id = ?").run(ticketId);
@@ -189,7 +189,7 @@ export function replaceTicketRelatedLinks(
       )
       .all(boardId, ...nextRelatedIds) as Array<{ id: Id }>;
     if (validIds.length !== nextRelatedIds.length) {
-      throw new Error("Related ticket does not belong to board");
+      throw new OperationError("Related ticket does not belong to board", 400);
     }
   }
 

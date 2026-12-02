@@ -1,6 +1,6 @@
 import { listGroupTicketPage, listTicketPage, listTicketReferencePage, listTicketRelationCandidatePage, type PageOptions, type TicketPageOptions } from "./db-modules/ticket-pagination.js";
 import * as groups from "./db-modules/groups.js";
-import { missingResource } from "./db-modules/operation-error.js";
+import { missingResource, OperationError } from "./db-modules/operation-error.js";
 import { setCompletionLanes, type CompletionLaneExpectation } from "./db-modules/lane-completion.js";
 import { reorderLaneTickets as reorderLaneTicketRecords } from "./db-modules/ticket-positioning.js";
 import { AttachmentStore } from "./attachments.js";
@@ -294,7 +294,7 @@ export class KanbanDb {
   previewTicketChange(ticketId: Id, input: UpdateTicketInput) {
     return this.sqlite.transaction(() => {
       if (input.appendMarkdown !== undefined) {
-        if (typeof input.appendMarkdown !== "string" || !input.appendMarkdown || input.bodyMarkdown !== undefined) throw new Error("appendMarkdown must be non-empty and cannot be combined with bodyMarkdown");
+        if (typeof input.appendMarkdown !== "string" || !input.appendMarkdown || input.bodyMarkdown !== undefined) throw new OperationError("appendMarkdown must be non-empty and cannot be combined with bodyMarkdown", 400);
         const ticket = this.getTicket(ticketId);
         if (!ticket) groups.groupError("Ticket not found", "TICKET_NOT_FOUND", 404);
         const { appendMarkdown, ...fields } = input;

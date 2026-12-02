@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { renderMarkdown } from "../markdown.js";
 import { currentOperationUpdater } from "../operation-updater.js";
 import { addActivity } from "./ticket-writes.js";
+import { OperationError } from "./operation-error.js";
 import type { GroupView, TicketRow } from "../types.js";
 
 type Sqlite = Database.Database;
@@ -27,8 +28,8 @@ export type GroupPreview = {
 };
 type EditInput = GroupEditFields & { boardId?: number; parentTicketId?: number | null; title?: string; [key: string]: unknown };
 type GroupRow = { id: number; board_id: number; name: string; description_markdown: string; revision: number; created_at: string; updated_at: string };
-export function groupError(message: string, code: string, statusCode = 409, details?: unknown): never {
-  throw Object.assign(new Error(message), { code, statusCode, details });
+export function groupError(message: string, code: string, statusCode: OperationError["statusCode"] = 409, details?: unknown): never {
+  throw new OperationError(message, statusCode, code, details);
 }
 export function migrateGroups(db: Sqlite): void {
   db.exec(`CREATE TABLE IF NOT EXISTS groups (

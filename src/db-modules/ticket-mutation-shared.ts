@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { OperationError } from "./operation-error.js";
 
 import { replaceTicketTags } from "./ticket-writes.js";
 import { addActivity as insertActivity } from "./ticket-writes.js";
@@ -32,18 +33,19 @@ export function touchBoard(sqlite: Database.Database, boardId: Id, updatedAt: st
 export function getMoveDestination(
   sqlite: Database.Database,
   input: MoveTicketInput,
+  missingBoardStatus: 400 | 404 = 404,
 ): MoveDestination {
   const targetBoard = sqlite
     .prepare("SELECT id, name FROM boards WHERE id = ?")
     .get(input.boardId) as BoardName | undefined;
   if (!targetBoard) {
-    throw new Error("Board not found");
+    throw new OperationError("Board not found", missingBoardStatus);
   }
   const targetLane = sqlite
     .prepare("SELECT id, name, board_id FROM lanes WHERE id = ?")
     .get(input.laneId) as LaneRow | undefined;
   if (!targetLane || targetLane.board_id !== input.boardId) {
-    throw new Error("Lane does not belong to board");
+    throw new OperationError("Lane does not belong to board", 400);
   }
   return { targetBoard, targetLane };
 }

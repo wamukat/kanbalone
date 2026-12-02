@@ -156,7 +156,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -164,7 +164,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending. Injected in-transaction faults leave all fixture tables and sequences unchanged. See the ticket and Group error classification evidence in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
@@ -178,7 +178,8 @@
           "status": "pending",
           "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "DELETE /api/lanes/:laneId",
@@ -283,7 +284,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -291,7 +292,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending. Injected in-transaction faults leave all fixture tables and sequences unchanged. See the ticket and Group error classification evidence in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
@@ -305,7 +306,8 @@
           "status": "pending",
           "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "DELETE /api/tickets/:ticketId/change-request-links/:referenceId",
@@ -715,7 +717,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -723,7 +725,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Isolated read-failure checks compare all fixture tables and sequences."
         },
         "boundaries": {
           "status": "pending",
@@ -737,7 +739,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "GET /api/boards/:boardId/group-tickets",
@@ -798,7 +801,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -806,7 +809,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Isolated read-failure checks compare all fixture tables and sequences."
         },
         "boundaries": {
           "status": "pending",
@@ -820,7 +823,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "GET /api/boards/:boardId/lanes",
@@ -1311,7 +1315,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -1319,7 +1323,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Isolated read-failure checks compare all fixture tables and sequences."
         },
         "boundaries": {
           "status": "pending",
@@ -1333,7 +1337,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "GET /api/health",
@@ -2011,7 +2016,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -2019,7 +2024,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Injected in-transaction faults leave all fixture tables and sequences unchanged. See the ticket and Group error classification evidence in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2033,7 +2038,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "PATCH /api/comments/:commentId",
@@ -2101,7 +2107,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -2109,7 +2115,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Injected in-transaction faults leave all fixture tables and sequences unchanged. See the ticket and Group error classification evidence in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2123,7 +2129,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "PATCH /api/lanes/:laneId",
@@ -2260,7 +2267,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Selected JSON and path bounds are documented in evidence/openapi-request-bounds.md. The ticket tag ownership follow-up in api-audit.md covers 400 TAG_BOARD_MISMATCH for missing and cross-board selections. Other input and response conditions remain pending."
+          "reason": "Selected JSON and path bounds are documented in evidence/openapi-request-bounds.md. The ticket tag ownership follow-up in api-audit.md covers 400 TAG_BOARD_MISMATCH for missing and cross-board selections. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -2268,7 +2275,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Rejected tag selections and a late history failure leave all fixture tables and sequence state unchanged. Other integrity checks remain pending. See the ticket tag ownership follow-up in api-audit.md."
+          "reason": "Rejected tag selections and a late history failure leave all fixture tables and sequence state unchanged. Other integrity checks remain pending. See the ticket tag ownership follow-up in api-audit.md. Injected in-transaction faults leave all fixture tables and sequences unchanged. See the ticket and Group error classification evidence in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2283,7 +2290,7 @@
           "reason": "Bilingual guidance covers same-board selection and repair of legacy cross-board links. Other recovery checks remain pending. See the ticket tag ownership follow-up in api-audit.md."
         }
       },
-      "assessmentRevision": "99576f58768734e94a14518a8c678e072c3b3d55 plus the ticket tag ownership follow-up recorded in api-audit.md"
+      "assessmentRevision": "99576f58768734e94a14518a8c678e072c3b3d55 plus the ticket tag ownership follow-up recorded in api-audit.md; d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "PATCH /api/tickets/:ticketId/archive",
@@ -2348,7 +2355,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -2356,7 +2363,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Injected in-transaction faults leave all fixture tables and sequences unchanged. See the ticket and Group error classification evidence in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2370,7 +2377,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "PATCH /api/tickets/:ticketId/tasks/:taskNumber",
@@ -2435,7 +2443,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -2443,7 +2451,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Injected in-transaction faults leave all fixture tables and sequences unchanged. See the ticket and Group error classification evidence in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2457,7 +2465,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "POST /api/attachments",
@@ -2592,7 +2601,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -2600,7 +2609,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Isolated read-failure checks compare all fixture tables and sequences."
         },
         "boundaries": {
           "status": "pending",
@@ -2614,7 +2623,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "POST /api/boards/:boardId/groups",
@@ -2638,7 +2648,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -2646,7 +2656,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Injected in-transaction faults leave all fixture tables and sequences unchanged. See the ticket and Group error classification evidence in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2660,7 +2670,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "POST /api/boards/:boardId/lanes",
@@ -2918,7 +2929,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Selected JSON and path bounds are documented in evidence/openapi-request-bounds.md. The ticket tag ownership follow-up in api-audit.md covers 400 TAG_BOARD_MISMATCH for missing and cross-board selections. Other input and response conditions remain pending."
+          "reason": "Selected JSON and path bounds are documented in evidence/openapi-request-bounds.md. The ticket tag ownership follow-up in api-audit.md covers 400 TAG_BOARD_MISMATCH for missing and cross-board selections. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -2926,7 +2937,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Rejected tag selections and a late history failure leave all fixture tables and sequence state unchanged. Other integrity checks remain pending. See the ticket tag ownership follow-up in api-audit.md."
+          "reason": "Rejected tag selections and a late history failure leave all fixture tables and sequence state unchanged. Other integrity checks remain pending. See the ticket tag ownership follow-up in api-audit.md. Injected in-transaction faults leave all fixture tables and sequences unchanged. See the ticket and Group error classification evidence in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2941,7 +2952,7 @@
           "reason": "Bilingual guidance covers same-board selection and repair of legacy cross-board links. Other recovery checks remain pending. See the ticket tag ownership follow-up in api-audit.md."
         }
       },
-      "assessmentRevision": "99576f58768734e94a14518a8c678e072c3b3d55 plus the ticket tag ownership follow-up recorded in api-audit.md"
+      "assessmentRevision": "99576f58768734e94a14518a8c678e072c3b3d55 plus the ticket tag ownership follow-up recorded in api-audit.md; d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "POST /api/boards/:boardId/tickets/bulk-archive",
@@ -2960,7 +2971,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -2968,7 +2979,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Injected in-transaction faults leave all fixture tables and sequences unchanged. See the ticket and Group error classification evidence in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2982,7 +2993,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "POST /api/boards/:boardId/tickets/bulk-move",
@@ -3002,7 +3014,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -3010,7 +3022,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Injected in-transaction faults leave all fixture tables and sequences unchanged. See the ticket and Group error classification evidence in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
@@ -3024,7 +3036,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "POST /api/boards/:boardId/tickets/bulk-transition",
@@ -3047,7 +3060,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -3055,7 +3068,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Injected in-transaction faults leave all fixture tables and sequences unchanged. See the ticket and Group error classification evidence in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
@@ -3069,7 +3082,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "POST /api/boards/:boardId/tickets/preview",
@@ -3089,7 +3103,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Selected JSON and path bounds are documented in evidence/openapi-request-bounds.md. The ticket tag ownership follow-up in api-audit.md covers 400 TAG_BOARD_MISMATCH for missing and cross-board selections. Other input and response conditions remain pending."
+          "reason": "Selected JSON and path bounds are documented in evidence/openapi-request-bounds.md. The ticket tag ownership follow-up in api-audit.md covers 400 TAG_BOARD_MISMATCH for missing and cross-board selections. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -3097,7 +3111,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Tag ownership checks are read-only and make no partial writes. Other integrity checks remain pending. See the ticket tag ownership follow-up in api-audit.md."
+          "reason": "Tag ownership checks are read-only and make no partial writes. Other integrity checks remain pending. See the ticket tag ownership follow-up in api-audit.md. Isolated read-failure checks compare all fixture tables and sequences."
         },
         "boundaries": {
           "status": "pending",
@@ -3112,7 +3126,7 @@
           "reason": "Bilingual guidance covers a successful preview followed by save-time ownership rejection. Other recovery checks remain pending. See the ticket tag ownership follow-up in api-audit.md."
         }
       },
-      "assessmentRevision": "99576f58768734e94a14518a8c678e072c3b3d55 plus the ticket tag ownership follow-up recorded in api-audit.md"
+      "assessmentRevision": "99576f58768734e94a14518a8c678e072c3b3d55 plus the ticket tag ownership follow-up recorded in api-audit.md; d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "POST /api/boards/import",
@@ -3398,7 +3412,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -3406,7 +3420,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Injected in-transaction faults leave all fixture tables and sequences unchanged. See the ticket and Group error classification evidence in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
@@ -3420,7 +3434,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "POST /api/markdown/preview",
@@ -3525,7 +3540,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Selected JSON and path bounds are documented in evidence/openapi-request-bounds.md. The ticket tag ownership follow-up in api-audit.md covers 400 TAG_BOARD_MISMATCH for missing and cross-board selections. Other input and response conditions remain pending."
+          "reason": "Selected JSON and path bounds are documented in evidence/openapi-request-bounds.md. The ticket tag ownership follow-up in api-audit.md covers 400 TAG_BOARD_MISMATCH for missing and cross-board selections. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -3533,7 +3548,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Tag ownership checks are read-only and make no partial writes. Other integrity checks remain pending. See the ticket tag ownership follow-up in api-audit.md."
+          "reason": "Tag ownership checks are read-only and make no partial writes. Other integrity checks remain pending. See the ticket tag ownership follow-up in api-audit.md. Isolated read-failure checks compare all fixture tables and sequences."
         },
         "boundaries": {
           "status": "pending",
@@ -3548,7 +3563,7 @@
           "reason": "Bilingual guidance covers a successful preview followed by save-time ownership rejection. Other recovery checks remain pending. See the ticket tag ownership follow-up in api-audit.md."
         }
       },
-      "assessmentRevision": "99576f58768734e94a14518a8c678e072c3b3d55 plus the ticket tag ownership follow-up recorded in api-audit.md"
+      "assessmentRevision": "99576f58768734e94a14518a8c678e072c3b3d55 plus the ticket tag ownership follow-up recorded in api-audit.md; d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "POST /api/tickets/:ticketId/change-request-links",
@@ -3749,7 +3764,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -3757,7 +3772,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Injected in-transaction faults leave all fixture tables and sequences unchanged. See the ticket and Group error classification evidence in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
@@ -3771,7 +3786,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "POST /api/tickets/:ticketId/remote-refresh",
@@ -3960,7 +3976,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
         },
         "collections": {
           "status": "pending",
@@ -3968,7 +3984,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Injected in-transaction faults leave all fixture tables and sequences unchanged. See the ticket and Group error classification evidence in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
@@ -3982,7 +3998,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "d34a681846eb7b30ba8ebc2b4f1fcd013dc148b4 plus the ticket and Group error classification follow-up in api-audit.md"
     },
     {
       "operation": "PUT /api/custom-views/:viewId",

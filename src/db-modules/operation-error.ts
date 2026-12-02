@@ -1,6 +1,11 @@
 /** Expected domain failures. Storage and programming errors must not become 4xx. */
 export class OperationError extends Error {
-  constructor(message: string, readonly statusCode: 400 | 404 | 409 | 412, readonly code: string) {
+  constructor(
+    message: string,
+    readonly statusCode: 400 | 404 | 409 | 412 | 428,
+    readonly code?: string,
+    readonly details?: unknown,
+  ) {
     super(message);
     this.name = "OperationError";
   }

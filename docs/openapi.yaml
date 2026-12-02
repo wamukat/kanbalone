@@ -1065,6 +1065,7 @@ paths:
           $ref: '#/components/responses/GroupError'
         '428':
           $ref: '#/components/responses/GroupError'
+        "500": { $ref: "#/components/responses/Error" }
 
   /api/boards/{boardId}/group-tickets:
     get:
@@ -1357,6 +1358,7 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
+        "500": { $ref: "#/components/responses/Error" }
 
   /api/boards/{boardId}/tickets/bulk-archive:
     post:
@@ -1402,6 +1404,7 @@ paths:
           $ref: '#/components/responses/Error'
         '409':
           $ref: '#/components/responses/Error'
+        "500": { $ref: "#/components/responses/Error" }
 
   /api/boards/{boardId}/tickets/bulk-move:
     post:
@@ -1450,6 +1453,7 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
+        "500": { $ref: "#/components/responses/Error" }
 
   /api/lanes/{laneId}/tickets/reorder:
     post:
@@ -1489,6 +1493,7 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
+        "500": { $ref: "#/components/responses/Error" }
 
   /api/boards/{boardId}/export:
     get:
@@ -1564,6 +1569,7 @@ paths:
           $ref: '#/components/responses/GroupError'
         '428':
           $ref: '#/components/responses/GroupError'
+        "500": { $ref: "#/components/responses/Error" }
       description: Atomically updates the ticket body and parent/child set. Different Groups require an allowed groupResolution and preview token.
         Existing-ticket groupId is not writable here; use membership endpoints.
     delete:
@@ -1581,6 +1587,7 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
+        "500": { $ref: "#/components/responses/Error" }
 
   /api/tickets/{ticketId}/archive:
     patch:
@@ -1679,6 +1686,7 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
+        "500": { $ref: "#/components/responses/Error" }
 
   /api/tickets/{ticketId}/position:
     patch:
@@ -1740,6 +1748,7 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
           description: The source position, destination, or anchor membership or order changed before the guarded move. No move was saved.
+        "500": { $ref: "#/components/responses/Error" }
 
   /api/tickets/{ticketId}/remote-refresh:
     post:
@@ -1946,6 +1955,7 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
+        "500": { $ref: "#/components/responses/Error" }
 
 
   /api/tickets/{ticketId}/relations:
@@ -2644,6 +2654,7 @@ paths:
           $ref: '#/components/responses/GroupError'
         '428': &id004x1
           $ref: '#/components/responses/GroupError'
+        "500": { $ref: "#/components/responses/Error" }
     post:
       summary: Create Group
       operationId: createGroup
@@ -2667,6 +2678,7 @@ paths:
         '404': *id002x1
         '409': *id003x1
         '428': *id004x1
+        "500": { $ref: "#/components/responses/Error" }
   /api/groups/{groupId}:
     get:
       summary: Get Group, including inactive Groups
@@ -2689,6 +2701,7 @@ paths:
         '404': *id002x1
         '409': *id003x1
         '428': *id004x1
+        "500": { $ref: "#/components/responses/Error" }
     patch:
       summary: Edit Group with revision check
       operationId: updateGroup
@@ -2712,6 +2725,7 @@ paths:
         '404': *id002x1
         '409': *id003x1
         '428': *id004x1
+        "500": { $ref: "#/components/responses/Error" }
     delete:
       summary: Delete an empty Group
       description: Archived tickets count as members. The revision and empty state are checked atomically; no tickets are deleted.
@@ -2734,6 +2748,7 @@ paths:
         '404': *id002x1
         '409': *id003x1
         '428': *id004x1
+        "500": { $ref: "#/components/responses/Error" }
   /api/boards/{boardId}/group-memberships/preview:
     post:
       summary: Preview parent/child Group membership change
@@ -2761,6 +2776,7 @@ paths:
         '404': *id002x1
         '409': *id003x1
         '428': *id004x1
+        "500": { $ref: "#/components/responses/Error" }
   /api/boards/{boardId}/group-memberships:
     patch:
       summary: Apply a partial Group membership change atomically
@@ -2787,6 +2803,7 @@ paths:
         '404': *id002x1
         '409': *id003x1
         '428': *id004x1
+        "500": { $ref: "#/components/responses/Error" }
     put:
       summary: Apply Group membership change (compatibility alias)
       description: Compatibility alias for PATCH, not replacement of the complete board membership collection. Use the same body as preview plus its expectedToken. A stale token causes no writes. To change Groups, remove membership then
@@ -2813,6 +2830,7 @@ paths:
         '404': *id002x1
         '409': *id003x1
         '428': *id004x1
+        "500": { $ref: "#/components/responses/Error" }
   /api/boards/{boardId}/tickets/preview:
     post:
       summary: Preview ticket creation and Group resolution
@@ -2840,6 +2858,7 @@ paths:
         '404': *id002x1
         '409': *id003x1
         '428': *id004x1
+        "500": { $ref: "#/components/responses/Error" }
   /api/tickets/{ticketId}/change-preview:
     post:
       summary: Preview atomic ticket and parent/child edits
@@ -2867,6 +2886,7 @@ paths:
         '404': *id002x1
         '409': *id003x1
         '428': *id004x1
+        "500": { $ref: "#/components/responses/Error" }
   /api/markdown/preview:
     post:
       summary: Render a Markdown preview
@@ -2956,6 +2976,7 @@ paths:
           $ref: '#/components/responses/GroupError'
         '404':
           $ref: '#/components/responses/GroupError'
+        "500": { $ref: "#/components/responses/Error" }
 components:
   requestBodies:
     OptionalOperationUpdater:

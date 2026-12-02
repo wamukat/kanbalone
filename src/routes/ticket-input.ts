@@ -1,6 +1,7 @@
 import type { CreateTicketInput, UpdateTicketInput } from "../db-modules/ticket-mutations.js";
 import type { FastifyRequest, FastifyReply } from "fastify";
 import type { TicketMutationBody } from "./ticket-route-context.js";
+import { OperationError } from "../db-modules/operation-error.js";
 
 const groupMembershipApiMessage = "Use group-memberships to change Group membership";
 
@@ -17,7 +18,7 @@ export function ticketCreateInput(boardId: number, body: TicketMutationBody): Cr
   };
 }
 export function ticketUpdateInput(body: TicketMutationBody): UpdateTicketInput {
-  if (body.groupId !== undefined) throw Object.assign(new Error(groupMembershipApiMessage), {statusCode: 400, code: "GROUP_MEMBERSHIP_API_REQUIRED"});
+  if (body.groupId !== undefined) throw new OperationError(groupMembershipApiMessage, 400, "GROUP_MEMBERSHIP_API_REQUIRED");
   return {
     laneId: body.laneId, parentTicketId: body.parentTicketId, title: body.title?.trim(),
     bodyMarkdown: body.bodyMarkdown, appendMarkdown: body.appendMarkdown,
