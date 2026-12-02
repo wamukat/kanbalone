@@ -112,11 +112,14 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 ### 5. コメントは一覧取得・追記・編集・削除ができる
 
 - `GET /api/tickets/:ticketId/comments` で一覧取得できます。返却順は新しいコメントが先です。
-- `POST /api/tickets/:ticketId/comments` で追記できます。
+- `GET /api/comments/:commentId` で既知のIDから単件取得できます。一覧・編集応答と同じ表現を返し、不存在・削除後は404です。
+- `POST /api/tickets/:ticketId/comments` で追記し、正規の相対URIを`Location`に返します。
 - `PATCH /api/comments/:commentId` で編集できます。
 - `DELETE /api/comments/:commentId` で削除できます。
 - remote tracked ticket では comment に `sync` metadata が付きます。
 - `POST /api/comments/:commentId/push-remote` で remote issue に comment を反映できます。
+
+参照によるロックはなく、外部送信済みコメント等の編集・削除制約も変わりません。変更後は再取得して保存結果を確認してください。同時編集の扱いは既存の更新契約を維持します。
 
 ### チケット内のTask
 

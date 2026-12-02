@@ -111,11 +111,14 @@ The selection and all affected ticket states update in one transaction. Invalid 
 ### 5. Comments Can Be Listed, Added, Edited, And Deleted
 
 - `GET /api/tickets/:ticketId/comments` lists comments newest first.
-- `POST /api/tickets/:ticketId/comments` adds a comment.
+- `GET /api/comments/:commentId` reads one comment using its existing ID, with the same representation as the list and edit response. Missing or deleted comments return 404.
+- `POST /api/tickets/:ticketId/comments` adds a comment and returns its canonical relative URI in `Location`.
 - `PATCH /api/comments/:commentId` edits a comment.
 - `DELETE /api/comments/:commentId` deletes a comment.
 - Remote tracked tickets add `sync` metadata to comments.
 - Use `POST /api/comments/:commentId/push-remote` to post a local comment to the remote issue.
+
+Reading a comment does not lock it or bypass remote edit/delete restrictions. Re-read after a change to verify the stored result; concurrent editing retains the existing update semantics.
 
 ### Ticket Tasks
 

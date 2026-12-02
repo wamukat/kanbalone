@@ -57,10 +57,21 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
       if (ticket) {
         publishBoardEvent(ticket.boardId);
       }
-      return reply.code(201).send(comment);
+      return reply.code(201).header("Location", `/api/comments/${comment.id}`).send(comment);
     } catch {
       return reply.code(404).send({ error: "ticket not found" });
     }
+  });
+
+  app.get("/api/comments/:commentId", {
+    schema: {
+      params: schemas.idParamsSchema("commentId"),
+      response: { 200: schemas.commentViewSchema, 400: schemas.errorSchema, 404: schemas.errorSchema },
+    },
+  }, async (request, reply) => {
+    const comment = db.getComment(getIdParam(request.params, "commentId"));
+    if (!comment) return reply.code(404).send({ error: "comment not found" });
+    return comment;
   });
 
   app.patch("/api/comments/:commentId", {

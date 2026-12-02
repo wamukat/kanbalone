@@ -1962,6 +1962,11 @@ paths:
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "201":
           description: Created comment
+          headers:
+            Location:
+              description: Relative canonical URI of the created comment.
+              required: true
+              schema: { type: string, format: uri-reference }
           content:
             application/json:
               schema:
@@ -2092,6 +2097,23 @@ paths:
           $ref: '#/components/responses/TaskError'
 
   /api/comments/{commentId}:
+    get:
+      summary: Read one comment
+      operationId: getComment
+      description: Returns the same Comment representation as creation, listing and editing, including remote sync state and creation updater. Reads do not lock the comment or bypass edit/delete restrictions.
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Current comment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
     patch:
       summary: Update comment
       operationId: updateComment
