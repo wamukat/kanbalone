@@ -138,6 +138,10 @@ The [event transaction evidence](evidence/ticket-event-atomicity.md) covers even
 
 The [portable import evidence](evidence/portable-import-errors.md) covers an unexpected failure in final board readback, late ticket and attachment storage failures, and preserved input error statuses. The database transaction includes final readback. Content-addressed files can remain after metadata rolls back. Recovery after response loss and other parser conditions remain under assessment.
 
+## Ticket command contracts follow-up
+
+The [command and collection evidence](evidence/ticket-command-contracts.md) covers the existing single and bulk ticket commands, lane reorder, and the archive-filter precedence and cursor compatibility of the board ticket collection. The bilingual guides explain operation-specific inputs, results, and recovery after a lost response. OpenAPI reflects the existing nonempty and unique bulk ID requirements. Other operation collections and outstanding assessment axes remain in scope for the broader audit.
+
 ## Comment preconditions follow-up
 
 Single-comment GET and HEAD expose a strong ETag. GET, HEAD, PATCH and DELETE accept an optional HTTP If-Match condition. Mutations compare against the current persisted representation inside the same transaction as the write. The [comment precondition evidence](evidence/comment-preconditions.md) covers concurrent updates, deletion, rollback, persistence and compatibility. This does not change existing operation-specific revision tokens or enable conditional writes in the browser editor.

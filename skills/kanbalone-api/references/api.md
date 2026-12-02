@@ -85,10 +85,11 @@ List:
 - `GET /api/boards/:boardId/tickets`
 - Each summary includes read-only `unresolvedBlockerCount`. It counts unresolved blockers, including archived blockers, independently of list filters. Do not send it in create/update requests.
 - Query params:
-  - `lane_id=<id>`
-  - `tag=<name>`
-  - `resolved=true|false`
-  - `archived=true|false|all`
+  - Choose one of `lane_id=<id>`, `lane_ids=<id,id>`, or `lane=<exact name>`, and one of `tag_ids=<id,id>` or `tag=<exact name>` when filtering.
+  - `resolved=true|false` filters completion derived from the lane. The retired `completed` query returns 400.
+  - `archived=false` (default) selects unarchived tickets, `true` selects archived tickets only, and `all` selects both. Legacy `includeArchived=true` means `archived=all` and `false` means `archived=false` when `archived` is omitted. An explicit `archived` takes precedence, and an invalid supplied legacy value still returns 400. Equivalent canonical and legacy archive filters can continue one another's cursors on this endpoint.
+  - Use `groupId` as spelled. Ticket write bodies use `laneId`, `tagIds`, and `isArchived`. The `isResolved` response is read-only. List references, Group projections, and Custom Views have separate query contracts.
+  - Keep `include_blocker_references` as spelled. `include_blocker_references=true` requires `limit` and adds `blockerReferences` to each summary, independently of list filters.
   - `q=<search text>`
     - Searches title, body Markdown, local refs such as `#10`, tracked remote refs, and external references.
     - Provider shorthand such as `gh#123`, `github#123`, `gl#123`, `gitlab#123`, `rm#123`, and `redmine#123` matches tracked remote links and external references for that provider.
@@ -125,28 +126,24 @@ Read/update/delete:
   - Ticket creation, PATCH and their previews reject missing and cross-board IDs with 400 `TAG_BOARD_MISMATCH`. To preserve legacy cross-board membership on unrelated edits, omit `tagIds` and send no new tag names. To repair, compare the ticket and tag `boardId` values and replace the full tag selection with same-board IDs or delete the individual invalid membership. Removing a membership also removes its reason.
 - `DELETE /api/tickets/:ticketId`
 
-Transition by lane name:
+### Movement and archive commands
 
-- `PATCH /api/tickets/:ticketId/transition`
-- Body: `{ "laneName": "In progress" }`
-- Use this when moving within the same board and lane names are stable.
+| Method and path | Request | Response and conditions |
+| --- | --- | --- |
+| `PATCH /api/tickets/:ticketId/transition` | Same-board `laneName` | Ticket. A missing lane returns 400. |
+| `PATCH /api/tickets/:ticketId/position` | `laneId`, optional zero-based `position` or anchors | Ticket. Optional conditions are `expectedSourceLaneId` and `expectedSourcePosition`, with `expectedAnchorOrder` for a guarded request using two anchors. Missing tickets return 409 when guarded and 404 otherwise. |
+| `PATCH /api/tickets/:ticketId/archive` | `isArchived`, reviewed `expectedArchiveVersion` and `expectedBoardId` | Ticket with `previousEditToken`. Stale or same-state requests return 409. |
+| `POST /api/tickets/:ticketId/move` | Destination `boardId`, `laneId` | Ticket. A missing destination board returns 404. |
+| `POST /api/boards/:boardId/tickets/bulk-transition` | `ticketIds`, destination `laneName` | `{tickets}` summaries. |
+| `POST /api/boards/:boardId/tickets/bulk-move` | `ticketIds`, destination `boardId`, `laneId` | `{tickets}` summaries. A missing destination board returns 400. |
+| `POST /api/boards/:boardId/tickets/bulk-archive` | `ticketIds`, `isArchived` | `{tickets}` summaries. This operation has no per-ticket archive guard. |
+| `POST /api/lanes/:laneId/tickets/reorder` | `ticketIds` prefix or `[]` | `{tickets}` summaries of all unarchived lane tickets. |
 
-Reorder within a lane or move to a position on the same board:
+For position, anchor precedence is `beforeTicketId`, then `afterTicketId`, then `position`. To place a ticket first in lane 9, send `{ "laneId": 9, "position": 0 }`. Anchors must be other tickets in the destination lane. Use anchor IDs when filters hide tickets and read current order before retrying a guarded move.
 
-- `PATCH /api/tickets/:ticketId/position`
-- Required: `laneId`. Use the current lane ID for an in-lane reorder, or another lane on the same board to move lanes.
-- Move ticket 4 to the start of lane 9: `PATCH /api/tickets/4/position` with `{ "laneId": 9, "position": 0 }`.
-- Insert before ticket 5: `{ "laneId": 9, "beforeTicketId": 5 }`; insert after it: `{ "laneId": 9, "afterTicketId": 5 }`.
-- `position` is zero-based. Anchors must belong to the target lane and must not be the moving ticket itself. Precedence is `beforeTicketId`, then `afterTicketId`, then `position`.
-- Prefer anchors when filters hide some tickets; a filtered view's index is not the lane's full position.
-- Returns the updated ticket. The server reindexes affected lanes; no full-board ticket list is required. Verify order via the `position` fields from `GET /api/boards/:boardId/tickets?lane_id=9`.
-- For several tickets in one lane, use `POST /api/lanes/:laneId/tickets/reorder`. The old board-wide reorder endpoint has been removed (404).
+General ticket PATCH still accepts `laneId` for same-board moves and `isArchived` for compatibility. Use the guarded archive endpoint for new archive calls. Select a destination lane to set completion. Ticket writes reject completion flags, and the removed `bulk-complete` endpoint returns 404. A cross-board move preserves core ticket content and comments, retains same-name tags and clears parent, child, blocker, related and Group links.
 
-Move between boards:
-
-- `POST /api/tickets/:ticketId/move`
-- Body: `{ "boardId": 4, "laneId": 20 }`
-- Preserves core ticket content and comments. Cross-board move keeps same-name tags only and clears parent/child/blocker relations.
+The three bulk commands require nonempty unique IDs from the source and return summaries in input order. Bulk archive processes selected tickets and records their activity in ascending ticket ID order. A missing source board returns 404. Bulk and reorder writes apply atomically. Same-lane transitions and same-value bulk requests can still change timestamps and add activity. Repeating `isArchived: true` can also move selected tickets to the end of the archived order in their lanes. A repeat of a successful cross-board bulk move against its old source returns 400 without writes. Read the current state before retrying a lost response.
 
 External references:
 
@@ -170,13 +167,6 @@ External references:
 - External references do not violate the one-import-per-remote-issue constraint and do not support refresh/sync/push actions.
 - `DELETE /api/tickets/:ticketId/external-references/:kind` removes one reference kind from a ticket.
 
-Bulk:
-
-- `POST /api/boards/:boardId/tickets/bulk-transition`
-  - Body: `{ "ticketIds": [1, 2], "laneName": "Done" }`
-- `POST /api/boards/:boardId/tickets/bulk-archive`
-  - Body: `{ "ticketIds": [1, 2], "isArchived": true }`
-
 ## Structured events
 
 For structured events, use GET/POST `/api/tickets/:ticketId/events`. Event insertion and board timestamp update are atomic, including result readback. Repeating POST creates another event; after an ambiguous response, inspect the list before retrying. Unexpected creation/listing and activity-list failures return generic 500; genuine absence remains 404.
@@ -185,7 +175,7 @@ For structured events, use GET/POST `/api/tickets/:ticketId/events`. Event inser
 
 Pagination is available starting with v1.1.0-rc.1. Existing requests without `limit` and `cursor` still return the full list in the existing order and response shape. Use documentation matching your running release.
 
-Use `limit=1..200` and repeat the returned `page.nextCursor` to get the next page. Keep the same board, filters and `order`; only `limit` may change. `page.total` is the number of all matching tickets; `nextCursor: null` marks the end. There is no page number or `hasMore` field.
+Use `limit=1..200` and repeat the returned `page.nextCursor` to get the next page. Keep the same board, effective filters, and `order`. You can change the page size. `page.total` is the number of all matching tickets; `nextCursor: null` marks the end. There is no page number or `hasMore` field.
 
 ```bash
 # First five tickets in the same order as a completion lane.
@@ -243,7 +233,7 @@ Request bodies use strict JSON types. Do not copy read-only fields from a GET re
 
 ### Reorder A Lane In One Request
 
-Send `{ "ticketIds": [103, 101] }` to `POST /api/lanes/:laneId/tickets/reorder` to place those non-archived tickets first. Omitted tickets follow in their original relative order; archived tickets remain last in their relative order. An empty array is a no-op. Other-lane, missing, duplicate, or archived IDs reject the entire operation with 400. A missing lane returns 404. Validation and writes share one transaction; concurrent requests serialize, with the later request applied to the latest order. The response contains non-archived lane ticket summaries.
+Send `{ "ticketIds": [103, 101] }` to `POST /api/lanes/:laneId/tickets/reorder` to place those unarchived tickets first. Omitted unarchived tickets follow in their original relative order, and archived tickets stay last in their relative order. An empty array leaves stored rows unchanged. Repeating a nonempty prefix can change timestamps without adding history. Other-lane, missing, duplicate, or archived IDs return 400 without a write. A missing lane returns 404. The response contains all unarchived ticket summaries in the lane.
 
 ### Append To A Ticket Body
 
