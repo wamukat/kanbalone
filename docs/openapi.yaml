@@ -902,7 +902,7 @@ paths:
     get:
       summary: List ticket summaries
       description: Lightweight summary endpoint for board rendering, filtering, search, and automation on large boards. Fetch individual ticket
-        detail separately when body, comments, or expanded relations are needed. Lane and tag selections are combined with AND. Use resolved for completion filtering. The removed completed query alias returns 400.
+        detail separately when body, comments, or expanded relations are needed. Lane and tag selections are combined with AND. Query names include lane_id, lane_ids, lane, tag_ids, tag, resolved, archived and groupId. The removed completed query alias returns 400.
       operationId: listTickets
       parameters:
       - $ref: '#/components/parameters/BoardId'
@@ -932,10 +932,12 @@ paths:
       - $ref: '#/components/parameters/TicketTagIds'
       - name: resolved
         in: query
+        description: Filters by completion derived from the current lane.
         schema:
           type: boolean
       - name: archived
         in: query
+        description: Canonical archive selector. false returns unarchived tickets (the default), true returns archived tickets only, and all returns both. Takes precedence over includeArchived when supplied.
         schema:
           type: string
           enum:
@@ -962,7 +964,7 @@ paths:
         in: query
         schema:
           type: boolean
-        description: Alias for including archived tickets when archived is omitted. Prefer archived=all.
+        description: Legacy boolean. With archived omitted, true is equivalent to archived=all and false to archived=false. A supplied value must still be valid when archived takes precedence.
       - name: limit
         in: query
         description: Opt into pagination. Required for the first and every continuation page; may change between requests (for example 5 then 50). Omit limit and cursor to retain full-list responses.
@@ -972,7 +974,7 @@ paths:
           maximum: 200
       - name: cursor
         in: query
-        description: Opaque nextCursor from the previous page. Repeat the same board, filters and order; changed list data returns 409 and requires restarting. Requires limit.
+        description: Opaque nextCursor from the previous page. Repeat the board, effective filters and order. Equivalent legacy and canonical archive filters can continue the same cursor. Changed list data returns 409 and requires restarting. Requires limit.
         schema:
           type: string
           minLength: 1
@@ -1308,6 +1310,7 @@ paths:
   /api/boards/{boardId}/tickets/bulk-transition:
     post:
       summary: Bulk transition tickets by lane name
+      description: Moves the selected tickets atomically to a lane on the source board. A missing source board returns 404; a missing destination lane returns 400. Repeating an already applied transition can update timestamps and add activity.
       operationId: bulkTransitionTickets
       parameters:
         - $ref: "#/components/parameters/BoardId"
@@ -1332,6 +1335,8 @@ paths:
                   $ref: '#/components/schemas/OperationUpdater'
                 ticketIds:
                   type: array
+                  minItems: 1
+                  uniqueItems: true
                   items:
                     type: integer
                     minimum: 1
@@ -1342,7 +1347,7 @@ paths:
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "200":
-          description: Updated ticket summaries
+          description: Updated ticket summaries in ticketIds order
           content:
             application/json:
               schema:
@@ -1364,6 +1369,7 @@ paths:
   /api/boards/{boardId}/tickets/bulk-archive:
     post:
       summary: Archive or restore selected tickets
+      description: Sets archive state atomically without per-ticket archive guards. A missing source board returns 404. The operation processes selected tickets and records their activity in ascending ticket ID order. Repeating the same archive state can update timestamps and add activity. Repeating isArchived=true can also move selected tickets to the end of the archived order in their lanes.
       operationId: bulkArchiveTickets
       parameters:
         - $ref: '#/components/parameters/BoardId'
@@ -1378,6 +1384,8 @@ paths:
               properties:
                 ticketIds:
                   type: array
+                  minItems: 1
+                  uniqueItems: true
                   items:
                     type: integer
                     minimum: 1
@@ -1388,7 +1396,7 @@ paths:
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
         '200':
-          description: Updated ticket summaries
+          description: Updated ticket summaries in ticketIds order
           content:
             application/json:
               schema:
@@ -1410,7 +1418,7 @@ paths:
   /api/boards/{boardId}/tickets/bulk-move:
     post:
       summary: Bulk move tickets to another board and lane
-      description: Moves all selected tickets in one transaction. If any selected ticket does not belong to the source board or the target board/lane is invalid, no tickets are moved.
+      description: Moves all selected tickets atomically. A missing source board returns 404; a missing destination board or invalid destination lane returns 400. Replaying a successful cross-board move against the old source returns 400 without a write. A repeat within the same board and lane can update timestamps and add activity.
       operationId: bulkMoveTickets
       parameters:
         - $ref: "#/components/parameters/BoardId"
@@ -1426,6 +1434,8 @@ paths:
                   $ref: '#/components/schemas/OperationUpdater'
                 ticketIds:
                   type: array
+                  minItems: 1
+                  uniqueItems: true
                   items:
                     type: integer
                     minimum: 1
@@ -1439,7 +1449,7 @@ paths:
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "200":
-          description: Moved ticket summaries from the destination board
+          description: Moved ticket summaries from the destination board in ticketIds order
           content:
             application/json:
               schema:
@@ -1459,7 +1469,7 @@ paths:
   /api/lanes/{laneId}/tickets/reorder:
     post:
       summary: Reorder a subset of non-archived tickets within one lane
-      description: Listed tickets become the prefix in the requested order. Omitted non-archived tickets follow in their existing relative order; archived tickets remain last in their relative order. Empty ticketIds is a no-op. Validation and writes are atomic; invalid, duplicate, archived or other-lane IDs reject the whole request. Returns non-archived lane ticket summaries. Concurrent requests serialize; the later request applies to the latest order.
+      description: Listed tickets become the prefix in the requested order. Omitted non-archived tickets follow in their existing relative order; archived tickets remain last in their relative order. An empty ticketIds array leaves stored rows unchanged. Repeating the same nonempty prefix can update timestamps without adding history. Validation and writes are atomic; invalid, duplicate, archived or other-lane IDs reject the whole request. Returns all non-archived ticket summaries in the lane. Concurrent requests serialize; the later request applies to the latest order.
       operationId: reorderLaneTickets
       parameters:
         - $ref: "#/components/parameters/LaneId"
@@ -1601,6 +1611,8 @@ paths:
         it. A same-state request, stale generation or different board returns 409.
         Restoring follows normal archive ordering; it never restores an old ticket
         snapshot. This generation is local concurrency metadata, not export data.
+        Use this guarded operation for new archive clients. General ticket PATCH
+        accepts isArchived for compatibility.
       tags: [Tickets]
       parameters:
         - $ref: '#/components/parameters/TicketId'
@@ -1649,6 +1661,7 @@ paths:
   /api/tickets/{ticketId}/transition:
     patch:
       summary: Transition ticket by lane name
+      description: Selects a lane on the ticket's board by name after trimming surrounding space. A missing ticket returns 404 and a missing lane returns 400. Repeating a request for the same lane can update timestamps and add activity.
       operationId: transitionTicket
       parameters:
         - $ref: "#/components/parameters/TicketId"
@@ -1692,7 +1705,7 @@ paths:
   /api/tickets/{ticketId}/position:
     patch:
       summary: Move ticket within its board by lane and position
-      description: Moves one ticket to a lane on the same board and inserts it near the requested neighboring tickets, or at the requested numeric position when no anchors are provided. Other tickets in the affected lanes are reindexed server-side.
+      description: Moves one ticket to a lane on the same board and inserts it near the requested neighboring tickets, or at the requested numeric position when no anchors are provided. Other tickets in the affected lanes are reindexed server-side. Source and anchor conditions are optional. A missing ticket returns 409 when guarded and 404 when unguarded.
       operationId: positionTicket
       parameters:
         - $ref: "#/components/parameters/TicketId"
@@ -1748,7 +1761,7 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
-          description: The source position, destination, or anchor membership or order changed before the guarded move. No move was saved.
+          description: The guarded ticket, destination lane or anchor is missing, or the source position or anchor order changed. No move was saved.
         "500": { $ref: "#/components/responses/Error" }
 
   /api/tickets/{ticketId}/remote-refresh:
@@ -1923,7 +1936,7 @@ paths:
   /api/tickets/{ticketId}/move:
     post:
       summary: Move ticket to another board and lane
-      description: Moves one ticket to the target board and lane. When the target board differs from the source board, matching tag names are preserved and parent, child, and blocker links are cleared so relations do not cross boards.
+      description: Moves one ticket to the target board and lane. A missing destination board returns 404, and an invalid destination lane returns 400. Cross-board moves retain matching tag names and clear parent, child, blocker, related and Group links. Read the current ticket before retrying after a lost response.
       operationId: moveTicket
       parameters:
         - $ref: "#/components/parameters/TicketId"

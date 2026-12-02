@@ -21,7 +21,7 @@ TLS終端プロキシなどでは`KANBALONE_PUBLIC_ORIGIN`に外部の正確なH
 
 v1.1.0-rc.1からページングを利用できます。`limit`と`cursor`を指定しない既存の呼び出しは、全件取得・並び順・応答形式を維持します。稼働中のリリースに対応するドキュメントを利用してください。
 
-`limit=1..200`で取得件数を指定し、返された`page.nextCursor`を渡して続きを取得します。ボード・検索条件・`order`は維持し、`limit`だけは変更できます。`page.total`は条件に一致する全件数、`nextCursor: null`は最後のページです。ページ番号や`hasMore`はありません。
+`limit=1..200`で取得件数を指定し、返された`page.nextCursor`を渡して続きを取得します。ボード・実効の検索条件・`order`は維持し、取得件数は変更できます。`page.total`は条件に一致する全件数、`nextCursor: null`は最後のページです。ページ番号や`hasMore`はありません。
 
 [使用例と再取得時の注意](./api-examples.md#チケット一覧のページング)を参照してください。全件を前提とする判断や書き込みは全ページ取得後に行い、409では部分結果を破棄して最大2回まで再試行します。ページはチケット単位であり、親子を一括して返す保証はありません。
 
@@ -211,37 +211,31 @@ JSON本文は文書で定義した型で送信してください。数値・真�
 - 詳細が必要なら `GET /api/tickets/:ticketId` を使います。
 - レーン1件を指定するには `lane_id` または完全一致のレーン名を指定する `lane` を使います。タグ1件を完全一致の名前で指定するには `tag` を使います。
 - `lane_ids=11,12&tag_ids=3,4` は、いずれかの対象レーンにあり、いずれかの対象タグが付いたチケットに一致します。すべてのレーンやタグを対象にするには、対応するリストを省略します。レーンとタグのパラメータは、それぞれ1種類を指定できます。
-- `resolved` は完了状態、`archived` はアーカイブ状態で絞り込みます。
+- `resolved=true|false` はレーンから決まる完了状態で絞り込みます。削除済みの `completed` クエリは400を返します。
+- `archived=false` は未アーカイブのみ（既定）、`archived=true` はアーカイブ済みのみ、`archived=all` は両方を返します。`archived` を省略した場合、旧形式の `includeArchived=true` は `archived=all`、`includeArchived=false` は `archived=false` と同じです。明示した `archived` が優先され、同時指定した `includeArchived` が不正なら400を返します。この一覧では同じアーカイブ条件になる現行・旧形式でカーソルを引き継げます。
+- クエリ名は `lane_id`、`lane_ids`、`lane`、`tag_ids`、`tag`、`resolved`、`archived` を使います。`groupId` は従来の表記です。チケットの書き込みには `laneId`、`tagIds`、`isArchived` などを使い、`isResolved` は応答の読み取り専用項目です。参照用一覧、Group向けの一覧、カスタムビューにはそれぞれの絞り込み条件があります。
+- `include_blocker_references` も従来の表記を維持します。`include_blocker_references=true` と `limit` を指定すると、各要約の `blockerReferences` に既存のブロッカー参照を含めます。参照は一覧の絞り込み条件とは独立です。
 - `q`
   - title / body Markdown / ticket ID / `#ticketId` / tracked remote ref / external reference を検索します。
   - `gh#123`, `github#123`, `gl#123`, `gitlab#123`, `rm#123`, `redmine#123` のような provider prefix 付き短縮形では、その provider の tracked remote link と external reference を検索できます。
   - `ext#123` / `external#123` は external reference のみ、`remote#123` は tracked remote link のみを検索します。
 
-### チケットをレーン移動したい
+### チケットの移動・アーカイブ・並べ替え
 
-ID ベース:
+| 操作 | メソッドとパス | 入力 | 成功時の応答と条件 |
+| --- | --- | --- | --- |
+| 単件遷移 | `PATCH /api/tickets/:ticketId/transition` | 同じボードの `laneName` | 更新済みチケット。チケット不在は404、レーン不在は400。 |
+| 単件の位置変更 | `PATCH /api/tickets/:ticketId/position` | `laneId`、任意の位置・アンカーと事前条件 | 更新済みチケット。チケット不在は移動元の事前条件ありで409、省略時は404。 |
+| 単件アーカイブ・復元 | `PATCH /api/tickets/:ticketId/archive` | `isArchived`、`expectedArchiveVersion`、`expectedBoardId` | 更新済みチケットと `previousEditToken`。古い版、異なるボード、現在と同じ状態は409。 |
+| 単件移動 | `POST /api/tickets/:ticketId/move` | 移動先の `boardId`、`laneId` | 更新済みチケット。移動先ボード不在は404。 |
+| 一括遷移 | `POST /api/boards/:boardId/tickets/bulk-transition` | `ticketIds`、元ボードの `laneName` | `{tickets}` のサマリー。元ボード不在は404、レーン不在は400。 |
+| 一括移動 | `POST /api/boards/:boardId/tickets/bulk-move` | `ticketIds`、移動先の `boardId`、`laneId` | 移動先の `{tickets}` サマリー。元ボード不在は404、移動先ボード不在は400。 |
+| 一括アーカイブ・復元 | `POST /api/boards/:boardId/tickets/bulk-archive` | `ticketIds`、`isArchived` | `{tickets}` のサマリー。チケットごとのアーカイブ事前条件はありません。 |
+| レーン内の並べ替え | `POST /api/lanes/:laneId/tickets/reorder` | 先頭へ並べる `ticketIds`、空配列も有効 | レーン内の未アーカイブ全件の `{tickets}` サマリー。レーン不在は404。 |
 
-- `PATCH /api/tickets/:ticketId`
-- body に `laneId` を入れる
+通常のチケットPATCHでは、同じボード内への移動に `laneId` を使えます。互換性のため `isArchived` も引き続き有効です。新しい呼び出し元は、事前条件付きの単件アーカイブを使ってください。完了や再開には完了レーンまたは通常レーンを指定します。書き込みで完了フラグを渡すと400になり、削除済みの `bulk-complete` は404を返します。
 
-名前ベース:
-
-- `PATCH /api/tickets/:ticketId/transition`
-- body に `laneName` を入れる
-- 完了状態は移動先レーンから決まるため、完了フラグは指定しない
-
-順序を指定して1件を移動する場合は `PATCH /api/tickets/:ticketId/position` を使います（下記参照）。
-
-複数チケットをまとめて Resolved / Unresolved にしたい:
-
-- `POST /api/boards/:boardId/tickets/bulk-transition` に `ticketIds` と移動先 `laneName` を指定する。
-- 複数件の完了・再開は `bulk-transition` で移動先レーンを指定する。削除済みの `bulk-complete` は404を返す。
-
-複数チケットを lane 名でまとめて遷移したい:
-
-- `POST /api/boards/:boardId/tickets/bulk-transition`
-- body に `ticketIds` と `laneName` を入れる
-- 完了状態は移動先レーンから決まるため、完了フラグは指定しない
+3つの一括操作は元ボードに属する重複のない1件以上の `ticketIds` が必要で、応答は入力ID順です。一括アーカイブは指定したチケットをID昇順で処理し、各チケットの履歴を同じ順で記録します。一括操作とレーン内並べ替えの書き込みは全件まとめてコミットします。タイムアウトや応答消失時は、再試行前に現在の状態を取得してください。同じレーンへの遷移や適用済みの一括操作でも、日時や履歴が更新されることがあります。一括アーカイブで `isArchived: true` を再送すると、指定したチケットが各レーンのアーカイブ済みチケットの末尾に移り、保存順が変わることもあります。成功済みのボード間一括移動を元ボードに再送すると、追加の書き込みをせず400を返します。
 
 ### レーン内でチケットを並べ替えたい
 
@@ -322,7 +316,7 @@ Content-Type: application/json
 
 ### レーン内を一括並べ替えする
 
-`POST /api/lanes/:laneId/tickets/reorder` に `{ "ticketIds": [103, 101] }` を送ると、指定した非アーカイブチケットを先頭に並べ、省略分は元の相対順で後ろに残します。アーカイブ済みは最後に相対順を維持します。空配列は変更なしです。別レーン・不存在・重複・アーカイブ済みIDは全件無変更で400になります。レーン不存在は404です。検証と更新は1トランザクションで行い、同時実行時は後の操作が最新の順序に適用されます。レスポンスは対象レーンの非アーカイブチケットsummaryです。
+`POST /api/lanes/:laneId/tickets/reorder` に `{ "ticketIds": [103, 101] }` を送ると、指定した未アーカイブチケットを先頭に並べます。省略した未アーカイブチケットは元の相対順で続き、アーカイブ済みは最後に相対順を維持します。空配列では保存済みの行が変わりません。同じ空でない配列の再送では履歴は増えず、日時が更新されることがあります。別レーン・不存在・重複・アーカイブ済みIDは書き込みせず400を返します。並べ替えが重なると、後の操作はその時点の順序に適用されます。
 
 ### 本文末尾へ追記する
 

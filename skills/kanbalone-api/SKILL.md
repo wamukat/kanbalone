@@ -139,16 +139,17 @@ On versions supporting pagination, use `GET /api/boards/:boardId/tickets?limit=2
 3. Mutate with the smallest specific API call:
    - Create tickets with `POST /api/boards/:boardId/tickets`.
    - Add work logs with `POST /api/tickets/:ticketId/comments`.
-   - Reorder multiple tickets within one lane with `POST /api/lanes/:laneId/tickets/reorder` and `ticketIds`; omitted tickets retain relative order after the specified prefix.
+   - Reorder multiple tickets within one lane with `POST /api/lanes/:laneId/tickets/reorder` and a `ticketIds` prefix. Omitted unarchived tickets retain relative order after the prefix.
    - Append text with `PATCH /api/tickets/:ticketId` and `appendMarkdown`; include your own newlines, and verify before retrying after an ambiguous failure.
    - Filter summaries with `lane` (exact name), `parent` (direct parent ID or `none`), and `resolved`; use `limit` / `order` for recent comments. See [references/api.md](references/api.md) for contracts and examples.
    - Reorder within a lane or move to a specific position with `PATCH /api/tickets/:ticketId/position`.
    - Move between lanes by lane name with `PATCH /api/tickets/:ticketId/transition`.
    - Move between boards with `POST /api/tickets/:ticketId/move` after resolving the target `boardId` and `laneId`.
-   - Archive/update with `PATCH /api/tickets/:ticketId`; resolve or reopen by moving to the appropriate lane.
+   - Archive or restore one ticket with the guarded `PATCH /api/tickets/:ticketId/archive` using the current archive version and board ID. Resolve or reopen by moving to the appropriate lane.
 
 4. Verify after mutation:
    - Re-read the ticket or board.
+   - After an ambiguous command response, confirm current state before resending. An already-applied transition or bulk action can write activity again.
    - Confirm the expected lane, board, priority, tags, comments, and resolved/archived state.
    - For reordering, list the target lane tickets and check their `position` fields.
    - For comment creation, read both `GET /api/tickets/:ticketId` and `GET /api/tickets/:ticketId/comments` when practical.

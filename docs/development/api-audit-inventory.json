@@ -1027,11 +1027,11 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for path parameters and query parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for path parameters and query parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. The board-list wire names, archived precedence and rejected alias values are covered in evidence/ticket-command-contracts.md."
         },
         "collections": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Equivalent canonical and legacy archive filters can continue each other's cursors when paging inputs and list data match. See evidence/ticket-command-contracts.md."
         },
         "dataIntegrity": {
           "status": "pending",
@@ -2307,11 +2307,11 @@
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. A same-state request with a current guard still returns 409 without writes; see evidence/ticket-command-contracts.md."
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. The dedicated operation requires the reviewed archive version and board ID. See evidence/ticket-command-contracts.md."
         },
         "collections": {
           "status": "pending",
@@ -2351,11 +2351,11 @@
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Re-read the observed position and anchors before retrying a rejected guarded move; see the ticket command contract."
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
+          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md. The optional source/anchor condition distinguishes stale or missing guarded tickets from unconditional absence; see evidence/ticket-command-contracts.md."
         },
         "collections": {
           "status": "pending",
@@ -2439,11 +2439,11 @@
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Repeating the same lane transition can still update timestamps and add activity. See evidence/ticket-command-contracts.md."
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
+          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md. Uses a lane name and returns the updated ticket; see evidence/ticket-command-contracts.md."
         },
         "collections": {
           "status": "pending",
@@ -2967,11 +2967,11 @@
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. A same-state bulk archive can update timestamps and add history. Repeating isArchived=true can also change the stored archived order. See evidence/ticket-command-contracts.md."
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
+          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md. Requires nonempty unique IDs. Response order follows input IDs. The operation processes selected tickets and records their history in ascending ID order. See evidence/ticket-command-contracts.md."
         },
         "collections": {
           "status": "pending",
@@ -3010,11 +3010,11 @@
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. A same-lane repeat can add history; a cross-board replay against the former source returns 400 without writes. See evidence/ticket-command-contracts.md."
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
+          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md. Nonempty unique IDs are source-scoped; success returns destination summaries in input order. See evidence/ticket-command-contracts.md."
         },
         "collections": {
           "status": "pending",
@@ -3056,11 +3056,11 @@
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Repeating an already applied transition can update timestamps and add history; see evidence/ticket-command-contracts.md."
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
+          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md. The command requires nonempty unique IDs and returns summaries in input order; see evidence/ticket-command-contracts.md."
         },
         "collections": {
           "status": "pending",
@@ -3408,11 +3408,11 @@
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. An empty prefix preserves stored rows. The same nonempty prefix can update timestamps without adding activity. See evidence/ticket-command-contracts.md."
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
+          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md. A prefix request returns all non-archived summaries in the lane. See evidence/ticket-command-contracts.md."
         },
         "collections": {
           "status": "pending",
@@ -3760,11 +3760,11 @@
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Read back the ticket before retrying a move after a lost response. This command has no write precondition."
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md."
+          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Typed domain rejection preserves existing status and fields. Unexpected operation failures return a generic 500. See the ticket and Group error classification evidence in api-audit.md. Uses target board and lane IDs and returns a ticket; a missing destination board returns 404. See evidence/ticket-command-contracts.md."
         },
         "collections": {
           "status": "pending",
