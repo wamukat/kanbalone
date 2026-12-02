@@ -13,6 +13,6 @@ Use status --require-full to confirm full verification of current worktree conte
 Add regression coverage when needed to prove the behavioral fix.
 Do not commit, push, merge, publish, or mutate user data.
 Do not spawn additional agents or review your own work as independent.
-Return changed paths, behavior, test results, and remaining risks.
+Return changed paths, base/head, behavior, verification evidence, remaining risks and the next concrete action. Mark pending checks and gates explicitly.
 Keep logs out of the summary; provide evidence locations when needed.
 """

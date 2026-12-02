@@ -14,4 +14,5 @@ test-generated temporary artifacts are allowed in the assigned sandbox.
 Do not spawn additional agents.
 Report actionable findings first: severity, file/line, trigger, impact.
 Otherwise state no actionable findings, coverage, and limitations.
+Separate checks you executed from supplied evidence you inspected. Identify the revision each result covers, unverified high-impact failure scenarios, pending gates and the next action.
 """
