@@ -2260,7 +2260,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Selected JSON and path bounds are documented in evidence/openapi-request-bounds.md. The ticket tag ownership follow-up in api-audit.md covers 400 TAG_BOARD_MISMATCH for missing and cross-board selections. Other input and response conditions remain pending."
         },
         "collections": {
           "status": "pending",
@@ -2268,11 +2268,11 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Rejected tag selections and a late history failure leave all fixture tables and sequence state unchanged. Other integrity checks remain pending. See the ticket tag ownership follow-up in api-audit.md."
         },
         "boundaries": {
-          "status": "finding",
-          "reason": "General ticket tagIds accepts and persists foreign-board tag membership, unlike dedicated reason POST. A separate follow-up must enforce atomic ownership and assess existing-data compatibility; see evidence/relation-tag-contracts.md."
+          "status": "pending",
+          "reason": "Tag ownership is checked for missing and cross-board selections. This fixes the earlier general ticket write finding. Other boundaries remain pending. See the ticket tag ownership follow-up in api-audit.md."
         },
         "specialOperations": {
           "status": "pending",
@@ -2280,9 +2280,10 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Bilingual guidance covers same-board selection and repair of legacy cross-board links. Other recovery checks remain pending. See the ticket tag ownership follow-up in api-audit.md."
         }
-      }
+      },
+      "assessmentRevision": "99576f58768734e94a14518a8c678e072c3b3d55 plus the ticket tag ownership follow-up recorded in api-audit.md"
     },
     {
       "operation": "PATCH /api/tickets/:ticketId/archive",
@@ -2917,7 +2918,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Selected JSON and path bounds are documented in evidence/openapi-request-bounds.md. The ticket tag ownership follow-up in api-audit.md covers 400 TAG_BOARD_MISMATCH for missing and cross-board selections. Other input and response conditions remain pending."
         },
         "collections": {
           "status": "pending",
@@ -2925,11 +2926,11 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Rejected tag selections and a late history failure leave all fixture tables and sequence state unchanged. Other integrity checks remain pending. See the ticket tag ownership follow-up in api-audit.md."
         },
         "boundaries": {
-          "status": "finding",
-          "reason": "General ticket tagIds accepts and persists foreign-board tag membership, unlike dedicated reason POST. A separate follow-up must enforce atomic ownership and assess existing-data compatibility; see evidence/relation-tag-contracts.md."
+          "status": "pending",
+          "reason": "Tag ownership is checked for missing and cross-board selections. This fixes the earlier general ticket write finding. Other boundaries remain pending. See the ticket tag ownership follow-up in api-audit.md."
         },
         "specialOperations": {
           "status": "pending",
@@ -2937,9 +2938,10 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Bilingual guidance covers same-board selection and repair of legacy cross-board links. Other recovery checks remain pending. See the ticket tag ownership follow-up in api-audit.md."
         }
-      }
+      },
+      "assessmentRevision": "99576f58768734e94a14518a8c678e072c3b3d55 plus the ticket tag ownership follow-up recorded in api-audit.md"
     },
     {
       "operation": "POST /api/boards/:boardId/tickets/bulk-archive",
@@ -3087,7 +3089,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Selected JSON and path bounds are documented in evidence/openapi-request-bounds.md. The ticket tag ownership follow-up in api-audit.md covers 400 TAG_BOARD_MISMATCH for missing and cross-board selections. Other input and response conditions remain pending."
         },
         "collections": {
           "status": "pending",
@@ -3095,11 +3097,11 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Tag ownership checks are read-only and make no partial writes. Other integrity checks remain pending. See the ticket tag ownership follow-up in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Tag ownership is checked for missing and cross-board selections. This fixes the earlier general ticket write finding. Other boundaries remain pending. See the ticket tag ownership follow-up in api-audit.md."
         },
         "specialOperations": {
           "status": "pending",
@@ -3107,9 +3109,10 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Bilingual guidance covers a successful preview followed by save-time ownership rejection. Other recovery checks remain pending. See the ticket tag ownership follow-up in api-audit.md."
         }
-      }
+      },
+      "assessmentRevision": "99576f58768734e94a14518a8c678e072c3b3d55 plus the ticket tag ownership follow-up recorded in api-audit.md"
     },
     {
       "operation": "POST /api/boards/import",
@@ -3483,7 +3486,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Selected JSON and path bounds are documented in evidence/openapi-request-bounds.md. The ticket tag ownership follow-up in api-audit.md covers 400 TAG_BOARD_MISMATCH for missing and cross-board selections. Other input and response conditions remain pending."
         },
         "collections": {
           "status": "pending",
@@ -3491,11 +3494,11 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Tag ownership checks are read-only and make no partial writes. Other integrity checks remain pending. See the ticket tag ownership follow-up in api-audit.md."
         },
         "boundaries": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Tag ownership is checked for missing and cross-board selections. This fixes the earlier general ticket write finding. Other boundaries remain pending. See the ticket tag ownership follow-up in api-audit.md."
         },
         "specialOperations": {
           "status": "pending",
@@ -3503,9 +3506,10 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Bilingual guidance covers a successful preview followed by save-time ownership rejection. Other recovery checks remain pending. See the ticket tag ownership follow-up in api-audit.md."
         }
-      }
+      },
+      "assessmentRevision": "99576f58768734e94a14518a8c678e072c3b3d55 plus the ticket tag ownership follow-up recorded in api-audit.md"
     },
     {
       "operation": "POST /api/tickets/:ticketId/change-request-links",

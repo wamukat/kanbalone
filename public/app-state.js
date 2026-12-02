@@ -43,6 +43,8 @@ export function createAppState() {
     toastTimer: null,
     uxResolver: null,
     editorTagIds: [],
+    editorOriginalTags: [],
+    editorRemoveForeignTags: false,
     editorTagDraftNames: [],
     editorBlockerIds: [],
     editorRelatedIds: [],

@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 
 import { currentOperationUpdater } from "../operation-updater.js";
 import { createTag } from "./board.js";
+import { OperationError } from "./operation-error.js";
 import type { Id } from "../types.js";
 
 export function validateParentTicket(
@@ -64,6 +65,28 @@ export function addActivity(
       input.createdAt,
       currentOperationUpdater(),
     );
+}
+
+export function validateTicketTagSelection(
+  sqlite: Database.Database,
+  boardId: Id,
+  tagIds: Id[] | undefined,
+  additiveTicketId?: Id,
+): void {
+  const invalid = tagIds !== undefined
+    ? tagIds.length > 0 && sqlite.prepare(`
+        SELECT 1 FROM json_each(?) selected
+        LEFT JOIN tags ON selected.type = 'integer' AND tags.id = selected.value AND tags.board_id = ?
+        WHERE tags.id IS NULL LIMIT 1
+      `).get(JSON.stringify(tagIds), boardId) !== undefined
+    // A board move uses the target board's remapped tags as its additive base.
+    : additiveTicketId !== undefined && sqlite.prepare(`
+        SELECT 1 FROM ticket_tags
+        JOIN tickets ON tickets.id = ticket_tags.ticket_id AND tickets.board_id = ?
+        LEFT JOIN tags ON tags.id = ticket_tags.tag_id AND tags.board_id = tickets.board_id
+        WHERE ticket_tags.ticket_id = ? AND tags.id IS NULL LIMIT 1
+      `).get(boardId, additiveTicketId) !== undefined;
+  if (invalid) throw new OperationError("Tag does not belong to board", 400, "TAG_BOARD_MISMATCH");
 }
 
 export function replaceTicketTags(sqlite: Database.Database, ticketId: Id, tagIds: Id[]): void {

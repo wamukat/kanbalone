@@ -122,3 +122,7 @@
 .ticket-tag-placeholder {
   color: var(--muted);
 }
+
+#ticket-tag-foreign-names {
+  overflow-wrap: anywhere;
+}

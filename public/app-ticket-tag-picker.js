@@ -23,9 +23,25 @@ export function createTicketTagPicker(ctx) {
     if (!state.boardDetail) {
       return;
     }
-    const availableTagIds = new Set(state.boardDetail.tags.map((tag) => tag.id));
-    state.editorTagIds = state.editorTagIds.filter((id) => availableTagIds.has(id));
-    const selectedTags = state.boardDetail.tags.filter((tag) => state.editorTagIds.includes(tag.id));
+    const boardId = state.dialogTicket?.boardId;
+    const foreignTags = state.editorOriginalTags.filter(tag => tag.boardId !== boardId);
+    const boardTags = new Map(state.boardDetail.tags.map(tag => [tag.id, tag]));
+    if (foreignTags.length) {
+      for (const tag of state.editorOriginalTags) {
+        if (tag.boardId === boardId && !boardTags.has(tag.id)) boardTags.set(tag.id, tag);
+      }
+    } else {
+      state.editorTagIds = state.editorTagIds.filter(id => boardTags.has(id));
+    }
+    const selectedTags = [...boardTags.values()].filter(tag => state.editorTagIds.includes(tag.id));
+    elements.ticketTagRepair.hidden = foreignTags.length === 0;
+    elements.ticketTagForeignNames.textContent = foreignTags.map(tag => tag.name).join(", ");
+    elements.ticketTagRepairHelp.textContent = state.editorRemoveForeignTags
+      ? t("Saving will remove these tags and their reasons from this ticket.")
+      : t("These tags and their reasons will stay unless you choose to remove them.");
+    elements.ticketTagRepairButton.textContent = state.editorRemoveForeignTags
+      ? t("Keep tags from other boards")
+      : t("Remove tags from other boards");
     const pendingNames = state.editorTagDraftNames;
     elements.ticketTagSummary.innerHTML = [
       ...selectedTags.map((tag) => renderTicketTagChip(tag, ctx.escapeHtml)),
@@ -82,6 +98,11 @@ export function createTicketTagPicker(ctx) {
     elements.ticketTagOptions.innerHTML = `${optionHtml}${createHtml}`;
     syncActiveOption();
   }
+
+  elements.ticketTagRepairButton.addEventListener("click", () => {
+    state.editorRemoveForeignTags = !state.editorRemoveForeignTags;
+    syncOptions();
+  });
 
   function openOptions() {
     ctx.closePeerOptions();

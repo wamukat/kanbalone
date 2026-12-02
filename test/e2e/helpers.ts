@@ -37,8 +37,9 @@ export async function closeTestApp(app: ReturnType<typeof buildApp>) {
 }
 
 export async function startTestApp(page?: Page) {
+  const dbFile = createDbFile();
   const app = buildApp({
-    dbFile: createDbFile(),
+    dbFile,
     staticDir: path.join(process.cwd(), "public"),
   });
   const port = await getFreePort();
@@ -46,6 +47,7 @@ export async function startTestApp(page?: Page) {
   const baseUrl = `http://127.0.0.1:${port}`;
   return {
     app,
+    dbFile,
     baseUrl,
     close: async () => {
       await page?.close();
