@@ -134,6 +134,10 @@ The [ticket and Group error classification evidence](evidence/ticket-group-opera
 
 The [event transaction evidence](evidence/ticket-event-atomicity.md) covers event insertion, board update and result readback rollback, plus event/activity failure classification. It preserves retained activity for deleted tickets and does not add event idempotency or prove that every failed response means no commit occurred.
 
+## Portable import error and rollback follow-up
+
+The [portable import evidence](evidence/portable-import-errors.md) covers an unexpected failure in final board readback, late ticket and attachment storage failures, and preserved input error statuses. The database transaction includes final readback. Content-addressed files can remain after metadata rolls back. Recovery after response loss and other parser conditions remain under assessment.
+
 ## Comment preconditions follow-up
 
 Single-comment GET and HEAD expose a strong ETag. GET, HEAD, PATCH and DELETE accept an optional HTTP If-Match condition. Mutations compare against the current persisted representation inside the same transaction as the write. The [comment precondition evidence](evidence/comment-preconditions.md) covers concurrent updates, deletion, rollback, persistence and compatibility. This does not change existing operation-specific revision tokens or enable conditional writes in the browser editor.

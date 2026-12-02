@@ -13,9 +13,13 @@ export function currentOperationUpdater(): string | null {
   return operationUpdater.getStore() ?? null;
 }
 
+export class UpdaterValidationError extends Error {
+  readonly statusCode = 400;
+}
+
 export function requireValidUpdater(value: unknown): string {
   if (typeof value !== "string" || !value.trim() || [...value].length > policy.maxLength || invalidCharacters.test(value)) {
-    throw Object.assign(new Error(invalidUpdater), { statusCode: 400 });
+    throw new UpdaterValidationError(invalidUpdater);
   }
   return value;
 }

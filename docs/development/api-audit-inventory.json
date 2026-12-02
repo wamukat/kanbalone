@@ -3155,7 +3155,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "The request schema and parser agree on lane isCompletionLane omission, Boolean input and null/string rejection for unversioned imports and formats 2, 3 and 4. Lane and export outputs still require the Boolean. See evidence/openapi-request-bounds.md. Other parser and format rules remain under assessment."
+          "reason": "The request schema and parser agree on lane isCompletionLane omission, Boolean input and null/string rejection for unversioned imports and formats 2, 3 and 4. Lane and export outputs still require the Boolean. See evidence/openapi-request-bounds.md. Other parser and format rules remain under assessment. The import follow-up verifies malformed and domain input errors, attachment status distinctions, and generic 500 for unexpected storage failures. See evidence/portable-import-errors.md."
         },
         "collections": {
           "status": "pending",
@@ -3163,7 +3163,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Selected late ticket, final readback, image catalog and file-write failures preserve all persisted database rows and sequences on reopen. A complete unregistered image file can remain. See evidence/portable-import-errors.md."
         },
         "boundaries": {
           "status": "pending",
@@ -3175,7 +3175,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Recovery guidance distinguishes invalid payloads from ambiguous outcomes. Re-read stored boards before retrying an import, which creates a new board on success. See evidence/portable-import-errors.md."
         }
       }
     },

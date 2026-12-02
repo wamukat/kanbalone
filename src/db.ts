@@ -72,7 +72,7 @@ import {
   type UpdateTicketInput,
 } from "./db-modules/ticket-mutations.js";
 import { exportBoardImages, importBoardImages } from "./db-modules/attachment-transfer.js";
-import { importBoardPayload, toBoardExport, validateBoardTaskStates } from "./db-modules/board-transfer.js";
+import { importBoardPayload, toBoardExport, validateBoardImport } from "./db-modules/board-transfer.js";
 import { migrate } from "./db-modules/migration.js";
 import {
   getTicketExternalReferences,
@@ -563,8 +563,8 @@ export class KanbanDb {
     return exportBoardImages(payload, this.attachments);
   }
 
-  importBoard(payload: BoardExport): BoardDetailView {
-    validateBoardTaskStates(payload);
+  importBoard(payload: unknown): BoardDetailView {
+    validateBoardImport(payload);
     return importBoardImages(payload, this.attachments, () => importBoardPayload(this.sqlite, payload, {
       addComment: this.addComment.bind(this),
       createBoard: this.createBoard.bind(this),

@@ -2,6 +2,7 @@ import { attachmentIdPattern, imageDigest, type AttachmentStore } from "../attac
 import { imageByteLimit, validateImage } from "../image-format.js";
 import { renderMarkdown } from "../markdown.js";
 import type { BoardExport } from "../types.js";
+import { PortableImportError } from "./portable-import-error.js";
 
 export const boardTransferByteLimit = 64 * 1024 * 1024;
 
@@ -56,25 +57,27 @@ export function exportBoardImages(board: BoardExport, store: AttachmentStore): B
 export function importBoardImages<T>(board: BoardExport, store: AttachmentStore, importBoard: () => T): T {
   const hasManifest = Object.hasOwn(board, "attachments");
   if (board.formatVersion !== 3 && !(board.formatVersion === 4 && hasManifest)) {
-    if (hasManifest) throw new Error("Attachment files require board export format 3 or 4");
-    if (referencedImages(board).size) throw new Error("Board references attachments without a portable image manifest");
+    if (hasManifest) throw new PortableImportError("Attachment files require board export format 3 or 4");
+    if (referencedImages(board).size) throw new PortableImportError("Board references attachments without a portable image manifest");
     return importBoard();
   }
-  if (!Array.isArray(board.attachments)) throw new Error("Invalid board export attachment manifest");
+  if (!Array.isArray(board.attachments)) throw new PortableImportError("Invalid board export attachment manifest");
   const remaining = referencedImages(board);
   const images = board.attachments.map(entry => {
     if (!entry || typeof entry.id !== "string" || !attachmentIdPattern.test(entry.id) || !remaining.delete(entry.id)) {
-      throw new Error("Duplicate, invalid or unreferenced attachment ID");
+      throw new PortableImportError("Duplicate, invalid or unreferenced attachment ID");
     }
     if (typeof entry.dataBase64 !== "string" || entry.dataBase64.length > 4 * Math.ceil(imageByteLimit / 3)) {
-      throw new Error("Invalid attachment data or size");
+      throw new PortableImportError("Invalid attachment data or size");
     }
     const bytes = Buffer.from(entry.dataBase64, "base64");
-    if (bytes.toString("base64") !== entry.dataBase64 || imageDigest(bytes) !== entry.id) throw new Error("Attachment digest or encoding mismatch");
+    if (bytes.toString("base64") !== entry.dataBase64 || imageDigest(bytes) !== entry.id) {
+      throw new PortableImportError("Attachment digest or encoding mismatch");
+    }
     validateImage(entry.mediaType, bytes);
     return { mediaType: entry.mediaType, bytes };
   });
-  if (remaining.size) throw new Error("Referenced attachment missing from board export");
+  if (remaining.size) throw new PortableImportError("Referenced attachment missing from board export");
   return store.withWrites(put => {
     const imported = importBoard();
     for (const image of images) put(image.mediaType, image.bytes);

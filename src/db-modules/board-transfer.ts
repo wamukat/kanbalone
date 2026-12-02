@@ -1,6 +1,8 @@
 import { createGroup, groupError } from "./groups.js";
 import type Database from "better-sqlite3";
 import { createMigratedCompletionLane } from "./lane-completion.js";
+import { OperationError } from "./operation-error.js";
+import { PortableImportError } from "./portable-import-error.js";
 import { requireValidUpdater } from "../operation-updater.js";
 import type { CreateCommentInput } from "./comments.js";
 import { importTicketTaskState, isTaskBody, isTaskPositiveInteger } from "./ticket-tasks.js";
@@ -65,28 +67,88 @@ export function toBoardExport(detail: BoardDetailView, taskStates: Map<Id, Ticke
   };
 }
 
-export function validateBoardTaskStates(payload: BoardExport): void {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+// SQLite historically accepts numeric names and other TEXT inputs in this import.
+function isImportText(value: unknown): boolean {
+  return typeof value === "string" || typeof value === "number";
+}
+
+function isTicketImportMarkdown(value: unknown): boolean {
+  return typeof value === "string" || value === 0;
+}
+
+export function validateBoardImport(payload: unknown): asserts payload is BoardExport {
+  if (!isRecord(payload) || !isRecord(payload.board) || !Array.isArray(payload.lanes) ||
+      !Array.isArray(payload.tags) || !Array.isArray(payload.tickets)) {
+    throw new PortableImportError("invalid import payload");
+  }
+  if (!isImportText(payload.board.name)) throw new PortableImportError("Invalid board name in import payload");
+  for (const lane of payload.lanes) {
+    if (!isRecord(lane) || !isImportText(lane.name)) throw new PortableImportError("Invalid lane in board export");
+  }
+  for (const tag of payload.tags) {
+    if (!isRecord(tag) || !isImportText(tag.name) || (tag.color != null && !isImportText(tag.color))) {
+      throw new PortableImportError("Invalid tag in board export");
+    }
+  }
+  if (payload.groups != null && (!Array.isArray(payload.groups) ||
+      payload.groups.some(group => !isRecord(group) || typeof group.descriptionMarkdown !== "string"))) {
+    groupError("Invalid Group definition", "INVALID_EXPORT_FORMAT", 400);
+  }
+  for (const ticket of payload.tickets) {
+    if (!isRecord(ticket) || !isImportText(ticket.title) ||
+        (ticket.bodyMarkdown != null && !isTicketImportMarkdown(ticket.bodyMarkdown))) {
+      throw new PortableImportError("Invalid ticket in board export");
+    }
+    if (!Array.isArray(ticket.tags) || ticket.tags.some(tag => tag == null)) {
+      throw new PortableImportError("Invalid ticket tags in board export");
+    }
+    if ((ticket.blockerIds != null && !Array.isArray(ticket.blockerIds)) ||
+        (ticket.relatedIds != null && !Array.isArray(ticket.relatedIds))) {
+      throw new PortableImportError("Invalid ticket links in board export");
+    }
+    // An empty legacy comments string was treated as an empty collection.
+    if (ticket.comments === "") continue;
+    if (!Array.isArray(ticket.comments) || ticket.comments.some(comment => !isRecord(comment) || typeof comment.bodyMarkdown !== "string")) {
+      throw new PortableImportError("Invalid comment in board export");
+    }
+  }
+  validateBoardTaskStates(payload as BoardExport);
+}
+
+function validateBoardTaskStates(payload: BoardExport): void {
   let hasTaskState = false;
   for (const ticket of payload.tickets) {
-    if (!ticket || typeof ticket !== "object") throw new Error("Invalid ticket in board export");
     if (!Object.hasOwn(ticket, "taskState")) continue;
     hasTaskState = true;
-    if (payload.formatVersion !== 4) throw new Error("Task data requires board export format 4");
+    if (payload.formatVersion !== 4) throw new PortableImportError("Task data requires board export format 4");
     const state = ticket.taskState;
     if (!state || !isTaskPositiveInteger(state.lastNumber) || !Array.isArray(state.tasks)) {
-      throw new Error("Invalid Task numbering state in board export");
+      throw new PortableImportError("Invalid Task numbering state in board export");
     }
     const numbers = new Set<number>();
     for (const task of state.tasks) {
       if (!task || !isTaskPositiveInteger(task.number) || task.number > state.lastNumber ||
           !isTaskPositiveInteger(task.revision) || !isTaskBody(task.bodyMarkdown) ||
           typeof task.done !== "boolean" || numbers.has(task.number)) {
-        throw new Error("Invalid or duplicate Task in board export");
+        throw new PortableImportError("Invalid or duplicate Task in board export");
       }
       numbers.add(task.number);
     }
   }
-  if (payload.formatVersion === 4 && !hasTaskState) throw new Error("Task data missing from board export format 4");
+  if (payload.formatVersion === 4 && !hasTaskState) throw new PortableImportError("Task data missing from board export format 4");
+}
+
+function sortPortableItems<T>(items: readonly T[], compare: (left: T, right: T) => number): T[] {
+  try {
+    return [...items].sort(compare);
+  } catch (error) {
+    if (error instanceof TypeError) throw new PortableImportError("Invalid item order in board export");
+    throw error;
+  }
 }
 
 export function importBoardPayload(
@@ -134,10 +196,10 @@ export function importBoardPayload(
       sqlite.prepare("UPDATE groups SET created_at=?,updated_at=? WHERE id=?").run(new Date(group.createdAt).toISOString(), new Date(group.updatedAt).toISOString(), imported.id);
     }
     const laneById = new Map(payload.lanes.map((lane, index) => [lane.id, created.lanes[index].id]));
-    if (laneById.size !== payload.lanes.length) throw new Error("Duplicate lane IDs in import payload");
+    if (laneById.size !== payload.lanes.length) throw new PortableImportError("Duplicate lane IDs in import payload");
     for (const lane of payload.lanes) {
       if (lane.isCompletionLane !== undefined && typeof lane.isCompletionLane !== "boolean") {
-        throw new Error("Invalid lane completion attribute");
+        throw new PortableImportError("Invalid lane completion attribute");
       }
       const completion = lane.isCompletionLane ?? false;
       sqlite.prepare("UPDATE lanes SET is_completion_lane = ? WHERE id = ?")
@@ -155,24 +217,31 @@ export function importBoardPayload(
       tagByName.set(createdTag.name, createdTag.id);
     });
 
-    const sortedTickets = [...payload.tickets].sort((a, b) => a.position - b.position || a.id - b.id);
+    const sortedTickets = sortPortableItems(payload.tickets, (a, b) => a.position - b.position || a.id - b.id);
     sortedTickets.forEach((ticket) => {
       const laneName = payload.lanes.find((lane) => lane.id === ticket.laneId)?.name;
       if (!laneName) {
-        throw new Error("Invalid ticket lane in import payload");
+        throw new PortableImportError("Invalid ticket lane in import payload");
       }
       if (typeof ticket.isResolved === "boolean" && typeof ticket.isCompleted === "boolean" && ticket.isResolved !== ticket.isCompleted) {
-        throw new Error("isResolved and isCompleted must agree");
+        throw new PortableImportError("isResolved and isCompleted must agree");
       }
       const sourceLane = payload.lanes.find((lane) => lane.id === ticket.laneId)!;
-      const legacyResolved = sourceLane.isCompletionLane === undefined && (ticket.isResolved ?? ticket.isCompleted);
+      const requestedCompletion = ticket.isResolved ?? ticket.isCompleted;
+      const legacyResolved = sourceLane.isCompletionLane === undefined && requestedCompletion;
+      if (requestedCompletion !== undefined && requestedCompletion !== (Boolean(legacyResolved) || sourceLane.isCompletionLane === true)) {
+        throw new PortableImportError("Completion is determined by the lane; choose a destination lane instead", 409);
+      }
+      if (ticket.priority !== undefined && (!Number.isInteger(ticket.priority) || ticket.priority < 1 || ticket.priority > 4)) {
+        throw new PortableImportError("Priority must be 1, 2, 3, or 4");
+      }
       if (legacyResolved && migratedLaneId === undefined) migratedLaneId = createMigratedCompletionLane(sqlite, created.board.id);
       const createdTicket = ops.createTicket({
         boardId: created.board.id,
         laneId: legacyResolved ? migratedLaneId! : laneById.get(ticket.laneId)!,
         title: ticket.title,
         bodyMarkdown: ticket.bodyMarkdown,
-        isResolved: ticket.isResolved ?? ticket.isCompleted,
+        isResolved: requestedCompletion,
         isArchived: ticket.isArchived,
         priority: ticket.priority,
         tagIds: ticket.tags
@@ -184,7 +253,7 @@ export function importBoardPayload(
       let resolvedAt: string | null = null;
       if (ticket.resolvedAt != null) {
         if (typeof ticket.resolvedAt !== "string" || !Number.isFinite(Date.parse(ticket.resolvedAt)) || !createdTicket.isResolved) {
-          throw new Error("Invalid ticket completion date");
+          throw new PortableImportError("Invalid ticket completion date");
         }
         resolvedAt = new Date(ticket.resolvedAt).toISOString();
       }
@@ -193,7 +262,7 @@ export function importBoardPayload(
       if (ticket.groupId != null) sqlite.prepare("UPDATE tickets SET group_id=? WHERE id=?").run(groupById.get(ticket.groupId), createdTicket.id);
       if (ticket.taskState) importTicketTaskState(sqlite, createdTicket.id, ticket.taskState);
       // Assign fresh IDs in chronological order to retain the source order for tied timestamps.
-      const comments = [...ticket.comments].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id);
+      const comments = sortPortableItems(ticket.comments, (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id);
       for (const comment of comments) {
         ops.addComment({
           ticketId: createdTicket.id,
@@ -215,12 +284,17 @@ export function importBoardPayload(
       sqlite
         .prepare("UPDATE tickets SET parent_ticket_id = ? WHERE id = ?")
         .run(ticket.parentTicketId == null ? null : createdTicketIds.get(ticket.parentTicketId) ?? null, ticketId);
-      replaceTicketBlockers(
-        sqlite,
-        ticketId,
-        (ticket.blockerIds ?? []).map((blockerId) => createdTicketIds.get(blockerId)).filter((value): value is number => typeof value === "number"),
-        created.board.id,
-      );
+      try {
+        replaceTicketBlockers(
+          sqlite,
+          ticketId,
+          (ticket.blockerIds ?? []).map((blockerId) => createdTicketIds.get(blockerId)).filter((value): value is number => typeof value === "number"),
+          created.board.id,
+        );
+      } catch (error) {
+        if (error instanceof OperationError && error.statusCode === 400) throw new PortableImportError(error.message);
+        throw error;
+      }
       replaceTicketRelatedLinks(
         sqlite,
         ticketId,
@@ -229,7 +303,7 @@ export function importBoardPayload(
       );
     });
 
-    return created.board.id;
+    return ops.getBoardDetail(created.board.id);
   });
-  return ops.getBoardDetail(tx());
+  return tx();
 }

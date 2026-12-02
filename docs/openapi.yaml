@@ -464,7 +464,7 @@ paths:
   /api/boards/import:
     post:
       summary: Import a board
-      description: Accepts unversioned boards and formats 2, 3 and 4 up to 64 MiB. Imports with images validate the embedded digests, media types and rendered local references before committing. A lane may omit isCompletionLane. If it does, the original lane remains a regular lane and any resolved tickets from it move to a separate completion lane.
+      description: Accepts unversioned boards and formats 2, 3 and 4 up to 64 MiB. Imports with images validate the embedded digests, media types and rendered local references before committing. A lane may omit isCompletionLane. If it does, the original lane remains a regular lane and any resolved tickets from it move to a separate completion lane. Database writes and the final board readback share the import transaction. A complete image file can remain after its attachment metadata rolls back. Each successful import creates a new board. Check stored boards before retrying after a 500 or lost response.
       operationId: importBoard
       requestBody:
         required: true
@@ -488,6 +488,7 @@ paths:
           $ref: "#/components/responses/Error"
         "500":
           $ref: "#/components/responses/Error"
+          description: Unexpected import failure. The response contains a generic message.
 
   /api/boards/{boardId}:
     get:

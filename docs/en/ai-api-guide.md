@@ -289,7 +289,9 @@ Content-Type: application/json
 ### Import A Large Board
 
 - Use `POST /api/boards/import`.
-- The app is local-only, so larger board export/import payloads are supported.
+- Import accepts up to 64 MiB of JSON. Invalid portable data, including an overlong base64 field, returns 400. A request body or decoded image over its byte limit returns 413. Unsupported media types return 415.
+- Unexpected storage and readback failures return a generic 500. Database writes and the final board readback share the import transaction. A complete image file can remain on disk after SQLite rolls back its attachment metadata.
+- Each successful import creates a new board. After a 500 or a lost response, check the board list and read the matching board before deciding whether to import again.
 - After importing, use `GET /api/boards/:boardId/tickets` for list checks and `GET /api/tickets/:ticketId` for details.
 
 ## Error Handling
