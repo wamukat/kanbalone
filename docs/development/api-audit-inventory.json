@@ -58,8 +58,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Create returns the single-comment Location; item and ticket-list representations agree through edit, reopen and delete. Creation attribution and remote sync state are retained, and pushed comments remain read-only. Reviewed src/routes/ticket-comments.ts and test/app-comment-resource.test.ts at the assessment revision; see evidence/api-audit-reconciliation.md#comment-lifecycle."
         },
         "httpRetry": {
           "status": "pending",
@@ -70,26 +70,27 @@
           "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "This route creates, reads, edits or deletes one comment. It has no collection filter, order or pagination contract; the ticket comment list is assessed separately."
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Guarded deletion and rollback also preserve the tested comment, history and export in evidence/comment-preconditions.md. Other failure points remain pending."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Guarded deletion and rollback also preserve the tested comment, history and export in evidence/comment-preconditions.md. Other failure points remain pending. Existing test/app-operation-errors.test.ts covers activity-write rollback; test/app-comment-preconditions.test.ts covers applicable guarded edit/delete conflicts and stale-state rejection. Remaining: assess each operation's overlap with remote sync and post-commit failure; optional If-Match is not an idempotency token."
         },
         "boundaries": {
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "specialOperations": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "This ordinary comment CRUD route does not send or reconcile remote comments, import data or open an event stream. Remote sync metadata and read-only restrictions are part of the representation and mutation rules; push-remote and reconcile-remote are separately assessed operations."
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending."
+          "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending. Remaining: assess actual client use of optional preconditions and recovery after response loss. The browser editor does not send If-Match; API conflict tests are not browser concurrency evidence. See evidence/comment-preconditions.md."
         }
-      }
+      },
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "DELETE /api/custom-views/:viewId",
@@ -459,7 +460,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending."
+          "reason": "SQL-trigger failure returned 500 with all stored rows unchanged; see evidence/operation-error-classification.md. Other failure points and concurrency conditions remain pending. Existing test/app-ticket-tasks.test.ts and test/app-ticket-task-boundaries.test.ts cover stored Task lifecycle, applicable write rollback/all-table comparisons, revision/allocation behavior and reopen. Remaining: assess operation-specific concurrency and the commit/notification/response boundary; do not infer transport recovery from sequential replays. See evidence/task-api-contracts.md."
         },
         "boundaries": {
           "status": "pending",
@@ -471,10 +472,10 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending. Matching deletion succeeds at the maximum revision. A repeat returns TASK_NOT_FOUND without writes. The injected history failure rolls back persisted rows. See evidence/task-api-contracts.md."
+          "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending. Matching deletion succeeds at the maximum revision. A repeat returns TASK_NOT_FOUND without writes. The injected history failure rolls back persisted rows. See evidence/task-api-contracts.md. Existing Task Chromium scenarios cover successful save, stale-revision draft retention/reload and late-list scoping. Remaining: verify transport-loss recovery for this operation and distinguish reading current state from identifying a particular prior request."
         }
       },
-      "assessmentRevision": "9a6a0256c4e8e18a7478c817d41bc5cf680ba7ab"
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "GET /api/attachments/:id",
@@ -1031,8 +1032,8 @@
           "reason": "Request bounds for path parameters and query parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. The board-list wire names, archived precedence and rejected alias values are covered in evidence/ticket-command-contracts.md."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Equivalent canonical and legacy archive filters can continue each other's cursors when paging inputs and list data match. See evidence/ticket-command-contracts.md."
+          "status": "verified",
+          "reason": "The paged and legacy summary contracts preserve deterministic id/position/completion orders, ties, totals and filtering before LIMIT. Tests traverse pages without duplicates, bind signed cursors to board/filter/order/revision, reject stale cursors, and preserve unchanged cursors across restart. Canonical and legacy archive filters interoperate. See test/app-ticket-pagination.test.ts, test/app-ticket-command-contracts.test.ts and evidence/api-audit-reconciliation.md#board-ticket-collection. Other projections and browser refresh races are separate assessments."
         },
         "dataIntegrity": {
           "status": "pending",
@@ -1050,7 +1051,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "GET /api/comments/:commentId",
@@ -1061,8 +1063,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Create returns the single-comment Location; item and ticket-list representations agree through edit, reopen and delete. Creation attribution and remote sync state are retained, and pushed comments remain read-only. Reviewed src/routes/ticket-comments.ts and test/app-comment-resource.test.ts at the assessment revision; see evidence/api-audit-reconciliation.md#comment-lifecycle."
         },
         "httpRetry": {
           "status": "pending",
@@ -1073,8 +1075,8 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "This route creates, reads, edits or deletes one comment. It has no collection filter, order or pagination contract; the ticket comment list is assessed separately."
         },
         "dataIntegrity": {
           "status": "pending",
@@ -1085,14 +1087,15 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "specialOperations": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "This ordinary comment CRUD route does not send or reconcile remote comments, import data or open an event stream. Remote sync metadata and read-only restrictions are part of the representation and mutation rules; push-remote and reconcile-remote are separately assessed operations."
         },
         "consumersRecovery": {
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "GET /api/custom-views",
@@ -1586,8 +1589,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Activity is generated historical evidence, not mutable ticket content. Compact and full lists retain the same IDs; the ticket-scoped item retrieves recorded text after comment edit/delete, and retained history can outlive ticket deletion. See test/app-ticket-history.test.ts, test/app-ticket-event-failures.test.ts and evidence/api-audit-reconciliation.md#events-and-activity."
         },
         "httpRetry": {
           "status": "pending",
@@ -1599,7 +1602,7 @@
         },
         "collections": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Existing event/history tests cover selected ordering, retained history and compact/bounded reads. Remaining: assess the complete list ordering/bounds and invalid-query contract against route, OpenAPI and consumers; the resource-model decision does not complete collection assessment."
         },
         "dataIntegrity": {
           "status": "pending",
@@ -1617,7 +1620,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "GET /api/tickets/:ticketId/activity/:activityId",
@@ -1629,8 +1633,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Activity is generated historical evidence, not mutable ticket content. Compact and full lists retain the same IDs; the ticket-scoped item retrieves recorded text after comment edit/delete, and retained history can outlive ticket deletion. See test/app-ticket-history.test.ts, test/app-ticket-event-failures.test.ts and evidence/api-audit-reconciliation.md#events-and-activity."
         },
         "httpRetry": {
           "status": "pending",
@@ -1641,8 +1645,8 @@
           "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "This operation returns one event or one ticket-scoped activity record. Collection ordering, bounds and intervals belong to the corresponding list operation; an optional activity series guard is not pagination."
         },
         "dataIntegrity": {
           "status": "pending",
@@ -1660,7 +1664,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "GET /api/tickets/:ticketId/change-snapshot",
@@ -1719,8 +1724,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Create returns the single-comment Location; item and ticket-list representations agree through edit, reopen and delete. Creation attribution and remote sync state are retained, and pushed comments remain read-only. Reviewed src/routes/ticket-comments.ts and test/app-comment-resource.test.ts at the assessment revision; see evidence/api-audit-reconciliation.md#comment-lifecycle."
         },
         "httpRetry": {
           "status": "pending",
@@ -1743,14 +1748,15 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "specialOperations": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "This ordinary comment CRUD route does not send or reconcile remote comments, import data or open an event stream. Remote sync metadata and read-only restrictions are part of the representation and mutation rules; push-remote and reconcile-remote are separately assessed operations."
         },
         "consumersRecovery": {
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "GET /api/tickets/:ticketId/events",
@@ -1759,8 +1765,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Structured events are append-only ticket-owned records, distinct from generated activity history and SSE invalidations. POST returns the created event; the event list exposes saved records, and deleted or missing tickets return 404. No generic event edit/delete endpoint is promised. See evidence/api-audit-reconciliation.md#events-and-activity and test/app-ticket-event-failures.test.ts."
         },
         "httpRetry": {
           "status": "pending",
@@ -1772,7 +1778,7 @@
         },
         "collections": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Existing event/history tests cover selected ordering, retained history and compact/bounded reads. Remaining: assess the complete list ordering/bounds and invalid-query contract against route, OpenAPI and consumers; the resource-model decision does not complete collection assessment."
         },
         "dataIntegrity": {
           "status": "pending",
@@ -1790,7 +1796,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "GET /api/tickets/:ticketId/relations",
@@ -1900,7 +1907,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Existing test/app-ticket-task-boundaries.test.ts verifies injected GET read faults and unchanged stored rows after successful GET and HEAD. HEAD under a storage fault was not exercised. The list uses a read transaction and the item uses one record read. Remaining: assess concurrent parent/Task changes and the consistency of each read representation. See evidence/task-api-contracts.md."
         },
         "boundaries": {
           "status": "pending",
@@ -1912,10 +1919,10 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. The injected SQL failure returns a generic 500 instead of a successful empty collection. Browser tests cover delayed lists staying scoped to the requesting ticket. See evidence/task-api-contracts.md."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. The injected SQL failure returns a generic 500 instead of a successful empty collection. Browser tests cover delayed lists staying scoped to the requesting ticket. See evidence/task-api-contracts.md. Existing Task Chromium scenarios cover late-list scoping and explicit reload. Remaining: assess failed or interrupted reads and stale-response handling for this operation; write retry identity is a separate mutation concern."
         }
       },
-      "assessmentRevision": "9a6a0256c4e8e18a7478c817d41bc5cf680ba7ab"
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "GET /api/tickets/:ticketId/tasks/:taskNumber",
@@ -1942,7 +1949,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Existing test/app-ticket-task-boundaries.test.ts verifies injected GET read faults and unchanged stored rows after successful GET and HEAD. HEAD under a storage fault was not exercised. The list uses a read transaction and the item uses one record read. Remaining: assess concurrent parent/Task changes and the consistency of each read representation. See evidence/task-api-contracts.md."
         },
         "boundaries": {
           "status": "pending",
@@ -1954,10 +1961,10 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Read the current representation and revision before reconciling a stale edit. The injected SQL failure returns a generic 500. See evidence/task-api-contracts.md."
+          "reason": "The browser Task editor loads and reloads the collection, not this single-item endpoint. Remaining: assess single-item consumers and their handling of failed, interrupted or stale reads; list-specific Chromium checks do not establish item recovery."
         }
       },
-      "assessmentRevision": "9a6a0256c4e8e18a7478c817d41bc5cf680ba7ab"
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "PATCH /api/boards/:boardId",
@@ -2057,8 +2064,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Create returns the single-comment Location; item and ticket-list representations agree through edit, reopen and delete. Creation attribution and remote sync state are retained, and pushed comments remain read-only. Reviewed src/routes/ticket-comments.ts and test/app-comment-resource.test.ts at the assessment revision; see evidence/api-audit-reconciliation.md#comment-lifecycle."
         },
         "httpRetry": {
           "status": "pending",
@@ -2069,26 +2076,27 @@
           "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "This route creates, reads, edits or deletes one comment. It has no collection filter, order or pagination contract; the ticket comment list is assessed separately."
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Different guarded writes from two app instances yield one success and one 412. Reopen, stale retry and activity-write rollback are checked against stored state in evidence/comment-preconditions.md. Broader concurrency and failure modes remain pending."
+          "reason": "Different guarded writes from two app instances yield one success and one 412. Reopen, stale retry and activity-write rollback are checked against stored state in evidence/comment-preconditions.md. Broader concurrency and failure modes remain pending. Existing test/app-operation-errors.test.ts covers activity-write rollback; test/app-comment-preconditions.test.ts covers applicable guarded edit/delete conflicts and stale-state rejection. Remaining: assess each operation's overlap with remote sync and post-commit failure; optional If-Match is not an idempotency token."
         },
         "boundaries": {
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "specialOperations": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "This ordinary comment CRUD route does not send or reconcile remote comments, import data or open an event stream. Remote sync metadata and read-only restrictions are part of the representation and mutation rules; push-remote and reconcile-remote are separately assessed operations."
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Remaining: assess actual client use of optional preconditions and recovery after response loss. The browser editor does not send If-Match; API conflict tests are not browser concurrency evidence. See evidence/comment-preconditions.md."
         }
-      }
+      },
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "PATCH /api/groups/:groupId",
@@ -2411,7 +2419,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Existing test/app-ticket-tasks.test.ts and test/app-ticket-task-boundaries.test.ts cover stored Task lifecycle, applicable write rollback/all-table comparisons, revision/allocation behavior and reopen. Remaining: assess operation-specific concurrency and the commit/notification/response boundary; do not infer transport recovery from sequential replays. See evidence/task-api-contracts.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2423,10 +2431,10 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. One of two competing same-revision edits commits. The browser checks retain a stale draft through explicit reload. A history-write failure rolls back persisted rows. See evidence/task-api-contracts.md."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. One of two competing same-revision edits commits. The browser checks retain a stale draft through explicit reload. A history-write failure rolls back persisted rows. See evidence/task-api-contracts.md. Existing Task Chromium scenarios cover successful save, stale-revision draft retention/reload and late-list scoping. Remaining: verify transport-loss recovery for this operation and distinguish reading current state from identifying a particular prior request."
         }
       },
-      "assessmentRevision": "9a6a0256c4e8e18a7478c817d41bc5cf680ba7ab"
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "PATCH /api/tickets/:ticketId/transition",
@@ -2780,7 +2788,7 @@
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Evidence reconciliation: provider lookup and identity conflicts and duplicate-import refusal are covered by test/app-remote-import-errors.test.ts and test/app-remote-canonical-identity.test.ts. Remaining: assess the complete preview/apply and ambiguous-response retry contract, including backlink effects only for apply."
         },
         "inputOutput": {
           "status": "pending",
@@ -2792,7 +2800,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Alias detection is rechecked during the immediate write transaction, with the final ticket readback covered by rollback. See evidence/remote-issue-identity.md. Local ticket, link and import-history SQL failures return generic 500 with all rows and sequence rolled back; final readback remains inside the transaction. See evidence/remote-import-errors.md."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Alias detection is rechecked during the immediate write transaction, with the final ticket readback covered by rollback. See evidence/remote-issue-identity.md. Local ticket, link and import-history SQL failures return generic 500 with all rows and sequence rolled back; final readback remains inside the transaction. See evidence/remote-import-errors.md. Remaining: assess overlapping requests and the provider-read/local-commit boundary beyond selected injected failures. Preview performs provider reads but no local import; apply can commit before backlink/history failure. See evidence/remote-import-errors.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2804,9 +2812,10 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Provider lookup failures retain sanitized 400; unexpected local reads and writes return generic 500. A backlink history failure can follow a committed import and accepted remote call; it does not create a false failure history or retry. Preview identifies the retained ticket before a repeated import returns 409. See evidence/remote-import-errors.md."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Provider lookup failures retain sanitized 400; unexpected local reads and writes return generic 500. A backlink history failure can follow a committed import and accepted remote call; it does not create a false failure history or retry. Preview identifies the retained ticket before a repeated import returns 409. See evidence/remote-import-errors.md. Remaining: assess the caller's recovery after an ambiguous apply response and whether preview/duplicate inspection prevents another import or backlink. Mocks and documented cautions alone do not close recovery."
         }
-      }
+      },
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "POST /api/boards/:boardId/remote-import/preview",
@@ -2821,7 +2830,7 @@
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Existing test/app-remote-import-errors.test.ts and test/app-remote-canonical-identity.test.ts cover sanitized lookup failures, identity conflicts and preview reporting of an existing ticket. Preview does not import locally or send a backlink. Remaining: assess interrupted or repeated preview calls and stale results before apply; duplicate-import refusal belongs to the apply route."
         },
         "inputOutput": {
           "status": "pending",
@@ -2833,7 +2842,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Injected local query failures return generic 500 without stored changes. See evidence/remote-import-errors.md."
+          "reason": "Injected local query failures return generic 500 without stored changes, and alias verification leaves legacy rows untouched. See evidence/remote-import-errors.md and evidence/remote-issue-identity.md. Remaining: assess consistency between provider observations and the local candidate set during concurrent apply or relink. Preview has no local commit or backlink."
         },
         "boundaries": {
           "status": "pending",
@@ -2845,9 +2854,10 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. A provider lookup failure retains sanitized 400, while a local query failure returns generic 500 instead of a misleading lookup failure or empty result. See evidence/remote-import-errors.md."
+          "reason": "Provider lookup failures retain sanitized 400; local query failures return generic 500 rather than an empty candidate result. See evidence/remote-import-errors.md. Remaining: assess the caller's interrupted/late preview handling and use of existing-ticket results before an apply or retry. Preview alone does not prove an earlier apply or backlink outcome."
         }
-      }
+      },
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "POST /api/boards/:boardId/tags",
@@ -3167,7 +3177,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Selected late ticket, final readback, image catalog and file-write failures preserve all persisted database rows and sequences on reopen. A complete unregistered image file can remain. See evidence/portable-import-errors.md."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Selected late ticket, final readback, image catalog and file-write failures preserve all persisted database rows and sequences on reopen. A complete unregistered image file can remain. See evidence/portable-import-errors.md. Remaining: assess concurrent imports and filesystem/metadata recovery beyond the selected rollback cases. An orphaned content-addressed file may survive a database rollback; this is a documented limitation, not proof of full transfer atomicity. See evidence/portable-import-errors.md."
         },
         "boundaries": {
           "status": "pending",
@@ -3179,9 +3189,10 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Recovery guidance distinguishes invalid payloads from ambiguous outcomes. Re-read stored boards before retrying an import, which creates a new board on success. See evidence/portable-import-errors.md."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Recovery guidance distinguishes invalid payloads from ambiguous outcomes. Re-read stored boards before retrying an import, which creates a new board on success. See evidence/portable-import-errors.md. Remaining: verify identification of an already-created board after response loss and the retry decision. Current rollback/reopen tests do not simulate a lost response after commit."
         }
-      }
+      },
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "POST /api/boards/reorder",
@@ -3632,8 +3643,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Create returns the single-comment Location; item and ticket-list representations agree through edit, reopen and delete. Creation attribution and remote sync state are retained, and pushed comments remain read-only. Reviewed src/routes/ticket-comments.ts and test/app-comment-resource.test.ts at the assessment revision; see evidence/api-audit-reconciliation.md#comment-lifecycle."
         },
         "httpRetry": {
           "status": "pending",
@@ -3644,26 +3655,27 @@
           "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "This route creates, reads, edits or deletes one comment. It has no collection filter, order or pagination contract; the ticket comment list is assessed separately."
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Existing test/app-operation-errors.test.ts covers activity-write rollback; test/app-comment-preconditions.test.ts covers applicable guarded edit/delete conflicts and stale-state rejection. Remaining: assess each operation's overlap with remote sync and post-commit failure; optional If-Match is not an idempotency token."
         },
         "boundaries": {
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "specialOperations": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "This ordinary comment CRUD route does not send or reconcile remote comments, import data or open an event stream. Remote sync metadata and read-only restrictions are part of the representation and mutation rules; push-remote and reconcile-remote are separately assessed operations."
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Unexpected local failures return generic 500. See evidence/operation-error-classification.md. Remaining: assess how clients identify a committed new comment after response loss and decide whether to create another. Optional If-Match applies to existing-comment operations, not creation."
         }
-      }
+      },
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "POST /api/tickets/:ticketId/events",
@@ -3673,24 +3685,24 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Structured events are append-only ticket-owned records, distinct from generated activity history and SSE invalidations. POST returns the created event; the event list exposes saved records, and deleted or missing tickets return 404. No generic event edit/delete endpoint is promised. See evidence/api-audit-reconciliation.md#events-and-activity and test/app-ticket-event-failures.test.ts."
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Two identical successful requests create two events in test/app-ticket-event-failures.test.ts. Remaining: assess the caller's ambiguous-response handling; event creation supplies no idempotency key."
         },
         "inputOutput": {
           "status": "pending",
           "reason": "Request bounds for JSON body and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Known missing tickets retain 404; unexpected storage failures return generic 500. See evidence/ticket-event-atomicity.md. Other input and response contracts remain pending."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "This operation returns one event or one ticket-scoped activity record. Collection ordering, bounds and intervals belong to the corresponding list operation; an optional activity series guard is not pagination."
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Post-insert board-update and readback faults roll back all 28 fixture tables including sqlite_sequence, with reopen verification. See evidence/ticket-event-atomicity.md. Broader concurrency and response-loss recovery remain pending."
+          "reason": "Post-insert board-update and readback faults roll back all 28 fixture tables including sqlite_sequence, with reopen verification. See evidence/ticket-event-atomicity.md. Broader concurrency and response-loss recovery remain pending. Remaining: assess concurrent event creation/parent deletion and post-commit notification or response failure; selected rollback points and a sequential repeat do not close the whole axis. See evidence/ticket-event-atomicity.md."
         },
         "boundaries": {
           "status": "pending",
@@ -3704,7 +3716,8 @@
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         }
-      }
+      },
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "POST /api/tickets/:ticketId/external-references/:kind/refresh",
@@ -3807,7 +3820,7 @@
         },
         "httpRetry": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Existing evidence/remote-refresh-errors.md covers sanitized provider errors and stale-link 409, not repeated successful refreshes or response-loss recovery. Remaining: establish replay effects and the client's decision after an ambiguous response."
         },
         "inputOutput": {
           "status": "pending",
@@ -3819,7 +3832,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Refresh compares the verified issue and the stored link before writing, preserving the old locator. See evidence/remote-issue-identity.md. Ticket and link updates, success activity and final readback share one immediate SQLite transaction. Four injected faults keep all stored rows and sequences unchanged. See evidence/remote-refresh-errors.md."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Refresh compares the verified issue and the stored link before writing, preserving the old locator. See evidence/remote-issue-identity.md. Ticket and link updates, success activity and final readback share one immediate SQLite transaction. Four injected faults keep all stored rows and sequences unchanged. See evidence/remote-refresh-errors.md. Remaining: assess overlapping refreshes and the remote observation versus local commit boundary beyond the tested link-generation CAS and four rollback points. Fresh SQLite connection checks do not prove provider/local atomicity."
         },
         "boundaries": {
           "status": "pending",
@@ -3831,9 +3844,10 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Guides distinguish provider lookup failures from local errors and recommend reading stored state before retrying an ambiguous response. See evidence/remote-refresh-errors.md."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Guides distinguish provider lookup failures from local errors and recommend reading stored state before retrying an ambiguous response. See evidence/remote-refresh-errors.md. The existing Chromium refresh-button test verifies the success path. Remaining: verify recovery after an ambiguous response, rather than infer it from that success or the API's rollback tests."
         }
-      }
+      },
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "POST /api/tickets/:ticketId/tags/:tagId",
@@ -3902,7 +3916,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Existing test/app-ticket-tasks.test.ts and test/app-ticket-task-boundaries.test.ts cover stored Task lifecycle, applicable write rollback/all-table comparisons, revision/allocation behavior and reopen. Remaining: assess operation-specific concurrency and the commit/notification/response boundary; do not infer transport recovery from sequential replays. See evidence/task-api-contracts.md."
         },
         "boundaries": {
           "status": "pending",
@@ -3914,10 +3928,10 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Repeating a successful create allocates a new number. The injected history write failure rolls back both the Task and its allocation. See evidence/task-api-contracts.md."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Repeating a successful create allocates a new number. The injected history write failure rolls back both the Task and its allocation. See evidence/task-api-contracts.md. Existing Task Chromium scenarios cover successful save, stale-revision draft retention/reload and late-list scoping. Remaining: verify transport-loss recovery for this operation and distinguish reading current state from identifying a particular prior request."
         }
       },
-      "assessmentRevision": "9a6a0256c4e8e18a7478c817d41bc5cf680ba7ab"
+      "assessmentRevision": "a77d624199a86e49bceb1b223deb39d7e45f4ecf"
     },
     {
       "operation": "PUT /api/boards/:boardId/completion-lanes",
