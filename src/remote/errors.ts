@@ -1,5 +1,11 @@
 export type RemoteErrorStatus = "auth_failed" | "permission_failed" | "not_found" | "rate_limited" | "error";
 
+const redirectMessage = "Remote provider redirected the request. Configure the canonical provider URL and verify remote state before retrying.";
+
+function isRedirectError(message: string): boolean {
+  return /^(?:GitHub|GitLab|Redmine) request redirected; configure the canonical API URL$/.test(message);
+}
+
 export function getRemoteErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "";
 }
@@ -39,6 +45,7 @@ export function sanitizeRemoteRefreshError(error: unknown): string {
 }
 
 export function humanizeRemoteDiagnosticError(message: string): string {
+  if (isRedirectError(message)) return redirectMessage;
   switch (classifyRemoteError(message)) {
     case "auth_failed":
       return "Remote provider authentication failed. Check the configured token.";
@@ -54,6 +61,7 @@ export function humanizeRemoteDiagnosticError(message: string): string {
 }
 
 export function sanitizeRemoteCommentPushError(message: string): string {
+  if (isRedirectError(message)) return redirectMessage;
   switch (classifyRemoteError(message)) {
     case "auth_failed":
       return "Remote provider authentication failed. Check the configured token.";
@@ -69,6 +77,7 @@ export function sanitizeRemoteCommentPushError(message: string): string {
 }
 
 function sanitizeRemoteProviderLookupStatusError(message: string, fallback: string): string {
+  if (isRedirectError(message)) return redirectMessage;
   switch (classifyRemoteError(message)) {
     case "auth_failed":
       return "remote provider authentication failed";

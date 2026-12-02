@@ -70,6 +70,8 @@ This resolves the missing single-resource read and Location contract. It does no
 
 ## Browser-origin boundary follow-up
 
+Remote API redirects are also rejected before following a Location, including same-origin redirects. The shared transport forces manual redirect handling for all providers and methods. `test/remote-redirect-boundary.test.ts` uses loopback servers and synthetic credentials to verify that redirect targets receive no requests, failed imports create no ticket, and failed comment pushes retain local content with failed sync state. This is separate from the browser Origin policy below; it does not resolve ambiguous writes performed by the original endpoint.
+
 The server now rejects unsafe API requests with a foreign, null or invalid Origin before database or provider processing. Same-origin browser requests and Origin-free CLI requests remain supported; proxy deployments can select an exact public origin. `test/app-browser-origin.test.ts` verifies representative create/edit/delete/replace rejection, unchanged stored board/comment data, zero mock provider sends on rejection, normal CLI sending, IPv6, proxy configuration and ignored forwarding headers. The policy applies to every registered `/api/` POST/PUT/PATCH/DELETE route; OpenAPI documents their shared 403 response.
 
 This addresses the cross-origin write aspect of F4. It does not close other boundary axes, authenticate users, or establish DNS-rebinding protection. The baseline inventory's pending assessments remain pending until their other applicable scenarios are assessed. No UI layout or storage schema changes are involved.

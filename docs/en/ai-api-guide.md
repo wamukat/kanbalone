@@ -26,6 +26,8 @@ See [pagination examples and retry rules](./api-examples.md#paged-ticket-lists).
 
 ## Remote request deadlines
 
+Remote provider API requests do not follow redirects, including same-origin redirects. Use the canonical provider instance URL; configurations that previously relied on redirects now fail explicitly. This prevents forwarding credentials or comment bodies to a redirect target. A rejected redirect does not prove that the original endpoint performed no write; inspect the remote issue before retrying.
+
 Remote provider HTTP requests use a 15-second deadline per attempt, including response-body reading. Existing retry limits still apply; comment POSTs are not automatically retried. A timeout does not prove an external write failed: inspect the remote issue before retrying a comment whose outcome is unknown.
 
 ## Codex Skill
