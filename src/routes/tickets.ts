@@ -186,24 +186,46 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
         400: schemas.errorSchema,
         409: schemas.errorSchema,
         404: schemas.errorSchema,
+        500: schemas.errorSchema,
       },
     },
   }, async (request, reply) => {
     const ticketId = getIdParam(request.params, "ticketId");
-    const ticket = db.getTicket(ticketId);
-    if (!ticket) {
-      return reply.code(404).send({ error: "ticket not found" });
-    }
-    const remote = db.getTicketRemoteLink(ticketId);
-    if (!remote) {
-      return reply.code(400).send({ error: "ticket is not linked to a remote issue" });
-    }
-    const adapter = remoteAdapters[remote.provider];
-    if (!adapter) {
-      return reply.code(400).send({ error: "unsupported remote provider" });
-    }
     try {
-      const { snapshot } = await verifyLinkedRemoteIssue(adapter, remote);
+      const ticket = db.getTicket(ticketId);
+      if (!ticket) {
+        return reply.code(404).send({ error: "ticket not found" });
+      }
+      const remote = db.getTicketRemoteLink(ticketId);
+      if (!remote) {
+        return reply.code(400).send({ error: "ticket is not linked to a remote issue" });
+      }
+      const adapter = remoteAdapters[remote.provider];
+      if (!adapter) {
+        return reply.code(400).send({ error: "unsupported remote provider" });
+      }
+      let snapshot;
+      try {
+        snapshot = (await verifyLinkedRemoteIssue(adapter, remote)).snapshot;
+      } catch (error) {
+        const identityMismatch = error instanceof OperationError && error.code === "REMOTE_ISSUE_IDENTITY_UNVERIFIED";
+        const message = identityMismatch ? "remote refresh returned a different issue" : sanitizeRemoteRefreshError(error);
+        db.addTicketActivity({
+          boardId: ticket.boardId,
+          ticketId,
+          action: "remote_refresh_failed",
+          message: "Remote issue refresh failed",
+          details: {
+            provider: remote.provider,
+            displayRef: remote.displayRef,
+            error: message,
+          },
+        });
+        const providerConflict = !identityMismatch && error !== null && typeof error === "object" &&
+          "statusCode" in error && error.statusCode === 409;
+        return reply.code(providerConflict ? 409 : 400).send({ error: message });
+      }
+
       const updated = db.refreshTrackedTicketFromRemote(ticketId, {
         ticketId,
         provider: remote.provider,
@@ -234,23 +256,10 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
       publishBoardEvent(updated.boardId);
       return serializeTicket(updated);
     } catch (error) {
-      const identityMismatch = error instanceof OperationError && error.code === "REMOTE_ISSUE_IDENTITY_UNVERIFIED";
-      const staleLink = error instanceof OperationError && error.code === "REMOTE_ISSUE_IDENTITY_CHANGED";
-      const message = identityMismatch ? "remote refresh returned a different issue"
-        : staleLink ? error.message : sanitizeRemoteRefreshError(error);
-      db.addTicketActivity({
-        boardId: ticket.boardId,
-        ticketId,
-        action: "remote_refresh_failed",
-        message: "Remote issue refresh failed",
-        details: {
-          provider: remote.provider,
-          displayRef: remote.displayRef,
-          error: message,
-        },
-      });
-      return reply.code(staleLink || (!identityMismatch && (error as { statusCode?: number }).statusCode === 409) ? 409 : 400)
-        .send({ error: message });
+      if (error instanceof OperationError && error.code === "REMOTE_ISSUE_IDENTITY_CHANGED") {
+        return reply.code(409).send({ error: error.message });
+      }
+      return sendOperationError(reply, error);
     }
   });
 

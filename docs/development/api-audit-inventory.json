@@ -3811,7 +3811,7 @@
         },
         "inputOutput": {
           "status": "pending",
-          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending."
+          "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. Provider failures retain a sanitized 400; adapter errors explicitly carrying statusCode 409 retain 409, but built-in adapters do not forward upstream HTTP status codes. Stale links retain the error-only 409. Unexpected local read, write or history failures return generic 500. See evidence/remote-refresh-errors.md."
         },
         "collections": {
           "status": "pending",
@@ -3819,7 +3819,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment. Refresh compares the verified issue and the stored link before writing, preserving the old locator. See evidence/remote-issue-identity.md."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Refresh compares the verified issue and the stored link before writing, preserving the old locator. See evidence/remote-issue-identity.md. Ticket and link updates, success activity and final readback share one immediate SQLite transaction. Four injected faults keep all stored rows and sequences unchanged. See evidence/remote-refresh-errors.md."
         },
         "boundaries": {
           "status": "pending",
@@ -3831,7 +3831,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "Execution evidence collected; requires operation-specific contract assessment. Guides distinguish provider lookup failures from local errors and recommend reading stored state before retrying an ambiguous response. See evidence/remote-refresh-errors.md."
         }
       }
     },
