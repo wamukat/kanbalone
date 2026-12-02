@@ -134,7 +134,8 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 
 - `/api/tickets/:ticketId/tasks` で一覧取得・作成します。応答の `{tasks, taskCount, doneTaskCount}` の件数は絞り込み前の合計です。`q` はMarkdownの部分一致、`done=true` または `done=false` は完了状態での絞り込みです。検索ではASCII英字の大文字と小文字を区別せず、その他の文字と空白はそのまま照合します。
 - `/api/tickets/:ticketId/tasks/:taskNumber` で個別取得・編集・削除します。作成時に `bodyMarkdown` と任意の `done`（省略するとfalse）を送ります。本文には空白以外の文字が必要で、有効なUnicode文字10万文字までです。応答にサニタイズ済みの `bodyHtml` と `revision` が含まれます。
-- PATCHとDELETEのJSONに `expectedRevision` を送ります。省略すると428、古いrevisionでは `STALE_TASK` と409を返します。競合時は現状を取得し、編集や削除の意図を照合してから再試行します。
+- POSTが成功するたびに、新しい番号のTaskが作成されます。応答を受け取れなかった場合は、一覧で保存状態を確認してから再作成するか判断してください。本文の一致だけでは、元の要求で作成されたTaskか判断できません。
+- PATCHとDELETEのJSONに `expectedRevision` を送ります。省略すると428、古いrevisionでは `409 STALE_TASK` を返します。変更を保存したPATCHを旧revisionで再送した場合も、Taskが残っていれば409です。再試行前に現在のTaskと変更内容を照合してください。削除済みTaskへのDELETEを同じrevisionで再送すると404を返します。
 - チケット履歴の `task_created`、`task_updated`、`task_deleted` で番号・抜粋・完了状態・更新者を確認できます。本文変更では前後のMarkdown、削除時は削除されたMarkdownも記録します。revisionが一致し値が同じPATCHでは、履歴・revision・ボード通知は更新しません。
 
 チケット詳細と一覧のサマリーは `taskCount`、`doneTaskCount` を返します。Taskを変更してもチケットの更新日時や本文・コメントの最終活動順は変わりません。Taskはチケットと一緒に移動し、アーカイブ後も参照できます。チケットを削除するとTaskも削除されます。移動前の履歴の保存期間は、他の操作と同じく記録元ボードの扱いに従います。

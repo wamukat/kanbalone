@@ -21,9 +21,10 @@ Ticket and Group activity return an `updater` on each entry. Comments return the
 ## Ticket Tasks
 
 - `GET /api/tickets/:ticketId/tasks` returns `{tasks, taskCount, doneTaskCount}` in ascending Task number. Filter by a literal Markdown substring with `q` and by completion with `done=true` or `done=false`. The counts cover the whole ticket. ASCII letter case is ignored and other characters match literally.
-- `POST /api/tickets/:ticketId/tasks` accepts `{bodyMarkdown, done?, updater?}` and returns the new Task. Use nonblank Markdown of up to 100,000 valid Unicode characters. Omitted `done` starts false. Task numbers are assigned within the ticket and retained in numbering history after deletion.
+- `POST /api/tickets/:ticketId/tasks` accepts `{bodyMarkdown, done?, updater?}` and returns the new Task. Use nonblank Markdown of up to 100,000 valid Unicode characters. Omitted `done` starts false. Each successful POST assigns a new number within the ticket. Numbers are retained in numbering history after deletion. After a lost response, list the Tasks before deciding whether to create another. Matching Markdown alone is insufficient to identify the original request.
 - `GET /api/tickets/:ticketId/tasks/:taskNumber` returns `{number, bodyMarkdown, bodyHtml, done, revision}`.
-- `PATCH /api/tickets/:ticketId/tasks/:taskNumber` accepts `{expectedRevision, bodyMarkdown?, done?, updater?}`. `DELETE` accepts `{expectedRevision, updater?}` and returns 204. Use the reviewed revision. Omission returns 428 and a conflict returns 409 `STALE_TASK`. Re-read and reconcile before retrying.
+- `PATCH /api/tickets/:ticketId/tasks/:taskNumber` accepts `{expectedRevision, bodyMarkdown?, done?, updater?}`. Use the reviewed revision. Omission returns 428. Repeating a PATCH that changed an existing Task with the old revision returns `409 STALE_TASK`. Re-read and reconcile before retrying. A PATCH that matches the current revision and values leaves the revision unchanged.
+- `DELETE /api/tickets/:ticketId/tasks/:taskNumber` accepts `{expectedRevision, updater?}` and returns 204. A missing revision returns 428 and a stale revision on an existing Task returns `409 STALE_TASK`. Repeating DELETE with the same revision after the Task was removed returns 404.
 
 Task completion is independent of the ticket's lane. Activity records the number, the change and the updater. Body edits and deletions retain the corresponding Markdown. Ticket detail and summaries include `taskCount` and `doneTaskCount`.
 
