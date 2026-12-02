@@ -442,8 +442,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Ticket-local stable numbers identify Tasks across create, list, read, edit and delete; deleted numbers are not reused, Tasks follow ticket moves and cascade on ticket deletion, and Task completion does not complete the ticket. See evidence/task-api-contracts.md and its resource assessment."
         },
         "httpRetry": {
           "status": "pending",
@@ -454,8 +454,8 @@
           "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. The Task audit exercises required revision behavior, deletion at the safe integer limit and generic 500 on a history write failure. See evidence/task-api-contracts.md."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "This operation reads, creates, edits or deletes one Task; it does not return a collection or accept list filters, ordering or pagination. The separate Task list contract is assessed independently."
         },
         "dataIntegrity": {
           "status": "pending",
@@ -466,14 +466,15 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "specialOperations": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "Ordinary nested Task CRUD has no bulk, reorder, preview/apply or provider command. Completion is a revision-guarded field update; portable Task transfer belongs to the separate board import/export operations."
         },
         "consumersRecovery": {
           "status": "pending",
           "reason": "Typed domain failures retain 4xx; unexpected storage errors no longer masquerade as client failures. See evidence/operation-error-classification.md. Response-loss and broader recovery assessment remain pending. Matching deletion succeeds at the maximum revision. A repeat returns TASK_NOT_FOUND without writes. The injected history failure rolls back persisted rows. See evidence/task-api-contracts.md."
         }
-      }
+      },
+      "assessmentRevision": "9a6a0256c4e8e18a7478c817d41bc5cf680ba7ab"
     },
     {
       "operation": "GET /api/attachments/:id",
@@ -1882,8 +1883,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Ticket-local stable numbers identify Tasks across create, list, read, edit and delete; deleted numbers are not reused, Tasks follow ticket moves and cascade on ticket deletion, and Task completion does not complete the ticket. See evidence/task-api-contracts.md and its resource assessment."
         },
         "httpRetry": {
           "status": "pending",
@@ -1894,8 +1895,8 @@
           "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. The Task audit exercises literal filters, unfiltered counts, unsupported pagination, safe GET and HEAD, and generic 500 on a SQL read failure. See evidence/task-api-contracts.md."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "The unpaged list is ordered by stable number; q is a literal ASCII-case-insensitive Markdown substring and done intersects it. Counts cover the whole ticket before filtering; empty results retain counts, unknown or repeated query fields and pagination are rejected. See evidence/task-api-contracts.md."
         },
         "dataIntegrity": {
           "status": "pending",
@@ -1906,14 +1907,15 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "specialOperations": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "Ordinary nested Task CRUD has no bulk, reorder, preview/apply or provider command. Completion is a revision-guarded field update; portable Task transfer belongs to the separate board import/export operations."
         },
         "consumersRecovery": {
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment. The injected SQL failure returns a generic 500 instead of a successful empty collection. Browser tests cover delayed lists staying scoped to the requesting ticket. See evidence/task-api-contracts.md."
         }
-      }
+      },
+      "assessmentRevision": "9a6a0256c4e8e18a7478c817d41bc5cf680ba7ab"
     },
     {
       "operation": "GET /api/tickets/:ticketId/tasks/:taskNumber",
@@ -1923,8 +1925,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Ticket-local stable numbers identify Tasks across create, list, read, edit and delete; deleted numbers are not reused, Tasks follow ticket moves and cascade on ticket deletion, and Task completion does not complete the ticket. See evidence/task-api-contracts.md and its resource assessment."
         },
         "httpRetry": {
           "status": "pending",
@@ -1935,8 +1937,8 @@
           "reason": "Request bounds for path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. The Task audit exercises the ticket-scoped representation, safe GET and HEAD, and generic 500 on a SQL read failure. See evidence/task-api-contracts.md."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "This operation reads, creates, edits or deletes one Task; it does not return a collection or accept list filters, ordering or pagination. The separate Task list contract is assessed independently."
         },
         "dataIntegrity": {
           "status": "pending",
@@ -1947,14 +1949,15 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "specialOperations": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "Ordinary nested Task CRUD has no bulk, reorder, preview/apply or provider command. Completion is a revision-guarded field update; portable Task transfer belongs to the separate board import/export operations."
         },
         "consumersRecovery": {
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment. Read the current representation and revision before reconciling a stale edit. The injected SQL failure returns a generic 500. See evidence/task-api-contracts.md."
         }
-      }
+      },
+      "assessmentRevision": "9a6a0256c4e8e18a7478c817d41bc5cf680ba7ab"
     },
     {
       "operation": "PATCH /api/boards/:boardId",
@@ -2391,8 +2394,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Ticket-local stable numbers identify Tasks across create, list, read, edit and delete; deleted numbers are not reused, Tasks follow ticket moves and cascade on ticket deletion, and Task completion does not complete the ticket. See evidence/task-api-contracts.md and its resource assessment."
         },
         "httpRetry": {
           "status": "pending",
@@ -2403,8 +2406,8 @@
           "reason": "Request bounds for Task Markdown and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. The Task audit exercises matching and stale revisions, an exact no-op at the revision limit, and generic 500 on a history write failure. See evidence/task-api-contracts.md."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "This operation reads, creates, edits or deletes one Task; it does not return a collection or accept list filters, ordering or pagination. The separate Task list contract is assessed independently."
         },
         "dataIntegrity": {
           "status": "pending",
@@ -2415,14 +2418,15 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "specialOperations": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "Ordinary nested Task CRUD has no bulk, reorder, preview/apply or provider command. Completion is a revision-guarded field update; portable Task transfer belongs to the separate board import/export operations."
         },
         "consumersRecovery": {
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment. One of two competing same-revision edits commits. The browser checks retain a stale draft through explicit reload. A history-write failure rolls back persisted rows. See evidence/task-api-contracts.md."
         }
-      }
+      },
+      "assessmentRevision": "9a6a0256c4e8e18a7478c817d41bc5cf680ba7ab"
     },
     {
       "operation": "PATCH /api/tickets/:ticketId/transition",
@@ -3881,8 +3885,8 @@
       },
       "assessment": {
         "resourceModel": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "verified",
+          "reason": "Ticket-local stable numbers identify Tasks across create, list, read, edit and delete; deleted numbers are not reused, Tasks follow ticket moves and cascade on ticket deletion, and Task completion does not complete the ticket. See evidence/task-api-contracts.md and its resource assessment."
         },
         "httpRetry": {
           "status": "pending",
@@ -3893,8 +3897,8 @@
           "reason": "Request bounds for Task Markdown and path parameters were compared against runtime validation. See evidence/openapi-request-bounds.md. Other input and response conditions remain pending. The Task audit exercises Unicode code-point length, rejected null and read-only fields, exhausted allocation, and generic 500 on a history write failure. See evidence/task-api-contracts.md."
         },
         "collections": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "This operation reads, creates, edits or deletes one Task; it does not return a collection or accept list filters, ordering or pagination. The separate Task list contract is assessed independently."
         },
         "dataIntegrity": {
           "status": "pending",
@@ -3905,14 +3909,15 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "specialOperations": {
-          "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "status": "not-applicable",
+          "reason": "Ordinary nested Task CRUD has no bulk, reorder, preview/apply or provider command. Completion is a revision-guarded field update; portable Task transfer belongs to the separate board import/export operations."
         },
         "consumersRecovery": {
           "status": "pending",
           "reason": "Execution evidence collected; requires operation-specific contract assessment. Repeating a successful create allocates a new number. The injected history write failure rolls back both the Task and its allocation. See evidence/task-api-contracts.md."
         }
-      }
+      },
+      "assessmentRevision": "9a6a0256c4e8e18a7478c817d41bc5cf680ba7ab"
     },
     {
       "operation": "PUT /api/boards/:boardId/completion-lanes",
