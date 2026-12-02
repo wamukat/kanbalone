@@ -3137,8 +3137,8 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "inputOutput": {
-          "status": "finding",
-          "reason": "The portable import parser accepts a missing lane isCompletionLane with 201 and stores false for unversioned and format 2 input. OpenAPI rejects the omission because it uses the shared Lane response schema. See evidence/openapi-request-bounds.md. Other parser and format rules remain under assessment."
+          "status": "pending",
+          "reason": "The request schema and parser agree on lane isCompletionLane omission, Boolean input and null/string rejection for unversioned imports and formats 2, 3 and 4. Lane and export outputs still require the Boolean. See evidence/openapi-request-bounds.md. Other parser and format rules remain under assessment."
         },
         "collections": {
           "status": "pending",
