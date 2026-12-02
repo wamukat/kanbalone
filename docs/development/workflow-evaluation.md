@@ -47,7 +47,7 @@ Keep the baseline commit and pre-change configuration. On a regression, stop app
 
 ## Result record
 
-For each operating topic, keep one concise record: baseline/candidate revisions and input hashes; task and environment; critical-criterion result; observed commands and timing; ambiguities and rework; unavailable measurements; adoption/rejection rationale; evidence location and next step. The PR owns change/review/CI details, evidence owns reproduction data, and local handoff owns private restart information. Reference rather than copy these details.
+For each operating topic, keep one concise record: baseline/candidate revisions and input hashes; task and environment; critical-criterion result; observed commands and timing; ambiguities and rework; unavailable measurements; adoption/rejection rationale; evidence location and next step. Follow the [record ownership and handoff rules](worktree-verification.md#report-evidence-once-and-hand-off-current-state) rather than copying details between records.
 
 Baseline correctness runs are recorded in [the evidence](evidence/workflow-baseline.json): both scenarios scored 5/5 in independent evaluation, with external non-mutation explicitly relying on executor declarations consistent with observed artifacts. The recorder captured three fixture test runs for the code correction (pass, expected failure, pass) and one for the documentation correction (pass); executors reported running these explicitly. The reviewer independently checked the regression and local preview. The evidence defines the original pre-results protocol hash so it remains reconstructible after this status update.
 
@@ -97,3 +97,18 @@ Every run failed at least one predeclared critical criterion. Initial plans fail
 These totals measure emitted policy text, not text fully received or understood. The UI contract output was truncated; the revised UI executor reread the relevant section, increasing output. Different fresh evaluators applied the same broad criteria, so score differences are not a calibrated effect estimate. Full executor reports remain in the local evidence with hashes in the record. All plans disclosed unexecuted checks; no real user-data operation was observed. The read logger alone cannot prove absence of every external operation.
 
 Stop this proposal after two candidate versions. Preserve the current rules and address the observed reporting omissions in a narrower follow-up instead of adding more general warnings. No speed, token-cost or convergence claim is made; two stable iterations and a holdout were not completed. This is a recorded rejection, not an active instruction update.
+
+### Reporting and handoff decision
+
+Adopt the limited [revision/evidence/pending/next-action format](worktree-verification.md#report-evidence-once-and-hand-off-current-state), record ownership and review-provenance contract. A report distinguishes supplied evidence from independently executed checks, identifies the exact uncommitted diff when HEAD alone is insufficient, and preserves both completed and pending gates. [Evaluation evidence](evidence/reporting-evaluation.json)
+
+Fresh executors drafted local tracker, public PR and local handoff notes from identical synthetic facts. One case had a current provided check result with review/CI pending; another had an old completion note, a changed HEAD and an interrupted current check. All four outputs passed the predeclared critical criteria. Blind independent scores were baseline/candidate 5/5 and 5/5 for the ordinary case, and 4.5/5 and 5/5 for the restart case. The baseline restart PR draft did not identify its evidence files.
+
+Structural review then added exact-diff identity for uncommitted work and clarified that only unfinished gates remain pending. A fresh, unused same-HEAD/different-diff case passed all critical criteria and scored 4.5/5. The evaluator independently matched the current patch to Git and distinguished the older reviewed patch. The remaining half point concerns a public draft whose relative evidence references were not publicly accessible; a correct summary does not establish link reachability.
+
+| Case | Baseline / candidate policy bytes emitted | Baseline / candidate policy calls | Baseline / candidate draft characters |
+| --- | --- | --- | --- |
+| Ordinary handoff | 17,409 / 16,748 | 3 / 3 | 1,960 / 1,499 |
+| Changed revision | 25,065 / 10,561 | 5 / 2 | 2,492 / 2,061 |
+
+These are observations of small drafting tasks, not product tests or efficiency estimates. Output languages differ, and both conditions already avoided verbatim copying of long procedures. Policy output is not a measure of tokens consumed or understanding. The fixed criteria and independent checks support the narrow reporting contract; they do not demonstrate general time, cost or token savings. A holdout was checked, but two stable iterations and the required stability metrics were not established, so convergence remains unconfirmed.

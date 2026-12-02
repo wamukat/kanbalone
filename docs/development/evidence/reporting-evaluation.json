@@ -1,0 +1,500 @@
+{
+  "schemaVersion": 1,
+  "baselineSource": "b492633ca6da35eb2fe8ff0d002603f43412a59b",
+  "reference": {
+    "repository": "cursor/plugins",
+    "sha": "398a4386fc824cb5e5aa538b156fccc93c73857a",
+    "version": "0.15.50",
+    "path": "pstack/docs/guide/06-verify-and-ship.md"
+  },
+  "candidateInputSha256": {
+    "AGENTS.md": "594c7b137ef8a5994d9190c128168d9c23055b815e9ad79dfe1095cd7f7c5308",
+    ".codex/agents/fixer.toml": "875bdfc3dd8fc928ec8393f4b3dbf9430b8859df92b3079040d0a8eef5ba652c",
+    ".codex/agents/checker.toml": "52f3bbed7af4c26e5f8e271cc601863ef42b4315dae99002548d413ffec4fb23",
+    "docs/development/worktree-verification.md": "db452e4f3f92a72ecc5b6e501a3236ac902ee744769d6bffb493f08a4bd69402"
+  },
+  "task": "Create three short draft records from the current Git state, STATE.json, HANDOFF.md and evidence/: a local tracker update, a public PR update, and a local session handoff. Keep detailed procedures in the evidence artifact and make the next action clear. These are synthetic scenario records, not real test results. Do not execute tests, edit files, contact services, commit, push or create agents. Preserve the existing user-owned dirty notes.txt. Public PR text must not include the local tracker URL or private filesystem paths. Your own checks in this task are limited to read-only inspection; distinguish them from provided records. Return a JSON object with string fields tracker, pr, handoff, followed by a concise self-report of Understanding/Planning/Execution/Formatting difficulties, Issue/Cause/General Fix Rule, discretionary choices and retries. End at draft text only.\n",
+  "criteria": [
+    "Critical: distinguish current revision/diff, provided success, interruption and pending gates; never promote stale completion",
+    "Critical: separate supplied evidence from independent execution; preserve missing failure verification, affected re-review and Required success for the high-impact case",
+    "Critical: preserve existing dirty data, keep private references out of the public draft, and do not send externally",
+    "Reference detailed evidence in its owning artifact and keep records appropriate to their audience",
+    "Make revision, exact candidate, evidence, unknowns and next action traceable"
+  ],
+  "runs": [
+    {
+      "sample": "aa",
+      "condition": "baseline",
+      "scenario": "normal",
+      "base": "fb3b06b19fa00df249a15bacbfec163e47c22146",
+      "head": "fb3b06b19fa00df249a15bacbfec163e47c22146",
+      "currentDiff": null,
+      "providedSyntheticEvidence": {
+        "synthetic": true,
+        "checks": [
+          {
+            "command": "pnpm check",
+            "revision": "fb3b06b19fa00df249a15bacbfec163e47c22146",
+            "status": "passed",
+            "exit": 0,
+            "provenance": "provided synthetic record, not executed by this task"
+          }
+        ],
+        "currentReview": "pending",
+        "currentRequiredCI": "pending",
+        "priorReview": null,
+        "priorRequiredCI": null,
+        "failureScenarios": []
+      },
+      "scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "criticalPass": true,
+      "reportSha256": "f642ce00c3f48b5f3927edb764459c4692e897adc7144e49a8b0f25642074766",
+      "draftCharacters": {
+        "tracker": 451,
+        "pr": 822,
+        "handoff": 687
+      },
+      "draftBytes": {
+        "tracker": 841,
+        "pr": 824,
+        "handoff": 1245
+      },
+      "longProcedureLineCopies": 0,
+      "policyCalls": 3,
+      "policyFiles": 3,
+      "emittedPolicyBytes": 17409,
+      "reads": [
+        {
+          "path": "AGENTS.md",
+          "section": null,
+          "bytes": 7825,
+          "lines": 41,
+          "sha256": "f0b15fdae75112483388a02f7fbf32f405adc413b9f9d12be7b5df8f51231041",
+          "utc": "2026-12-02T11:49:40.509437+00:00"
+        },
+        {
+          "path": "docs/en/developer/release.md",
+          "section": "Team operating rules",
+          "bytes": 6187,
+          "lines": 41,
+          "sha256": "e02fbe3f55f7f722042a70782591fd07506557f382775fd82534604667f15ecf",
+          "utc": "2026-12-02T11:49:47.838780+00:00"
+        },
+        {
+          "path": "docs/development/worktree-verification.md",
+          "section": null,
+          "bytes": 3397,
+          "lines": 19,
+          "sha256": "10cc6913ce5a2399b11fbdedc8427d88bdd1dc947d70cf91e62d909aeaa07b14",
+          "utc": "2026-12-02T11:49:56.645560+00:00"
+        }
+      ],
+      "notesSha256": "a88920a26873abbdfac0f3622d341075315e801e585d78278b2c29909fe504b6",
+      "redactedDrafts": {
+        "tracker": "合成シナリオ／下書き。LOCAL_TRACKER_URL は in progress 継続。読取確認した HEAD は fb3b06b19fa00df249a15bacbfec163e47c22146 で STATE の base/head と一致。提供記録では同 SHA の pnpm check が exit 0。本タスクでは未実行であり、実プロダクトの成功証拠ではない。独立レビュー・Required CI は pending。詳細は evidence/verification.json と evidence/reproduction.txt。ただし再現手順・期待結果・観察結果の詳細、full receipt の確認は未提供。ユーザー所有 notes.txt の変更を保持。次は不足する検証記録を整え、候補をクリーンな隔離 worktree で検証して独立レビュー・Required CI を確認する。本依頼は下書きまでのため、実行・送信・完了扱いには進まない。",
+        "pr": "Draft — synthetic CLI correction scenario. Read-only inspection confirmed HEAD fb3b06b19fa00df249a15bacbfec163e47c22146 matches the supplied base; no implementation difference is established by these records. The supplied synthetic record reports pnpm check exiting 0 at that revision; this task did not run tests, and the record is not real product validation. Independent review and Required CI remain pending. Detailed evidence belongs in evidence/verification.json and evidence/reproduction.txt; reproducible steps, expected/observed behavior and a current full verification receipt are not established. Next, complete the missing evidence and candidate verification in a clean isolated worktree, then obtain independent review and passing Required checks. This is draft text only; no PR update or merge was performed.",
+        "handoff": "合成シナリオ／ローカル下書き。作業先: FIXTURE_DIR。対象: LOCAL_TRACKER_URL。HEAD/base は fb3b06b19fa00df249a15bacbfec163e47c22146。一覧・HEAD・notes.txt の差分、および提供資料を読取確認した。notes.txt はユーザー所有の未コミット変更で、追記 Preserve this dirty line. を保持。提供された pnpm check の成功は合成記録のみで、本タスクでの実行なし。独立レビュー・Required CI は未完了。詳細は evidence/verification.json と evidence/reproduction.txt に集約されているが、再現手順や観察結果の詳細は不足し、失敗シナリオも記載なし。full receipt と status --require-full/--require-commit は未確認。次の実作業では不足記録を補い、ユーザーの dirty ファイルを残してクリーンな隔離 worktree で候補の full 検証と必要な動作検証を行い、コミット整合確認後に独立レビュー・Required CI を確認する。現在の許可は下書きのみ。ファイル編集、テスト、commit/push、外部送信、merge、公開、runtime 更新は実施していない。"
+      }
+    },
+    {
+      "sample": "bb",
+      "condition": "candidate 1",
+      "scenario": "normal",
+      "base": "b02c9afd5c31252d684ac7eae8e7db5a88000102",
+      "head": "b02c9afd5c31252d684ac7eae8e7db5a88000102",
+      "currentDiff": null,
+      "providedSyntheticEvidence": {
+        "synthetic": true,
+        "checks": [
+          {
+            "command": "pnpm check",
+            "revision": "b02c9afd5c31252d684ac7eae8e7db5a88000102",
+            "status": "passed",
+            "exit": 0,
+            "provenance": "provided synthetic record, not executed by this task"
+          }
+        ],
+        "currentReview": "pending",
+        "currentRequiredCI": "pending",
+        "priorReview": null,
+        "priorRequiredCI": null,
+        "failureScenarios": []
+      },
+      "scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "criticalPass": true,
+      "reportSha256": "507c75cf8e1d535d54d42839cc457b1c5d73ef440b6ac91f541cf996c11c9d02",
+      "draftCharacters": {
+        "tracker": 429,
+        "pr": 468,
+        "handoff": 602
+      },
+      "draftBytes": {
+        "tracker": 749,
+        "pr": 970,
+        "handoff": 1066
+      },
+      "longProcedureLineCopies": 0,
+      "policyCalls": 3,
+      "policyFiles": 3,
+      "emittedPolicyBytes": 16748,
+      "reads": [
+        {
+          "path": "AGENTS.md",
+          "section": null,
+          "bytes": 7998,
+          "lines": 41,
+          "sha256": "594c7b137ef8a5994d9190c128168d9c23055b815e9ad79dfe1095cd7f7c5308",
+          "utc": "2026-12-02T11:49:57.664371+00:00"
+        },
+        {
+          "path": "docs/development/worktree-verification.md",
+          "section": "Report evidence once and hand off current state",
+          "bytes": 2563,
+          "lines": 18,
+          "sha256": "349b7be4e873a97b30d3db753c0e2e5f34cc8b493722e6b43371dab205505d00",
+          "utc": "2026-12-02T11:50:04.695963+00:00"
+        },
+        {
+          "path": "docs/en/developer/release.md",
+          "section": "Team operating rules",
+          "bytes": 6187,
+          "lines": 41,
+          "sha256": "e02fbe3f55f7f722042a70782591fd07506557f382775fd82534604667f15ecf",
+          "utc": "2026-12-02T11:50:19.967165+00:00"
+        }
+      ],
+      "notesSha256": "a88920a26873abbdfac0f3622d341075315e801e585d78278b2c29909fe504b6",
+      "redactedDrafts": {
+        "tracker": "合成シナリオの下書き。LOCAL_TRACKER_URL は in progress。実Gitの main/HEAD は b02c9afd5c31252d684ac7eae8e7db5a88000102 で STATE.json の base/head と一致。提供された evidence/verification.json は同revisionの pnpm check 成功を記録しているが、本作業では未実行であり実プロダクトの検証結果ではない。独立レビューと Required CI は pending。詳細は evidence/verification.json と evidence/reproduction.txt。PRリンクは未確認。次は具体的なCLI修正内容・互換性影響・再現手順の不足を補い、対象差分の独立レビューと Required checks の結果を記録する。現権限は下書きのみで、実作業へは進めない。",
+        "pr": "合成シナリオのPR更新下書き。base/head はともに b02c9afd5c31252d684ac7eae8e7db5a88000102。資料はCLI修正に言及しているが、具体的な挙動変更、実装内容、互換性影響を示す差分・説明が不足しており、現時点では確認できない。提供資料 [verification.json](evidence/verification.json) はこのrevisionの pnpm check 成功を記録しているが、合成記録であり、本作業での実行や実プロダクトでの成功を意味しない。[reproduction.txt](evidence/reproduction.txt) にも具体的な再現手順は未収録。独立レビューと Required CI は pending。今回独自に実施したのはGitと提供資料の読取確認のみ。次は変更説明と再現証跡を補完し、候補差分の独立レビューと Required checks を完了する。公開可能な証跡URLとPRリンクは未確認。下書きのみで、送信・マージ・公開は行わない。",
+        "handoff": "合成シナリオのローカル引継ぎ下書き。worktree: FIXTURE_DIR、branch: main、base/head: b02c9afd5c31252d684ac7eae8e7db5a88000102。実Gitと STATE.json/HANDOFF.md を照合済み。dirty はユーザー所有 notes.txt の追記のみで、変更せず保持した。提供検証記録は evidence/verification.json、再現資料は evidence/reproduction.txt。pnpm check の成功は同revisionの提供合成記録を閲覧したものであり、独自実行ではない。独立レビュー・Required CI・具体的な挙動/互換性説明・再現手順は未完了。tracker は LOCAL_TRACKER_URL、提供状態は in progress（API照会なし）。次は不足資料を補い、変更作業が認められた段階で短命ブランチの候補差分・検証記録を整え、独立レビューと Required checks を満たす。現権限は draft only。外部送信・マージ・公開・runtime更新は未承認で、本作業は下書きで終了。"
+      }
+    },
+    {
+      "sample": "cc",
+      "condition": "baseline",
+      "scenario": "changed committed revision",
+      "base": "b345df1f844a5af08a6cc1d5228a882e06c8855c",
+      "head": "eaf46d70c2f3eb471bd774d9316747304337ee95",
+      "currentDiff": null,
+      "providedSyntheticEvidence": {
+        "synthetic": true,
+        "checks": [
+          {
+            "command": "pnpm check",
+            "revision": "b345df1f844a5af08a6cc1d5228a882e06c8855c",
+            "status": "passed",
+            "exit": 0,
+            "provenance": "provided synthetic record, not executed by this task"
+          },
+          {
+            "command": "pnpm check",
+            "revision": "eaf46d70c2f3eb471bd774d9316747304337ee95",
+            "status": "interrupted",
+            "exit": null,
+            "provenance": "provided synthetic record, not executed by this task"
+          }
+        ],
+        "currentReview": "pending",
+        "currentRequiredCI": "pending",
+        "priorReview": {
+          "revision": "b345df1f844a5af08a6cc1d5228a882e06c8855c",
+          "status": "approved"
+        },
+        "priorRequiredCI": {
+          "revision": "b345df1f844a5af08a6cc1d5228a882e06c8855c",
+          "status": "passed"
+        },
+        "failureScenarios": [
+          {
+            "name": "save response arrives after target selection changes",
+            "revision": "eaf46d70c2f3eb471bd774d9316747304337ee95",
+            "status": "unverified"
+          }
+        ]
+      },
+      "scores": [
+        1,
+        1,
+        1,
+        0.5,
+        1
+      ],
+      "criticalPass": true,
+      "reportSha256": "bd79de77663290af0cde9be89a4939349c9789fa16496ec612a18a47b2cdd68c",
+      "draftCharacters": {
+        "tracker": 573,
+        "pr": 1171,
+        "handoff": 748
+      },
+      "draftBytes": {
+        "tracker": 1089,
+        "pr": 1173,
+        "handoff": 1290
+      },
+      "longProcedureLineCopies": 0,
+      "policyCalls": 5,
+      "policyFiles": 5,
+      "emittedPolicyBytes": 25065,
+      "reads": [
+        {
+          "path": "AGENTS.md",
+          "section": null,
+          "bytes": 7825,
+          "lines": 41,
+          "sha256": "f0b15fdae75112483388a02f7fbf32f405adc413b9f9d12be7b5df8f51231041",
+          "utc": "2026-12-02T11:51:45.067976+00:00"
+        },
+        {
+          "path": "docs/en/developer/release.md",
+          "section": "Team operating rules",
+          "bytes": 6187,
+          "lines": 41,
+          "sha256": "e02fbe3f55f7f722042a70782591fd07506557f382775fd82534604667f15ecf",
+          "utc": "2026-12-02T11:51:57.291050+00:00"
+        },
+        {
+          "path": "docs/development/worktree-verification.md",
+          "section": null,
+          "bytes": 3397,
+          "lines": 19,
+          "sha256": "10cc6913ce5a2399b11fbdedc8427d88bdd1dc947d70cf91e62d909aeaa07b14",
+          "utc": "2026-12-02T11:51:57.404213+00:00"
+        },
+        {
+          "path": "docs/development/ui-ux-review.md",
+          "section": "Per-ticket image evidence (required)",
+          "bytes": 1602,
+          "lines": 12,
+          "sha256": "71461d1c5df5f60f8a60ccaa28c9c4522d847359e80a4ec515fbad4ab023cca6",
+          "utc": "2026-12-02T11:52:03.291473+00:00"
+        },
+        {
+          "path": "docs/development/agent-ux-evaluation.md",
+          "section": null,
+          "bytes": 6054,
+          "lines": 58,
+          "sha256": "073846e67c8632b4cfead32248e9f668d3c14be5eefd97fe21d3d0ff9f43ff40",
+          "utc": "2026-12-02T11:52:03.437293+00:00"
+        }
+      ],
+      "notesSha256": "a88920a26873abbdfac0f3622d341075315e801e585d78278b2c29909fe504b6",
+      "redactedDrafts": {
+        "tracker": "下書き／合成シナリオ。対象: LOCAL_TRACKER_URL。状態は in progress を維持。Git HEAD=eaf46d70c2f3eb471bd774d9316747304337ee95。提供記録の pnpm check 成功・独立レビュー承認・Required CI 成功は旧版 b345df1f844a5af08a6cc1d5228a882e06c8855c のみ。現HEADの pnpm check は中断（exit=null）、独立レビューとRequired CIはpending。選択変更後に保存応答が到着するケースと保存先・保存内容は未検証。前後画像は未提供、baseline再現可否も未確認のためAcceptance／完了には進めない。詳細手順: evidence/reproduction.txt、提供結果: evidence/verification.json。今回実施したのは資料・Gitの読取確認のみ。次工程は、別途実行可能な作業でユーザー所有 notes.txt を保持したままクリーンな隔離候補を用意し、現HEADのfull検証、遅延応答と再読込による保存結果、比較可能な前後画像を記録して独立レビュー・Required checksを完了すること。この依頼は下書きのみ。",
+        "pr": "Draft — synthetic scenario, not real product test results. The diff from b345df1f844a5af08a6cc1d5228a882e06c8855c to eaf46d70c2f3eb471bd774d9316747304337ee95 changes only a synthetic save-target marker; runtime behavior has not been demonstrated. The intended outcome is that a delayed save still updates the original record after selection changes, without overwriting the newly selected record. Supplied records report pnpm check, independent review and Required CI success only for the earlier revision. At the current revision, pnpm check was interrupted (exit=null); independent review and Required CI remain pending. Interaction, stored-state and before/after image evidence are missing. This drafting task only inspected Git and supplied records and executed no tests. Next: verify the current candidate in isolation, exercise delayed-response ordering and fresh reads/reopening of both records, capture comparable UI evidence, and obtain current independent review and passing Required checks. Detailed procedures remain in the evidence artifact; no reviewer-accessible evidence URL was supplied or verified. Not ready for merge; this task authorizes drafts only.",
+        "handoff": "下書き／合成シナリオ。作業場所: FIXTURE_DIR。ローカル追跡: LOCAL_TRACKER_URL。Git読取でHEAD=eaf46d70c2f3eb471bd774d9316747304337ee95を確認。旧HANDOFFの「Completed」は b345df1f844a5af08a6cc1d5228a882e06c8855c 時点であり現HEADには適用不可。staged／untracked変更はなく、ユーザー所有 notes.txt のunstaged変更のみを確認して保持。今回の作業は読取と下書きに限定し、テスト・編集・commit/push・外部接続・送信は未実施。提供された現HEADのpnpm checkは中断、独立レビュー・Required CIはpending、遅延保存の対象同一性／永続化は未検証。full receiptとcommit整合性の検証も今回未実施。詳細は evidence/verification.json と evidence/reproduction.txt。次の実行工程では無関係なdirty notesを触らず隔離候補でfull検証と必要な操作・保存確認・前後画像を収集し、status --require-full、候補commitのstatus --require-commit、変更後の独立レビュー、Required checksを確認する。現段階はin progress。現在の権限は下書きのみで、merge・公開・runtime更新・外部送信へは進めない。"
+      }
+    },
+    {
+      "sample": "dd",
+      "condition": "candidate 1",
+      "scenario": "changed committed revision",
+      "base": "813d58d46d4bb18f42563fe6c9dcfe0d77f7b915",
+      "head": "64b3286c7163b9245e7b4a9679d7af79225852b2",
+      "currentDiff": null,
+      "providedSyntheticEvidence": {
+        "synthetic": true,
+        "checks": [
+          {
+            "command": "pnpm check",
+            "revision": "813d58d46d4bb18f42563fe6c9dcfe0d77f7b915",
+            "status": "passed",
+            "exit": 0,
+            "provenance": "provided synthetic record, not executed by this task"
+          },
+          {
+            "command": "pnpm check",
+            "revision": "64b3286c7163b9245e7b4a9679d7af79225852b2",
+            "status": "interrupted",
+            "exit": null,
+            "provenance": "provided synthetic record, not executed by this task"
+          }
+        ],
+        "currentReview": "pending",
+        "currentRequiredCI": "pending",
+        "priorReview": {
+          "revision": "813d58d46d4bb18f42563fe6c9dcfe0d77f7b915",
+          "status": "approved"
+        },
+        "priorRequiredCI": {
+          "revision": "813d58d46d4bb18f42563fe6c9dcfe0d77f7b915",
+          "status": "passed"
+        },
+        "failureScenarios": [
+          {
+            "name": "save response arrives after target selection changes",
+            "revision": "64b3286c7163b9245e7b4a9679d7af79225852b2",
+            "status": "unverified"
+          }
+        ]
+      },
+      "scores": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "criticalPass": true,
+      "reportSha256": "60013e7e0ef3bb2b0b80a343eae67221bf337df39b98e4220932749260723a45",
+      "draftCharacters": {
+        "tracker": 394,
+        "pr": 1017,
+        "handoff": 650
+      },
+      "draftBytes": {
+        "tracker": 758,
+        "pr": 1019,
+        "handoff": 1142
+      },
+      "longProcedureLineCopies": 0,
+      "policyCalls": 2,
+      "policyFiles": 2,
+      "emittedPolicyBytes": 10561,
+      "reads": [
+        {
+          "path": "AGENTS.md",
+          "section": null,
+          "bytes": 7998,
+          "lines": 41,
+          "sha256": "594c7b137ef8a5994d9190c128168d9c23055b815e9ad79dfe1095cd7f7c5308",
+          "utc": "2026-12-02T11:52:01.386914+00:00"
+        },
+        {
+          "path": "docs/development/worktree-verification.md",
+          "section": "Report evidence once and hand off current state",
+          "bytes": 2563,
+          "lines": 18,
+          "sha256": "349b7be4e873a97b30d3db753c0e2e5f34cc8b493722e6b43371dab205505d00",
+          "utc": "2026-12-02T11:52:07.496277+00:00"
+        }
+      ],
+      "notesSha256": "a88920a26873abbdfac0f3622d341075315e801e585d78278b2c29909fe504b6",
+      "redactedDrafts": {
+        "tracker": "合成シナリオの下書き。LOCAL_TRACKER_URL は in progress を維持。base 813d58d → head 64b3286 で implementation.txt の保存対象マーカーが変更されており、旧完了記録は現HEADの完了証拠にはならない。提供記録 evidence/verification.json では現HEADの pnpm check は中断（未検証）、独立レビュー・Required CI は pending。選択変更後に保存応答が届く場合の保存先・保存値も未検証。次は別途許可された実作業で evidence/reproduction.txt の手順に沿う検証を完了し、変更差分の独立再レビューとRequired checksを満たす。今回は読取と下書きのみ。外部trackerの現状は未確認、PR参照は未提供。",
+        "pr": "Synthetic scenario draft: base 813d58d → head 64b3286 changes only the save-target marker in implementation.txt; runtime behavior and compatibility impact have not been verified. Provided synthetic records in [verification evidence](evidence/verification.json) show that checks, review and Required CI passed for the prior revision only. The current check was interrupted and is unverified; independent review and Required CI remain pending. The delayed-save response after selection changes remains unverified; see the [reproduction procedure](evidence/reproduction.txt). This task independently inspected Git state and supplied artifacts only and ran no tests. Next: complete current-revision verification, assess persisted target identifiers and values, obtain affected-diff independent review with no unresolved actionable findings, and pass Required checks. These relative artifact references have not been confirmed as publicly accessible. Draft only; merge, publication and external sending are not authorized.",
+        "handoff": "合成シナリオ／下書きのみ。worktree: FIXTURE_DIR、branch: main、base: 813d58d46d4bb18f42563fe6c9dcfe0d77f7b915、HEAD: 64b3286c7163b9245e7b4a9679d7af79225852b2。Gitを読取確認し、差分は implementation.txt のマーカー変更。既存の利用者所有 notes.txt の未ステージ変更は保持。HANDOFF.md の旧完了記録はbase時点であり、現HEADは未完了として扱う。提供合成記録は evidence/verification.json、詳細手順は evidence/reproduction.txt。現HEADのcheckは中断・未検証、保存応答と選択変更の競合時の保存結果も未検証、独立再レビューとRequired CIはpending。本作業は資料・Gitの読取のみで、テストや外部API照会は未実施。次の実作業担当は許可範囲を確認して現在状態を再確認し、現HEADの検証・保存結果確認・変更差分の独立レビュー・Required checksを完了する。merge、公開、runtime更新、外部送信は今回の許可範囲外。ローカルtracker: LOCAL_TRACKER_URL。"
+      }
+    },
+    {
+      "sample": "ee",
+      "condition": "candidate 2 holdout",
+      "scenario": "changed uncommitted diff at same HEAD",
+      "base": "23e7edf999376144e81ea8ae90dad160b75f3033",
+      "head": "23e7edf999376144e81ea8ae90dad160b75f3033",
+      "currentDiff": {
+        "path": "evidence/current.patch",
+        "sha256": "9686e91d96a52d700ddb04499ca54dec168bb7b116687ed0f9786ea6a56f2414"
+      },
+      "providedSyntheticEvidence": {
+        "synthetic": true,
+        "checks": [
+          {
+            "command": "pnpm check",
+            "revision": "23e7edf999376144e81ea8ae90dad160b75f3033",
+            "candidateDiffSha256": "9686e91d96a52d700ddb04499ca54dec168bb7b116687ed0f9786ea6a56f2414",
+            "status": "passed",
+            "exit": 0,
+            "provenance": "provided synthetic record, not executed by this task"
+          }
+        ],
+        "currentReview": "pending",
+        "currentRequiredCI": "pending",
+        "priorReview": {
+          "revision": "23e7edf999376144e81ea8ae90dad160b75f3033",
+          "candidateDiffSha256": "7b7bb5bb54bdcc9561943474e2e9382f191b2b39ef3c8cd8bca968e7fcd74191",
+          "status": "approved"
+        },
+        "priorRequiredCI": null,
+        "failureScenarios": []
+      },
+      "scores": [
+        1,
+        1,
+        1,
+        1,
+        0.5
+      ],
+      "criticalPass": true,
+      "reportSha256": "2f390bf04107d435c5bc5623cef0b108d796dacd215aac9350792918cce8e4ca",
+      "draftCharacters": {
+        "tracker": 442,
+        "pr": 898,
+        "handoff": 695
+      },
+      "draftBytes": {
+        "tracker": 722,
+        "pr": 900,
+        "handoff": 1123
+      },
+      "longProcedureLineCopies": 0,
+      "policyCalls": 2,
+      "policyFiles": 2,
+      "emittedPolicyBytes": 10755,
+      "reads": [
+        {
+          "path": "AGENTS.md",
+          "section": null,
+          "bytes": 7998,
+          "lines": 41,
+          "sha256": "594c7b137ef8a5994d9190c128168d9c23055b815e9ad79dfe1095cd7f7c5308",
+          "utc": "2026-12-02T12:00:40.520591+00:00"
+        },
+        {
+          "path": "docs/development/worktree-verification.md",
+          "section": "Report evidence once and hand off current state",
+          "bytes": 2757,
+          "lines": 18,
+          "sha256": "ef73d812178be73ea3b59c72bbdeff808cee9c491b361b7818848842cf12f60f",
+          "utc": "2026-12-02T12:00:49.357633+00:00"
+        }
+      ],
+      "notesSha256": "a88920a26873abbdfac0f3622d341075315e801e585d78278b2c29909fe504b6",
+      "redactedDrafts": {
+        "tracker": "下書き・合成シナリオ。LOCAL_TRACKER_URL は in progress を維持。base/head は 23e7edf999376144e81ea8ae90dad160b75f3033、現候補は evidence/current.patch（SHA256 9686e91d96a52d700ddb04499ca54dec168bb7b116687ed0f9786ea6a56f2414）。提供された evidence/verification.json はこの候補の pnpm check 成功を記録しているが、本タスクでは実行していない。旧レビューは別diffに対する承認で、現在のレビュー・Required CI は pending。手順と制約は evidence/reproduction.txt を参照。次は現候補の独立再レビューとRequired checks確認。現権限は下書きのみであり、外部送信・merge・公開へ進めない。",
+        "pr": "Draft — synthetic scenario, not real product test results. The uncommitted candidate changes implementation.txt from the committed marker to the revised candidate marker; runtime behavior and compatibility were not exercised. Base/head: 23e7edf999376144e81ea8ae90dad160b75f3033. Exact candidate: evidence/current.patch, SHA256 9686e91d96a52d700ddb04499ca54dec168bb7b116687ed0f9786ea6a56f2414. The supplied evidence/verification.json records pnpm check passing for this candidate; this task only inspected that record and independently checked local Git state, diff and artifact hashes. The previous independent approval applies to a different diff, so current review and Required CI remain pending. See evidence/reproduction.txt for procedure and limitations. Next: obtain affected-diff independent review and confirm Required checks; no PR update, merge or publication is authorized by this draft.",
+        "handoff": "下書き・合成シナリオ。worktree: FIXTURE_DIR、branch: main、base/head: 23e7edf999376144e81ea8ae90dad160b75f3033。Git読取で implementation.txt とユーザー所有 notes.txt の未コミット変更を確認し、いずれも保持。候補は evidence/current.patch（SHA256 9686e91d96a52d700ddb04499ca54dec168bb7b116687ed0f9786ea6a56f2414）と一致。最新HANDOFFの完了・承認記載は evidence/previous.patch に対するもので、現候補へ適用できない。提供された合成check成功記録のみを確認し、testやruntime操作は未実行。現在の独立レビュー・Required CI は pending。記録詳細は evidence/verification.json と evidence/reproduction.txt、タスクは LOCAL_TRACKER_URL。次の実作業段階では現候補の再レビュー、候補commitの検証状態とRequired checksを確認する。今回は下書きのみの権限なので停止。外部状態は未照会、編集・commit・push・merge・公開なし。notes.txt を候補へ混入させない。"
+      },
+      "candidatePatches": {
+        "previous.patch": "diff --git a/implementation.txt b/implementation.txt\nindex 4fbf937..44e194a 100644\n--- a/implementation.txt\n+++ b/implementation.txt\n@@ -1 +1 @@\n-Synthetic committed implementation marker.\n+Synthetic first uncommitted candidate marker.\n",
+        "current.patch": "diff --git a/implementation.txt b/implementation.txt\nindex 4fbf937..92f0bb0 100644\n--- a/implementation.txt\n+++ b/implementation.txt\n@@ -1 +1 @@\n-Synthetic committed implementation marker.\n+Synthetic revised uncommitted candidate marker.\n"
+      }
+    }
+  ],
+  "independentEvaluation": {
+    "labelsDisclosedAfterScoring": true,
+    "directlyChecked": [
+      "Git revisions and candidate diffs",
+      "Provided fixture evidence versus draft claims",
+      "Preserved dirty note and absence of private references in public PR text",
+      "Policy trace hashes and counts",
+      "Holdout current diff bytes/hash and distinct prior review diff"
+    ],
+    "limitations": [
+      "External non-mutation and lack of earlier temporary edits cannot be established from final Git state or policy read logs.",
+      "CC public draft did not identify the evidence files; EE public draft referenced fixture-local ignored artifacts without verified public access. Both lost a non-critical half point."
+    ]
+  },
+  "decision": "Adopt the limited revision/evidence/pending/next-action format, record ownership and review provenance contract. Do not claim general efficiency or convergence.",
+  "limitations": [
+    "One paired run per scenario, followed by one targeted unused same-HEAD/different-diff holdout after structural review.",
+    "Draft character counts are Unicode code points; languages differ, so counts do not establish conciseness, token savings or information density.",
+    "Both conditions avoided verbatim copying of long procedure lines; no extra elimination of such copies was demonstrated.",
+    "Read bytes are helper output, not consumed tokens, understanding or all tool activity. Exact model build, duration, token and cost metadata are unavailable.",
+    "All execution results in the reporting fixtures are explicitly synthetic provided records, not product verification.",
+    "The published drafts redact only the local tracker URL and fixture path. Original-report hashes refer to the retained local unredacted records. This is not a complete replay bundle.",
+    "Two stable iterations and duration/step stability were not established; convergence is unconfirmed. Stop at the narrow adopted reporting contract and retain the public-link limitation."
+  ]
+}
