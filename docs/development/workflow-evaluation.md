@@ -112,3 +112,7 @@ Structural review then added exact-diff identity for uncommitted work and clarif
 | Changed revision | 25,065 / 10,561 | 5 / 2 | 2,492 / 2,061 |
 
 These are observations of small drafting tasks, not product tests or efficiency estimates. Output languages differ, and both conditions already avoided verbatim copying of long procedures. Policy output is not a measure of tokens consumed or understanding. The fixed criteria and independent checks support the narrow reporting contract; they do not demonstrate general time, cost or token savings. A holdout was checked, but two stable iterations and the required stability metrics were not established, so convergence remains unconfirmed.
+
+### UI evidence scope decision
+
+Keep the existing UI gates and add [four operating examples](ui-ux-review.md#choosing-evidence-for-the-affected-change). The [bounded historical inventory](evidence/ui-evidence-scope.md) retains all 24 case-specific images and the original behavior/persistence evidence. No new product UI or captures were created. The examples explain affected conditions without a mechanical full cross-product; they do not establish fewer captures, faster review or convergence. Reconsider reductions only with a concrete affected change and comparable measurements.
