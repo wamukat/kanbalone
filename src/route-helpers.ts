@@ -28,7 +28,8 @@ export function sendOperationError(reply: FastifyReply, error: unknown, lowercas
   }
   return reply.code(error.statusCode).send({
     error: lowercase ? error.message.toLowerCase() : error.message,
-    code: error.code,
+    ...(error.code ? { code: error.code } : {}),
+    ...(error.details ? { details: error.details } : {}),
   });
 }
 

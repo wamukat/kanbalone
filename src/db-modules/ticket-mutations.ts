@@ -1,5 +1,6 @@
 import { planTicketGroupChange, applyTicketGroupPlan, clearGroupForBoardMove, type GroupEditFields } from "./groups.js";
 import type Database from "better-sqlite3";
+import { OperationError } from "./operation-error.js";
 import { laneCompletion } from "./lane-completion.js";
 
 import { sanitizePriority } from "./mappers.js";
@@ -190,15 +191,15 @@ export function updateTicket(
 ): TicketView {
   if (input.appendMarkdown !== undefined) {
     if (typeof input.appendMarkdown !== "string" || input.appendMarkdown.length === 0 || input.bodyMarkdown !== undefined) {
-      throw new Error("appendMarkdown must be non-empty and cannot be combined with bodyMarkdown");
+      throw new OperationError("appendMarkdown must be non-empty and cannot be combined with bodyMarkdown", 400);
     }
     const { appendMarkdown, ...fields } = input;
     return sqlite.transaction(() => {
       const latest = getTicket(sqlite, ticketId);
-      if (!latest) throw new Error("Ticket not found");
+      if (!latest) throw new OperationError("Ticket not found", 404);
       const bodyMarkdown = latest.bodyMarkdown + appendMarkdown;
       if (Buffer.byteLength(bodyMarkdown, "utf8") > 64 * 1024 * 1024) {
-        throw new Error("Resulting body exceeds 64 MiB");
+        throw new OperationError("Resulting body exceeds 64 MiB", 400);
       }
       return updateTicket(sqlite, ticketId, { ...fields, bodyMarkdown }, now);
     }).immediate();
@@ -206,11 +207,11 @@ export function updateTicket(
   const tx = sqlite.transaction(() => {
     const current = getTicket(sqlite, ticketId);
     if (!current) {
-      throw new Error("Ticket not found");
+      throw new OperationError("Ticket not found", 404);
     }
     const remoteLink = getTicketRemoteLink(sqlite, ticketId);
     if (remoteLink && typeof input.title === "string" && input.title !== current.title) {
-      throw new Error("Remote tracked ticket title is read-only");
+      throw new OperationError("Remote tracked ticket title is read-only", 400);
     }
     const nextLaneId = input.laneId ?? current.laneId;
     const nextBoardId = input.boardId ?? current.boardId;
@@ -316,7 +317,7 @@ export function moveTicket(
 ): TicketView {
   const tx = sqlite.transaction(() => {
     const current = getTicket(sqlite, ticketId);
-    if (!current) throw new Error("Ticket not found");
+    if (!current) throw new OperationError("Ticket not found", 400);
     const { targetBoard, targetLane } = getMoveDestination(sqlite, input);
     const sourceBoardName = getBoardName(sqlite, current.boardId);
     const boardChanged = current.boardId !== input.boardId;
@@ -366,7 +367,7 @@ export function moveTicket(
 export function deleteTicket(sqlite: Database.Database, ticketId: Id, now: Now): void {
   const tx = sqlite.transaction(() => {
     const ticket = getTicket(sqlite, ticketId);
-    if (!ticket) throw new Error("Ticket not found");
+    if (!ticket) throw new OperationError("Ticket not found", 404);
     const subject = readTicketHistory(sqlite, [ticketId], { relations: true });
     const peers = ticketHistoryPeerIds(subject.values());
     const before = readTicketHistory(sqlite, peers, { relations: true });
@@ -393,13 +394,13 @@ export function transitionTicket(
 ): TicketView {
   const current = getTicket(sqlite, ticketId);
   if (!current) {
-    throw new Error("Ticket not found");
+    throw new OperationError("Ticket not found", 404);
   }
   const lane = sqlite
     .prepare("SELECT * FROM lanes WHERE board_id = ? AND name = ?")
     .get(current.boardId, laneName) as LaneRow | undefined;
   if (!lane) {
-    throw new Error("Lane not found");
+    throw new OperationError("Lane not found", 400);
   }
   return updateTicket(sqlite, ticketId, {
     laneId: lane.id,

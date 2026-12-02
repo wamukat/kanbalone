@@ -1,5 +1,6 @@
 import { clearGroupForBoardMove } from "./groups.js";
 import type Database from "better-sqlite3";
+import { OperationError } from "./operation-error.js";
 import { laneCompletion } from "./lane-completion.js";
 
 import {
@@ -36,12 +37,12 @@ export function bulkMoveTickets(
 function bulkMoveTicketsInTransaction(sqlite: Database.Database, input: BulkMoveTicketsInput, now: Now): TicketSummaryView[] {
   const rows = getTicketRowsForBoard(sqlite, input.sourceBoardId, input.ticketIds);
   if (rows.length !== input.ticketIds.length) {
-    throw new Error("Some tickets do not belong to board");
+    throw new OperationError("Some tickets do not belong to board", 400);
   }
   if (rows.length === 0) {
     return [];
   }
-  const { targetBoard, targetLane } = getMoveDestination(sqlite, input);
+  const { targetBoard, targetLane } = getMoveDestination(sqlite, input, 400);
   const sourceBoardName = getBoardName(sqlite, input.sourceBoardId);
   const rowsById = new Map(rows.map((row) => [row.id, row]));
   const sourceLaneIds = [...new Set(rows.map((row) => row.lane_id))];
@@ -103,7 +104,7 @@ export function bulkTransitionTickets(
 function bulkTransitionTicketsInTransaction(sqlite: Database.Database, input: BulkTransitionTicketsInput, now: Now): TicketSummaryView[] {
   const rows = getTicketRowsForBoard(sqlite, input.boardId, input.ticketIds);
   if (rows.length !== input.ticketIds.length) {
-    throw new Error("Some tickets do not belong to board");
+    throw new OperationError("Some tickets do not belong to board", 400);
   }
   if (rows.length === 0) {
     return [];
@@ -112,7 +113,7 @@ function bulkTransitionTicketsInTransaction(sqlite: Database.Database, input: Bu
     .prepare("SELECT * FROM lanes WHERE board_id = ? AND name = ?")
     .get(input.boardId, input.laneName) as LaneRow | undefined;
   if (!lane) {
-    throw new Error("Lane not found");
+    throw new OperationError("Lane not found", 400);
   }
 
   const updatedAt = now();
@@ -160,7 +161,7 @@ export function bulkArchiveTickets(
 function bulkArchiveTicketsInTransaction(sqlite: Database.Database, input: BulkArchiveTicketsInput, now: Now): TicketSummaryView[] {
   const rows = getTicketRowsForBoard(sqlite, input.boardId, input.ticketIds);
   if (rows.length !== input.ticketIds.length) {
-    throw new Error("Some tickets do not belong to board");
+    throw new OperationError("Some tickets do not belong to board", 400);
   }
   if (rows.length === 0) {
     return [];

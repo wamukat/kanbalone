@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { OperationError } from "./operation-error.js";
 import { nextLanePosition, normalizeVisibleAndArchivedTicketPositions } from "./ordering.js";
 import { addActivity } from "./ticket-writes.js";
 
@@ -6,10 +7,10 @@ import { addActivity } from "./ticket-writes.js";
 export function laneCompletion(sqlite: Database.Database, laneId: number, requested?: boolean, boardId?: number): boolean {
   const lane = sqlite.prepare("SELECT board_id, is_completion_lane FROM lanes WHERE id = ?")
     .get(laneId) as { board_id: number; is_completion_lane: number } | undefined;
-  if (!lane || (boardId !== undefined && lane.board_id !== boardId)) throw new Error("Lane does not belong to board");
+  if (!lane || (boardId !== undefined && lane.board_id !== boardId)) throw new OperationError("Lane does not belong to board", 400);
   const resolved = Boolean(lane.is_completion_lane);
   if (requested !== undefined && requested !== resolved) {
-    throw Object.assign(new Error("Completion is determined by the lane; choose a destination lane instead"), { statusCode: 409 });
+    throw new OperationError("Completion is determined by the lane; choose a destination lane instead", 409);
   }
   return resolved;
 }

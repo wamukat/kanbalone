@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { OperationError } from "./operation-error.js";
 
 import {
   normalizeVisibleAndArchivedTicketPositions,
@@ -17,7 +18,7 @@ import type { Id, LaneRow, TicketView } from "../types.js";
 import { historyDetails, readTicketHistory, ticketChanges } from "./ticket-history.js";
 
 function positionConflict(): never {
-  throw Object.assign(new Error("Ticket position changed; refresh the board"), { statusCode: 409 });
+  throw new OperationError("Ticket position changed; refresh the board", 409);
 }
 
 export function positionTicket(
@@ -32,12 +33,12 @@ export function positionTicket(
     if ((input.expectedSourcePosition !== undefined) !== guarded
         || (input.expectedAnchorOrder !== undefined) !== (guarded && bothAnchors)
         || (guarded && bothAnchors && input.beforeTicketId === input.afterTicketId)) {
-      throw new Error("Invalid position precondition");
+      throw new OperationError("Invalid position precondition", 400);
     }
     const current = getTicket(sqlite, ticketId);
     if (!current) {
       if (guarded) positionConflict();
-      throw new Error("Ticket not found");
+      throw new OperationError("Ticket not found", 404);
     }
     if (guarded && (current.laneId !== input.expectedSourceLaneId || current.position !== input.expectedSourcePosition)) positionConflict();
     const lane = sqlite
@@ -45,7 +46,7 @@ export function positionTicket(
       .get(input.laneId) as LaneRow | undefined;
     if (!lane && guarded) positionConflict();
     if (!lane || lane.board_id !== current.boardId) {
-      throw new Error("Lane does not belong to board");
+      throw new OperationError("Lane does not belong to board", 400);
     }
 
     const targetRows = sqlite
@@ -59,7 +60,7 @@ export function positionTicket(
       : targetRows.findIndex((row) => row.id === input.afterTicketId);
     if ((input.beforeTicketId != null && beforeIndex < 0) || (input.afterTicketId != null && afterIndex < 0)) {
       if (guarded) positionConflict();
-      throw new Error("Anchor ticket does not belong to lane");
+      throw new OperationError("Anchor ticket does not belong to lane", 400);
     }
     if (input.expectedAnchorOrder
         && input.expectedAnchorOrder !== (afterIndex < beforeIndex ? "after-before" : "before-after")) {
@@ -110,13 +111,13 @@ export function positionTicket(
 export function reorderLaneTickets(sqlite: Database.Database, laneId: Id, ticketIds: Id[], now: Now) {
   return sqlite.transaction(() => {
     const lane = sqlite.prepare("SELECT * FROM lanes WHERE id = ?").get(laneId) as LaneRow | undefined;
-    if (!lane) throw new Error("Lane not found");
+    if (!lane) throw new OperationError("Lane not found", 404);
     const rows = sqlite.prepare("SELECT id, is_archived FROM tickets WHERE lane_id = ? ORDER BY is_archived ASC, position ASC, id ASC")
       .all(laneId) as Array<{ id: Id; is_archived: number }>;
     const eligible = new Set(rows.filter((row) => !row.is_archived).map((row) => row.id));
     const selected = new Set(ticketIds);
     if (selected.size !== ticketIds.length || ticketIds.some((id) => !eligible.has(id))) {
-      throw new Error("ticketIds must be unique non-archived tickets in the target lane");
+      throw new OperationError("ticketIds must be unique non-archived tickets in the target lane", 400);
     }
     if (ticketIds.length > 0) {
       const ordered = [...ticketIds, ...rows.filter((row) => !selected.has(row.id)).map((row) => row.id)];
