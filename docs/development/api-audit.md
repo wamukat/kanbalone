@@ -61,3 +61,9 @@ Boundary protection and ambiguous external writes have higher impact than naming
 API changes must update the operation inventory and affected assessment axes, OpenAPI, English/Japanese guides, consumers/helper examples, and relevant contract tests. Explicitly assess backward compatibility, unknown/empty/null input, normal and missing/cross-board IDs, stale writes, failed batches, retries and stored results. Use provider mocks for external failure cases. Independent review evaluates scope omissions and evidence, not just coverage counts. Re-audit changed operations after each fix and keep unresolved work visible.
 
 No product behavior, storage schema or UI is changed by the initial surface guard/documentation patch. Database upgrade and UI screenshot checks do not apply to that patch. Later product fixes need their own validation.
+
+## Browser-origin boundary follow-up
+
+The server now rejects unsafe API requests with a foreign, null or invalid Origin before database or provider processing. Same-origin browser requests and Origin-free CLI requests remain supported; proxy deployments can select an exact public origin. `test/app-browser-origin.test.ts` verifies representative create/edit/delete/replace rejection, unchanged stored board/comment data, zero mock provider sends on rejection, normal CLI sending, IPv6, proxy configuration and ignored forwarding headers. The policy applies to every registered `/api/` POST/PUT/PATCH/DELETE route; OpenAPI documents their shared 403 response.
+
+This addresses the cross-origin write aspect of F4. It does not close other boundary axes, authenticate users, or establish DNS-rebinding protection. The baseline inventory's pending assessments remain pending until their other applicable scenarios are assessed. No UI layout or storage schema changes are involved.

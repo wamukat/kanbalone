@@ -7,6 +7,16 @@ Kanbalone v1.0.0で非推奨だった完了状態のAPI項目とエンドポイ�
 この API は、ローカル環境で動作する単一ユーザー向けの Kanbalone API です。
 ベース URL は通常 `http://127.0.0.1:3000` です。
 
+## ブラウザOriginの方針
+
+APIの`POST`・`PUT`・`PATCH`・`DELETE`では、`Origin`ヘッダーがある場合、サーバへの要求のscheme・host・portとの完全一致を要求します。異なるOrigin、不透明な`null`、不正形式はDB・外部サービス処理の前に403と`code: ORIGIN_NOT_ALLOWED`を返します。`Sec-Fetch-Site: cross-site`と`same-site`も拒否します。same-siteも別Originを示すためです。GET/HEADの参照は維持し、CORSを許可する変更は行いません。
+
+通常のCLI・APIヘルパーはOriginを送らず、引き続き利用できます。自動化要求に別ブラウザのOriginを付けないでください。拒否された要求は未実行です。URL・配備設定を修正してから再試行してください。
+
+TLS終端プロキシなどでは`KANBALONE_PUBLIC_ORIGIN`に外部の正確なHTTP(S) Originを設定します。例は`https://kanbalone.example`や`http://192.168.1.20:3457`です。末尾の`/`、path、query、資格情報は指定できません。設定時は要求先Originの比較を置き換え、そのOrigin以外のブラウザ要求を拒否します。同梱の両Composeファイルはこの環境変数をサーバへ渡します。プロキシはブラウザのOriginを保持してください。Forwarded・X-Forwarded系ヘッダーは判定に使いません。要求先とOriginが一致するLANへの直接アクセスは追加設定不要です。
+
+この制約はブラウザの異Origin書込み境界であり、認証やDNS rebinding全体の対策ではありません。信頼できるネットワーク内で使用してください。異Originを送っていた既存クライアントや外部Originが変わるプロキシ構成では、導入時に設定の更新が必要です。
+
 ## チケット一覧のページング
 
 v1.1.0-rc.1からページングを利用できます。`limit`と`cursor`を指定しない既存の呼び出しは、全件取得・並び順・応答形式を維持します。稼働中のリリースに対応するドキュメントを利用してください。

@@ -12,6 +12,7 @@ fs.mkdirSync(dataDir, { recursive: true });
 
 const app = buildApp({
   dbFile,
+  publicOrigin: process.env.KANBALONE_PUBLIC_ORIGIN,
   staticDir: path.join(import.meta.dirname, "../public"),
 });
 
