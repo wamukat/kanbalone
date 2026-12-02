@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { commentRepresentation, parseCommentIfMatch, requireCommentMatch } from "../comment-conditional.js";
 
 import type { RegisterTicketRoutesContext } from "./ticket-route-context.js";
 import { getRemoteErrorMessage, sanitizeRemoteCommentPushError } from "../remote/errors.js";
@@ -71,12 +72,19 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
   app.get("/api/comments/:commentId", {
     schema: {
       params: schemas.idParamsSchema("commentId"),
-      response: { 200: schemas.commentViewSchema, 400: schemas.errorSchema, 404: schemas.errorSchema },
+      response: { 200: schemas.commentViewSchema, 400: schemas.errorSchema, 404: schemas.errorSchema, 412: schemas.errorSchema },
     },
   }, async (request, reply) => {
-    const comment = db.getComment(getIdParam(request.params, "commentId"));
-    if (!comment) return reply.code(404).send({ error: "comment not found" });
-    return comment;
+    try {
+      const expectedETags = parseCommentIfMatch(request.headers["if-match"]);
+      const comment = db.getComment(getIdParam(request.params, "commentId"));
+      if (!comment) return reply.code(404).send({ error: "comment not found" });
+      const { body, etag } = commentRepresentation(comment);
+      requireCommentMatch(expectedETags, etag);
+      return reply.type("application/json").header("Cache-Control", "no-store, no-transform").header("ETag", etag).send(body);
+    } catch (error) {
+      return sendOperationError(reply, error, true);
+    }
   });
 
   app.patch("/api/comments/:commentId", {
@@ -87,6 +95,7 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
         200: schemas.commentViewSchema,
         400: schemas.errorSchema,
         404: schemas.errorSchema,
+        412: schemas.errorSchema,
       },
     },
   }, async (request, reply) => {
@@ -98,6 +107,7 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
       const comment = db.updateComment({
         commentId: getIdParam(request.params, "commentId"),
         bodyMarkdown,
+        expectedETags: parseCommentIfMatch(request.headers["if-match"]),
       });
       const ticket = db.getTicket(comment.ticketId);
       if (ticket) {
@@ -224,11 +234,12 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
         204: { type: "null" },
         400: schemas.errorSchema,
         404: schemas.errorSchema,
+        412: schemas.errorSchema,
       },
     },
   }, async (request, reply) => {
     try {
-      const deleted = db.deleteComment(getIdParam(request.params, "commentId"));
+      const deleted = db.deleteComment(getIdParam(request.params, "commentId"), parseCommentIfMatch(request.headers["if-match"]));
       publishBoardEvent(deleted.boardId);
       return reply.code(204).send();
     } catch (error) {

@@ -2158,8 +2158,9 @@ paths:
     get:
       summary: Read one comment
       operationId: getComment
-      description: Returns the same Comment representation as creation, listing and editing, including remote sync state and creation updater. Reads do not lock the comment or bypass edit/delete restrictions.
+      description: Returns the current Comment JSON and its strong ETag, including remote sync state and creation updater. GET and HEAD can check that representation with If-Match. A read does not lock the comment or bypass edit/delete restrictions.
       parameters:
+        - $ref: '#/components/parameters/CommentIfMatch'
         - name: commentId
           in: path
           required: true
@@ -2167,15 +2168,23 @@ paths:
       responses:
         "200":
           description: Current comment
+          headers:
+            ETag:
+              required: true
+              description: Strong validator for this Comment JSON. Preserve the quotes when sending If-Match.
+              schema: { type: string }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Comment" }
         "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+        "412": { $ref: '#/components/responses/CommentPreconditionFailed' }
+        "500": { $ref: '#/components/responses/Error' }
     patch:
       summary: Update comment
       operationId: updateComment
       parameters:
+        - $ref: '#/components/parameters/CommentIfMatch'
         - name: commentId
           in: path
           required: true
@@ -2209,10 +2218,12 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
+        "412": { $ref: '#/components/responses/CommentPreconditionFailed' }
     delete:
       summary: Delete comment
       operationId: deleteComment
       parameters:
+        - $ref: '#/components/parameters/CommentIfMatch'
         - name: commentId
           in: path
           required: true
@@ -2230,6 +2241,7 @@ paths:
           $ref: '#/components/responses/Error'
         "404":
           $ref: "#/components/responses/Error"
+        "412": { $ref: '#/components/responses/CommentPreconditionFailed' }
 
   /api/comments/{commentId}/push-remote:
     post:
@@ -2891,6 +2903,12 @@ components:
               updater:
                 $ref: '#/components/schemas/OperationUpdater'
   parameters:
+    CommentIfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: A quoted ETag from a reviewed single comment, a comma-separated list of entity tags, or * for existence only. Only strong tags match. An invalid header returns 400. Missing comments return 404 and read-only mutations return 400 before a valid condition is compared. Omitting the header preserves the existing behavior.
+      schema: { type: string }
     TicketCollectionLimit:
       name: limit
       in: query
@@ -2968,6 +2986,17 @@ components:
         type: string
         pattern: "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
   responses:
+    CommentPreconditionFailed:
+      description: No strong tag in If-Match matches the current comment. No change was made. Re-read and review the comment before retrying.
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [error, code]
+            properties:
+              error: { type: string }
+              code: { type: string, const: COMMENT_PRECONDITION_FAILED }
     OriginForbidden:
       description: The browser Origin is not allowed, or Sec-Fetch-Site is cross-site or same-site. No database or provider action has run. Same-origin browser and Origin-free CLI requests remain supported; reverse proxies may configure KANBALONE_PUBLIC_ORIGIN.
       content:

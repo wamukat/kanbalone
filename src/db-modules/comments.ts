@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { commentRepresentation, requireCommentMatch } from "../comment-conditional.js";
 import { missingResource, OperationError } from "./operation-error.js";
 
 import { currentOperationUpdater } from "../operation-updater.js";
@@ -24,6 +25,7 @@ export type CreateCommentInput = {
 export type UpdateCommentInput = {
   commentId: Id;
   bodyMarkdown: string;
+  expectedETags?: readonly string[];
 };
 
 export function addComment(
@@ -86,12 +88,21 @@ export function getComment(sqlite: Database.Database, commentId: Id): CommentVie
   if (!row) {
     return null;
   }
-  const sync = getCommentRemoteSync(sqlite, commentId) ?? {
-    ...defaultCommentRemoteSync(commentId),
+  return commentWithSync(row, getCommentRemoteSync(sqlite, commentId));
+}
+
+function commentWithSync(row: CommentRow, sync: CommentView["sync"] | null): CommentView {
+  return mapComment(row, sync ?? {
+    ...defaultCommentRemoteSync(row.id),
     createdAt: row.created_at,
     updatedAt: row.created_at,
-  };
-  return mapComment(row, sync);
+  });
+}
+
+function requireMatchingComment(row: CommentRow, sync: CommentView["sync"] | null, expectedETags?: readonly string[]): void {
+  if (expectedETags === undefined) return;
+  const { etag } = commentRepresentation(commentWithSync(row, sync));
+  requireCommentMatch(expectedETags, etag);
 }
 
 export function updateComment(
@@ -119,6 +130,7 @@ export function updateComment(
   if (sync?.status === "pushing") {
     throw new OperationError("Comments being pushed are read-only", 400, "COMMENT_READ_ONLY");
   }
+  requireMatchingComment(current, sync, input.expectedETags);
   sqlite
     .prepare("UPDATE comments SET body_markdown = ? WHERE id = ?")
     .run(input.bodyMarkdown, input.commentId);
@@ -136,27 +148,31 @@ export function updateComment(
     createdAt: now,
   });
   touchBoard(sqlite, current.board_id, now);
-  const nextSync = sync ?? defaultCommentRemoteSync(current.id);
-  return mapComment({
+  return commentWithSync({
     id: current.id,
     ticket_id: current.ticket_id,
     body_markdown: input.bodyMarkdown,
     created_at: current.created_at,
     updater: current.updater,
-  }, nextSync.createdAt ? nextSync : { ...nextSync, createdAt: current.created_at, updatedAt: current.created_at });
+  }, sync);
 }
 
-export function deleteComment(sqlite: Database.Database, commentId: Id, now: string): { ticketId: Id; boardId: Id } {
+export function deleteComment(
+  sqlite: Database.Database,
+  commentId: Id,
+  now: string,
+  expectedETags?: readonly string[],
+): { ticketId: Id; boardId: Id } {
   const current = sqlite
     .prepare(
       `
-      SELECT c.id, c.ticket_id, c.body_markdown, t.board_id
+      SELECT c.*, t.board_id
       FROM comments c
       INNER JOIN tickets t ON t.id = c.ticket_id
       WHERE c.id = ?
       `,
     )
-    .get(commentId) as { id: Id; ticket_id: Id; board_id: Id; body_markdown: string } | undefined;
+    .get(commentId) as (CommentRow & { board_id: Id }) | undefined;
   if (!current) {
     throw missingResource("Comment");
   }
@@ -167,6 +183,7 @@ export function deleteComment(sqlite: Database.Database, commentId: Id, now: str
   if (sync?.status === "pushing") {
     throw new OperationError("Comments being pushed cannot be deleted", 400, "COMMENT_READ_ONLY");
   }
+  requireMatchingComment(current, sync, expectedETags);
   sqlite.prepare("DELETE FROM comments WHERE id = ?").run(commentId);
   insertActivity(sqlite, {
     boardId: current.board_id,

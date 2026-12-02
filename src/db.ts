@@ -383,7 +383,7 @@ export class KanbanDb {
   }
 
   getComment(commentId: Id): CommentView | null {
-    return getComment(this.sqlite, commentId);
+    return this.sqlite.transaction(() => getComment(this.sqlite, commentId))();
   }
 
   updateComment(input: UpdateCommentInput): CommentView {
@@ -479,8 +479,8 @@ export class KanbanDb {
     });
   }
 
-  deleteComment(commentId: Id): { ticketId: Id; boardId: Id } {
-    return this.sqlite.transaction(() => deleteComment(this.sqlite, commentId, this.now())).immediate();
+  deleteComment(commentId: Id, expectedETags?: readonly string[]): { ticketId: Id; boardId: Id } {
+    return this.sqlite.transaction(() => deleteComment(this.sqlite, commentId, this.now(), expectedETags)).immediate();
   }
 
   listActivity(ticketId: Id, compact = false): ActivityLogView[] {

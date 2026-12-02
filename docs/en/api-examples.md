@@ -218,8 +218,18 @@ curl -s -X POST http://127.0.0.1:3000/api/tickets/6/comments \
 
 ## Edit Comment
 
+Read the single comment and review its body. Keep the `ETag` exactly as returned, including its quotes.
+
+```bash
+curl -i http://127.0.0.1:3000/api/comments/12
+COMMENT_ETAG='"paste-the-reviewed-tag-here"'
+```
+
+Then send the reviewed tag with the edit. After a 412, re-read the comment and review the changes before writing again.
+
 ```bash
 curl -s -X PATCH http://127.0.0.1:3000/api/comments/12 \
+  -H "If-Match: $COMMENT_ETAG" \
   -H 'content-type: application/json' \
   --data '{
     "bodyMarkdown": "Confirmed on local UI, API, and archive flow."
@@ -228,8 +238,10 @@ curl -s -X PATCH http://127.0.0.1:3000/api/comments/12 \
 
 ## Delete Comment
 
+Fetch and review the comment again before deleting it, then set `COMMENT_ETAG` to that response's quoted `ETag`.
+
 ```bash
-curl -s -X DELETE http://127.0.0.1:3000/api/comments/12
+curl -s -X DELETE http://127.0.0.1:3000/api/comments/12 -H "If-Match: $COMMENT_ETAG"
 ```
 
 ## Archive Ticket

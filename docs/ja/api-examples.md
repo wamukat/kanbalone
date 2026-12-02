@@ -218,8 +218,18 @@ curl -s -X POST http://127.0.0.1:3000/api/tickets/6/comments \
 
 ## コメント編集
 
+コメントを単件取得して本文を確認し、引用符を含む `ETag` をそのまま保持します。
+
+```bash
+curl -i http://127.0.0.1:3000/api/comments/12
+COMMENT_ETAG='"paste-the-reviewed-tag-here"'
+```
+
+確認したタグを編集時に送ります。412の後はコメントを再取得し、変更内容を確認してから再試行してください。
+
 ```bash
 curl -s -X PATCH http://127.0.0.1:3000/api/comments/12 \
+  -H "If-Match: $COMMENT_ETAG" \
   -H 'content-type: application/json' \
   --data '{
     "bodyMarkdown": "Confirmed on local UI, API, and archive flow."
@@ -228,8 +238,10 @@ curl -s -X PATCH http://127.0.0.1:3000/api/comments/12 \
 
 ## コメント削除
 
+削除の前にコメントを取得し直して内容を確認し、その応答の引用符付き `ETag` を `COMMENT_ETAG` に設定します。
+
 ```bash
-curl -s -X DELETE http://127.0.0.1:3000/api/comments/12
+curl -s -X DELETE http://127.0.0.1:3000/api/comments/12 -H "If-Match: $COMMENT_ETAG"
 ```
 
 ## チケットをアーカイブする
