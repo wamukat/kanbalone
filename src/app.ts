@@ -2,6 +2,7 @@ import path from "node:path";
 
 import fastify, { type FastifyInstance } from "fastify";
 import fastifyStatic from "@fastify/static";
+import AjvCompiler from "@fastify/ajv-compiler";
 
 import { readPackageMeta } from "./app-meta.js";
 import { BoardEventHub } from "./board-event-hub.js";
@@ -48,7 +49,21 @@ type BuildAppOptions = {
 };
 
 export function buildApp(options: BuildAppOptions): FastifyInstance {
-  const app = fastify({ logger: false, bodyLimit: boardTransferByteLimit });
+  const app = fastify({
+    logger: false,
+    bodyLimit: boardTransferByteLimit,
+    schemaController: { compilersFactory: {
+      buildValidator(schemas, options) {
+        const compile = AjvCompiler();
+        if (options?.mode === "JTD") throw new Error("Request validation requires JSON Schema");
+        const customOptions = { ...options?.customOptions, removeAdditional: false };
+        const wire = compile(schemas, { ...options, customOptions });
+        const body = compile(schemas, { ...options, customOptions: { ...customOptions, coerceTypes: false } });
+        // URL parameters are strings on the wire; JSON bodies already carry types.
+        return definition => (definition.httpPart === "body" ? body : wire)(definition);
+      },
+    } },
+  });
   registerBrowserOriginGuard(app, options.publicOrigin);
   const parseJson = app.getDefaultJsonParser("error", "error");
   app.addContentTypeParser<string>("application/json", { parseAs: "string" }, (request, body, done) => {

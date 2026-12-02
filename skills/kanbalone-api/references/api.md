@@ -198,6 +198,10 @@ Paged responses include `X-Kanbalone-Ticket-Revision`. If combining independent 
 
 For automation that modifies tickets, finish collecting the list before writing, or track already-processed IDs and make retries safe. Do not combine rows from before and after a 409, and do not blindly repeat writes.
 
+## Request Validation
+
+Request bodies use strict JSON types. Do not copy read-only fields from a GET response into writes: unknown fields in closed schemas return 400 instead of being discarded. Use `bodyMarkdown: ""` to clear text; null is accepted only for explicitly nullable fields. URL query/path values retain text-to-number/boolean conversion. Versioned portable imports keep their separate compatibility rules.
+
 ## Comments And Activity
 
 - `GET /api/tickets/:ticketId/comments`

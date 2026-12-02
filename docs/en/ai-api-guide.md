@@ -176,12 +176,20 @@ See [working examples](./api-examples.md#ticket-tasks) and [backup and transfer 
 - `GET /api/remote-diagnostics` returns configured/missing credential status per provider.
 - `POST /api/remote-diagnostics` accepts a provider plus remote issue lookup fields and checks whether the configured credential can read that issue.
 - Diagnostic results are token-safe and return statuses such as `reachable`, `auth_failed`, `permission_failed`, `not_found`, or `missing_credential`.
-- HTTP 400 has two forms: input rejected by JSON parsing or schema validation returns `{error}` before contacting a provider; failures handled by the diagnostic route retain `{provider,hasCredential,status,message?}`. Existing scalar type coercion still applies before schema rejection; not every OpenAPI type mismatch produces `{error}`.
+- HTTP 400 has two forms: input rejected by JSON parsing or schema validation returns `{error}` before contacting a provider; failures handled by the diagnostic route retain `{provider,hasCredential,status,message?}`. JSON body fields are not coerced to another type.
 - Diagnostic checks require an exact credential scope for the target instance; wildcard credentials are not used for user-supplied diagnostic URLs.
 - Credential scopes are normalized per provider: GitHub and GitLab use the URL origin, while Redmine keeps the path so subpath instances such as `https://redmine.example.test/redmine` can use separate credentials.
 - Wildcard credentials are not used for GitHub or GitLab. Configure an explicit origin credential for each GitHub Enterprise or self-hosted GitLab instance.
 
 ## Common Patterns
+
+### Request validation and compatibility
+
+Ticket updates and change previews require at least one writable mutation field; updater or concurrency/resolution metadata alone is not a mutation. For Custom View queries, send definition fields without the saved response's `id` and `version` metadata.
+
+JSON request bodies must use their documented types: numbers, booleans and null are not converted into strings, and numeric strings are not converted into numbers. An explicitly nullable field still accepts null; clearing a ticket body requires `bodyMarkdown: ""`, not null. Unknown fields are rejected with HTTP 400 wherever the request schema sets `additionalProperties: false`, including nested objects and strict query schemas. Empty mutations must satisfy the operation's existing required fields and property-count constraints.
+
+This changes clients that depended on silent field removal or body type conversion. Send only writable fields rather than copying a GET representation, correct misspelled query parameters, and send properly typed JSON. URL path/query values retain their existing conversion because they arrive as text. The supported `updater` field is still validated before operation-schema validation. Portable board import retains its separate versioned parser and compatibility rules; schemas that permit extra fields remain open.
 
 ### Search Tickets In A Board
 

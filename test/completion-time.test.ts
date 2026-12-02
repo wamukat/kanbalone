@@ -85,7 +85,10 @@ test("API exposes readonly completion date and export/import preserves known or 
     const list = await app.inject({ method: "GET", url: `/api/boards/${board.board.id}/tickets?resolved=true` });
     assert.equal(list.json().tickets.find((item: { id: number }) => item.id === ticket.id).resolvedAt, past);
     const edit = await app.inject({ method: "PATCH", url: `/api/tickets/${ticket.id}`, payload: { title: "Edit", resolvedAt: "1999-01-01T00:00:00.000Z" } });
-    assert.equal(edit.statusCode, 200, edit.body);
+    assert.equal(edit.statusCode, 400, edit.body);
+    assert.equal(db.getTicket(ticket.id)!.title, ticket.title);
+    const validEdit = await app.inject({ method: "PATCH", url: `/api/tickets/${ticket.id}`, payload: { title: "Edit" } });
+    assert.equal(validEdit.statusCode, 200, validEdit.body);
     assert.equal(db.getTicket(ticket.id)!.resolvedAt, past);
     const exportResponse = await app.inject({ method: "GET", url: `/api/boards/${board.board.id}/export` });
     assert.equal(exportResponse.json().tickets[0].resolvedAt, past);

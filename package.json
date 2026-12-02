@@ -31,6 +31,7 @@
   "license": "MIT",
   "packageManager": "pnpm@10.33.0",
   "dependencies": {
+    "@fastify/ajv-compiler": "^4.0.8",
     "@fastify/static": "^10.1.12",
     "better-sqlite3": "^13.2.0",
     "fastify": "^5.12.8",

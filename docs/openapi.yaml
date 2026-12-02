@@ -3,6 +3,7 @@ info:
   title: Kanbalone API
   version: 1.8.0
   summary: Ultra-light local personal kanban API for human and AI collaboration
+  description: JSON request bodies use their declared types without scalar or array coercion. Closed request schemas reject unknown fields instead of discarding them. URL parameters retain text conversion. Portable board import uses its separate versioned parser.
   license:
     name: MIT
     identifier: MIT
@@ -4438,7 +4439,20 @@ components:
         isResolved:
           type: boolean
     TicketUpdate:
-      description: groupId is creation-only. Its presence in an update or change-preview, including null, returns 400 GROUP_MEMBERSHIP_API_REQUIRED with no writes. Use membership preview/apply for existing tickets. Reviewed parent/child groupResolution remains supported.
+      description: Supply at least one writable mutation field; updater and concurrency/resolution metadata alone are not a mutation. groupId is creation-only. Its presence in an update or change-preview, including null, returns 400 GROUP_MEMBERSHIP_API_REQUIRED with no writes. Use membership preview/apply for existing tickets. Reviewed parent/child groupResolution remains supported.
+      anyOf:
+      - required: [laneId]
+      - required: [parentTicketId]
+      - required: [title]
+      - required: [bodyMarkdown]
+      - required: [isArchived]
+      - required: [priority]
+      - required: [tagIds]
+      - required: [newTagNames]
+      - required: [blockerIds]
+      - required: [relatedIds]
+      - required: [appendMarkdown]
+      - required: [childTicketIds]
       not:
         required: [groupId]
       allOf:

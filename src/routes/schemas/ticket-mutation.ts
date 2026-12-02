@@ -37,6 +37,8 @@ export const ticketCreateBodySchema = {
 
 export const ticketUpdateBodySchema = {
   ...ticketMutationBodySchema,
+  anyOf: [...Object.keys(ticketMutationBodySchema.properties), "appendMarkdown", "childTicketIds"]
+    .map(name => ({ required: [name] })),
   properties: {
     ...ticketMutationBodySchema.properties,
     ...groupMutationProperties,
