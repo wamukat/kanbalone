@@ -387,6 +387,8 @@ For additive URL linking use `POST /api/tickets/:ticketId/change-request-links` 
 
 Database failures previously reported as missing resources or invalid input now return a generic 500 in board read/rename/delete/reorder, lane rename/delete/reorder, tag create/rename/delete, and comment list/create/edit/delete. Duplicate tag creation or renaming returns 409 `TAG_NAME_EXISTS`. Classified domain failures can include a `code` alongside `error`; clients must still accept responses containing only `error`. Existing read-only comment restrictions retain 400 and add `COMMENT_READ_ONLY`. A 500 or lost response does not prove that no write occurred: read the current state before retrying a mutation. Existing revision and preview-token requirements are unchanged. Other operation families, including portable import, retain their own error rules.
 
+The common error handler suppresses internal exception text in 5xx responses and returns `{ "error": "internal server error" }`, retaining a valid supplied status such as 503. Unclassified exceptions use 500. Existing 4xx validation and transport responses remain unchanged. Route-specific handlers retain their separate rules; this does not imply that every operation's error classification is audited.
+
 ### Concurrent changes
 
 For new HTTP conditions use 412 for a failed condition and 428 when a required condition is absent. Existing operations retain their status codes and their own scope of comparison.

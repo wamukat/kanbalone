@@ -2324,7 +2324,7 @@
         },
         "consumersRecovery": {
           "status": "pending",
-          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+          "reason": "The common error handler now suppresses internal text in 5xx responses while retaining valid statuses. Archive activity-write failure returns generic 500 with all tables and sequence unchanged; see evidence/global-server-errors.md. Other recovery cases remain pending."
         }
       }
     },

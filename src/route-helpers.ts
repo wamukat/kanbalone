@@ -15,8 +15,9 @@ export function setErrorHandler(app: FastifyInstance): void {
     }
     const message = error instanceof Error ? error.message : "internal server error";
     const status = error instanceof Error && "statusCode" in error ? error.statusCode : undefined;
-    reply.code(typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 599 ? status : 500)
-      .send({ error: message });
+    const statusCode = typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 599 ? status : 500;
+    if (statusCode >= 500) reply.log.error({ err: error }, "Request failed");
+    reply.code(statusCode).send({ error: statusCode >= 500 ? "internal server error" : message });
   });
 }
 
