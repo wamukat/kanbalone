@@ -68,6 +68,8 @@ Run API and unit tests:
 pnpm test
 ```
 
+API changes also follow the [contract audit checklist](../../development/api-audit.md#change-review-checklist). Keep the operation inventory, OpenAPI, both language guides, consumers and regression tests aligned. `pnpm test` checks registered API method/path coverage; it does not prove full schema or behavior equivalence.
+
 Run E2E tests:
 
 ```bash

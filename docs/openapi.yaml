@@ -350,6 +350,38 @@ paths:
         "500":
           $ref: "#/components/responses/Error"
 
+  /api/boards/reorder:
+    post:
+      summary: Reorder all boards
+      operationId: reorderBoards
+      description: Supply every current board ID exactly once in the desired order. Missing, duplicate or unknown IDs return 400 without changing the order. Repeating the same valid order preserves it. An empty array is valid only when there are no boards.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [boardIds]
+              properties:
+                boardIds:
+                  type: array
+                  uniqueItems: true
+                  items: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: All boards in the saved order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [boards]
+                properties:
+                  boards:
+                    type: array
+                    items: { $ref: '#/components/schemas/Board' }
+        "400": { $ref: '#/components/responses/Error' }
+
   /api/boards:
     get:
       summary: List boards
@@ -3337,9 +3369,10 @@ components:
       properties:
         id: { type: integer }
         name: { type: string }
+        position: { type: integer, minimum: 0 }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
-      required: [id, name, createdAt, updatedAt]
+      required: [id, name, position, createdAt, updatedAt]
     Lane:
       type: object
       properties:

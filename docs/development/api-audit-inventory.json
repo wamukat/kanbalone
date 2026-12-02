@@ -1,0 +1,3879 @@
+{
+  "sourceRevision": "a77c43c2456c0890a7564cc2fa7351feb153ca96",
+  "scope": "Explicit /api/ methods; all HEAD and Web/static routes excluded. Coverage is not contract verification.",
+  "operations": [
+    {
+      "operation": "DELETE /api/boards/:boardId",
+      "testEvidence": {
+        "test/app-request-errors.test.ts (204)": 3,
+        "test/app-request-errors.test.ts (400)": 1,
+        "test/app-ticket-tasks.test.ts (204)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "DELETE /api/comments/:commentId",
+      "testEvidence": {
+        "test/app-operation-updater.test.ts (204)": 1,
+        "test/app-remote-ticket-api.test.ts (400)": 1,
+        "test/app-ticket-api.test.ts (204)": 1,
+        "test/app-ticket-history.test.ts (204)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "DELETE /api/custom-views/:viewId",
+      "testEvidence": {
+        "test/app-custom-view-api.test.ts (204)": 1,
+        "test/app-custom-view-api.test.ts (400)": 1,
+        "test/app-custom-view-api.test.ts (404)": 1,
+        "test/app-custom-view-api.test.ts (409)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "DELETE /api/groups/:groupId",
+      "testEvidence": {
+        "test/api-helper.test.ts (204)": 1,
+        "test/api-helper.test.ts (409)": 1,
+        "test/api-helper.test.ts (428)": 1,
+        "test/app-group-api.test.ts (204)": 1,
+        "test/app-group-api.test.ts (409)": 1,
+        "test/app-group-api.test.ts (428)": 1,
+        "test/app-operation-updater.test.ts (204)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "DELETE /api/lanes/:laneId",
+      "testEvidence": {
+        "test/app-ticket-metadata-api.test.ts (204)": 1,
+        "test/app-ticket-metadata-api.test.ts (404)": 1,
+        "test/app-ticket-metadata-api.test.ts (409)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "DELETE /api/tags/:tagId",
+      "testEvidence": {
+        "test/app-ticket-history.test.ts (204)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "DELETE /api/tickets/:ticketId",
+      "testEvidence": {
+        "test/app-operation-updater.test.ts (204)": 1,
+        "test/app-operation-updater.test.ts (400)": 1,
+        "test/app-ordering-api.test.ts (204)": 2,
+        "test/app-ticket-archive.test.ts (204)": 1,
+        "test/app-ticket-history.test.ts (204)": 1,
+        "test/app-ticket-tasks.test.ts (204)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "DELETE /api/tickets/:ticketId/change-request-links/:referenceId",
+      "testEvidence": {
+        "test/change-request-links.test.ts (200)": 1,
+        "test/change-request-links.test.ts (400)": 1,
+        "test/change-request-links.test.ts (409)": 3
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "DELETE /api/tickets/:ticketId/external-references/:kind",
+      "testEvidence": {
+        "test/change-request-status.test.ts (200)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "DELETE /api/tickets/:ticketId/tags/:tagId",
+      "testEvidence": {
+        "test/app-ticket-metadata-api.test.ts (204)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "DELETE /api/tickets/:ticketId/tasks/:taskNumber",
+      "testEvidence": {
+        "test/app-ticket-tasks.test.ts (204)": 7,
+        "test/app-ticket-tasks.test.ts (400)": 6,
+        "test/app-ticket-tasks.test.ts (409)": 1,
+        "test/app-ticket-tasks.test.ts (428)": 1,
+        "test/app-ticket-tasks.test.ts (500)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/attachments/:id",
+      "testEvidence": {
+        "test/app-attachments.test.ts (200)": 8,
+        "test/app-attachments.test.ts (404)": 4,
+        "test/app-attachments.test.ts (500)": 3,
+        "test/app-ticket-history.test.ts (200)": 1,
+        "test/app-ticket-tasks.test.ts (200)": 1,
+        "test/app-ticket-tasks.test.ts (404)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/boards",
+      "testEvidence": {
+        "test/api-board-contract.test.ts (200)": 6,
+        "test/app-attachments.test.ts (200)": 1,
+        "test/app-operation-updater.test.ts (200)": 2,
+        "test/app-ordering-api.test.ts (200)": 1,
+        "test/app-ticket-tasks.test.ts (200)": 2
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/boards/:boardId",
+      "testEvidence": {
+        "test/api-board-contract.test.ts (200)": 1,
+        "test/app-attachments.test.ts (200)": 1,
+        "test/app-board-api.test.ts (200)": 4,
+        "test/app-request-errors.test.ts (404)": 3
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/boards/:boardId/events",
+      "testEvidence": {
+        "test/app-ticket-tasks.test.ts (200)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/boards/:boardId/export",
+      "testEvidence": {
+        "test/app-attachments.test.ts (200)": 2,
+        "test/app-attachments.test.ts (409)": 1,
+        "test/app-attachments.test.ts (413)": 1,
+        "test/app-attachments.test.ts (500)": 1,
+        "test/app-board-api.test.ts (200)": 1,
+        "test/app-custom-view-api.test.ts (200)": 1,
+        "test/app-group-api.test.ts (200)": 1,
+        "test/app-operation-updater.test.ts (200)": 1,
+        "test/app-remote-ticket-api.test.ts (200)": 1,
+        "test/app-ticket-archive.test.ts (200)": 1,
+        "test/app-ticket-tasks.test.ts (200)": 3,
+        "test/completion-time.test.ts (200)": 1,
+        "test/lane-completion.test.ts (200)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/boards/:boardId/group-activity",
+      "testEvidence": {
+        "test/app-operation-updater.test.ts (200)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/boards/:boardId/group-tickets",
+      "testEvidence": {
+        "test/app-ticket-pagination.test.ts (200)": 5,
+        "test/app-ticket-pagination.test.ts (400)": 3,
+        "test/app-ticket-pagination.test.ts (404)": 1,
+        "test/app-ticket-pagination.test.ts (409)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/boards/:boardId/groups",
+      "testEvidence": {
+        "test/app-group-api.test.ts (200)": 2
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/boards/:boardId/lanes",
+      "testEvidence": {
+        "test/api-board-contract.test.ts (200)": 3
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/boards/:boardId/list-ticket-references",
+      "testEvidence": {
+        "test/app-ticket-pagination.test.ts (200)": 9,
+        "test/app-ticket-pagination.test.ts (400)": 29,
+        "test/app-ticket-pagination.test.ts (409)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/boards/:boardId/relation-candidates",
+      "testEvidence": {
+        "test/app-ticket-pagination.test.ts (200)": 10,
+        "test/app-ticket-pagination.test.ts (400)": 15,
+        "test/app-ticket-pagination.test.ts (404)": 1,
+        "test/app-ticket-pagination.test.ts (409)": 2
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/boards/:boardId/tags",
+      "testEvidence": {
+        "test/app-ticket-tag-drafts.test.ts (200)": 5
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/boards/:boardId/tickets",
+      "testEvidence": {
+        "test/app-board-api.test.ts (200)": 5,
+        "test/app-feedback-api.test.ts (200)": 6,
+        "test/app-feedback-api.test.ts (400)": 6,
+        "test/app-group-api.test.ts (200)": 3,
+        "test/app-group-api.test.ts (400)": 1,
+        "test/app-ordering-api.test.ts (200)": 11,
+        "test/app-remote-ticket-api.test.ts (200)": 7,
+        "test/app-ticket-api.test.ts (200)": 2,
+        "test/app-ticket-pagination.test.ts (200)": 226,
+        "test/app-ticket-pagination.test.ts (400)": 50,
+        "test/app-ticket-pagination.test.ts (409)": 24,
+        "test/app-ticket-tag-drafts.test.ts (200)": 1,
+        "test/app-ticket-tasks.test.ts (200)": 5,
+        "test/app-ticket-tasks.test.ts (409)": 1,
+        "test/change-request-status.test.ts (200)": 1,
+        "test/completion-time.test.ts (200)": 1,
+        "test/lane-completion.test.ts (200)": 2,
+        "test/lane-completion.test.ts (400)": 4
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/custom-views",
+      "testEvidence": {
+        "test/app-custom-view-api.test.ts (200)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/custom-views/:viewId",
+      "testEvidence": {
+        "test/app-custom-view-api.test.ts (200)": 3,
+        "test/app-custom-view-api.test.ts (404)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/custom-views/catalog",
+      "testEvidence": {
+        "test/app-custom-view-api.test.ts (200)": 2
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/custom-views/events",
+      "testEvidence": {
+        "test/app-custom-view-api.test.ts (200)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/custom-views/tickets/:ticketId/text",
+      "testEvidence": {
+        "test/app-custom-view-api.test.ts (200)": 3,
+        "test/app-custom-view-api.test.ts (400)": 1,
+        "test/app-custom-view-api.test.ts (404)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/groups/:groupId",
+      "testEvidence": {
+        "test/api-helper.test.ts (200)": 2,
+        "test/api-helper.test.ts (404)": 1,
+        "test/app-group-api.test.ts (200)": 2
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/health",
+      "testEvidence": {
+        "test/app-request-errors.test.ts (200)": 3
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/lanes/:laneId/ticket-counts",
+      "testEvidence": {
+        "test/app-ticket-metadata-api.test.ts (200)": 3,
+        "test/app-ticket-metadata-api.test.ts (404)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/meta",
+      "testEvidence": {
+        "test/app-system.test.ts (200)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/remote-diagnostics",
+      "testEvidence": {
+        "test/app-system.test.ts (200)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/tickets/:ticketId",
+      "testEvidence": {
+        "test/app-activity-api.test.ts (200)": 3,
+        "test/app-attachments.test.ts (200)": 1,
+        "test/app-group-api.test.ts (200)": 10,
+        "test/app-operation-updater.test.ts (200)": 1,
+        "test/app-ordering-api.test.ts (200)": 2,
+        "test/app-remote-ticket-api.test.ts (200)": 2,
+        "test/app-ticket-api.test.ts (200)": 5,
+        "test/app-ticket-archive.test.ts (200)": 9,
+        "test/app-ticket-history.test.ts (200)": 1,
+        "test/app-ticket-metadata-api.test.ts (200)": 2,
+        "test/app-ticket-tag-drafts.test.ts (200)": 2,
+        "test/app-ticket-tasks.test.ts (200)": 3,
+        "test/change-request-links.test.ts (200)": 5,
+        "test/change-request-status.test.ts (200)": 7,
+        "test/completion-time.test.ts (200)": 1,
+        "test/lane-completion.test.ts (200)": 2
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/tickets/:ticketId/activity",
+      "testEvidence": {
+        "test/app-activity-api.test.ts (200)": 1,
+        "test/app-board-api.test.ts (200)": 1,
+        "test/app-operation-updater.test.ts (200)": 18,
+        "test/app-ordering-api.test.ts (200)": 11,
+        "test/app-remote-ticket-api.test.ts (200)": 2,
+        "test/app-ticket-api.test.ts (200)": 2,
+        "test/app-ticket-api.test.ts (404)": 1,
+        "test/app-ticket-history.test.ts (200)": 21,
+        "test/app-ticket-metadata-api.test.ts (200)": 1,
+        "test/app-ticket-tag-drafts.test.ts (200)": 6,
+        "test/app-ticket-tasks.test.ts (200)": 7,
+        "test/app-ticket-visit.test.ts (200)": 2,
+        "test/app-ticket-visit.test.ts (400)": 2
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/tickets/:ticketId/activity/:activityId",
+      "testEvidence": {
+        "test/app-ticket-history.test.ts (200)": 4,
+        "test/app-ticket-history.test.ts (404)": 1,
+        "test/app-ticket-visit.test.ts (200)": 1,
+        "test/app-ticket-visit.test.ts (409)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/tickets/:ticketId/change-snapshot",
+      "testEvidence": {
+        "test/app-ticket-visit.test.ts (200)": 11
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/tickets/:ticketId/comments",
+      "testEvidence": {
+        "test/app-feedback-api.test.ts (200)": 4,
+        "test/app-feedback-api.test.ts (400)": 4,
+        "test/app-feedback-api.test.ts (404)": 1,
+        "test/app-operation-updater.test.ts (200)": 1,
+        "test/app-remote-ticket-api.test.ts (200)": 3,
+        "test/app-ticket-api.test.ts (200)": 2,
+        "test/app-ticket-api.test.ts (404)": 1,
+        "test/app-ticket-history.test.ts (200)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/tickets/:ticketId/events",
+      "testEvidence": {
+        "test/app-ticket-metadata-api.test.ts (200)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/tickets/:ticketId/relations",
+      "testEvidence": {
+        "test/app-ticket-api.test.ts (200)": 6,
+        "test/app-ticket-api.test.ts (404)": 1,
+        "test/lane-completion.test.ts (200)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/tickets/:ticketId/tag-reasons",
+      "testEvidence": {
+        "test/app-ticket-metadata-api.test.ts (200)": 4
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/tickets/:ticketId/tasks",
+      "testEvidence": {
+        "test/app-ticket-tasks.test.ts (200)": 10,
+        "test/app-ticket-tasks.test.ts (400)": 4,
+        "test/app-ticket-tasks.test.ts (404)": 2
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "GET /api/tickets/:ticketId/tasks/:taskNumber",
+      "testEvidence": {
+        "test/app-ticket-tasks.test.ts (200)": 5,
+        "test/app-ticket-tasks.test.ts (404)": 2
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "PATCH /api/boards/:boardId",
+      "testEvidence": {
+        "test/api-board-contract.test.ts (200)": 1,
+        "test/api-board-contract.test.ts (404)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "PATCH /api/comments/:commentId",
+      "testEvidence": {
+        "test/app-operation-updater.test.ts (200)": 2,
+        "test/app-remote-ticket-api.test.ts (400)": 1,
+        "test/app-ticket-api.test.ts (200)": 1,
+        "test/app-ticket-history.test.ts (200)": 2
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "PATCH /api/groups/:groupId",
+      "testEvidence": {
+        "test/api-helper.test.ts (200)": 1,
+        "test/app-group-api.test.ts (200)": 1,
+        "test/app-group-api.test.ts (409)": 1,
+        "test/app-operation-updater.test.ts (400)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "PATCH /api/lanes/:laneId",
+      "testEvidence": {
+        "test/app-board-api.test.ts (200)": 1,
+        "test/app-group-api.test.ts (200)": 1,
+        "test/app-ordering-api.test.ts (200)": 1,
+        "test/app-ticket-api.test.ts (200)": 1,
+        "test/lane-completion.test.ts (200)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "PATCH /api/tags/:tagId",
+      "testEvidence": {
+        "test/api-board-contract.test.ts (200)": 1,
+        "test/api-board-contract.test.ts (404)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "PATCH /api/tickets/:ticketId",
+      "testEvidence": {
+        "test/app-activity-api.test.ts (200)": 1,
+        "test/app-attachments.test.ts (200)": 2,
+        "test/app-board-api.test.ts (200)": 1,
+        "test/app-board-api.test.ts (400)": 3,
+        "test/app-custom-view-api.test.ts (200)": 1,
+        "test/app-feedback-api.test.ts (200)": 13,
+        "test/app-feedback-api.test.ts (400)": 3,
+        "test/app-feedback-api.test.ts (404)": 1,
+        "test/app-group-api.test.ts (200)": 2,
+        "test/app-group-api.test.ts (400)": 1,
+        "test/app-group-api.test.ts (409)": 1,
+        "test/app-operation-updater.test.ts (200)": 1,
+        "test/app-operation-updater.test.ts (400)": 12,
+        "test/app-ordering-api.test.ts (200)": 1,
+        "test/app-remote-provider-api.test.ts (200)": 2,
+        "test/app-remote-ticket-api.test.ts (200)": 1,
+        "test/app-remote-ticket-api.test.ts (400)": 1,
+        "test/app-ticket-api.test.ts (200)": 6,
+        "test/app-ticket-archive.test.ts (200)": 4,
+        "test/app-ticket-history.test.ts (200)": 4,
+        "test/app-ticket-history.test.ts (400)": 1,
+        "test/app-ticket-metadata-api.test.ts (200)": 3,
+        "test/app-ticket-metadata-api.test.ts (400)": 1,
+        "test/app-ticket-tag-drafts.test.ts (200)": 4,
+        "test/app-ticket-tag-drafts.test.ts (400)": 8,
+        "test/app-ticket-tag-drafts.test.ts (409)": 1,
+        "test/app-ticket-tasks.test.ts (200)": 2,
+        "test/app-ticket-visit.test.ts (200)": 3,
+        "test/completion-time.test.ts (200)": 1,
+        "test/lane-completion.test.ts (400)": 10
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "PATCH /api/tickets/:ticketId/archive",
+      "testEvidence": {
+        "test/app-ticket-archive.test.ts (200)": 3,
+        "test/app-ticket-archive.test.ts (400)": 2,
+        "test/app-ticket-archive.test.ts (404)": 1,
+        "test/app-ticket-archive.test.ts (409)": 5
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "PATCH /api/tickets/:ticketId/position",
+      "testEvidence": {
+        "test/app-board-api.test.ts (200)": 2,
+        "test/app-ordering-api.test.ts (200)": 9,
+        "test/app-ordering-api.test.ts (400)": 8,
+        "test/app-ordering-api.test.ts (404)": 1,
+        "test/app-ordering-api.test.ts (409)": 5
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "PATCH /api/tickets/:ticketId/tasks/:taskNumber",
+      "testEvidence": {
+        "test/app-ticket-tasks.test.ts (200)": 9,
+        "test/app-ticket-tasks.test.ts (400)": 7,
+        "test/app-ticket-tasks.test.ts (409)": 2,
+        "test/app-ticket-tasks.test.ts (428)": 1,
+        "test/app-ticket-tasks.test.ts (500)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "PATCH /api/tickets/:ticketId/transition",
+      "testEvidence": {
+        "test/app-ticket-api.test.ts (200)": 1,
+        "test/app-ticket-api.test.ts (400)": 2,
+        "test/lane-completion.test.ts (200)": 1,
+        "test/lane-completion.test.ts (400)": 10
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/attachments",
+      "testEvidence": {
+        "test/app-attachments.test.ts (201)": 12,
+        "test/app-attachments.test.ts (400)": 3,
+        "test/app-attachments.test.ts (413)": 1,
+        "test/app-attachments.test.ts (415)": 2,
+        "test/app-attachments.test.ts (500)": 3,
+        "test/app-ticket-history.test.ts (201)": 1,
+        "test/app-ticket-tasks.test.ts (201)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/boards",
+      "testEvidence": {
+        "test/api-board-contract.test.ts (201)": 2,
+        "test/api-helper.test.ts (201)": 1,
+        "test/app-activity-api.test.ts (201)": 2,
+        "test/app-attachments.test.ts (201)": 3,
+        "test/app-board-api.test.ts (201)": 5,
+        "test/app-board-api.test.ts (400)": 1,
+        "test/app-group-api.test.ts (201)": 5,
+        "test/app-operation-updater.test.ts (201)": 3,
+        "test/app-ordering-api.test.ts (201)": 9,
+        "test/app-remote-import-api.test.ts (201)": 8,
+        "test/app-remote-provider-api.test.ts (201)": 2,
+        "test/app-remote-ticket-api.test.ts (201)": 10,
+        "test/app-request-errors.test.ts (201)": 3,
+        "test/app-request-errors.test.ts (400)": 4,
+        "test/app-request-errors.test.ts (415)": 1,
+        "test/app-ticket-api.test.ts (201)": 1,
+        "test/app-ticket-archive.test.ts (201)": 4,
+        "test/app-ticket-history.test.ts (201)": 5,
+        "test/app-ticket-metadata-api.test.ts (201)": 5,
+        "test/app-ticket-tag-drafts.test.ts (201)": 3,
+        "test/app-ticket-tasks.test.ts (201)": 7,
+        "test/app-ticket-visit.test.ts (201)": 2,
+        "test/change-request-links.test.ts (201)": 1,
+        "test/change-request-status.test.ts (201)": 3
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/boards/:boardId/group-memberships/preview",
+      "testEvidence": {
+        "test/app-group-api.test.ts (200)": 3,
+        "test/app-group-api.test.ts (409)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/boards/:boardId/groups",
+      "testEvidence": {
+        "test/api-helper.test.ts (201)": 1,
+        "test/app-attachments.test.ts (201)": 1,
+        "test/app-group-api.test.ts (201)": 11,
+        "test/app-group-api.test.ts (409)": 1,
+        "test/app-operation-updater.test.ts (201)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/boards/:boardId/lanes",
+      "testEvidence": {
+        "test/api-board-contract.test.ts (201)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/boards/:boardId/lanes/reorder",
+      "testEvidence": {
+        "test/api-board-contract.test.ts (200)": 1,
+        "test/api-board-contract.test.ts (400)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/boards/:boardId/remote-import",
+      "testEvidence": {
+        "test/app-operation-updater.test.ts (201)": 1,
+        "test/app-remote-import-api.test.ts (201)": 4,
+        "test/app-remote-import-api.test.ts (400)": 2,
+        "test/app-remote-import-api.test.ts (409)": 2,
+        "test/app-remote-provider-api.test.ts (201)": 2,
+        "test/app-remote-ticket-api.test.ts (201)": 9,
+        "test/app-remote-ticket-api.test.ts (409)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/boards/:boardId/remote-import/preview",
+      "testEvidence": {
+        "test/app-remote-import-api.test.ts (200)": 2,
+        "test/app-remote-import-api.test.ts (400)": 2
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/boards/:boardId/tags",
+      "testEvidence": {
+        "test/api-board-contract.test.ts (201)": 1,
+        "test/app-activity-api.test.ts (201)": 3,
+        "test/app-board-api.test.ts (201)": 2,
+        "test/app-ticket-history.test.ts (201)": 3,
+        "test/app-ticket-metadata-api.test.ts (201)": 3,
+        "test/app-ticket-tag-drafts.test.ts (201)": 4
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/boards/:boardId/tickets",
+      "testEvidence": {
+        "test/app-activity-api.test.ts (201)": 5,
+        "test/app-attachments.test.ts (201)": 2,
+        "test/app-board-api.test.ts (201)": 2,
+        "test/app-board-api.test.ts (400)": 3,
+        "test/app-group-api.test.ts (201)": 9,
+        "test/app-operation-updater.test.ts (201)": 5,
+        "test/app-ordering-api.test.ts (201)": 7,
+        "test/app-remote-ticket-api.test.ts (201)": 23,
+        "test/app-ticket-api.test.ts (201)": 4,
+        "test/app-ticket-api.test.ts (400)": 1,
+        "test/app-ticket-archive.test.ts (201)": 3,
+        "test/app-ticket-history.test.ts (201)": 7,
+        "test/app-ticket-metadata-api.test.ts (201)": 6,
+        "test/app-ticket-tag-drafts.test.ts (201)": 4,
+        "test/app-ticket-tag-drafts.test.ts (400)": 1,
+        "test/app-ticket-tasks.test.ts (201)": 7,
+        "test/app-ticket-visit.test.ts (201)": 3,
+        "test/change-request-links.test.ts (201)": 2,
+        "test/change-request-status.test.ts (201)": 3,
+        "test/lane-completion.test.ts (400)": 10
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/boards/:boardId/tickets/bulk-archive",
+      "testEvidence": {
+        "test/app-ordering-api.test.ts (200)": 2,
+        "test/app-ticket-archive.test.ts (200)": 2
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/boards/:boardId/tickets/bulk-move",
+      "testEvidence": {
+        "test/app-ordering-api.test.ts (200)": 1,
+        "test/app-ordering-api.test.ts (400)": 1,
+        "test/app-ticket-history.test.ts (200)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/boards/:boardId/tickets/bulk-transition",
+      "testEvidence": {
+        "test/app-operation-updater.test.ts (200)": 1,
+        "test/app-operation-updater.test.ts (400)": 1,
+        "test/app-ordering-api.test.ts (200)": 1,
+        "test/app-ordering-api.test.ts (400)": 2,
+        "test/app-ticket-history.test.ts (200)": 1,
+        "test/lane-completion.test.ts (400)": 10
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/boards/:boardId/tickets/preview",
+      "testEvidence": {
+        "test/app-group-api.test.ts (200)": 1,
+        "test/app-ticket-tag-drafts.test.ts (200)": 1,
+        "test/lane-completion.test.ts (400)": 10
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/boards/import",
+      "testEvidence": {
+        "test/app-attachments.test.ts (201)": 2,
+        "test/app-attachments.test.ts (400)": 3,
+        "test/app-attachments.test.ts (500)": 1,
+        "test/app-board-api.test.ts (201)": 1,
+        "test/app-group-api.test.ts (201)": 1,
+        "test/app-group-api.test.ts (400)": 1,
+        "test/app-operation-updater.test.ts (201)": 1,
+        "test/app-operation-updater.test.ts (400)": 1,
+        "test/app-remote-ticket-api.test.ts (201)": 1,
+        "test/app-ticket-tasks.test.ts (201)": 3,
+        "test/app-ticket-tasks.test.ts (400)": 7
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/boards/reorder",
+      "testEvidence": {
+        "test/api-board-contract.test.ts (200)": 2,
+        "test/api-board-contract.test.ts (400)": 3,
+        "test/app-custom-view-api.test.ts (200)": 1,
+        "test/app-ordering-api.test.ts (200)": 1,
+        "test/app-ordering-api.test.ts (400)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/comments/:commentId/push-remote",
+      "testEvidence": {
+        "test/app-remote-provider-api.test.ts (200)": 2,
+        "test/app-remote-ticket-api.test.ts (200)": 5,
+        "test/app-remote-ticket-api.test.ts (400)": 3,
+        "test/app-remote-ticket-api.test.ts (409)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/custom-views",
+      "testEvidence": {
+        "test/app-custom-view-api.test.ts (201)": 5,
+        "test/app-custom-view-api.test.ts (400)": 5
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/custom-views/query",
+      "testEvidence": {
+        "test/app-custom-view-api.test.ts (200)": 48,
+        "test/app-custom-view-api.test.ts (400)": 5,
+        "test/app-custom-view-api.test.ts (409)": 4
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/lanes/:laneId/tickets/reorder",
+      "testEvidence": {
+        "test/app-feedback-api.test.ts (200)": 3,
+        "test/app-feedback-api.test.ts (400)": 5,
+        "test/app-feedback-api.test.ts (404)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/markdown/preview",
+      "testEvidence": {
+        "test/app-group-api.test.ts (200)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/remote-diagnostics",
+      "testEvidence": {
+        "test/app-system.test.ts (200)": 2,
+        "test/app-system.test.ts (400)": 4
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/tickets/:ticketId/change-preview",
+      "testEvidence": {
+        "test/app-group-api.test.ts (200)": 1,
+        "test/app-group-api.test.ts (409)": 1,
+        "test/app-ticket-tag-drafts.test.ts (200)": 1,
+        "test/lane-completion.test.ts (400)": 10
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/tickets/:ticketId/change-request-links",
+      "testEvidence": {
+        "test/app-ticket-pagination.test.ts (200)": 1,
+        "test/change-request-links.test.ts (200)": 2,
+        "test/change-request-links.test.ts (400)": 1,
+        "test/change-request-links.test.ts (409)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/tickets/:ticketId/comments",
+      "testEvidence": {
+        "test/app-attachments.test.ts (201)": 1,
+        "test/app-board-api.test.ts (201)": 1,
+        "test/app-custom-view-api.test.ts (201)": 1,
+        "test/app-operation-updater.test.ts (201)": 2,
+        "test/app-remote-provider-api.test.ts (201)": 2,
+        "test/app-remote-ticket-api.test.ts (201)": 8,
+        "test/app-ticket-api.test.ts (201)": 2,
+        "test/app-ticket-archive.test.ts (201)": 1,
+        "test/app-ticket-history.test.ts (201)": 2,
+        "test/app-ticket-visit.test.ts (201)": 2
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/tickets/:ticketId/events",
+      "testEvidence": {
+        "test/app-ticket-metadata-api.test.ts (201)": 2,
+        "test/app-ticket-metadata-api.test.ts (404)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/tickets/:ticketId/external-references/:kind/refresh",
+      "testEvidence": {
+        "test/change-request-status.test.ts (200)": 3,
+        "test/change-request-status.test.ts (400)": 1,
+        "test/change-request-status.test.ts (409)": 4,
+        "test/change-request-status.test.ts (502)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/tickets/:ticketId/move",
+      "testEvidence": {
+        "test/app-activity-api.test.ts (200)": 1,
+        "test/app-activity-api.test.ts (400)": 1,
+        "test/app-ticket-archive.test.ts (200)": 2,
+        "test/app-ticket-tasks.test.ts (200)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/tickets/:ticketId/remote-refresh",
+      "testEvidence": {
+        "test/app-remote-provider-api.test.ts (200)": 2,
+        "test/app-remote-ticket-api.test.ts (200)": 2,
+        "test/app-remote-ticket-api.test.ts (400)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/tickets/:ticketId/tags/:tagId",
+      "testEvidence": {
+        "test/app-ticket-metadata-api.test.ts (200)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "POST /api/tickets/:ticketId/tasks",
+      "testEvidence": {
+        "test/app-ticket-pagination.test.ts (201)": 2,
+        "test/app-ticket-tasks.test.ts (201)": 20,
+        "test/app-ticket-tasks.test.ts (400)": 6,
+        "test/app-ticket-tasks.test.ts (500)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "PUT /api/boards/:boardId/completion-lanes",
+      "testEvidence": {
+        "test/lane-completion.test.ts (200)": 2,
+        "test/lane-completion.test.ts (400)": 2,
+        "test/lane-completion.test.ts (409)": 3
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "PUT /api/boards/:boardId/group-memberships",
+      "testEvidence": {
+        "test/app-group-api.test.ts (200)": 2,
+        "test/app-group-api.test.ts (409)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "PUT /api/custom-views/:viewId",
+      "testEvidence": {
+        "test/app-custom-view-api.test.ts (200)": 4,
+        "test/app-custom-view-api.test.ts (400)": 1,
+        "test/app-custom-view-api.test.ts (404)": 1,
+        "test/app-custom-view-api.test.ts (409)": 1
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    },
+    {
+      "operation": "PUT /api/tickets/:ticketId/external-references/:kind",
+      "testEvidence": {
+        "test/app-remote-ticket-api.test.ts (200)": 1,
+        "test/change-request-links.test.ts (200)": 3,
+        "test/change-request-status.test.ts (200)": 10
+      },
+      "assessment": {
+        "resourceModel": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "httpRetry": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "inputOutput": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "collections": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "dataIntegrity": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "boundaries": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "specialOperations": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        },
+        "consumersRecovery": {
+          "status": "pending",
+          "reason": "Execution evidence collected; requires operation-specific contract assessment."
+        }
+      }
+    }
+  ]
+}
