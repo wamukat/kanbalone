@@ -17,13 +17,10 @@ export function createSidebarTagsModule(ctx) {
   let managing = false;
 
   function editingMode() {
-    return managing || state.viewMode === "group";
+    return managing;
   }
 
   function syncControls() {
-    const group = state.viewMode === "group";
-    if (group) managing = false;
-    manageSidebarTagsButton.hidden = group;
     manageSidebarTagsButton.setAttribute("aria-pressed", String(managing));
     sidebarTagManageHint.hidden = !managing;
 
@@ -38,7 +35,7 @@ export function createSidebarTagsModule(ctx) {
       } else {
         button.setAttribute("aria-pressed", String(state.filters.tagIds.includes(Number(button.dataset.sidebarTagId))));
       }
-      button.querySelector("[data-group-tag-edit]").hidden = !group;
+      button.querySelector("[data-group-tag-edit]").hidden = !managing;
     }
   }
 

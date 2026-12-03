@@ -30,6 +30,12 @@
   width: 100%;
 }
 
+.ticket-filter-scope {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--font-size-meta);
+}
+
 .toolbar-search {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -136,6 +142,10 @@
 .board-filter-picker {
   flex: 0 0 180px;
   min-width: 0;
+}
+
+.shell:is(.view-list, .view-group) .board-filter-picker {
+  flex-basis: 136px;
 }
 
 .board-filter-trigger {

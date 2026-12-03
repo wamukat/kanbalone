@@ -125,7 +125,7 @@ test("Group invalidates retained rows for ticket, hierarchy, lane, archive and m
     await updateTicket(page.request, baseUrl, ticket.id, { isArchived: true });
     await expect(page.locator(".group-ticket-context")).toContainText("Changed");
     await expect(title).toHaveCount(0);
-    await page.locator('[data-group-action="archive"]').click();
+    await page.locator("#include-archived-filter").click();
     await expect(title).toBeVisible();
     await expect(row.locator(".ticket-status-icon-archived")).toBeVisible();
     await page.locator(`[data-group-remove="${ticket.id}"]`).click();

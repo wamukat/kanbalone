@@ -39,12 +39,14 @@ for (const locale of ["en", "ja"]) {
       await expect(page.locator(".list-row")).toHaveCount(2);
       await expect(page.locator(".list-row")).toContainText(["Boundary parent", "Boundary child"]);
       await page.locator('[data-view-mode="group"]').click();
-      await expect(page.locator("[data-group-ticket]")).toHaveCount(260);
+      await expect(page.locator("[data-group-ticket]")).toHaveCount(2);
       await expect(page.locator('.group-ticket-family').filter({ hasText: "Boundary parent" }).locator('.group-ticket-child')).toContainText("Boundary child");
       const groupRequests = requested.map(url => new URL(url)).filter(url => url.pathname.endsWith("/group-tickets"));
       const memberRequests = groupRequests.filter(url => url.searchParams.has("groupId"));
       expect(memberRequests.map(url => url.searchParams.get("limit"))).toEqual(["200", "800"]);
       expect(memberRequests[1]!.searchParams.has("cursor")).toBe(true);
+      await page.locator("#search-clear-button").click();
+      await expect(page.locator("[data-group-ticket]")).toHaveCount(260);
       for (const url of requested) {
         const parsed = new URL(url);
         const limit = Number(parsed.searchParams.get("limit"));

@@ -389,7 +389,7 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
       ? { tickets: [], completionPages: {} }
       : viewMode === "kanban"
         ? await loadKanbanTicketCollections(api, detail.lanes, url, { limits: completionRequested, isCurrent, signal })
-        : await loadListTicketCollection(api, url, { isCurrent, signal, allReferences: () => elements.editorDialog.open });
+        : await loadListTicketCollection(api, url, { isCurrent, signal });
     if (generation !== boardRefreshGeneration || boardId !== state.activeBoardId || viewMode !== state.viewMode) return;
     state.boardTickets = allTickets.referenceTickets ?? allTickets.tickets;
     state.boardDetail = {
@@ -397,6 +397,7 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
       lanes: detail.lanes,
       tags: detail.tags,
       tickets: filterTicketsForDisplay(allTickets.tickets),
+      contextTickets: allTickets.contextTickets ?? [],
       completionPages: allTickets.completionPages,
       hasDefaultKanbanTickets,
     };
@@ -574,7 +575,7 @@ const editorModule = createEditorModule({
   isCustomView: () => customViews.active,
   captureEditorOrigin: () => customViews.active ? customViews.origin : boardModule.captureEditorOrigin(),
   restoreEditorOrigin: (version) => customViews.active ? Boolean(version?.viewId) : boardModule.restoreEditorOrigin(version),
-  onTicketCreated: (boardId) => boardModule.onTicketCreated(boardId),
+  onTicketCreated: (boardId, ticket) => boardModule.onTicketCreated(boardId, ticket),
   deferBoardUpdatesDuringCreationRefresh,
   openGroup: async (groupId) => {
     if (customViews.active) {
@@ -680,6 +681,7 @@ routerModule = createRouterModule(
 );
 
 const boardModule = createBoardModule({
+  buildTicketListUrl,
   deferBoardUpdatesDuringCreationRefresh,
   hasActiveTicketFilters,
   loadMoreCompletionTickets,

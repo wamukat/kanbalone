@@ -1,8 +1,15 @@
 import { t as tr } from "./app-i18n.js";
 import { icon } from "./icons.js";
 
-export function renderListActions(tickets, selectedTicketIds, hasMoveTarget = false, showTotal = false) {
-  const total = showTotal ? `<span class="list-result-count" role="status">${tr(tickets.length === 1 ? "1 ticket" : "{count} tickets", { count: tickets.length })}</span>` : "";
+export function listMatchCount(count, total, references) {
+  const matching = count === total
+    ? tr(count === 1 ? "1 ticket" : "{count} tickets", { count })
+    : tr("{count} of {total} tickets match", { count, total });
+  return references ? `${matching} · ${tr(references === 1 ? "1 reference parent" : "{count} reference parents", { count: references })}` : matching;
+}
+
+export function renderListActions(tickets, selectedTicketIds, hasMoveTarget = false, showTotal = false, resultCount = listMatchCount(tickets.length, tickets.length, 0)) {
+  const total = showTotal ? `<span class="list-result-count" role="status">${resultCount}</span>` : "";
   const selectedIds = new Set(selectedTicketIds);
   const selectedTickets = tickets.filter((ticket) => selectedIds.has(ticket.id));
   if (selectedTickets.length === 0) {

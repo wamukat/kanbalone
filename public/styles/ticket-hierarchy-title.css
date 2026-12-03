@@ -1,0 +1,81 @@
+.ticket-table-row .ticket-hierarchy-cell {
+  --ticket-hierarchy-id-digits: 2;
+  --ticket-hierarchy-id-width: calc(var(--ticket-hierarchy-id-digits) * 1ch);
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  font-size: var(--font-size-body);
+  align-self: center;
+}
+
+.ticket-table-row .ticket-hierarchy-cell-child {
+  position: relative;
+  padding-left: 20px;
+}
+
+.ticket-hierarchy-cell-child::before {
+  position: absolute;
+  content: "";
+  inset: 0 auto 0 8px;
+  width: 1px;
+  background: var(--border-soft);
+}
+
+.ticket-hierarchy-cell .ticket-hierarchy-icon {
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  margin-top: 2px;
+  box-sizing: border-box;
+}
+
+.ticket-hierarchy-cell .ticket-hierarchy-icon .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.ticket-hierarchy-copy {
+  min-width: 0;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+}
+
+.ticket-table-row .ticket-hierarchy-open {
+  display: grid;
+  grid-template-columns: var(--ticket-hierarchy-id-width) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.5;
+}
+
+.ticket-hierarchy-id {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.ticket-hierarchy-notes {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+  margin: 6px 0 0 calc(var(--ticket-hierarchy-id-width) + var(--space-2));
+  color: var(--text-muted);
+}
+
+.ticket-hierarchy-notes > * {
+  font-weight: var(--font-weight-regular);
+}
+
+.ticket-table-row:is(.resolved, .group-ticket-resolved) {
+  background: var(--resolved-row-bg);
+}
+
+.ticket-table-row:is(.resolved, .group-ticket-resolved) .ticket-hierarchy-open {
+  color: var(--text-muted);
+  font-weight: var(--font-weight-semibold);
+}

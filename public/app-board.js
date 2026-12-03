@@ -123,7 +123,15 @@ export function createBoardModule(ctx) {
     handleLaneDragOver: kanbanModule.handleLaneDragOver,
     createBoard: sidebarBoardsModule.createBoard,
     createLane: kanbanModule.createLane,
-    onTicketCreated: boardSettingsModule.onTicketCreated,
+    onTicketCreated(boardId, ticket) {
+      if (ticket && boardId === state.activeBoardId) {
+        const hidden = state.viewMode === "group" ? groupModule.isFilteredOutTicket(ticket)
+          : state.viewMode === "list" && state.boardNavigationReady && ctx.hasActiveTicketFilters()
+            && !state.boardDetail?.tickets.some(entry => entry.id === ticket.id);
+        if (hidden) ctx.showToast(tr("Ticket created. It is hidden by the current filters."));
+      }
+      return boardSettingsModule.onTicketCreated(boardId);
+    },
     deleteBoard: boardSettingsModule.deleteBoard,
     createTag: sidebarTagsModule.createTag,
     renameLane: kanbanModule.renameLane,

@@ -7,7 +7,7 @@ const openOnly = (page: Page) => page.getByRole("button", { name: "Open only", e
 const row = (page: Page, id: number) => page.locator(`[data-group-row-id="${id}"]`);
 const title = (page: Page, id: number) => page.locator(`[data-group-ticket="${id}"]`);
 const remove = (page: Page, id: number) => page.locator(`[data-group-remove="${id}"]`);
-const archive = (page: Page) => page.locator('[data-group-action="archive"]');
+const archive = (page: Page) => page.locator("#include-archived-filter");
 const groupChoice = (page: Page, name: string) => page.locator(".group-choice").filter({ hasText: name });
 
 function ticket(id: number, title: string, { groupId = 1, done = false, archived = false, parentTicketId = null }:
@@ -69,7 +69,7 @@ test("Group open-only keeps contextual parents inert, composes with archive, and
     await expect(title(page, 1)).toBeVisible();
     await expect(title(page, 3)).toBeVisible();
     await expect(row(page, 8)).toHaveClass(/group-ticket-context/);
-    await expect(remove(page, 8)).toBeVisible();
+    await expect(remove(page, 8)).toHaveCount(0);
     const before = await stored(page.request, baseUrl, `/boards/${launch.id}/export`);
     const progress = await heading(page).locator(".group-ticket-count").innerText();
 
@@ -84,7 +84,8 @@ test("Group open-only keeps contextual parents inert, composes with archive, and
       await expect(row(page, id)).toHaveClass(/group-ticket-context/);
       await expect(row(page, id).locator("button, a[href]")).toHaveCount(0);
     }
-    await expect(row(page, 1)).toContainText("Resolved parent · shown for context");
+    await expect(row(page, 1)).toContainText("Reference parent · outside filters");
+    await expect(row(page, 1)).toContainText("Status: Resolved");
 
     const { id: groupId } = (await stored(page.request, baseUrl, `/boards/${launch.id}/groups?status=all`)).groups[0];
     const preview = page.waitForResponse(response => response.url() === `${baseUrl}/api/boards/${launch.id}/group-memberships/preview` &&
@@ -98,7 +99,7 @@ test("Group open-only keeps contextual parents inert, composes with archive, and
     expect((await stored(page.request, baseUrl, "/tickets/5")).groupId).toBe(groupId);
 
     await archive(page).click();
-    await expect(archive(page)).toHaveAttribute("aria-expanded", "true");
+    await expect(archive(page)).toHaveAttribute("aria-pressed", "true");
     await expect(title(page, 6)).toBeVisible();
     await expect(title(page, 7)).toHaveCount(0);
     await expect(title(page, 8)).toBeVisible();
@@ -110,27 +111,35 @@ test("Group open-only keeps contextual parents inert, composes with archive, and
 
     await page.locator('[data-group-action="all"]').first().click();
     await select(page, "Completed only");
-    await expect(page.locator(".group-empty")).toContainText(/completed|resolved|no open/i);
+    await expect(page.locator(".group-empty")).toContainText("No matching tickets");
     await expect(title(page, 12)).toHaveCount(0);
     await select(page, "Archived only");
-    await expect(page.locator(".group-empty")).toContainText(/archived/i);
-    await archive(page).click();
+    await expect(archive(page)).toHaveAttribute("aria-pressed", "true");
     await expect(title(page, 13)).toBeVisible();
+    await archive(page).click();
+    await expect(page.locator(".group-empty")).toContainText("All tickets are archived.");
+    await openOnly(page).click();
+    await expect(page.locator('[data-group-action="reset-filters"]')).toHaveCount(0);
+    await page.locator('[data-group-action="include-archived"]').click();
+    await expect(title(page, 13)).toBeVisible();
+    await expect(archive(page)).toBeFocused();
+    expect(await stored(page.request, baseUrl, "/tickets/13")).toMatchObject({ isArchived: true });
+    await openOnly(page).click();
     await select(page, "Empty Group");
     await expect(page.locator(".group-empty")).toContainText(/add or create/i);
     await select(page, "No Group");
     await expect(openOnly(page)).toHaveAttribute("aria-pressed", "true");
     await expect(title(page, 14)).toBeVisible();
     await expect(title(page, 15)).toHaveCount(0);
-    await expect(heading(page).locator(".group-ticket-count")).toHaveText("2 total");
+    await expect(heading(page).locator(".group-ticket-count")).toHaveText("2 tickets");
 
     await page.goto(`${baseUrl}/boards/${qa.id}/group`);
     await expect(heading(page)).toContainText("QA checks");
     await expect(openOnly(page)).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByRole("button", { name: /QA finished/ })).toBeVisible();
     await page.goto(`${baseUrl}/boards/${launch.id}/list`);
-    await expect(page.locator('[data-open-ticket-id="15"]')).toBeVisible();
-    await expect(openOnly(page)).not.toBeVisible();
+    await expect(page.locator('[data-open-ticket-id="15"]')).toHaveCount(0);
+    await expect(openOnly(page)).toHaveAttribute("aria-pressed", "true");
     await page.goto(url);
     await expect(openOnly(page)).toHaveAttribute("aria-pressed", "true");
     await expect(title(page, 2)).toBeVisible();
@@ -146,13 +155,18 @@ test("completing tickets updates focus, No Group remains selected when filtered 
   try {
     const board = await importBoard(page.request, baseUrl, "Review", [], [
       ticket(1, "First review", { groupId: null }), ticket(2, "Second review", { groupId: null }),
+      ticket(3, "Already reviewed", { groupId: null, done: true }),
     ]);
     const url = `${baseUrl}/boards/${board.id}/group`;
     const connection = page.waitForResponse(response => response.url() === `${baseUrl}/api/boards/${board.id}/events`);
     await page.goto(url);
     await connection;
     await expect(heading(page)).toContainText("No Group");
+    await expect(title(page, 3)).toBeVisible();
     await openOnly(page).press("Enter");
+    // The existing rows remain visible while the scoped collection refreshes.
+    // Wait for the filter result before opening a ticket in that result.
+    await expect(title(page, 3)).toHaveCount(0);
     await title(page, 1).press("Enter");
     await page.locator("#header-edit-button").click();
     const draft = page.locator("#ticket-body");
@@ -184,8 +198,8 @@ test("completing tickets updates focus, No Group remains selected when filtered 
     await expect(page.locator("#editor-form")).toHaveJSProperty("inert", false);
     await page.keyboard.press("Escape");
     await expect(heading(page)).toContainText("No Group");
-    await expect(page.locator(".group-empty")).toContainText(/completed|resolved|no open/i);
-    await expect(openOnly(page)).toBeFocused();
+    await expect(page.locator(".group-empty")).toContainText("No matching tickets");
+    await expect(page.locator("#search-input")).toBeFocused();
     expect(await stored(page.request, baseUrl, "/tickets/2")).toMatchObject({ isResolved: true, groupId: null });
 
     await page.reload();
@@ -226,27 +240,21 @@ test("virtual Group applies open-only across pages and skips reference parents i
     await expect(title(page, 3)).toHaveCount(0);
     expect(await page.locator(".group-ticket-window-row").count()).toBeLessThan(80);
 
-    const search = page.getByRole("searchbox", { name: "Find tickets in this view" });
-    const openMatch = page.getByRole("button", { name: "Open matching ticket" });
-    const searchStatus = page.locator(".group-window-search-status");
+    const search = page.locator("#search-input");
+    const empty = page.locator(".group-empty");
     await search.fill("Resolved launch family");
-    await search.press("Enter");
-    await expect(searchStatus).toHaveText("No matching tickets");
-    await expect(openMatch).toBeDisabled();
+    await expect(empty).toContainText("No matching tickets");
     await search.fill("Closed after page boundary");
-    await search.press("Enter");
-    await expect(searchStatus).toHaveText("No matching tickets");
-    await expect(openMatch).toBeDisabled();
+    await expect(empty).toContainText("No matching tickets");
     await search.fill("Late open child");
-    await search.press("Enter");
-    await expect(openMatch).toBeEnabled();
-    await expect(page.locator("[data-group-search-match]")).toHaveAttribute("data-group-window-id", "1002");
-    await openMatch.press("Enter");
+    await expect(title(page, 1002)).toBeVisible();
+    await expect(row(page, 1).locator("button, a[href]")).toHaveCount(0);
+    await title(page, 1002).press("Enter");
     await expect(page.locator("#editor-header-title")).toHaveText("Late open child");
     await page.keyboard.press("Escape");
     await expect(title(page, 1002)).toBeFocused();
-    await page.getByRole("button", { name: "Clear ticket search" }).click();
-
+    await page.locator("#search-clear-button").click();
+    await expect(page.locator(".group-ticket-window")).toHaveCount(1);
     await title(page, 1002).focus();
     await updateTicket(page.request, baseUrl, 1002, { laneId: board.doneLane });
     await expect(page.locator(".group-ticket-window")).toHaveCount(0);

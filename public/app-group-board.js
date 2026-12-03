@@ -2,9 +2,9 @@ import { createGroupDraftSession } from "./app-group-drafts.js";
 // @ts-check
 import { t as tr, getLocale } from "./app-i18n.js";
 import { createInlineTextForm } from "./app-inline-text-form.js";
-import { collectTicketPages, readTicketPage } from "./app-ticket-pages.js";
+import { readTicketPage } from "./app-ticket-pages.js";
+import { loadGroupTicketCollection } from "./app-ticket-collections.js";
 import { captureGroupTicketAnchor, createGroupTicketWindow, groupTicketFocusSelector, findGroupFocusNeighbor, restoreGroupTicketAnchor } from "./app-group-ticket-window.js";
-import { createGroupWindowSearch } from "./app-group-window-search.js";
 import { createGroupRowIconRenderer } from "./app-group-row-icons.js";
 /**
  * @typedef {import("./app-group-types.js").GroupView} GroupView
@@ -35,10 +35,13 @@ export function createGroupBoardModule(ctx) {
   /** @type {GroupView | null} */ let selected = null;
   /** @type {GroupTicket[]} */ let tickets = [];
   let ungroupedTicketCount = 0;
-  let all = false,
-    sort = "createdAt:asc",
-    showArchived = false;
-  let openOnly = false;
+  let all = false, sort = "createdAt:asc";
+  /** @type {Set<number>} */ let matchingIds = new Set();
+  let matchKey = "";
+  let loadedFilterUrl = "";
+  let boardIdDigits = 1;
+  let referenceCount = 0;
+  /** @type {AbortController | null} */ let groupLoadAbort = null;
   let createName = "", creating = false, expanded = false;
   const drafts = createGroupDraftSession(ctx.sendJson);
   /** @type {Map<number, NameEdit>} */ const nameEdits = new Map();
@@ -57,7 +60,6 @@ export function createGroupBoardModule(ctx) {
   let renderedBusy = false;
   let renderedViewScope = "";
   /** @type {ReturnType<typeof createGroupTicketWindow> | null} */ let ticketWindow = null;
-  /** @type {ReturnType<typeof createGroupWindowSearch> | null} */ let ticketSearch = null;
   /** @type {Record<string, HTMLElement> | null} */
   let sections = null;
   /** @type {Record<string, string>} */
@@ -210,7 +212,6 @@ export function createGroupBoardModule(ctx) {
   }
 
   const sortKey = () => `kanbalone:group-sort:${state.activeBoardId}`;
-  const openOnlyKey = () => `kanbalone:group-open-only:${boardId}`;
   /** @param {number | null} nextBoardId */
   function reset(nextBoardId) {
     leaveGroupNameEdit();
@@ -218,11 +219,13 @@ export function createGroupBoardModule(ctx) {
     groups = [];
     selectedId = null;
     loadedSelection = null;
+    loadedFilterUrl = "";
+    matchingIds = new Set();
+    matchKey = "";
     selected = null;
     ungroupedTicketCount = 0;
     receiveTickets([]);
     all = false;
-    showArchived = false;
     creating = false;
     drafts.hide();
     adding = false;
@@ -230,9 +233,7 @@ export function createGroupBoardModule(ctx) {
     error = "";
     try {
       sort = localStorage.getItem(sortKey()) || "createdAt:asc";
-      openOnly = localStorage.getItem(openOnlyKey()) === "true";
     } catch {
-      openOnly = false;
       sort = "createdAt:asc";
     }
     if (
@@ -252,17 +253,20 @@ export function createGroupBoardModule(ctx) {
     }
     const currentBoardId = boardId,
       request = ++generation;
+    groupLoadAbort?.abort();
+    groupLoadAbort = new AbortController();
+    const signal = groupLoadAbort.signal;
+    const filterUrl = ctx.buildTicketListUrl();
     const [key, order] = sort.split(":");
-    const isCurrent = () => request === generation && currentBoardId === state.activeBoardId && state.viewMode === "group";
+    const isCurrent = () => request === generation && currentBoardId === state.activeBoardId
+      && state.viewMode === "group" && filterUrl === ctx.buildTicketListUrl();
     const ticketUrl = `/api/boards/${currentBoardId}/group-tickets`;
-    const loadTickets = async (/** @type {string} */ url) => {
-      const { tickets: rows } = await collectTicketPages(ctx.api, url, { order: "id_asc", isCurrent, followPageLimit: true });
-      return /** @type {GroupTicket[]} */ (/** @type {unknown} */ (rows));
-    };
+    const loadTickets = (/** @type {number | "ungrouped"} */ scope) =>
+      loadGroupTicketCollection(ctx.api, ctx.buildTicketListUrl(scope), { isCurrent, signal });
     try {
       const [list, ungroupedPage] = await Promise.all([
-        ctx.api(`/api/boards/${currentBoardId}/groups?status=all&sort=${key}&order=${order}`),
-        ctx.api(`${ticketUrl}?limit=1`),
+        ctx.api(`/api/boards/${currentBoardId}/groups?status=all&sort=${key}&order=${order}`, { signal }),
+        ctx.api(`${ticketUrl}?limit=1`, { signal }),
       ]);
       if (!isCurrent()) return;
       const nextGroups = /** @type {{groups: GroupSummary[]}} */ (list).groups;
@@ -285,25 +289,35 @@ export function createGroupBoardModule(ctx) {
         nextSelectedId = firstGroupId ?? (nextUngroupedCount ? "ungrouped" : null);
       /** @type {GroupTicket[]} */ let nextTickets = [];
       /** @type {GroupView | null} */ let nextSelected = null;
+      /** @type {Awaited<ReturnType<typeof loadTickets>> | null} */ let result = null;
       if (nextSelectedId === "ungrouped") {
-        const rows = await loadTickets(ticketUrl);
+        result = await loadTickets("ungrouped");
         if (!isCurrent()) return;
-        nextTickets = rows;
-        nextUngroupedCount = nextTickets.length;
+        nextUngroupedCount = result.scope.tickets.length;
         if (!nextUngroupedCount) nextSelectedId = firstGroupId;
       }
       if (typeof nextSelectedId === "number") {
         const [detail, rows] = await Promise.all([
-          ctx.api(`/api/groups/${nextSelectedId}`),
+          ctx.api(`/api/groups/${nextSelectedId}`, { signal }),
           // Group renders its own priority/parent order. Fetch by the indexed ID
           // cursor instead of repeatedly sorting all remaining lane positions.
-          loadTickets(`${ticketUrl}?groupId=${nextSelectedId}`),
+          loadTickets(nextSelectedId),
         ]);
         if (!isCurrent()) return;
         nextSelected = /** @type {GroupView} */ (detail);
-        nextTickets = rows;
+        result = rows;
       }
-      if (loadedSelection !== nextSelectedId) showArchived = false;
+      if (result && nextSelectedId !== null) {
+        nextTickets = /** @type {GroupTicket[]} */ (/** @type {unknown} */ (result.scope.tickets));
+      }
+      const nextMatches = new Set(result?.matchingIds ?? []);
+      matchingIds = new Set(nextTickets.filter(ticket => nextMatches.has(ticket.id)).map(ticket => ticket.id));
+      matchKey = JSON.stringify([...matchingIds]);
+      const scopeIds = new Set(nextTickets.map(ticket => ticket.id));
+      referenceCount = new Set(nextTickets.filter(ticket => matchingIds.has(ticket.id) && ticket.parentTicketId !== null
+        && scopeIds.has(ticket.parentTicketId) && !matchingIds.has(ticket.parentTicketId)).map(ticket => ticket.parentTicketId)).size;
+      boardIdDigits = result?.boardIdDigits ?? 1;
+      loadedFilterUrl = filterUrl;
       groups = nextGroups;
       ungroupedTicketCount = nextUngroupedCount;
       selectedId = loadedSelection = nextSelectedId;
@@ -328,6 +342,15 @@ export function createGroupBoardModule(ctx) {
     render();
     return load();
   }
+  function isCurrentTicketScope() {
+    return state.viewMode === "group" && boardId === state.activeBoardId && loadedSelection === selectedId
+      && loadedFilterUrl === ctx.buildTicketListUrl();
+  }
+  /** @param {{id: number, groupId: number | null}} ticket */
+  function isFilteredOutTicket(ticket) {
+    return isCurrentTicketScope() && selectedId === (ticket.groupId ?? "ungrouped")
+      && ctx.hasActiveTicketFilters() && !matchingIds.has(ticket.id);
+  }
   /** @param {number} id */
   async function openGroup(id) {
     const group = /** @type {GroupView} */ (await ctx.api(`/api/groups/${id}`));
@@ -347,43 +370,6 @@ export function createGroupBoardModule(ctx) {
   }
   /** @param {number} id @param {GroupTicket[]} [source] */
   const related = (id, source = tickets) => relatedTickets(id, source);
-  function toolbar() {
-    return /** @type {HTMLElement | null} */ (sections?.header.querySelector(".group-ticket-toolbar") ?? null);
-  }
-
-  /** @param {HTMLElement} header @param {string} html */
-  function updateSearchHeader(header, html) {
-    const current = toolbar();
-    const template = document.createElement("template");
-    template.innerHTML = html;
-    const next = template.content.querySelector(".group-ticket-toolbar");
-    const incoming = Array.from(template.content.childNodes);
-    const split = next ? incoming.indexOf(next) : -1;
-    if (current?.parentElement !== header || split < 0 || !next) {
-      header.innerHTML = html;
-      return;
-    }
-    // Keep the search input connected while SSE updates the surrounding title and counters.
-    for (const node of Array.from(header.childNodes)) {
-      if (node !== current) node.remove();
-    }
-    header.insertBefore(collect(incoming.slice(0, split)), current);
-    header.append(collect(incoming.slice(split + 1)));
-    const oldActions = [...current.children].filter(child => !child.matches(".group-window-search"));
-    const newActions = [...next.children];
-    if (oldActions.map(node => node.outerHTML).join("") !== newActions.map(node => node.outerHTML).join("")) {
-      for (const action of oldActions) action.remove();
-      current.prepend(...newActions);
-    }
-  }
-
-  /** @param {ChildNode[]} nodes */
-  function collect(nodes) {
-    const fragment = document.createDocumentFragment();
-    fragment.append(...nodes);
-    return fragment;
-  }
-
   function captureTicketAnchor() {
     return ticketWindow?.capture() ?? null;
   }
@@ -435,9 +421,9 @@ export function createGroupBoardModule(ctx) {
   function focusEditorTicket(origin) {
     if (!origin) return false;
     if (restoreTicketFocus(origin, true)) return true;
-    const toggle = openOnly && toolbar()?.querySelector('[data-group-action="open-only"]');
-    if (!(toggle instanceof HTMLButtonElement)) return false;
-    toggle.focus();
+    const search = ctx.hasActiveTicketFilters() && document.querySelector("#search-input");
+    if (!(search instanceof HTMLInputElement)) return false;
+    search.focus();
     return true;
   }
 
@@ -492,8 +478,6 @@ export function createGroupBoardModule(ctx) {
         ? [focused.selectionStart, focused.selectionEnd, focused.selectionDirection ?? undefined]
         : null;
     if (!boardId) {
-      ticketSearch?.dispose();
-      ticketSearch = null;
       ticketWindow?.dispose();
       ticketWindow = null;
       renderedViewScope = "";
@@ -504,8 +488,6 @@ export function createGroupBoardModule(ctx) {
       return;
     }
     if (!sections || !host.contains(sections.tickets)) {
-      ticketSearch?.dispose();
-      ticketSearch = null;
       ticketWindow?.dispose();
       ticketWindow = null;
       renderedViewScope = "";
@@ -519,14 +501,20 @@ export function createGroupBoardModule(ctx) {
     }
     const lanes = state.boardDetail?.lanes ?? [];
     const ticketKey = JSON.stringify([
-      boardId, loadedSelection, ticketRevision, showArchived, openOnly, getLocale(), !!groups.length,
+      boardId, loadedSelection, ticketRevision, matchKey, loadedFilterUrl, boardIdDigits, getLocale(), !!groups.length,
       lanes.map((lane) => [lane.id, lane.name]),
     ]);
     const updateTickets = ticketKey !== renderedTicketKey;
     const viewScope = JSON.stringify([boardId, loadedSelection]);
     const sameView = renderedViewScope === viewScope;
-    const previousSearch = ticketSearch;
-    const searchFocus = sameView ? previousSearch?.captureFocus() ?? null : null;
+    if (state.viewMode === "group" && boardId === state.activeBoardId) {
+      const scope = document.querySelector("#ticket-filter-scope");
+      if (scope instanceof HTMLElement) {
+        scope.dataset.groupScope = "true";
+        scope.textContent = selected ? tr("Search scope: {name}", { name: selected.name })
+          : loadedSelection === "ungrouped" ? tr("Search scope: no Group") : tr("Search scope: selected Group");
+      }
+    }
     const html = renderGroupViewSections(
       {
         groups,
@@ -536,8 +524,12 @@ export function createGroupBoardModule(ctx) {
         tickets,
         all,
         sort,
-        showArchived,
-        openOnly,
+        showArchived: !!state.filters.includeArchived,
+        openOnly: !!state.filters.openOnly,
+        matchingIds,
+        boardIdDigits,
+        referenceCount,
+        hasFilters: ctx.hasActiveTicketFilters(),
         creating,
         createName,
         nameActionsOpen: selected?.id === nameActionsOpenFor,
@@ -567,8 +559,7 @@ export function createGroupBoardModule(ctx) {
     for (const name of ["list", "header", "columns", "footer"]) {
       const value = html[/** @type {"list" | "header" | "columns" | "footer"} */ (name)];
       if (sectionHtml[name] === value) continue;
-      if (name === "header" && sameView && ticketSearch) updateSearchHeader(sections[name], value);
-      else sections[name].innerHTML = value;
+      sections[name].innerHTML = value;
       sectionHtml[name] = value;
     }
     mountSelectedNameEdit(sections.header);
@@ -577,35 +568,14 @@ export function createGroupBoardModule(ctx) {
       if (html.ticketWindow) {
         if (ticketWindow && sameView) {
           ticketWindow.update(html.ticketWindow, anchor);
-          ticketSearch?.update(html.ticketWindow.rows);
         } else {
-          ticketSearch?.dispose();
           ticketWindow?.dispose();
           ticketWindow = createGroupTicketWindow(host, sections.tickets, html.ticketWindow);
-          const windowView = ticketWindow;
-          ticketSearch = createGroupWindowSearch({
-            rows: html.ticketWindow.rows,
-            capture: windowView.capture,
-            restore: windowView.restore,
-            reveal: windowView.reveal,
-            focus: windowView.focus,
-            highlight: windowView.highlight,
-            open(id) {
-              const node = windowView.reveal(id, toolbar()?.getBoundingClientRect().height);
-              const title = node?.querySelector("[data-group-ticket]");
-              if (title instanceof HTMLButtonElement) {
-                title.focus({ preventScroll: true });
-                title.click();
-              }
-            },
-          });
           if (!sameView) host.scrollTop = 0;
           ticketWindow.restore(anchor);
         }
         ticketWindow.setBusy(busy);
       } else {
-        ticketSearch?.dispose();
-        ticketSearch = null;
         ticketWindow?.dispose();
         ticketWindow = null;
         sections.tickets.innerHTML = html.tickets ?? "";
@@ -618,14 +588,9 @@ export function createGroupBoardModule(ctx) {
     } else {
       syncTicketBusy();
     }
-    ticketSearch?.attach(toolbar());
-    if (searchFocus && previousSearch === ticketSearch) ticketSearch?.restoreFocus(searchFocus);
-    else if (searchFocus && !ticketSearch && document.activeElement === document.body) {
-      const create = host.querySelector('[data-group-action="new-ticket"]');
-      if (create instanceof HTMLButtonElement) create.focus({ preventScroll: true });
-    }
-    if (handoffFocus && document.activeElement === document.body && !restoreTicketFocus(handoffFocus) && openOnly) {
-      focus('[data-group-action="open-only"]');
+    if (handoffFocus && document.activeElement === document.body && !restoreTicketFocus(handoffFocus) && ctx.hasActiveTicketFilters()) {
+      const search = document.querySelector("#search-input");
+      if (search instanceof HTMLElement) search.focus({ preventScroll: true });
     }
     if (focusSelector || focusedRemovedUngrouped) {
       const next = focusedRemovedUngrouped
@@ -647,8 +612,10 @@ export function createGroupBoardModule(ctx) {
   /** @param {number} id */
   async function remove(id) {
     const group = selected;
-    if (!group) return;
+    if (!group || !isCurrentTicketScope() || !matchingIds.has(id)) return;
     const targetBoardId = boardId;
+    const stillCurrent = () => state.activeBoardId === targetBoardId && selectedId === group.id
+      && isCurrentTicketScope() && matchingIds.has(id);
     const request = { ticketIds: [id], groupId: null };
     const origin = ticketWindow?.captureFocus();
     const restoreOrigin = () => {
@@ -658,11 +625,12 @@ export function createGroupBoardModule(ctx) {
     };
     try {
       const preview = /** @type {GroupPreview} */ (
-        await ctx.sendJson(`/api/boards/${boardId}/group-memberships/preview`, {
+        await ctx.sendJson(`/api/boards/${targetBoardId}/group-memberships/preview`, {
           method: "POST",
           body: request,
         })
       );
+      if (!stillCurrent()) return;
       const confirmed = await ctx.openFormDialog({
         title: tr("Remove from Group?"),
         message: tr("Remove {count} ticket(s) from “{name}”? Parent/child relationships and ticket status stay unchanged.", { count: preview.tickets.length, name: group.name }),
@@ -673,7 +641,11 @@ export function createGroupBoardModule(ctx) {
         restoreOrigin();
         return;
       }
-      await ctx.sendJson(`/api/boards/${boardId}/group-memberships`, {
+      if (!stillCurrent()) {
+        ctx.showToast(tr("The ticket is no longer in the current results"), "error");
+        return;
+      }
+      await ctx.sendJson(`/api/boards/${targetBoardId}/group-memberships`, {
         method: "PATCH",
         body: { ...request, expectedToken: preview.expectedToken },
       });
@@ -705,7 +677,6 @@ export function createGroupBoardModule(ctx) {
       selectedId = button.dataset.selectGroup === "ungrouped" ? "ungrouped" : Number(button.dataset.selectGroup);
       adding = false;
       drafts.hide();
-      showArchived = false;
       expanded = false;
       await load();
       return;
@@ -715,6 +686,7 @@ export function createGroupBoardModule(ctx) {
       return;
     }
     if (button.dataset.groupTicket) {
+      if (!isCurrentTicketScope() || !matchingIds.has(Number(button.dataset.groupTicket))) return;
       await ctx.openEditor(Number(button.dataset.groupTicket), "view");
       return;
     }
@@ -790,14 +762,15 @@ export function createGroupBoardModule(ctx) {
       case "expand-description":
         expanded = !expanded;
         break;
-      case "open-only":
-        openOnly = !openOnly;
-        try { localStorage.setItem(openOnlyKey(), String(openOnly)); }
-        catch { /* The filter still works for this session without storage. */ }
-        break;
-      case "archive":
-        showArchived = !showArchived;
-        break;
+      case "reset-filters":
+        /** @type {HTMLButtonElement | null} */ (document.querySelector("#reset-filters-button"))?.click();
+        return;
+      case "include-archived": {
+        const button = /** @type {HTMLButtonElement | null} */ (document.querySelector("#include-archived-filter"));
+        button?.focus();
+        button?.click();
+        return;
+      }
       case "add": {
         if (!selected) return;
         if (adding) {
@@ -831,6 +804,7 @@ export function createGroupBoardModule(ctx) {
         adding = false;
         break;
       case "new-ticket":
+        if (!isCurrentTicketScope()) return;
         if (selected) {
           await ctx.openEditor(null, "edit", null, { id: selected.id, name: selected.name });
         } else if (loadedSelection === "ungrouped") {
@@ -882,6 +856,7 @@ export function createGroupBoardModule(ctx) {
     const targetBoardId = boardId;
     const targetGroupId = addGroupId;
     let membershipSaved = false;
+    /** @type {number[]} */ let addedIds = [];
     busy = true;
     // Submission temporarily changes the DOM outside the render cache. Ensure
     // success/failure restores the form's computed submit-button state.
@@ -904,17 +879,18 @@ export function createGroupBoardModule(ctx) {
       } else if (kind === "description") {
         if (!await drafts.save()) return;
       } else if (kind === "members") {
-        const request = { ticketIds: chosen, groupId: addGroupId };
+        const request = { ticketIds: [...chosen], groupId: targetGroupId };
+        const expectedIds = request.ticketIds.flatMap(id => related(id, candidates)).map(ticket => ticket.id).sort((a, b) => a - b);
+        const isCurrent = () => state.viewMode === "group" && state.activeBoardId === targetBoardId
+          && selectedId === targetGroupId && loadedSelection === targetGroupId;
+        if (!isCurrent()) return;
         const preview = /** @type {GroupPreview} */ (
           await ctx.sendJson(
-            `/api/boards/${boardId}/group-memberships/preview`,
+            `/api/boards/${targetBoardId}/group-memberships/preview`,
             { method: "POST", body: request },
           )
         );
-        const expectedIds = chosen
-          .flatMap((id) => related(id, candidates))
-          .map((t) => t.id)
-          .sort((a, b) => a - b);
+        if (!isCurrent()) return;
         if (
           JSON.stringify([...new Set(expectedIds)]) !==
           JSON.stringify(preview.tickets.map((t) => t.id).sort((a, b) => a - b))
@@ -922,14 +898,19 @@ export function createGroupBoardModule(ctx) {
           throw new Error(
             tr("Parent/child tickets changed. Cancel and search again before adding."),
           );
-        await ctx.sendJson(`/api/boards/${boardId}/group-memberships`, {
+        await ctx.sendJson(`/api/boards/${targetBoardId}/group-memberships`, {
           method: "PATCH",
           body: { ...request, expectedToken: preview.expectedToken },
         });
-        adding = false;
+        if (isCurrent()) adding = false;
         membershipSaved = true;
+        addedIds = expectedIds;
       }
       await ctx.refreshBoardDetail({ awaitGroupLoad: true });
+      if (membershipSaved && targetBoardId === state.activeBoardId && targetGroupId === selectedId
+        && isCurrentTicketScope() && ctx.hasActiveTicketFilters() && addedIds.some(id => !matchingIds.has(id))) {
+        ctx.showToast(tr("Tickets added. Some are hidden by the current filters."));
+      }
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
@@ -995,6 +976,6 @@ export function createGroupBoardModule(ctx) {
   });
   /** @param {number} id */
   const isActiveGroup = (id) => state.viewMode === "group" && boardId === state.activeBoardId && selectedId === id;
-  return { renderGroupBoard, openGroup, isActiveGroup, captureTicketAnchor, restoreTicketAnchor, leaveGroupNameEdit,
+  return { renderGroupBoard, openGroup, isActiveGroup, captureTicketAnchor, restoreTicketAnchor, leaveGroupNameEdit, isFilteredOutTicket,
     renderedScope: () => renderedViewScope, captureEditorTicketFocus, focusEditorTicket };
 }

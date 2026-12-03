@@ -2,7 +2,7 @@ import { t as tr } from "./app-i18n.js";
 import { describeTicketFilters } from "./app-filter-summary.js";
 import { getListTicketComparator, LIST_SORT_KEYS } from "./app-ticket-sort.js";
 export { getListTicketComparator, LIST_SORT_KEYS } from "./app-ticket-sort.js";
-import { renderListActions } from "./app-board-list-actions.js";
+import { renderListActions, listMatchCount } from "./app-board-list-actions.js";
 import { renderListRow } from "./app-board-list-row.js";
 import { createListRowWindow } from "./app-board-list-window.js";
 import { createListSelectionModule } from "./app-board-list-selection.js";
@@ -69,13 +69,22 @@ export function createListBoardModule(ctx, options) {
     listWindow?.dispose();
     listWindow = null;
     const availableTicketIds = new Set(detail.tickets.map((ticket) => ticket.id));
-    state.selectedListTicketIds = state.selectedListTicketIds.filter((ticketId) => availableTicketIds.has(ticketId));
+    const retainedSelection = state.selectedListTicketIds.filter(ticketId => availableTicketIds.has(ticketId));
+    const deselected = state.selectedListTicketIds.length - retainedSelection.length;
+    if (deselected) {
+      state.selectedListTicketIds = retainedSelection;
+      if (sameBoard) ctx.showToast(tr("{count} selected tickets were outside the current filters and were deselected", { count: deselected }));
+    }
+    const contextTickets = detail.contextTickets ?? [];
+    const matchedCount = detail.tickets.length;
+    const totalCount = state.boardTickets.length;
+    const resultCount = listMatchCount(matchedCount, totalCount, contextTickets.length);
     const selectedTicketIds = new Set(state.selectedListTicketIds);
     if (detail.tickets.length === 0) {
       elements.listBoard.className = "list-board empty";
       const firstLaneId = state.boardDetail?.lanes?.[0]?.id;
       elements.listBoard.innerHTML = hasActiveTicketFilters()
-        ? renderEmptyState({
+        ? `<p class="list-result-count" role="status">${resultCount}</p>` + renderEmptyState({
           iconName: "search",
           title: tr("No matching tickets"),
           body: describeTicketFilters(state.filters, detail.lanes, detail.tags),
@@ -94,8 +103,16 @@ export function createListBoardModule(ctx, options) {
       return;
     }
     elements.listBoard.className = "list-board";
-    const orderedTickets = getListTickets(detail.tickets, listSort);
-    const visibleTicketIds = orderedTickets.map(({ ticket }) => ticket.id);
+    const references = new Map(contextTickets.map(ticket => [ticket.id, ticket]));
+    const orderedTickets = listSort
+      ? getListTickets(detail.tickets, listSort).flatMap(entry => {
+        const parent = references.get(entry.ticket.parentTicketId);
+        if (!parent) return [entry];
+        references.delete(parent.id);
+        return [{ ticket: parent, indent: 0 }, entry];
+      })
+      : getListTickets([...detail.tickets, ...contextTickets], listSort);
+    const visibleTicketIds = orderedTickets.map(({ ticket }) => ticket.id).filter(id => availableTicketIds.has(id));
     const allSelected = visibleTicketIds.length > 0 && visibleTicketIds.every((ticketId) => selectedTicketIds.has(ticketId));
     const escape = ctx.escapeHtml;
     const move = state.boards.length > 1 || detail.lanes.length > 1;
@@ -105,8 +122,8 @@ export function createListBoardModule(ctx, options) {
       move,
     );
     elements.listBoard.innerHTML = `
-      ${renderListActions(detail.tickets, state.selectedListTicketIds, move, true)}
-      <div class="list-grid" role="table" aria-label="${escape(tr("Ticket list"))}" aria-rowcount="${visibleTicketIds.length + 1}">
+      ${renderListActions(detail.tickets, state.selectedListTicketIds, move, true, resultCount)}
+      <div class="list-grid" role="table" aria-label="${escape(tr("Ticket list"))}" aria-rowcount="${orderedTickets.length + 1}">
         <div class="list-header" role="row" aria-rowindex="1">
           <div role="columnheader"><input type="checkbox" id="list-select-all" aria-label="${escape(tr("Select all matching tickets"))}" ${allSelected ? "checked" : ""} /></div>
           ${renderSortableListHeader("id", tr("ID / Title"))}
@@ -132,13 +149,17 @@ export function createListBoardModule(ctx, options) {
       selectAll.indeterminate = selectedCount > 0 && selectedCount < visibleTicketIds.length;
     }
     const laneNames = new Map(detail.lanes.map(lane => [lane.id, lane.name]));
+    const fullHierarchy = indexTicketHierarchy(state.boardTickets);
+    const digits = state.boardTickets.reduce((width, ticket) => Math.max(width, String(ticket.id).length), 1);
     const rowOptions = {
       boardTickets: state.boardTickets,
       escapeHtml: escape,
       lanes: detail.lanes,
       renderTicketStatusIcons,
-      showHierarchy: !listSort,
       selectedTicketIds,
+      matchedIds: availableTicketIds,
+      fullHierarchy,
+      digits,
     };
     const template = document.createElement("template");
     listWindow = createListRowWindow({
@@ -150,8 +171,9 @@ export function createListBoardModule(ctx, options) {
       overscan: LIST_OVERSCAN,
       measurements,
       layoutKey: ({ ticket, indent }) => JSON.stringify([
-        rowOptions.showHierarchy, indent, ticket.parentTicketId, ticket.hasChildren, ticket.title,
-        ticket.tags.map(tag => tag.name), ticket.taskCount, ticket.doneTaskCount, laneNames.get(ticket.laneId),
+        indent, digits, availableTicketIds.has(ticket.id), ticket.parentTicketId, ticket.hasChildren, ticket.title,
+        (fullHierarchy.childrenByParent.get(ticket.id) ?? []).filter(child => !availableTicketIds.has(child.id)).length,
+        ticket.tags?.map(tag => tag.name), ticket.taskCount, ticket.doneTaskCount, laneNames.get(ticket.laneId),
         ticket.priority, ticket.isResolved, ticket.isArchived, ticket.blockerIds, ticket.blockerReferences?.map(ref => ref.id),
         ticket.remote?.displayRef, ticket.externalReferences?.map(ref => ref.displayRef),
       ]),
@@ -220,7 +242,10 @@ export function createListBoardModule(ctx, options) {
     }
     const openButton = event.target.closest("[data-open-ticket-id]");
     if (openButton && elements.listBoard.contains(openButton)) {
-      ctx.openEditor(Number(openButton.dataset.openTicketId), "view");
+      const id = Number(openButton.dataset.openTicketId);
+      if (openButton.matches(".ticket-hierarchy-open") && (!state.boardNavigationReady
+        || state.boardDetail?.board.id !== state.activeBoardId || !state.boardDetail.tickets.some(ticket => ticket.id === id))) return;
+      ctx.openEditor(id, "view");
       return;
     }
     const sortButton = event.target.closest("[data-list-sort-key]");

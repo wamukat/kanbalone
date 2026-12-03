@@ -11,6 +11,11 @@ export function renderListRow(
     lanes: Array<{ id: number; name: string }>;
     renderTicketStatusIcons(ticket: TicketRowData): string;
     selectedTicketIds: number[] | Set<number>;
-    showHierarchy?: boolean;
+    matchedIds: Set<number>;
+    fullHierarchy: {
+      byId: Map<number, unknown>;
+      childrenByParent: Map<number, Array<{ id: number }>>;
+    };
+    digits: number;
   },
 ): string;

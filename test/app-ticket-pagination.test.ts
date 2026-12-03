@@ -145,9 +145,12 @@ test("Group pages keep archived context, child, tag and Task metadata while isol
     assert.match(String(revision), /^\d+$/);
     const result = response.json();
     assert.equal(result.page.total, 2);
+    assert.deepEqual(Object.keys(result).sort(), ["page", "tickets"]);
+    assert.equal(response.headers["x-kanbalone-max-ticket-id"], String(parent));
     const cursor = encodeURIComponent(result.page.nextCursor);
     const next = await f.app.inject(`${url}&cursor=${cursor}`);
     assert.equal(next.headers["x-kanbalone-ticket-revision"], revision);
+    assert.equal(next.headers["x-kanbalone-max-ticket-id"], String(parent));
     const full = (await f.app.inject(`${f.url}?groupId=${group.id}&archived=all&order=id_asc&limit=200&include_blocker_references=true`)).json();
     const expected = full.tickets.map(({ id, title, laneId, parentTicketId, isResolved, isArchived, hasChildren, priority, taskCount, doneTaskCount, tags, blockerIds, blockerReferences, remote, externalReferences }: TicketSummaryView) => ({
       id, title, laneId, parentTicketId, isResolved, isArchived, hasChildren, priority, taskCount, doneTaskCount,
@@ -161,8 +164,16 @@ test("Group pages keep archived context, child, tag and Task metadata while isol
     assert.equal(expected[1].doneTaskCount, 1);
     assert.equal(expected[0].taskCount, 0);
     assert.deepEqual(expected[1].tags.map((tag: { name: string }) => tag.name), ["Alpha", "Zulu"]);
-    const ungrouped = (await f.app.inject(`${base}/group-tickets?limit=1`)).json();
+    const ungroupedResponse = await f.app.inject(`${base}/group-tickets?limit=1`);
+    const ungrouped = ungroupedResponse.json();
     assert.equal(ungrouped.page.total, 63);
+    // The largest ID is an archived parent outside the ungrouped scope.
+    assert.equal(ungroupedResponse.headers["x-kanbalone-max-ticket-id"], String(parent));
+    assert.equal(ungrouped.tickets.some((ticket: { id: number }) => ticket.id === parent), false);
+    assert.equal((await f.app.inject(`/api/boards/${f.other.board.id}/group-tickets?limit=1`)).headers["x-kanbalone-max-ticket-id"], "0");
+    const foreign = f.db.createTicket({ boardId: f.other.board.id, laneId: f.other.lanes[0]!.id, title: "Foreign maximum" });
+    assert.ok(foreign.id > parent);
+    assert.equal((await f.app.inject(`${base}/group-tickets?limit=1`)).headers["x-kanbalone-max-ticket-id"], String(parent));
     assert.equal((await f.app.inject(`${base}/group-tickets?limit=1&cursor=${cursor}`)).statusCode, 400);
     assert.equal((await f.app.inject(`${f.url}?groupId=${group.id}&archived=all&order=id_asc&limit=1&cursor=${cursor}`)).statusCode, 400);
     assert.equal((await f.app.inject(`/api/boards/${f.other.board.id}/group-tickets?groupId=${group.id}&limit=1`)).statusCode, 404);

@@ -2,21 +2,57 @@ import { t as tr } from "./app-i18n.js";
 export function createListSelectionModule(ctx) {
   const { state } = ctx;
 
+  function matchedTickets() {
+    return state.viewMode === "list" && state.boardNavigationReady && state.boardDetail?.board.id === state.activeBoardId
+      ? state.boardDetail.tickets : [];
+  }
+
+  function selectionSnapshot() {
+    const matches = new Set(matchedTickets().map(ticket => ticket.id));
+    const selection = state.selectedListTicketIds;
+    return {
+      boardId: state.activeBoardId, selection, filters: JSON.stringify(state.filters),
+      ticketIds: selection.filter(id => matches.has(id)),
+    };
+  }
+
+  function isCurrentSelection(snapshot) {
+    return state.activeBoardId === snapshot.boardId && state.viewMode === "list"
+      && state.selectedListTicketIds === snapshot.selection && JSON.stringify(state.filters) === snapshot.filters;
+  }
+
+  function confirmSelection(snapshot) {
+    const matches = new Set(matchedTickets().map(ticket => ticket.id));
+    if (isCurrentSelection(snapshot) && snapshot.ticketIds.every(id => matches.has(id))) return true;
+    ctx.showToast(tr("Selection or filters changed. Select the tickets again."), "error");
+    return false;
+  }
+
+  async function refreshAfterSelection(snapshot) {
+    if (isCurrentSelection(snapshot)) state.selectedListTicketIds = [];
+    if (state.activeBoardId === snapshot.boardId) await ctx.refreshBoardDetail();
+  }
+
   async function updateSelectedListArchive(isArchived) {
-    const ticketIds = [...state.selectedListTicketIds];
+    const snapshot = selectionSnapshot();
+    const { ticketIds, boardId } = snapshot;
     if (ticketIds.length === 0) {
       return;
     }
-    await ctx.sendJson(`/api/boards/${state.activeBoardId}/tickets/bulk-archive`, {
-      method: "POST",
-      body: { ticketIds, isArchived },
-    });
-    state.selectedListTicketIds = [];
-    await ctx.refreshBoardDetail();
+    try {
+      await ctx.sendJson(`/api/boards/${boardId}/tickets/bulk-archive`, {
+        method: "POST",
+        body: { ticketIds, isArchived },
+      });
+      await refreshAfterSelection(snapshot);
+    } catch (error) {
+      ctx.showToast(error.message, "error");
+    }
   }
 
   async function moveSelectedListTickets() {
-    const ticketIds = [...state.selectedListTicketIds];
+    const snapshot = selectionSnapshot();
+    const { ticketIds, boardId: sourceBoardId } = snapshot;
     if (ticketIds.length === 0) {
       return;
     }
@@ -27,7 +63,7 @@ export function createListSelectionModule(ctx) {
     }
 
     const selectedIds = new Set(ticketIds);
-    const selectedTickets = state.boardTickets.filter((ticket) => selectedIds.has(ticket.id));
+    const selectedTickets = matchedTickets().filter((ticket) => selectedIds.has(ticket.id));
     const selectedLaneIds = [...new Set(selectedTickets.map((ticket) => ticket.laneId))];
     const sourceLaneName = selectedLaneIds.length === 1
       ? state.boardDetail?.lanes?.find((lane) => lane.id === selectedLaneIds[0])?.name
@@ -36,6 +72,7 @@ export function createListSelectionModule(ctx) {
     const initialBoard = initialBoardId === state.activeBoardId
       ? state.boardDetail
       : await ctx.api(`/api/boards/${initialBoardId}`);
+    if (!confirmSelection(snapshot)) return;
     const initialTargetLanes = getMoveTargetLanes(initialBoard.lanes, initialBoardId, selectedLaneIds);
     const initialLaneId = getDefaultTargetLaneId(initialTargetLanes, sourceLaneName);
     const dialogPromise = ctx.openFormDialog({
@@ -52,7 +89,7 @@ export function createListSelectionModule(ctx) {
       laneSelect.innerHTML = renderLaneOptions(lanes, getDefaultTargetLaneId(lanes, sourceLaneName));
       laneSelect.disabled = lanes.length === 0;
       ctx.elements.uxSubmitButton.disabled = lanes.length === 0;
-      ctx.elements.uxMessage.textContent = boardId === state.activeBoardId
+      ctx.elements.uxMessage.textContent = boardId === sourceBoardId
         ? tr("Move selected tickets to another lane or board.")
         : tr("Matching tag names will be kept. Group membership and parent, child, and blocker links outside the destination board will be cleared.");
     };
@@ -80,6 +117,7 @@ export function createListSelectionModule(ctx) {
     if (!confirmed) {
       return;
     }
+    if (!confirmSelection(snapshot)) return;
 
     const boardId = Number(boardSelect?.value);
     const laneId = Number(laneSelect?.value);
@@ -88,12 +126,11 @@ export function createListSelectionModule(ctx) {
       return;
     }
     try {
-      await ctx.sendJson(`/api/boards/${state.activeBoardId}/tickets/bulk-move`, {
+      await ctx.sendJson(`/api/boards/${sourceBoardId}/tickets/bulk-move`, {
         method: "POST",
         body: { ticketIds, boardId, laneId },
       });
-      state.selectedListTicketIds = [];
-      await ctx.refreshBoardDetail();
+      await refreshAfterSelection(snapshot);
       ctx.showToast(tr(ticketIds.length === 1 ? "{count} ticket moved" : "{count} tickets moved", { count: ticketIds.length }));
     } catch (error) {
       ctx.showToast(error.message, "error");
@@ -101,7 +138,8 @@ export function createListSelectionModule(ctx) {
   }
 
   async function deleteSelectedListTickets() {
-    const ticketIds = [...state.selectedListTicketIds];
+    const snapshot = selectionSnapshot();
+    const { ticketIds } = snapshot;
     if (ticketIds.length === 0) {
       return;
     }
@@ -116,17 +154,21 @@ export function createListSelectionModule(ctx) {
       warning: tr("This action cannot be undone."),
       submitLabel: tr("Delete"),
       run: async () => {
+        if (!confirmSelection(snapshot)) return;
         for (const ticketId of ticketIds) {
           await ctx.api(`/api/tickets/${ticketId}`, { method: "DELETE" });
         }
-        state.selectedListTicketIds = [];
-        await ctx.refreshBoardDetail();
+        await refreshAfterSelection(snapshot);
       },
     });
   }
 
   function handleListTicketSelection(target) {
     const ticketId = Number(target.dataset.listTicketId);
+    if (!matchedTickets().some(ticket => ticket.id === ticketId)) {
+      target.checked = state.selectedListTicketIds.includes(ticketId);
+      return;
+    }
     if (target.checked) {
       state.selectedListTicketIds = [...new Set([...state.selectedListTicketIds, ticketId])];
     } else {
@@ -136,6 +178,12 @@ export function createListSelectionModule(ctx) {
   }
 
   function handleListSelectAll(target, visibleTicketIds) {
+    const matches = new Set(matchedTickets().map(ticket => ticket.id));
+    if (!matches.size) {
+      target.checked = visibleTicketIds.every(id => state.selectedListTicketIds.includes(id));
+      return;
+    }
+    visibleTicketIds = visibleTicketIds.filter(id => matches.has(id));
     if (target.checked) {
       state.selectedListTicketIds = [...new Set([...state.selectedListTicketIds, ...visibleTicketIds])];
     } else {
@@ -146,7 +194,9 @@ export function createListSelectionModule(ctx) {
   }
 
   function handleListFamilySelection(parentTicketId) {
-    const familyIds = state.boardTickets
+    const matches = matchedTickets();
+    if (!matches.some(ticket => ticket.id === parentTicketId)) return;
+    const familyIds = matches
       .filter((ticket) => ticket.id === parentTicketId || ticket.parentTicketId === parentTicketId)
       .map((ticket) => ticket.id);
     if (familyIds.length === 0) {

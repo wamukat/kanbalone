@@ -30,6 +30,10 @@
 
 タグの編集時は[解除チップの描画](https://github.com/wamukat/kanbalone/blob/33b995856b350c5b17a6150d932cd193308fccc7/public/app-ticket-tag-picker.js)が選択・解除を扱い、共通のタグ名と色の規則を使う。各画面は仮想行、親子の位置、ドラッグ範囲とページングを管理する。完了とアーカイブ、文脈行の代表表示は既存テストに対応する。[ListとGroupの状態表示](https://github.com/wamukat/kanbalone/blob/33b995856b350c5b17a6150d932cd193308fccc7/test/e2e/ticket-view-styles.spec.ts) · [Groupのタグ](https://github.com/wamukat/kanbalone/blob/33b995856b350c5b17a6150d932cd193308fccc7/test/e2e/group-presentation.spec.ts)
 
+### List・Groupの絞り込みと親子表示
+
+ListとGroupは `app-filters.js` のツールバーと `app-ticket-hierarchy-title.js` のタイトル欄を共用する。選択中のGroupまたは未所属を表示範囲とし、Listはボード全体を対象とする。`shared-list-group-filters.spec.ts` で旧設定の移行、条件に合った選択IDと書き込み、遅延応答中の別ボード選択、条件に合わない追加・作成を確認する。`group-ticket-window.spec.ts` でIMEと仮想表示時の検索・フォーカスを確認する。
+
 <a id="inline-name-editing"></a>
 
 ## 単一行の名前編集の採用状況

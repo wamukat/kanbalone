@@ -171,6 +171,9 @@ test("renderListRow places remote references after normal tags in the Tags colum
       lanes: [{ id: 2, name: "Todo" }],
       renderTicketStatusIcons: () => "",
       selectedTicketIds: [],
+      matchedIds: new Set([1]),
+      fullHierarchy: { byId: new Map(), childrenByParent: new Map() },
+      digits: 1,
     },
   );
 
@@ -193,12 +196,13 @@ test("renderListRow gives unresolved references an accessible, non-interactive p
   const html = renderListRow({
     indent: 0,
     ticket: {
-      id: 1, laneId: 2, title: "Dependent", blockerIds: [7, 10], relatedIds: [], tags: [],
+      id: 1, laneId: 2, title: "Dependent", parentTicketId: null, blockerIds: [7, 10], relatedIds: [], tags: [],
       priority: 2, isResolved: false, isArchived: false,
       blockerReferences: [{ id: 7, title: '<Batch "seven">', isResolved: true, isArchived: true }],
     },
   }, {
     boardTickets: [], escapeHtml, lanes: [{ id: 2, name: "Todo" }],
+    matchedIds: new Set([1]), fullHierarchy: { byId: new Map(), childrenByParent: new Map() }, digits: 1,
     renderTicketStatusIcons: () => "", selectedTicketIds: [],
   });
 
@@ -208,7 +212,7 @@ test("renderListRow gives unresolved references an accessible, non-interactive p
   assert.doesNotMatch(html, /data-open-ticket-id="10"/);
 });
 
-test("renderListRow can hide hierarchy affordances for sorted list rows", () => {
+test("renderListRow keeps child hierarchy in flat sort order", () => {
   const html = renderListRow(
     {
       indent: 0,
@@ -237,11 +241,13 @@ test("renderListRow can hide hierarchy affordances for sorted list rows", () => 
       lanes: [{ id: 2, name: "Todo" }],
       renderTicketStatusIcons: () => "",
       selectedTicketIds: [],
-      showHierarchy: false,
+      matchedIds: new Set([2]),
+      fullHierarchy: { byId: new Map([[1, { id: 1 }]]), childrenByParent: new Map() },
+      digits: 1,
     },
   );
 
-  assert.doesNotMatch(html, /ticket-hierarchy-icon/);
+  assert.match(html, /ticket-hierarchy-icon-child/);
   assert.doesNotMatch(html, /indent-1/);
 });
 

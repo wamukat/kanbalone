@@ -42,6 +42,11 @@ test("filtered List keeps blocker links and their current state across reloads",
     await expect(openLink).toBeVisible();
     expect(dependencyLoads.length).toBeGreaterThan(0);
     for (const url of dependencyLoads) {
+      if (url.pathname.endsWith("/list-ticket-references")) {
+        expect(url.searchParams.get("archived")).toBe("all");
+        expect(url.searchParams.has("q")).toBe(false);
+        continue;
+      }
       expect(url.pathname).toBe(collectionPath);
       expect(url.searchParams.get("q")).toBe("Restore");
       expect(url.searchParams.get("include_blocker_references")).toBe("true");

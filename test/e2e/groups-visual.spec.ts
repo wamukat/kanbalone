@@ -177,7 +177,7 @@ test("Group list sort shows direction while tickets keep their default order", a
   } finally { await close(); }
 });
 
-test("Group header preserves view context without inheriting ticket filters", async ({ page }) => {
+test("Group header preserves view context and shares the List search", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { baseUrl, close } = await startTestApp(page);
   try {
@@ -191,8 +191,11 @@ test("Group header preserves view context without inheriting ticket filters", as
     await expect(page.locator("#board-title")).toHaveText(board.name);
     await expect(page.locator("#board-title")).toBeVisible();
     await expect(page.locator(".group-view-label")).toBeVisible();
-    await expect(page.locator("#search-input")).not.toBeVisible();
-    await expect(page.locator("[data-group-ticket]")).toHaveCount(2);
+    await expect(page.locator("#search-input")).toBeVisible();
+    await expect(page.locator("#search-input")).toHaveValue("No match for this query");
+    await expect(page.locator("#ticket-filter-scope")).toHaveText("Search scope: A focused piece of work");
+    await expect(page.locator("[data-group-ticket]")).toHaveCount(0);
+    await expect(page.locator(".group-empty")).toContainText("No matching tickets");
     expect(Math.abs((await page.locator("#group-board").boundingBox())!.y - listY)).toBeLessThanOrEqual(2);
     await page.getByRole("button", { name: "Kanban", exact: true }).click();
     await expect(page.locator("#search-input")).toBeVisible();
@@ -213,7 +216,7 @@ test("Group header preserves view context without inheriting ticket filters", as
   } finally { await close(); }
 });
 
-test("archived parent row keeps its size and text layout when toggled", async ({ page }) => {
+test("archived parent keeps its title layout as a reference and as a match", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {
     const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Archived parent", laneNames: ["Todo"] });
@@ -223,22 +226,27 @@ test("archived parent row keeps its size and text layout when toggled", async ({
     await page.goto(`${baseUrl}/boards/${board.id}/group`);
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 844 });
-      const metrics = () => page.locator(".group-ticket-row").first().evaluate(row => {
+      const parentRow = page.locator(`[data-group-row-id="${parent.id}"]`);
+      const metrics = () => parentRow.evaluate(row => {
         const title = row.querySelector(".group-ticket-title")!;
+        const copy = title.querySelector(".list-ticket-title")!.getBoundingClientRect();
         const style = getComputedStyle(title);
-        return { height: row.getBoundingClientRect().height, width: row.getBoundingClientRect().width,
+        return { titleLeft: copy.left - row.getBoundingClientRect().left, titleWidth: copy.width,
           titleHeight: title.getBoundingClientRect().height, fontSize: style.fontSize,
           fontWeight: style.fontWeight, lineHeight: style.lineHeight,
           label: title.textContent };
       });
-      const archiveIcon = page.locator(".group-ticket-row").first().locator(".ticket-status-icon-archived");
+      const archiveIcon = parentRow.locator(".ticket-status-icon-archived");
+      await expect(parentRow).toContainText("Status: Open · Archived");
+      await expect(parentRow.locator("button, a[href]")).toHaveCount(0);
+      const before = await metrics();
+      await page.locator("#include-archived-filter").click();
+      await expect(page.locator(`[data-group-ticket="${parent.id}"]`)).toBeVisible();
       await expect(archiveIcon).toHaveAttribute("aria-label", "Archived");
       await expect(archiveIcon.locator(".group-row-icon")).toHaveCSS("mask-image", /\/group-row-icons\/archive\.svg/);
-      const before = await metrics();
-      await page.locator(".group-archive-toggle").click();
-      await expect(page.locator(`[data-group-ticket="${parent.id}"]`)).toBeVisible();
       expect(await metrics()).toEqual(before);
-      await page.locator(".group-archive-toggle").click();
+      await page.locator("#include-archived-filter").click();
+      await expect(parentRow).toHaveClass(/group-ticket-context/);
       expect(await metrics()).toEqual(before);
     }
   } finally { await close(); }
