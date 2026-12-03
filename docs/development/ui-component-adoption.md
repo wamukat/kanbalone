@@ -30,6 +30,24 @@
 
 タグの編集時は[解除チップの描画](https://github.com/wamukat/kanbalone/blob/33b995856b350c5b17a6150d932cd193308fccc7/public/app-ticket-tag-picker.js)が選択・解除を扱い、共通のタグ名と色の規則を使う。各画面は仮想行、親子の位置、ドラッグ範囲とページングを管理する。完了とアーカイブ、文脈行の代表表示は既存テストに対応する。[ListとGroupの状態表示](https://github.com/wamukat/kanbalone/blob/33b995856b350c5b17a6150d932cd193308fccc7/test/e2e/ticket-view-styles.spec.ts) · [Groupのタグ](https://github.com/wamukat/kanbalone/blob/33b995856b350c5b17a6150d932cd193308fccc7/test/e2e/group-presentation.spec.ts)
 
+<a id="inline-name-editing"></a>
+
+## 単一行の名前編集の採用状況
+
+[名前編集契約](ui-component-contracts.md#単一行の名前編集)は決定済みです。以下の現状は `4a39a8556ff4643e7ba33e04ba65539a54c9374e` のソース確認であり、新しい操作試験の結果ではありません。共通部品、レーン名、グループ名の順で実装と証拠を追加します。この文書変更では製品UIを変更していません。
+
+| 対象 | 現行の定義元・差 | 採用予定と代表検証 |
+| --- | --- | --- |
+| 共通処理 | `public/app-inline-text-form.js` の `createInlineTextForm`。focusoutの既定は `empty`、Escは取消。IME・保存中・遅延イベントの契約は未整備。 | 短い名前向けの明示的な利用方法を提供。変換中Enter／Esc、二重送信、遅延focusout、保存失敗後の再試行を検証する。 |
+| ボード名 | `public/app-board-settings.js` は `cancelOnFocusOut: "always"`。設定内の編集入口と同位置の入力を使用。外側クリック取消の基準であり、全契約の実装済み証拠ではない。 | 既存の入口・配置を維持し、共有部品の採用時に保存中・失敗・フォーカスを確認。`test/e2e/board.spec.ts`、`required-names.spec.ts` と言語切替の既存試験を基に回帰確認。 |
+| レーン名 | `public/app-kanban-lane.js` の `startLaneRename`。既存の「…」から同位置の入力へ。focusoutは既定の `empty` に依存。 | 外側クリックを値の有無にかかわらず取消へ変更。`test/e2e/kanban.spec.ts`、`required-names.spec.ts` を基に、取消のAPI未送信と再読込後の値、Enter保存を確認。 |
+| グループ名 | `public/app-group-view.js` の別フォーム、`app-group-board.js` のイベント、`app-group-drafts.js` の対象・下書き・revision管理。 | 共有部品と小さい入力へ移行。編集入口、Esc／外側クリック、IME、周囲の位置、保存失敗・競合・別Group切替を確認。既存の説明編集、所属操作、下書き管理を照合する。 |
+| 非適用の既存利用先 | `app-sidebar-boards.js` のボード作成、`app-kanban-lane.js` のレーン作成、`app-sidebar-tags.js` のタグ作成も共通関数を使用。タグの名前・色編集は別フォーム。 | 既定値や取消条件を一律変更しない。`board.spec.ts`、`kanban.spec.ts`、`tags.spec.ts`、`required-names.spec.ts` の関係する既存操作を回帰確認する。 |
+
+現行の `test/e2e/group-drafts-tag-save.spec.ts` は、別Groupを選択して戻ると名前の下書きが復元されることを確認しています。新契約では、未送信の名前編集中に別Groupをクリックすると取消し、保存APIを送らず、戻った際も保存済み名を表示します。グループ名の実装ではこの期待値だけを変更し、説明文の下書き復元は維持します。保存中の移動・失敗後の入力保持と対象管理は未送信時の取消と区別して検証します。言語変更の回帰は `test/e2e/i18n.spec.ts` を用い、保存中の再読込抑止も実装時に確認します。
+
+実装ごとに、取消は保存API未送信と再読込後の値不変、確定は実APIと再読込後の値を確認します。保存失敗・遅延・競合では入力保持と対象IDを確認し、画像だけで保存やタイミングを証明した扱いにしません。製品UI変更には同一fixture・viewport・テーマのbefore/afterと操作記録を添付します。文書のみの変更には製品のbefore/after状態がないため、画像を捏造せず文書検証と独立レビューを記録します。
+
 ## 比較を保留する範囲
 
 コメントの外部同期、入力欄付近のフィードバック、チケット移動、Group所属変更の4群は、同条件で比較できる状態が揃うまで保留する。サイドバーの行密度は観測済みで、統一の判断には操作中の比較が必要。[比較時の判定](ui-component-catalog/semantics/style-comparison.md)
