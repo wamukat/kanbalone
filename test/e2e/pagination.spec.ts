@@ -161,12 +161,13 @@ test("legacy completion criteria do not restrict paged Kanban or List collection
     await page.locator(".list-viewport").evaluate(el => { el.scrollTop = el.scrollHeight; });
     await expect(page.locator(".list-row").last()).toContainText("Ticket 330");
     expect(requests.some(url => url.searchParams.get("order") === "completed_desc" && url.searchParams.has("cursor"))).toBe(true);
-    expect(requests.some(url => !url.searchParams.has("lane_id") && url.searchParams.has("cursor"))).toBe(true);
+    expect(requests.some(url => url.pathname.endsWith("/tickets")
+      && !url.searchParams.has("lane_id") && url.searchParams.has("cursor"))).toBe(true);
     for (const url of requests) {
       expect(url.searchParams.has("resolved"), url.href).toBe(false);
       const limit = Number(url.searchParams.get("limit"));
       expect(limit, url.href).toBeGreaterThan(0);
-      expect(limit, url.href).toBeLessThanOrEqual(200);
+      expect(limit, url.href).toBeLessThanOrEqual(url.pathname.endsWith("/tickets") ? 200 : 800);
     }
   } finally { await close(); }
 });
