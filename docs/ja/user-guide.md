@@ -293,7 +293,7 @@ OSやブラウザの外観設定をダークモードにすると、Kanbaloneも
 docker run --rm \
   -p 3000:3000 \
   -v kanbalone-data:/app/data \
-  ghcr.io/wamukat/kanbalone:v1.9.0
+  ghcr.io/wamukat/kanbalone:v1.9.1
 ```
 
 ブラウザで開きます。
