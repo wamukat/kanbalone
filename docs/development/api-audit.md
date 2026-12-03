@@ -23,7 +23,7 @@ Generate a candidate inventory with `node scripts/summarize-api-audit.mjs covera
 
 ## Assessment rules
 
-The [evidence reconciliation](evidence/api-audit-reconciliation.md) records the earlier assessment at `a77d624199a86e49bceb1b223deb39d7e45f4ecf`: 42 verified, 31 not-applicable and 663 pending cells across 92 operations. The subsequent [remote operation assessment](evidence/remote-operation-assessment.md) evaluates its 12-cell milestone: five become verified and seven retain explicit gaps. Current totals are **47 verified, 31 not-applicable and 658 pending**. These are assessment counts, not defect counts or a claim of completed audit.
+The [evidence reconciliation](evidence/api-audit-reconciliation.md) records the earlier assessment at `a77d624199a86e49bceb1b223deb39d7e45f4ecf`: 42 verified, 31 not-applicable and 663 pending cells across 92 operations. The [remote operation assessment](evidence/remote-operation-assessment.md) decides five cells; its [recovery follow-up](evidence/remote-recovery-assessment.md) evaluates the seven remaining cells as six verified and one actionable finding after gated storage and browser response-loss checks. Current totals are **53 verified, 31 not-applicable, 1 finding and 651 pending**. These are assessment-cell counts, not a claim of completed audit; findings need their own impact and disposition records.
 
 An operation's optional `assessmentRevision` identifies a later contract assessment; `sourceRevision` and `testEvidence` still identify the captured execution inventory. Preserve those assessed cells when refreshing execution evidence instead of replacing them with the generator's pending defaults.
 

@@ -45,14 +45,15 @@ function fixture(t: TestContext, options: { fetchError?: Error; postError?: Erro
   };
   return {
     snapshot,
+    adapter,
     boardId: board.id,
     get app() { return app; },
     get db() { return db; },
     get sends() { return sends; },
     observeSend(callback: () => void) { onSend = callback; },
-    request: (preview = false, backlink = false) => app.inject({
+    request: (preview = false, backlink = false, laneId = lanes[0].id) => app.inject({
       method: "POST", url: `/api/boards/${board.id}/remote-import${preview ? "/preview" : ""}`,
-      payload: { provider: "github", laneId: lanes[0].id, projectKey: "fixture/project", issueKey: "7", postBacklinkComment: backlink },
+      payload: { provider: "github", laneId, projectKey: "fixture/project", issueKey: "7", postBacklinkComment: backlink },
     }),
     reopen: async () => { await app.close(); db.close(); db = new KanbanDb(file); app = open(); },
   };
@@ -80,6 +81,33 @@ test("repeated previews neither write local rows nor send requested backlinks", 
   assert.equal(preview.json().duplicate, true);
   assert.deepEqual(f.snapshot(), committed);
   assert.equal(f.sends, committedSends);
+});
+
+test("import rechecks a removed destination after the provider lookup without sending a backlink", async t => {
+  for (const target of ["board", "lane"]) await t.test(target, { timeout: 15000 }, async t => {
+    const f = fixture(t);
+    const lane = f.db.createLane({ boardId: f.boardId, name: "Import target" });
+    let enter!: () => void, release!: () => void;
+    const entered = new Promise<void>(resolve => { enter = resolve; });
+    const held = new Promise<void>(resolve => { release = resolve; });
+    const fetchIssue = f.adapter.fetchIssue.bind(f.adapter);
+    f.adapter.fetchIssue = async input => { enter(); await held; return fetchIssue(input); };
+    const pending = Promise.resolve(f.request(false, true, lane.id));
+    try {
+      await Promise.race([entered, pending.then(() => assert.fail("expected provider lookup to wait"))]);
+      if (target === "board") f.db.deleteBoard(f.boardId);
+      else f.db.deleteLane(lane.id);
+      const current = f.snapshot();
+      release();
+      const response = await pending;
+      assert.equal(response.statusCode, 400, response.body);
+      assert.deepEqual(f.snapshot(), current);
+      assert.equal(f.sends, 0);
+      await f.reopen();
+      assert.deepEqual(f.snapshot(), current);
+      assert.equal(f.sends, 0);
+    } finally { release(); await pending.catch(() => {}); }
+  });
 });
 
 test("remote import storage faults return generic 500 and roll back every table across reopening", async t => {

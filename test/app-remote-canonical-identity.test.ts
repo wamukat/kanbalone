@@ -120,6 +120,32 @@ test("GitLab path and numeric imports share an identity across apps, while diffe
   assert.equal(f.db.sqlite.prepare("SELECT count(*) FROM ticket_remote_links").pluck().get(), 2);
 });
 
+for (const change of ["relink", "insert"]) test(`preview refuses candidate ${change} during alias verification without writing`, { timeout: 15000 }, async t => {
+  const f = fixture(t);
+  const app = f.open();
+  const legacy = f.seed("legacy/path");
+  const entered = deferred(), held = deferred();
+  f.intercept(async call => {
+    if (call.project !== "legacy/path") return undefined;
+    entered.resolve(); await held.promise;
+    return Response.json({ ...issue(call), id: 870, project_id: 24 });
+  });
+  const pending = Promise.resolve(f.importIssue(app, "24", instance, "7", true));
+  try {
+    await Promise.race([entered.promise, pending.then(() => assert.fail("expected alias verification to wait"))]);
+    if (change === "relink") f.db.upsertTicketRemoteLink({ ...legacy.remote,
+      canonicalIssueId: "970", canonicalProjectId: "25" });
+    else f.seed("24", { canonicalIssueId: "870", canonicalProjectId: "24" });
+    const current = f.snapshot();
+    held.resolve();
+    const response = await pending;
+    assert.equal(response.statusCode, 409, response.body);
+    assert.equal(response.json().code, "REMOTE_ISSUE_IDENTITY_CHANGED");
+    assert.deepEqual(f.snapshot(), current);
+    assert.ok(f.calls.every(call => call.method === "GET"));
+  } finally { held.resolve(); await pending.catch(() => {}); }
+});
+
 test("an unresolved legacy alias blocks only its candidate import, and existing ambiguous aliases are preserved", async t => {
   const f = fixture(t);
   const app = f.open();

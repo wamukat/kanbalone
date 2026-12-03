@@ -2787,8 +2787,8 @@
           "reason": "Creates one tracked ticket with local body and a verified remote link; item/list views expose that link. Optional backlink is a separate post-commit effect. Reviewed route, DB transaction and existing import/identity tests; see evidence/remote-operation-assessment.md."
         },
         "httpRetry": {
-          "status": "pending",
-          "reason": "Duplicate identity is refused with 409; separate-app alias imports yield one local ticket. Existing backlink-history fault tests show re-preview identifies the committed ticket and repeat apply does not resend. Remaining: post-commit transport loss and actual caller recovery; see evidence/remote-operation-assessment.md."
+          "status": "verified",
+          "reason": "POST apply returns 201 with the created ticket body/ID (no Location header is promised), while duplicate identity returns 409. It has no request idempotency key. Canonical alias races create one ticket; real-route Chromium response loss after commit followed by deliberate retry returns 409 without another backlink. Preview then identifies the committed ticket. Provider/local failure boundaries and JSON responses remain as documented. See evidence/remote-recovery-assessment.md."
         },
         "inputOutput": {
           "status": "pending",
@@ -2799,8 +2799,8 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "dataIntegrity": {
-          "status": "pending",
-          "reason": "Local ticket/link/history/readback are atomic; injected failures preserve all rows and sequences across reopen, and concurrent canonical aliases cannot create two tickets. Provider reads and optional backlink are outside that transaction. Remaining: controlled response-loss recovery and target board/lane mutation during provider lookup; see evidence/remote-operation-assessment.md."
+          "status": "finding",
+          "reason": "Local rollback, canonical alias races, destination deletion during provider fetch and committed-response-loss duplicate refusal are covered. Independent review reproduced a separate post-commit boundary: move the created ticket while the backlink provider call waits, then release it; the later backlink activity is saved on the old board. Creation-time import history correctly stays on the original board. Fix current-board attribution for the later activity and assess notification/creation-snapshot semantics before closing this finding. The optional remote write is outside SQLite and exactly-once remote delivery is not promised. See evidence/remote-recovery-assessment.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2811,11 +2811,11 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "consumersRecovery": {
-          "status": "pending",
-          "reason": "The browser displays apply errors but does not automatically re-preview a possibly committed import. Preview can identify the existing ticket; this is not proof of backlink outcome. Remaining: demonstrate manual recovery after a committed apply loses its response, including no second backlink; see evidence/remote-operation-assessment.md."
+          "status": "verified",
+          "reason": "The actual browser handles a lost committed apply response as an error, allows a deliberate retry that is refused without another send, then re-previews the saved ticket and opens it while retaining the draft. Stored ticket/history are checked with a new DB connection. Recovery is manual, not automatic, and missing backlink history cannot prove no remote effect. Existing guides and API helper instruct readback before retry. See evidence/remote-recovery-assessment.md."
         }
       },
-      "assessmentRevision": "fb1a779a2b03493d9c44c62a7aff8103785ea523"
+      "assessmentRevision": "8badbedbafdcda66e3ff9ecc7baad79d2ee061ca"
     },
     {
       "operation": "POST /api/boards/:boardId/remote-import/preview",
@@ -2841,8 +2841,8 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "dataIntegrity": {
-          "status": "pending",
-          "reason": "Repeated previews preserve all local rows and sequences and never send a backlink. Candidate generation is rechecked after asynchronous alias reads, but read-only alone does not settle consistency. Remaining: controlled concurrent candidate insertion/relink and provider-observation versus local-candidate assessment; see evidence/remote-operation-assessment.md."
+          "status": "verified",
+          "reason": "Preview is advisory and writes neither local rows nor backlinks. Repeated previews preserve all rows/sequences; a gated legacy alias lookup followed by candidate relink or insertion returns REMOTE_ISSUE_IDENTITY_CHANGED 409 with all current rows unchanged. Apply independently fetches/rechecks candidates and its destination at commit. A result can become stale after preview, so no provider/SQLite snapshot or reservation is promised. See evidence/remote-recovery-assessment.md."
         },
         "boundaries": {
           "status": "pending",
@@ -2857,7 +2857,7 @@
           "reason": "Reviewed app-editor-remote-import.js and existing Chromium tests: current-input request IDs discard stale/closed results, failure releases controls for retry, duplicate previews disable apply and link to the existing ticket while preserving the draft. Browser responses are mocked; real-route duplicate IDs and read-only behavior are tested separately. This decision covers preview recovery, not an earlier apply/backlink outcome; see evidence/remote-operation-assessment.md."
         }
       },
-      "assessmentRevision": "fb1a779a2b03493d9c44c62a7aff8103785ea523"
+      "assessmentRevision": "8badbedbafdcda66e3ff9ecc7baad79d2ee061ca"
     },
     {
       "operation": "POST /api/boards/:boardId/tags",
@@ -3819,8 +3819,8 @@
           "reason": "Refresh is a command on an existing tracked ticket: stored identity selects the provider read; title/remote snapshot change while local body persists. Item representations and history expose the result. Existing identity-drift and success tests plus reopen checks establish this scope; see evidence/remote-operation-assessment.md."
         },
         "httpRetry": {
-          "status": "pending",
-          "reason": "New separate-app gated overlap returns one 200 and one stale-link 409; a later successful repeat adds another observation/history entry and advances link generation. Thus this POST is not a no-op replay or idempotency-key contract. Remaining: response-loss recovery and the caller retry decision; see evidence/remote-operation-assessment.md."
+          "status": "verified",
+          "reason": "POST refresh is an observation command with JSON ticket output, not an idempotency-key/no-op contract. Concurrent reads of one link generation yield one 200 and one error-only409; a later success adds history/generation. Real-route Chromium response loss leaves one observation, manual reload makes no repeat, and a deliberate second refresh adds one more. Current-state 404/409 precede obsolete provider outcomes; generic500 does not prove rollback. See evidence/remote-recovery-assessment.md."
         },
         "inputOutput": {
           "status": "pending",
@@ -3831,8 +3831,8 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "dataIntegrity": {
-          "status": "pending",
-          "reason": "Ticket/link/activity/readback share an immediate transaction; four injected failures preserve rows/sequences. Separate-app gated refreshes prove one commit for a shared generation, with retained local body and reopened state. The lifecycle follow-up fixes success/failure history using a stale board: move outcomes use the current board, deletion returns 404 and stale-link failure returns 409 without writes, with gated tests and all-row comparisons. See evidence/remote-refresh-lifecycle.md and evidence/remote-operation-assessment.md. Remaining: post-commit response interruption and consumer recovery; provider/local atomicity is not promised."
+          "status": "verified",
+          "reason": "Success ticket/link/activity/readback are atomic; injected failures preserve all rows/sequences, overlap checks the link generation, and reopen retains the result. Gated lifecycle tests cover current-board history after move, 404 after deletion, and stale-link failure409 without writes. The real-route browser loss test reads the committed snapshot/history through a fresh DB connection and reload before another observation. Provider reads are not atomic with SQLite and no remote writes occur. See evidence/remote-refresh-lifecycle.md and evidence/remote-recovery-assessment.md."
         },
         "boundaries": {
           "status": "pending",
@@ -3843,11 +3843,11 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "consumersRecovery": {
-          "status": "pending",
-          "reason": "The browser success path reloads detail and board, but failure only shows a toast. It does not automatically inspect a potentially committed observation. Remaining: exercise response loss and manual readback/recovery without assuming error means rollback; see evidence/remote-operation-assessment.md."
+          "status": "verified",
+          "reason": "Browser failure shows a toast without automatic readback or retry. The real-route committed-response-loss test verifies manual reload displays the stored title while preserving local notes, with one provider read/history entry; a deliberate later refresh adds a second observation. Guides/consumer reference instruct readback after ambiguity. This verifies the existing manual path, not an automatic reconciliation feature or proof of every transport timing. See evidence/remote-recovery-assessment.md."
         }
       },
-      "assessmentRevision": "fb1a779a2b03493d9c44c62a7aff8103785ea523"
+      "assessmentRevision": "8badbedbafdcda66e3ff9ecc7baad79d2ee061ca"
     },
     {
       "operation": "POST /api/tickets/:ticketId/tags/:tagId",

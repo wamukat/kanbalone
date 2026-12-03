@@ -8,4 +8,4 @@ The refresh storage transaction now resolves the current ticket and checks the e
 
 No schema migration or request-shape change is needed. Success and genuine provider-failure statuses are retained for unchanged tickets; deletion during lookup now has the same not-found meaning as deletion before lookup. A failure from an obsolete link no longer adds history to the new link. There are no UI layout changes.
 
-Run the repository full check and `pnpm exec node --import tsx --test test/app-remote-refresh-errors.test.ts test/app-remote-ticket-api.test.ts`. The whole audit remains open: post-commit response loss and consumer recovery are still pending in the operation inventory.
+Run the repository full check and `pnpm exec node --import tsx --test test/app-remote-refresh-errors.test.ts test/app-remote-ticket-api.test.ts`. At this fix's assessment, post-commit response loss and consumer recovery were pending; the subsequent [recovery assessment](remote-recovery-assessment.md) adds those checks. The whole audit remains open for its other pending axes.
