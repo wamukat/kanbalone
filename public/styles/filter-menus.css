@@ -178,9 +178,7 @@
 }
 
 .toolbar-reset-filters {
-  flex: 0 0 auto;
   min-height: 2.45rem;
-  margin-left: auto;
   padding: 0 0.75rem;
   border-color: color-mix(in srgb, var(--accent) 30%, transparent);
   background: color-mix(in srgb, var(--accent) 7%, transparent);
@@ -190,8 +188,11 @@
   white-space: nowrap;
 }
 
-.toolbar-reset-filters[hidden] {
-  display: none;
+.toolbar-reset-filters:disabled {
+  border-color: var(--line);
+  background: var(--surface-inset);
+  color: var(--text-muted);
+  cursor: default;
 }
 
 .toolbar-reset-filters .icon {
@@ -199,12 +200,12 @@
   height: var(--icon-size-meta);
 }
 
-.toolbar-reset-filters:hover {
+.toolbar-reset-filters:enabled:hover {
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
   background: color-mix(in srgb, var(--accent) 11%, transparent);
 }
 
-@container toolbar-filters (max-width: 620px) {
+@container toolbar-filter-bar (max-width: 620px) {
   .toolbar-reset-filters {
     width: 2.45rem;
     min-width: 2.45rem;

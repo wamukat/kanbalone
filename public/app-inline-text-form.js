@@ -27,8 +27,9 @@ function watchNameClicks() {
   }, true);
 }
 
-/** @param {HTMLFormElement} form @param {HTMLInputElement} input @param {FormCallbacks & {validate(): boolean}} handlers */
-function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate }) {
+/** @typedef {{validateName?: (value: string) => string, nameSaveErrorMessage?: string}} NameValidation */
+/** @param {HTMLFormElement} form @param {HTMLInputElement} input @param {FormCallbacks & NameValidation & {validate(): boolean}} handlers */
+function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate, validateName, nameSaveErrorMessage }) {
   let composing = false;
   let compositionEnter = false;
   let closed = false;
@@ -37,6 +38,10 @@ function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate }) {
   error.dataset.inlineNameError = "";
   error.setAttribute("role", "alert");
   error.hidden = true;
+  if (validateName && input.id) {
+    error.id = `${input.id}-error`;
+    input.setAttribute("aria-describedby", [input.getAttribute("aria-describedby"), error.id].filter(Boolean).join(" "));
+  }
   form.dataset.inlineNameEdit = "";
   form.append(error);
   /** @param {NameCancelReason} [reason] */
@@ -77,12 +82,20 @@ function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate }) {
   const clearError = () => {
     error.hidden = true;
     error.textContent = "";
+    if (validateName) input.removeAttribute("aria-invalid");
   };
   form.addEventListener("input", clearError);
   return async () => {
     if (closed || !form.isConnected || composing || compositionEnter || savingNames.has(form)) return;
     if (!validate()) return;
     clearError();
+    const validationMessage = validateName?.(input.value);
+    if (validationMessage) {
+      error.textContent = validationMessage;
+      error.hidden = false;
+      input.setAttribute("aria-invalid", "true");
+      return;
+    }
     savingNames.add(form);
     form.setAttribute("aria-busy", "true");
     input.readOnly = true;
@@ -90,7 +103,7 @@ function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate }) {
       await onSubmit(input);
     } catch (failure) {
       const reason = failure instanceof Error ? failure.message : String(failure);
-      error.textContent = tr("Could not save the name: {reason}", { reason });
+      error.textContent = nameSaveErrorMessage || tr("Could not save the name: {reason}", { reason });
       error.hidden = false;
     } finally {
       input.readOnly = false;
@@ -100,7 +113,7 @@ function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate }) {
   };
 }
 
-/** @param {FormCallbacks & {className: string, html: string, inputSelector: string, cancelOnFocusOut?: string, requiredMessage?: string, nameEdit?: boolean}} options */
+/** @param {FormCallbacks & NameValidation & {className: string, html: string, inputSelector: string, cancelOnFocusOut?: string, requiredMessage?: string, nameEdit?: boolean}} options */
 export function createInlineTextForm({
   className,
   html,
@@ -110,6 +123,8 @@ export function createInlineTextForm({
   cancelOnFocusOut = "empty",
   requiredMessage = "",
   nameEdit = false,
+  validateName,
+  nameSaveErrorMessage,
 }) {
   const form = document.createElement("form");
   form.className = className;
@@ -123,7 +138,9 @@ export function createInlineTextForm({
     }
     return true;
   };
-  const submitName = nameEdit ? bindInlineNameEditing(form, input, { onCancel, onSubmit, validate }) : null;
+  const submitName = nameEdit
+    ? bindInlineNameEditing(form, input, { onCancel, onSubmit, validate, validateName, nameSaveErrorMessage })
+    : null;
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (submitName) await submitName();

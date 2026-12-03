@@ -44,23 +44,35 @@
 .ticket-priority-high {
   border-color: color-mix(in srgb, var(--danger) 28%, transparent);
   background: color-mix(in srgb, var(--danger-soft) 58%, transparent);
-  color: var(--danger);
 }
 
 .ticket-priority-urgent {
   border-color: color-mix(in srgb, var(--danger) 44%, transparent);
   background: color-mix(in srgb, var(--danger-soft) 78%, var(--surface-1));
+}
+
+.ticket-priority-high,
+.ticket-priority-urgent,
+.filter-menu-options :is([data-priority-filter="high"], [data-priority-filter="urgent"]) .icon {
   color: var(--danger);
 }
 
 .ticket-priority-medium {
   border-color: color-mix(in srgb, var(--warning) 26%, transparent);
   background: color-mix(in srgb, var(--warning) 12%, var(--surface-1));
+}
+
+.ticket-priority-medium,
+.filter-menu-options [data-priority-filter="medium"] .icon {
   color: var(--warning);
 }
 
 .ticket-priority-low {
   border-color: color-mix(in srgb, var(--text-subtle) 28%, transparent);
   background: color-mix(in srgb, var(--surface-inset) 82%, transparent);
+}
+
+.ticket-priority-low,
+.filter-menu-options [data-priority-filter="low"] .icon {
   color: var(--text-muted);
 }

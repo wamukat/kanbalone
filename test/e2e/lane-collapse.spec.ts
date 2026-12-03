@@ -69,7 +69,7 @@ test("folded lanes keep their order and browser-local settings across boards, fi
     await expect(lane(page, aBacklog.id).locator(".lane-title")).toHaveText("Backlog");
     await expect(lane(page, aBacklog.id).locator(".lane-count")).toHaveText("2");
     await expect(lane(page, aBacklog.id).locator(".lane-collapsed-caption")).toHaveCSS("text-orientation", "sideways");
-    expect((await lane(page, aBacklog.id).boundingBox())?.width).toBe(48);
+    await expect.poll(async () => (await lane(page, aBacklog.id).boundingBox())?.width).toBe(48);
     expect(await page.locator("#lane-board > .lane[data-lane-id]").evaluateAll(nodes => nodes.map(node => Number(node.getAttribute("data-lane-id")))))
       .toEqual([aBacklog.id, aDoing.id]);
 
@@ -113,6 +113,56 @@ test("folded lanes keep their order and browser-local settings across boards, fi
     await expect(toggle(page, aBacklog.id)).toBeFocused();
     await expect(lane(page, aBacklog.id).locator(".ticket-card")).toHaveCount(2);
     expect(browserWrites).toEqual([]);
+  } finally { await close(); }
+});
+
+test("lane width animates and reverses from its current size while the preference saves immediately", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Lane motion", laneNames: ["Todo", "Doing"] });
+    const laneId = lanes[0].id;
+    const storageKey = `kanbalone:lane-collapsed:${board.id}:${laneId}`;
+    await page.goto(boardPath(baseUrl, board.id));
+    await expect(toggle(page, laneId)).toHaveAttribute("aria-expanded", "true");
+    const widths = await page.evaluate(({ laneId, storageKey }) => {
+      const currentLane = () => document.querySelector<HTMLElement>(`.lane[data-lane-id="${laneId}"]`)!;
+      const trigger = () => currentLane().querySelector<HTMLButtonElement>("[data-lane-toggle]")!;
+      const width = () => currentLane().getBoundingClientRect().width;
+      const expanded = width();
+      trigger().click();
+      const collapsedImmediately = trigger().getAttribute("aria-expanded") === "false"
+        && localStorage.getItem(storageKey) === "true";
+      const collapse = currentLane().getAnimations()[0];
+      if (!collapse?.effect) throw new Error("Lane did not animate while collapsing");
+      collapse.pause();
+      collapse.currentTime = Number(collapse.effect.getTiming().duration) / 2;
+      const midway = width();
+      trigger().click();
+      const expandedImmediately = trigger().getAttribute("aria-expanded") === "true"
+        && localStorage.getItem(storageKey) === null;
+      return { expanded, collapsedImmediately, midway, expandedImmediately, reversalStart: width() };
+    }, { laneId, storageKey });
+    expect(widths.collapsedImmediately).toBe(true);
+    expect(widths.expandedImmediately).toBe(true);
+    expect(widths.midway).toBeGreaterThan(48);
+    expect(widths.midway).toBeLessThan(widths.expanded);
+    expect(widths.reversalStart).toBeCloseTo(widths.midway, 0);
+    await expect.poll(async () => (await lane(page, laneId).boundingBox())?.width).toBe(widths.expanded);
+    await expect(toggle(page, laneId)).toBeFocused();
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const reducedMotion = await toggle(page, laneId).evaluate(button => {
+      if (!(button instanceof HTMLButtonElement)) throw new Error("Lane toggle is missing");
+      const id = button.closest(".lane")!.getAttribute("data-lane-id");
+      button.click();
+      const folded = document.querySelector(`.lane[data-lane-id="${id}"]`)!;
+      return { width: folded.getBoundingClientRect().width, animations: folded.getAnimations().length };
+    });
+    expect(reducedMotion).toEqual({ width: 48, animations: 0 });
+    await page.reload();
+    await expect(toggle(page, laneId)).toHaveAttribute("aria-expanded", "false");
+    expect((await lane(page, laneId).boundingBox())?.width).toBe(48);
   } finally { await close(); }
 });
 

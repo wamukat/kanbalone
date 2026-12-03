@@ -258,9 +258,12 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
 
   /** @param {GroupView} group */
   function groupHeading(group) {
+    const name = esc(group.name);
+    const nameControl = descriptionEditing ? name
+      : `<button type="button" class="ticket-inline-title-button" data-group-action="rename-title" title="${tr("Rename Group")}">${name}</button>`;
     return [
       '<div class="group-detail-heading group-editable-heading">',
-      `<div class="group-name-slot" data-group-name-slot><h3 class="group-name" title="${esc(group.name)}">${esc(group.name)}</h3></div>`,
+      `<div class="group-name-slot" data-group-name-slot><h3 class="group-name" title="${name}">${nameControl}</h3></div>`,
       `<span class="muted group-ticket-count">${counts(group)}</span>`,
       '<div class="group-name-actions">',
       `<button type="button" class="icon-button action-menu-toggle" data-group-action="rename-actions" aria-expanded="${nameActionsOpen}" title="${tr("Group actions")}" aria-label="${tr("Group actions")}" ${descriptionEditing ? "disabled" : ""}>${icon("ellipsis")}</button>`,
@@ -269,7 +272,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     ].join("");
   }
 
-  const createTicket = `<button class="ghost group-text-action" data-group-action="new-ticket">${tr("Create ticket")}</button>`;
+  const createTicket = `<button type="button" class="ghost group-text-action action-with-icon" data-group-action="new-ticket">${icon("plus")}<span>${tr("Create ticket")}</span></button>`;
   const resultCount = matchingIds && tickets.length
     ? `<p class="muted group-result-count" role="status">${tr("{count} of {total} tickets match", { count: matchingIds.size, total: tickets.length })}${referenceCount ? ` · ${tr(referenceCount === 1 ? "1 reference parent" : "{count} reference parents", { count: referenceCount })}` : ""}</p>`
     : "";
@@ -277,7 +280,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     groupHeading(selected),
     description(),
     '<div class="group-ticket-toolbar">',
-    `<button class="ghost group-text-action" data-group-action="add">${tr("Add existing tickets")}</button>`,
+    `<button type="button" class="ghost group-text-action action-with-icon" data-group-action="add">${icon("search")}<span>${tr("Add existing tickets")}</span></button>`,
     `${createTicket}</div>`, resultCount,
     !selected.isActive
       ? `<p class="muted">${tr("This Group is inactive because it has no open, unarchived tickets.")}</p>`

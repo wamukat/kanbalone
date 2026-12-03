@@ -67,6 +67,45 @@ test("a superseded post-save read does not report a failed refresh", async ({ pa
   } finally { release.resolve(); await close(); }
 });
 
+test("the Group heading opens name editing directly and receives focus back", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board } = await createBoard(page.request, baseUrl, { name: "Direct Group rename", laneNames: ["Todo"] });
+    const group = await createGroup(page.request, baseUrl, board.id, "Original Group");
+    const groupUrl = `${baseUrl}/api/groups/${group.id}`;
+    const writes: unknown[] = [];
+    page.on("request", request => {
+      if (request.url() === groupUrl && request.method() === "PATCH") writes.push(request.postDataJSON());
+    });
+    await page.goto(`${baseUrl}/boards/${board.id}/group`);
+    const heading = page.locator(".group-name");
+    const originalName = heading.getByRole("button", { name: "Original Group", exact: true });
+    const input = page.getByRole("textbox", { name: "Group name", exact: true });
+    await originalName.click();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("Original Group");
+    await input.fill("Discarded name");
+    await input.press("Escape");
+    await expect(input).toHaveCount(0);
+    await expect(originalName).toBeFocused();
+    expect(writes).toHaveLength(0);
+
+    await page.keyboard.press("Enter");
+    await expect(input).toBeFocused();
+    await input.fill("Renamed Group");
+    await input.press("Enter");
+    const savedName = heading.getByRole("button", { name: "Renamed Group", exact: true });
+    await expect(savedName).toBeFocused();
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ name: "Renamed Group", expectedRevision: group.revision });
+    expect((await (await page.request.get(groupUrl)).json()).name).toBe("Renamed Group");
+    await page.reload();
+    await expect(savedName).toBeVisible();
+  } finally {
+    await close();
+  }
+});
+
 test("Group name edits in place and confirms only on Enter", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {

@@ -125,6 +125,15 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.group-name .ticket-inline-title-button {
+  display: block;
+  width: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.group-name .ticket-inline-title-button:focus-visible {
+  outline-offset: -2px;
+}
 .group-name-slot {
   flex: 1 1 auto;
   min-width: 0;
@@ -249,8 +258,8 @@
   overflow: visible;
 }
 .group-ticket-meta {
-  display: grid;
-  justify-items: start;
+  display: flex;
+  align-items: center;
   gap: var(--space-1);
   min-width: 0;
   font-size: var(--font-size-meta);
@@ -395,30 +404,6 @@
   color: var(--text-muted);
   font-size: var(--font-size-meta);
   grid-column: 1 / -1;
-}
-.group-view-label {
-  display: none;
-}
-.shell.view-group .toolbar {
-  display: flex;
-}
-.shell.view-group .board-title-row {
-  display: flex;
-  max-width: 100%;
-}
-.shell.view-group .collapsed-board-title {
-  display: block;
-  max-width: none;
-  flex: 0 1 auto;
-}
-.shell.view-group .group-view-label {
-  display: block;
-  flex-shrink: 0;
-  color: var(--text-muted);
-  font-size: var(--font-size-meta);
-}
-.shell.view-group .board-title-row .icon-button {
-  flex-shrink: 0;
 }
 .group-name-edit input,
 .group-edit-form input,
