@@ -1,6 +1,7 @@
 import { createGroupDraftSession } from "./app-group-drafts.js";
 // @ts-check
 import { t as tr, getLocale } from "./app-i18n.js";
+import { createInlineTextForm } from "./app-inline-text-form.js";
 import { collectTicketPages, readTicketPage } from "./app-ticket-pages.js";
 import { captureGroupTicketAnchor, createGroupTicketWindow, groupTicketFocusSelector, findGroupFocusNeighbor, restoreGroupTicketAnchor } from "./app-group-ticket-window.js";
 import { createGroupWindowSearch } from "./app-group-window-search.js";
@@ -11,6 +12,7 @@ import { createGroupRowIconRenderer } from "./app-group-row-icons.js";
  * @typedef {import("./app-group-types.js").GroupSelection} GroupSelection
  * @typedef {import("./app-group-types.js").GroupTicket} GroupTicket
  * @typedef {import("./app-group-types.js").GroupPreview} GroupPreview
+ * @typedef {{id: number, boardId: number, form: HTMLFormElement}} NameEdit
  */
 import {
   relatedTickets,
@@ -39,6 +41,10 @@ export function createGroupBoardModule(ctx) {
   let openOnly = false;
   let createName = "", creating = false, expanded = false;
   const drafts = createGroupDraftSession(ctx.sendJson);
+  /** @type {Map<number, NameEdit>} */ const nameEdits = new Map();
+  /** @type {NameEdit | null} */ let mountedNameEdit = null;
+  /** @type {number | null} */ let nameActionsOpenFor = null;
+  /** @type {{boardId: number, groupId: number} | null} */ let pendingNameRefresh = null;
 
   /** @type {number | null} */ let addGroupId = null;
   let adding = false,
@@ -96,6 +102,99 @@ export function createGroupBoardModule(ctx) {
     const element = host.querySelector(selector);
     if (element instanceof HTMLElement) element.focus();
   }
+  /** @param {number} id */
+  function nameBoardIsCurrent(id) {
+    return !!state.boardDetail && state.activeBoardId === id && state.viewMode === "group";
+  }
+
+  function currentNameGroup() {
+    return selected && selected.id === selectedId && nameBoardIsCurrent(selected.boardId) ? selected : null;
+  }
+
+  /** @param {NameEdit} edit */
+  function unmountNameEdit(edit) {
+    const title = edit.form.parentElement?.querySelector(".group-name");
+    if (title instanceof HTMLElement) title.hidden = false;
+    edit.form.remove();
+    if (mountedNameEdit === edit) mountedNameEdit = null;
+  }
+
+  function leaveGroupNameEdit() {
+    nameActionsOpenFor = null;
+    pendingNameRefresh = null;
+    const edit = mountedNameEdit;
+    if (!edit) return;
+    if (edit.form.getAttribute("aria-busy") !== "true") nameEdits.delete(edit.id);
+    unmountNameEdit(edit);
+  }
+
+  /** @param {NameEdit} edit @param {boolean} [restoreFocus] */
+  function finishNameEdit(edit, restoreFocus = false) {
+    if (nameEdits.get(edit.id) !== edit) return;
+    nameEdits.delete(edit.id);
+    unmountNameEdit(edit);
+    if (restoreFocus && currentNameGroup()?.id === edit.id) focus('[data-group-action="rename-actions"]');
+  }
+
+  /** @param {NameEdit} edit */
+  function discardRemovedNameEdit(edit) {
+    if (nameEdits.get(edit.id) !== edit) return;
+    finishNameEdit(edit);
+    ctx.showToast(tr("The Group was removed while you were editing its name."), "error");
+  }
+
+  function startNameEdit() {
+    const group = currentNameGroup();
+    if (!group || drafts.view.descriptionEditing || nameEdits.has(group.id)) return;
+    nameActionsOpenFor = null;
+    const { id, boardId: originBoard, name, revision } = group;
+    const form = createInlineTextForm({
+      className: "group-name-edit",
+      html: `<input id="group-rename-input" name="name" type="text" value="${esc(name)}" maxlength="100" autocomplete="off" aria-label="${tr("Group name")}">`,
+      inputSelector: "#group-rename-input",
+      requiredMessage: tr("Enter a name."),
+      nameEdit: true,
+      onCancel: (reason) => finishNameEdit(edit, reason === "escape"),
+      onSubmit: async (input) => {
+        if (currentNameGroup()?.id !== id || nameEdits.get(id) !== edit) return;
+        const next = input.value.trim();
+        if (next === name) return finishNameEdit(edit, true);
+        try {
+          await ctx.sendJson(`/api/groups/${id}`, {
+            method: "PATCH",
+            body: { name: next, expectedRevision: revision },
+          });
+        } catch (error) {
+          if (!(error instanceof Error) || !("status" in error) || error.status !== 404) throw error;
+          discardRemovedNameEdit(edit);
+          if (nameBoardIsCurrent(originBoard)) void load();
+          return;
+        }
+        finishNameEdit(edit, form.contains(document.activeElement));
+        if (nameBoardIsCurrent(originBoard)) void load({ nameSaved: id });
+      },
+    });
+    form.dataset.groupForm = "rename";
+    const edit = { id, boardId: originBoard, form };
+    nameEdits.set(id, edit);
+    render();
+    requestAnimationFrame(() => {
+      if (form.isConnected) form.querySelector("input")?.select();
+    });
+  }
+
+  /** @param {HTMLElement} header */
+  function mountSelectedNameEdit(header) {
+    const group = currentNameGroup();
+    const edit = group ? nameEdits.get(group.id) : null;
+    if (mountedNameEdit && mountedNameEdit !== edit) leaveGroupNameEdit();
+    const slot = header.querySelector("[data-group-name-slot]");
+    if (!edit || !slot) return;
+    const title = slot.querySelector(".group-name");
+    if (title instanceof HTMLElement) title.hidden = true;
+    if (edit.form.parentElement !== slot) slot.append(edit.form);
+    mountedNameEdit = edit;
+  }
   /** @param {number | null} targetBoardId @param {number | null} targetGroupId */
   function focusMembershipAction(targetBoardId, targetGroupId) {
     if (state.viewMode === "group" && state.activeBoardId === targetBoardId && selectedId === targetGroupId) {
@@ -114,6 +213,7 @@ export function createGroupBoardModule(ctx) {
   const openOnlyKey = () => `kanbalone:group-open-only:${boardId}`;
   /** @param {number | null} nextBoardId */
   function reset(nextBoardId) {
+    leaveGroupNameEdit();
     boardId = nextBoardId;
     groups = [];
     selectedId = null;
@@ -142,9 +242,14 @@ export function createGroupBoardModule(ctx) {
     )
       sort = "createdAt:asc";
   }
-  async function load() {
+  /** @param {{nameSaved?: number}} [options] */
+  async function load({ nameSaved } = {}) {
     if (!state.activeBoardId || state.viewMode !== "group") return;
     if (boardId !== state.activeBoardId) reset(state.activeBoardId);
+    if (nameSaved === selectedId) pendingNameRefresh = { boardId: state.activeBoardId, groupId: nameSaved };
+    if (pendingNameRefresh && (pendingNameRefresh.boardId !== state.activeBoardId || pendingNameRefresh.groupId !== selectedId)) {
+      pendingNameRefresh = null;
+    }
     const currentBoardId = boardId,
       request = ++generation;
     const [key, order] = sort.split(":");
@@ -161,6 +266,11 @@ export function createGroupBoardModule(ctx) {
       ]);
       if (!isCurrent()) return;
       const nextGroups = /** @type {{groups: GroupSummary[]}} */ (list).groups;
+      for (const edit of nameEdits.values()) {
+        if (edit.boardId === currentBoardId && !nextGroups.some(group => group.id === edit.id)) {
+          discardRemovedNameEdit(edit);
+        }
+      }
       let nextUngroupedCount = readTicketPage(ungroupedPage).page.total;
       const firstGroupId = nextGroups.find((group) => all || group.isActive)?.id ?? null;
       let nextSelectedId = selectedId;
@@ -169,7 +279,6 @@ export function createGroupBoardModule(ctx) {
         : nextGroups.some((group) => group.id === nextSelectedId);
       if (
         !selectionExists &&
-        !drafts.view.renaming &&
         !drafts.view.descriptionEditing &&
         !adding
       )
@@ -201,12 +310,17 @@ export function createGroupBoardModule(ctx) {
       selected = nextSelected;
       drafts.restore(nextSelectedId);
       receiveTickets(nextTickets);
+      pendingNameRefresh = null;
       render();
     } catch (e) {
-      if (isCurrent()) {
-        error = e instanceof Error ? e.message : String(e);
-        render();
-      }
+      if (!isCurrent()) return;
+      const reason = e instanceof Error ? e.message : String(e);
+      const saved = pendingNameRefresh?.boardId === currentBoardId && pendingNameRefresh?.groupId === selectedId;
+      pendingNameRefresh = null;
+      if (saved) {
+        ctx.showToast(tr("The name was saved, but the display could not be refreshed: {reason}", { reason }), "error");
+      } else error = reason;
+      render();
     }
   }
   function renderGroupBoard() {
@@ -219,6 +333,7 @@ export function createGroupBoardModule(ctx) {
     const group = /** @type {GroupView} */ (await ctx.api(`/api/groups/${id}`));
     ctx.closeEditor?.();
     state.activeBoardId = group.boardId;
+    if (selectedId !== group.id) leaveGroupNameEdit();
     if (boardId !== group.boardId) reset(group.boardId);
     selectedId = group.id;
     all = !group.isActive || all;
@@ -347,7 +462,6 @@ export function createGroupBoardModule(ctx) {
     /** @type {Record<string, string>} */
     const returnActions = {
       "cancel-create": "create",
-      "cancel-rename": "rename",
       "cancel-description": "edit-description",
       "cancel-add": "add",
     };
@@ -355,8 +469,7 @@ export function createGroupBoardModule(ctx) {
     const submittedForm = focused?.type === "submit" ? focusedForm : null;
     /** @type {Record<string, string>} */
     const submitActions = {
-      create: "rename",
-      rename: "rename",
+      create: "rename-actions",
       description: "edit-description",
       members: "add",
     };
@@ -372,11 +485,11 @@ export function createGroupBoardModule(ctx) {
           : submittedForm
             ? `[data-group-form="${submittedForm}"] button[type="submit"]`
             : null;
-    /** @type {[number | null, number | null] | null} */
+    /** @type {[number | null, number | null, "forward" | "backward" | "none" | undefined] | null} */
     const selection =
       focused instanceof HTMLInputElement ||
       focused instanceof HTMLTextAreaElement
-        ? [focused.selectionStart, focused.selectionEnd]
+        ? [focused.selectionStart, focused.selectionEnd, focused.selectionDirection ?? undefined]
         : null;
     if (!boardId) {
       ticketSearch?.dispose();
@@ -427,6 +540,7 @@ export function createGroupBoardModule(ctx) {
         openOnly,
         creating,
         createName,
+        nameActionsOpen: selected?.id === nameActionsOpenFor,
         ...drafts.view,
         expanded,
         adding,
@@ -457,6 +571,7 @@ export function createGroupBoardModule(ctx) {
       else sections[name].innerHTML = value;
       sectionHtml[name] = value;
     }
+    mountSelectedNameEdit(sections.header);
     if (updateTickets) {
       const hadWindow = !!ticketWindow;
       if (html.ticketWindow) {
@@ -586,6 +701,7 @@ export function createGroupBoardModule(ctx) {
       return;
     }
     if (button.dataset.selectGroup) {
+      leaveGroupNameEdit();
       selectedId = button.dataset.selectGroup === "ungrouped" ? "ungrouped" : Number(button.dataset.selectGroup);
       adding = false;
       drafts.hide();
@@ -640,23 +756,26 @@ export function createGroupBoardModule(ctx) {
       case "cancel-create":
         creating = false;
         break;
-      case "rename":
-        if (!selected) return;
-        drafts.begin("rename", selected);
-        render();
-        focus('[data-group-form="rename"] input');
-        return;
-      case "cancel-rename":
-        drafts.cancel("rename");
+      case "rename-actions": {
+        const group = currentNameGroup();
+        if (!group || drafts.view.descriptionEditing || mountedNameEdit?.form.getAttribute("aria-busy") === "true") return;
+        const open = nameActionsOpenFor !== group.id;
+        leaveGroupNameEdit();
+        nameActionsOpenFor = open ? group.id : null;
         break;
+      }
+      case "rename":
+        startNameEdit();
+        return;
       case "edit-description":
-        if (!selected) return;
-        drafts.begin("description", selected);
+        if (!selected || mountedNameEdit?.form.getAttribute("aria-busy") === "true") return;
+        leaveGroupNameEdit();
+        drafts.begin(selected);
         render();
         focus("textarea");
         return;
       case "cancel-description":
-        drafts.cancel("description");
+        drafts.cancel();
         break;
       case "preview-description": {
         const result = /** @type {{bodyHtml: string}} */ (
@@ -754,10 +873,10 @@ export function createGroupBoardModule(ctx) {
       });
   });
   host.addEventListener("submit", async (e) => {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement) || form.dataset.groupForm === "rename") return;
     e.preventDefault();
     if (busy) return;
-    const form = e.target;
-    if (!(form instanceof HTMLFormElement)) return;
     const data = new FormData(form),
       kind = form.dataset.groupForm;
     const targetBoardId = boardId;
@@ -782,8 +901,8 @@ export function createGroupBoardModule(ctx) {
         );
         selectedId = group.id;
         creating = false;
-      } else if (kind === "rename" || kind === "description") {
-        if (!await drafts.save(kind, String(data.get("name")))) return;
+      } else if (kind === "description") {
+        if (!await drafts.save()) return;
       } else if (kind === "members") {
         const request = { ticketIds: chosen, groupId: addGroupId };
         const preview = /** @type {GroupPreview} */ (
@@ -828,14 +947,11 @@ export function createGroupBoardModule(ctx) {
     )
       return;
     if (e.target.name === "description") {
-      drafts.update("description", e.target.value);
+      drafts.update(e.target.value);
     }
     if (e.target.name === "name") {
       if (e.target.closest('[data-group-form="create"]'))
         createName = e.target.value;
-      else {
-        drafts.update("rename", e.target.value);
-      }
     }
     if (e.target instanceof HTMLInputElement && e.target.id === "group-ticket-search") {
       query = e.target.value;
@@ -879,6 +995,6 @@ export function createGroupBoardModule(ctx) {
   });
   /** @param {number} id */
   const isActiveGroup = (id) => state.viewMode === "group" && boardId === state.activeBoardId && selectedId === id;
-  return { renderGroupBoard, openGroup, isActiveGroup, captureTicketAnchor, restoreTicketAnchor,
+  return { renderGroupBoard, openGroup, isActiveGroup, captureTicketAnchor, restoreTicketAnchor, leaveGroupNameEdit,
     renderedScope: () => renderedViewScope, captureEditorTicketFocus, focusEditorTicket };
 }

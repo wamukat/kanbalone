@@ -233,9 +233,9 @@ test("live Group updates retain draft caret and reject outdated description save
     await expect(draft).toHaveValue("Local draft");
     await expect(draft).toBeFocused();
     expect(await draft.evaluate((e: HTMLTextAreaElement) => e.selectionStart)).toBe(3);
-    // Opening another editor must not upgrade the older description draft revision.
-    await page.locator(".group-name").click();
-    await expect(page.locator('[data-group-form="rename"]')).toBeVisible();
+    // Name editing must not replace or upgrade the older description draft.
+    await expect(page.locator('[data-group-action="rename-actions"]')).toBeDisabled();
+    await expect(page.locator('[data-group-form="rename"]')).toHaveCount(0);
     await page.locator('[data-group-form="description"]').getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.locator(".group-error")).not.toBeEmpty();
     const saved = await (await page.request.get(`${baseUrl}/api/groups/${group.id}`)).json();

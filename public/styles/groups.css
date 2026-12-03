@@ -121,18 +121,25 @@
   color: var(--accent);
 }
 .group-name {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font: inherit;
-  text-align: left;
-  padding: var(--space-1) 0;
-  border-color: transparent;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.group-name-slot {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.group-name-edit {
   overflow-wrap: anywhere;
 }
-.group-name:hover {
-  border-color: transparent;
-  color: var(--accent);
+.group-name-edit input {
+  width: min(100%, 22rem);
+  height: var(--control-size-icon);
+}
+.group-name-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
 }
 .group-description {
   margin-top: var(--space-2);
@@ -414,6 +421,7 @@
 .shell.view-group .board-title-row .icon-button {
   flex-shrink: 0;
 }
+.group-name-edit input,
 .group-edit-form input,
 .group-edit-form textarea {
   border: 1px solid var(--control-border);
@@ -423,6 +431,7 @@
   font: inherit;
   padding: var(--space-2) var(--space-3);
 }
+.group-name-edit input:focus,
 .group-edit-form input:focus,
 .group-edit-form textarea:focus {
   border-color: var(--control-focus-border);
@@ -462,6 +471,10 @@
 }
 .group-detail-heading h3 {
   min-width: 0;
+}
+.group-detail-heading.group-editable-heading {
+  align-items: center;
+  flex-wrap: nowrap;
 }
 .group-detail-heading .group-ticket-count {
   flex-shrink: 0;

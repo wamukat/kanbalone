@@ -1,6 +1,10 @@
 import { t as tr } from "./app-i18n.js";
 
+/** @typedef {"escape" | "outside"} NameCancelReason */
+/** @typedef {{onCancel(reason?: NameCancelReason): void, onSubmit(input: HTMLInputElement): unknown}} FormCallbacks */
+/** @type {Set<HTMLFormElement>} */
 const savingNames = new Set();
+/** @type {WeakMap<Element, () => void>} */
 const cancelNameEdits = new WeakMap();
 let watchingNameClicks = false;
 
@@ -12,16 +16,18 @@ function watchNameClicks() {
   if (watchingNameClicks) return;
   watchingNameClicks = true;
   document.addEventListener("click", (event) => {
-    if (event.target.closest?.("#language-select, #ux-dialog")) return;
+    const target = event.target;
+    if (!(target instanceof Node) || (target instanceof Element && target.closest("#language-select, #ux-dialog"))) return;
     for (const form of document.querySelectorAll("form[data-inline-name-edit]")) {
-      if (!form.contains(event.target)) {
+      if (form instanceof HTMLFormElement && !form.contains(target)) {
         const cancel = cancelNameEdits.get(form);
-        if (!savingNames.has(form)) window.setTimeout(cancel);
+        if (cancel && !savingNames.has(form)) window.setTimeout(cancel);
       }
     }
   }, true);
 }
 
+/** @param {HTMLFormElement} form @param {HTMLInputElement} input @param {FormCallbacks & {validate(): boolean}} handlers */
 function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate }) {
   let composing = false;
   let compositionEnter = false;
@@ -33,6 +39,7 @@ function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate }) {
   error.hidden = true;
   form.dataset.inlineNameEdit = "";
   form.append(error);
+  /** @param {NameCancelReason} [reason] */
   const cancel = (reason = "outside") => {
     if (closed || !form.isConnected || savingNames.has(form)) return;
     closed = true;
@@ -62,7 +69,7 @@ function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate }) {
     if (event.key === "Enter") compositionEnter = false;
   });
   form.addEventListener("focusout", (event) => {
-    if (event.relatedTarget?.id === "language-select" || savingNames.has(form)) return;
+    if ((event.relatedTarget instanceof Element && event.relatedTarget.id === "language-select") || savingNames.has(form)) return;
     window.setTimeout(() => {
       if (!form.contains(document.activeElement)) cancel();
     });
@@ -82,7 +89,8 @@ function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate }) {
     try {
       await onSubmit(input);
     } catch (failure) {
-      error.textContent = tr("Could not save the name: {reason}", { reason: failure.message });
+      const reason = failure instanceof Error ? failure.message : String(failure);
+      error.textContent = tr("Could not save the name: {reason}", { reason });
       error.hidden = false;
     } finally {
       input.readOnly = false;
@@ -92,6 +100,7 @@ function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate }) {
   };
 }
 
+/** @param {FormCallbacks & {className: string, html: string, inputSelector: string, cancelOnFocusOut?: string, requiredMessage?: string, nameEdit?: boolean}} options */
 export function createInlineTextForm({
   className,
   html,
@@ -105,7 +114,7 @@ export function createInlineTextForm({
   const form = document.createElement("form");
   form.className = className;
   form.innerHTML = html;
-  const input = form.querySelector(inputSelector);
+  const input = /** @type {HTMLInputElement} */ (form.querySelector(inputSelector));
   const validate = () => {
     if (requiredMessage && !input.value.trim()) {
       input.setCustomValidity(requiredMessage);
