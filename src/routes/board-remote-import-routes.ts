@@ -151,6 +151,7 @@ export function registerBoardRemoteImportRoutes(
           backlinkRequested: Boolean(body.postBacklinkComment),
         },
       }, generation);
+      const notificationBoards = new Set([boardId]);
       try {
         if (body.postBacklinkComment) {
           const remote = db.getTicketRemoteLink(ticket.id);
@@ -163,9 +164,7 @@ export function registerBoardRemoteImportRoutes(
               // A provider-call failure does not prove that no remote write occurred.
             }
             // A local history failure must not be classified as a provider failure.
-            db.addTicketActivity({
-              boardId,
-              ticketId: ticket.id,
+            const activityBoardId = db.recordRemoteImportBacklinkActivity(ticket.id, {
               action: accepted ? "remote_backlink_posted" : "remote_backlink_failed",
               message: accepted ? "Remote backlink comment posted" : "Remote backlink comment failed",
               details: {
@@ -174,11 +173,12 @@ export function registerBoardRemoteImportRoutes(
                 hasBacklinkUrl: Boolean(backlinkUrl),
               },
             });
+            notificationBoards.add(activityBoardId);
           }
         }
       } finally {
         // The local import committed even if its subsequent backlink history failed.
-        publishBoardEvent(boardId);
+        for (const affectedBoardId of notificationBoards) publishBoardEvent(affectedBoardId);
       }
       return reply.code(201).send(serializeTicket(ticket));
     } catch (error) {

@@ -2799,8 +2799,8 @@
           "reason": "Execution evidence collected; requires operation-specific contract assessment."
         },
         "dataIntegrity": {
-          "status": "finding",
-          "reason": "Local rollback, canonical alias races, destination deletion during provider fetch and committed-response-loss duplicate refusal are covered. Independent review reproduced a separate post-commit boundary: move the created ticket while the backlink provider call waits, then release it; the later backlink activity is saved on the old board. Creation-time import history correctly stays on the original board. Fix current-board attribution for the later activity and assess notification/creation-snapshot semantics before closing this finding. The optional remote write is outside SQLite and exactly-once remote delivery is not promised. See evidence/remote-recovery-assessment.md."
+          "status": "verified",
+          "reason": "Local rollback, canonical alias races, destination deletion during provider fetch and committed-response-loss duplicate refusal are covered. The stale-board backlink-history finding is fixed: outcome history resolves the current ticket board inside an immediate transaction; accepted/failed calls gated across move/delete preserve attribution or return post-commit500 without writes/restoration/retry. Reopen, duplicate refusal and actual destination SSE are checked. Creation history and 201 retain their creation-time board; current state is read by ID. Remote writes remain outside SQLite and exactly-once delivery is not promised. See evidence/remote-import-backlink-lifecycle.md and evidence/remote-recovery-assessment.md."
         },
         "boundaries": {
           "status": "pending",
