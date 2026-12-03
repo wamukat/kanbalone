@@ -63,6 +63,29 @@ for (const locale of ['ja', 'en']) test(`${locale}: Group shares List metadata w
     await expect(listCell.locator('.tag > [aria-hidden="true"]')).toHaveText(tags[0].name);
     await expect(listCell.locator('.list-ticket-external-ref')).toHaveCount(2);
     expect(await hierarchy(`[data-list-row-ticket-id="${child.id}"] .ticket-hierarchy-cell`)).toEqual(groupTitle);
+    await expect(page.locator('[data-list-sort-key="tags"]')).toContainText(locale === 'ja' ? 'タグ / 参照' : 'Tags / References');
+    const listGeometry = await page.locator('.list-grid .list-header, .list-grid .list-row').evaluateAll(rows => rows.map(row => ({
+      height: row.getBoundingClientRect().height,
+      cells: Array.from(row.children, cell => ({ left: cell.getBoundingClientRect().left, width: cell.getBoundingClientRect().width })),
+    })));
+    for (const item of listGeometry.slice(1)) {
+      expect(item.height).toBeGreaterThanOrEqual(76);
+      item.cells.forEach((cell, index) => expect(cell.left).toBeCloseTo(listGeometry[0].cells[index].left, 1));
+      expect(item.cells[1].width).toBeGreaterThan(item.cells[3].width);
+    }
+    const childSelection = page.locator(`[data-list-ticket-id="${child.id}"]`);
+    await childSelection.check();
+    await page.setViewportSize({ width: 930, height: 1000 });
+    const narrowTitle = page.locator(`[data-list-row-ticket-id="${child.id}"] .list-ticket-title`);
+    await expect(narrowTitle).toBeVisible();
+    expect((await narrowTitle.boundingBox())!.width).toBeGreaterThan(100);
+    expect((await page.locator(`[data-list-row-ticket-id="${child.id}"] .ticket-hierarchy-copy`).boundingBox())!.width).toBeGreaterThan(300);
+    await expect(listCell.locator('.list-ticket-external-ref')).toHaveCount(2);
+    await expect(childSelection).toBeChecked();
+    await expect(childSelection).toBeFocused();
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await expect(childSelection).toBeFocused();
+    await childSelection.uncheck();
     await page.locator('[data-view-mode="group"]').click();
     await page.locator('#search-input').fill(`#${parent.id}`);
     await expect(row(child.id)).toHaveCount(0);

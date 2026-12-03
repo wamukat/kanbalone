@@ -11,7 +11,7 @@ import { icon } from "./icons.js";
 
 export { renderListActions } from "./app-board-list-actions.js";
 
-export const LIST_ROW_HEIGHT = 64;
+export const LIST_ROW_HEIGHT = 76;
 export const LIST_OVERSCAN = 12;
 export function getListTickets(tickets, sort = null) {
   const compareTickets = getListTicketComparator(sort);
@@ -128,7 +128,7 @@ export function createListBoardModule(ctx, options) {
           <div role="columnheader"><input type="checkbox" id="list-select-all" aria-label="${escape(tr("Select all matching tickets"))}" ${allSelected ? "checked" : ""} /></div>
           ${renderSortableListHeader("id", tr("ID / Title"))}
           <div role="columnheader">${tr("Blockers")}</div>
-          ${renderSortableListHeader("tags", tr("Tags"))}
+          ${renderSortableListHeader("tags", tr("Tags / References"))}
           ${renderSortableListHeader("priority", tr("Priority"))}
           <div role="columnheader">${tr("Lane")}</div>
           <div role="columnheader">${tr("Status")}</div>
