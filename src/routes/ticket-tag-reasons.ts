@@ -58,7 +58,7 @@ export function registerTicketTagReasonRoutes(app: FastifyInstance, ctx: Registe
       });
       const ticket = db.getTicket(ticketId);
       if (ticket) {
-        publishBoardEvent(ticket.boardId);
+        publishBoardEvent(ticket.boardId, undefined, [ticketId]);
       }
       return result;
     } catch (error) {
@@ -88,7 +88,7 @@ export function registerTicketTagReasonRoutes(app: FastifyInstance, ctx: Registe
         getIdParam(request.params, "ticketId"),
         getIdParam(request.params, "tagId"),
       );
-      publishBoardEvent(result.boardId);
+      publishBoardEvent(result.boardId, undefined, [getIdParam(request.params, "ticketId")]);
       return reply.code(204).send();
     } catch (error) {
       return sendOperationError(reply, error, true);

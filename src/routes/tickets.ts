@@ -4,6 +4,8 @@ import { ticketCreateInput, ticketUpdateInput, ticketSelectionFilters, rejectCom
 import { groupErrorSchema, groupPreviewSchema } from "./schemas/group.js";
 import { sendOperationError } from "../route-helpers.js";
 import type { FastifyInstance } from "fastify";
+import { publishTicketMutation } from "../board-event-hub.js";
+import type { TicketMutationTarget } from "../types.js";
 
 import { registerTicketActivityRoutes } from "./ticket-activity.js";
 import { registerTicketBulkRoutes } from "./ticket-bulk.js";
@@ -134,8 +136,10 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
       if (!body?.laneId || !body?.title?.trim()) {
         return reply.code(400).send({ error: "laneId and title are required" });
       }
-      const ticket = db.createTicket(ticketCreateInput(boardId, body));
-      publishBoardEvent(boardId);
+      const affected: TicketMutationTarget[] = [];
+      const ticket = db.createTicket(ticketCreateInput(boardId, body), affected);
+      affected.push({ boardId, ticketId: ticket.id });
+      publishTicketMutation(publishBoardEvent, [boardId], affected);
       return reply.code(201).send(serializeTicket(ticket));
     } catch (error) {
       return sendOperationError(reply, error);
@@ -250,7 +254,7 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
           remoteUpdatedAt: snapshot.updatedAt,
         },
       }, remoteLinkGeneration(remote));
-      publishBoardEvent(updated.boardId);
+      publishBoardEvent(updated.boardId, undefined, [updated.id]);
       return serializeTicket(updated);
     } catch (error) {
       if (error instanceof OperationError && error.code === "TICKET_NOT_FOUND") {
@@ -283,8 +287,10 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
   }, async (request, reply) => {
     const body = parseTicketMutationBody(request.body);
     try {
-      const ticket = db.updateTicket(getIdParam(request.params, "ticketId"), ticketUpdateInput(body));
-      publishBoardEvent(ticket.boardId);
+      const affected: TicketMutationTarget[] = [];
+      const ticket = db.updateTicket(getIdParam(request.params, "ticketId"), ticketUpdateInput(body), affected);
+      affected.push({ boardId: ticket.boardId, ticketId: ticket.id });
+      publishTicketMutation(publishBoardEvent, [ticket.boardId], affected);
       return serializeTicket(ticket);
     } catch (error) {
       return sendOperationError(reply, error, true);
@@ -318,7 +324,7 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
         getIdParam(request.params, "ticketId"),
         laneName,
       );
-      publishBoardEvent(ticket.boardId);
+      publishBoardEvent(ticket.boardId, undefined, [ticket.id]);
       return serializeTicket(ticket);
     } catch (error) {
       return sendOperationError(reply, error, true);
@@ -358,7 +364,7 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
           expectedAnchorOrder: body.expectedAnchorOrder,
         },
       );
-      publishBoardEvent(ticket.boardId);
+      publishBoardEvent(ticket.boardId, undefined, [ticket.id]);
       return serializeTicket(ticket);
     } catch (error) {
       return sendOperationError(reply, error, true);
@@ -385,14 +391,13 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
       if (!current) {
         return reply.code(404).send({ error: "ticket not found" });
       }
+      const affected: TicketMutationTarget[] = [];
       const ticket = db.moveTicket(ticketId, {
         boardId: Number(body.boardId),
         laneId: Number(body.laneId),
-      });
-      publishBoardEvent(current.boardId);
-      if (ticket.boardId !== current.boardId) {
-        publishBoardEvent(ticket.boardId);
-      }
+      }, affected);
+      affected.push({ boardId: ticket.boardId, ticketId });
+      publishTicketMutation(publishBoardEvent, [current.boardId, ticket.boardId], affected);
       return serializeTicket(ticket);
     } catch (error) {
       return sendOperationError(reply, error, true);
@@ -415,8 +420,9 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
       if (!ticket) {
         return reply.code(404).send({ error: "ticket not found" });
       }
-      db.deleteTicket(ticketId);
-      publishBoardEvent(ticket.boardId);
+      const affected: TicketMutationTarget[] = [];
+      db.deleteTicket(ticketId, affected);
+      publishTicketMutation(publishBoardEvent, [ticket.boardId], affected);
       return reply.code(204).send();
     } catch (error) {
       return sendOperationError(reply, error, true);

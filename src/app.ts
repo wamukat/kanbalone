@@ -5,7 +5,7 @@ import fastifyStatic from "@fastify/static";
 import AjvCompiler from "@fastify/ajv-compiler";
 
 import { readPackageMeta } from "./app-meta.js";
-import { BoardEventHub } from "./board-event-hub.js";
+import { BoardEventHub, registerBoardEventOrigins } from "./board-event-hub.js";
 import { registerBrowserOriginGuard } from "./browser-origin.js";
 import { boardTransferByteLimit } from "./db-modules/attachment-transfer.js";
 import { KanbanDb } from "./db.js";
@@ -65,6 +65,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     } },
   });
   registerBrowserOriginGuard(app, options.publicOrigin);
+  registerBoardEventOrigins(app);
   const parseJson = app.getDefaultJsonParser("error", "error");
   app.addContentTypeParser<string>("application/json", { parseAs: "string" }, (request, body, done) => {
     if (body === "" && request.method === "DELETE" && !request.routeOptions.schema?.body) {

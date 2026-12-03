@@ -1,10 +1,13 @@
+import { apiMutationOrigin } from "./app-api.js";
+
 export function createBoardEventsModule(ctx, options) {
   const { state, elements } = ctx;
   let ticketCreationRefresh;
+  const externalUpdates = new Map();
 
   function deferBoardUpdatesDuringCreationRefresh(boardId) {
     if (state.activeBoardId !== boardId) return;
-    const refresh = { boardId, queued: false };
+    const refresh = { boardId, queued: externalUpdates.size > 0 };
     ticketCreationRefresh = refresh;
     // The save's explicit refresh covers events deferred before the dialog closed.
     state.boardRefreshPendingAfterDialog = false;
@@ -23,6 +26,8 @@ export function createBoardEventsModule(ctx, options) {
     }
     state.boardEvents = null;
     state.boardEventsBoardId = null;
+    externalUpdates.clear();
+    options.clearExternalUpdates();
   }
 
   function syncBoardEvents() {
@@ -34,15 +39,35 @@ export function createBoardEventsModule(ctx, options) {
       return;
     }
     closeBoardEvents();
-    const source = new EventSource(`/api/boards/${state.activeBoardId}/events`);
-    source.onmessage = () => {
+    const boardId = state.activeBoardId;
+    const source = new EventSource(`/api/boards/${boardId}/events`);
+    const receive = (event) => {
+      if (state.boardEvents !== source || state.activeBoardId !== boardId) return;
+      let payload;
+      try { payload = JSON.parse(event.data); }
+      catch { /* Legacy or missing event metadata still refreshes the board. */ }
+      if (payload?.event === "board_updated" || event.type === "board_updated") {
+        const scope = options.captureUpdateScope();
+        if (scope && payload?.boardId === boardId && Array.isArray(payload.affectedTicketIds)
+            && !(apiMutationOrigin && payload.origin === apiMutationOrigin)) {
+          const receivedAt = performance.now();
+          for (const [id, received] of externalUpdates) {
+            if (received.scope !== scope || received.expiresAt <= receivedAt) externalUpdates.delete(id);
+          }
+          const expiresAt = elements.editorDialog.open ? receivedAt + 3000 : Infinity;
+          for (const id of payload.affectedTicketIds) {
+            if (Number.isSafeInteger(id) && id > 0) externalUpdates.set(id, { scope, expiresAt });
+          }
+        }
+      }
       handleBoardUpdatedEvent().catch((error) => {
         console.error(error);
       });
     };
-    source.addEventListener("board_updated", handleBoardUpdatedEvent);
-    source.addEventListener("board_imported", handleBoardUpdatedEvent);
-    source.addEventListener("board_created", handleBoardUpdatedEvent);
+    source.onmessage = receive;
+    source.addEventListener("board_updated", receive);
+    source.addEventListener("board_imported", receive);
+    source.addEventListener("board_created", receive);
     source.onerror = () => {
       if (state.boardEvents === source && source.readyState === EventSource.CLOSED) {
         closeBoardEvents();
@@ -50,6 +75,36 @@ export function createBoardEventsModule(ctx, options) {
     };
     state.boardEvents = source;
     state.boardEventsBoardId = state.activeBoardId;
+  }
+
+  function beginExternalUpdateRefresh() {
+    const scope = options.captureUpdateScope();
+    if (!scope || elements.editorDialog.open) return;
+    const updates = new Map();
+    for (const [id, received] of externalUpdates) {
+      if (received.scope !== scope || received.expiresAt <= performance.now()) externalUpdates.delete(id);
+      else updates.set(id, received);
+    }
+    return {
+      hasUpdates: updates.size > 0,
+      accept() {
+        if (!updates.size || scope !== options.captureUpdateScope()) return;
+        if (elements.editorDialog.open) {
+          state.boardRefreshPendingAfterDialog = true;
+          return;
+        }
+        for (const [id, received] of updates) {
+          if (externalUpdates.get(id) !== received) updates.delete(id);
+          else externalUpdates.delete(id);
+        }
+        if (updates.size) options.showExternalUpdates(updates);
+      },
+    };
+  }
+
+  function preserveCompletionScrollFor(id) {
+    const received = externalUpdates.get(id);
+    return received && received.scope === options.captureUpdateScope();
   }
 
   async function handleBoardUpdatedEvent() {
@@ -97,6 +152,8 @@ export function createBoardEventsModule(ctx, options) {
   }
 
   return {
+    beginExternalUpdateRefresh,
+    preserveCompletionScrollFor,
     closeBoardEvents,
     deferBoardUpdatesDuringCreationRefresh,
     flushPendingBoardRefreshAfterDialogClose,

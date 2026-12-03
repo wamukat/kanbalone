@@ -2,6 +2,7 @@ import type { ServerResponse } from "node:http";
 
 import type { FastifyInstance } from "fastify";
 
+import type { PublishBoardEvent } from "../board-event-hub.js";
 import type { KanbanDb } from "../db.js";
 import { OperationError } from "../db-modules/operation-error.js";
 import { PortableImportError } from "../db-modules/portable-import-error.js";
@@ -35,7 +36,7 @@ type RegisterBoardRoutesContext = {
   addBoardEventClient(boardId: Id, response: ServerResponse): void;
   db: KanbanDb;
   getIdParam(params: unknown, key: string): Id;
-  publishBoardEvent(boardId: Id, event?: string): void;
+  publishBoardEvent: PublishBoardEvent;
   publishGlobalBoardUpdate(): void;
   removeBoardEventClient(boardId: Id, response: ServerResponse): void;
   remoteAdapters: RemoteAdapterRegistry;

@@ -273,7 +273,9 @@ export function finishCommentRemotePush(sqlite: Database.Database, claim: Remote
         details: { provider: claim.remote.provider, displayRef: claim.remote.displayRef, commentId: claim.commentId, error: outcome.message },
       });
     }
-    return { status: outcome.status, boardId: current.boardId } as const;
+    return { status: outcome.status, boardId: current.boardId,
+      ...(outcome.status === "pushed" ? { affectedTicketId: current.ticketId } : {}),
+    } as const;
   }).immediate();
 }
 

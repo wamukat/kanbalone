@@ -119,6 +119,8 @@ export function reorderLaneTickets(sqlite: Database.Database, laneId: Id, ticket
     if (selected.size !== ticketIds.length || ticketIds.some((id) => !eligible.has(id))) {
       throw new OperationError("ticketIds must be unique non-archived tickets in the target lane", 400);
     }
+    const previousPositions = new Map(rows.map(({ id }, position) => [id, position]));
+    const changedTicketIds = ticketIds.filter((id, index) => previousPositions.get(id) !== index);
     if (ticketIds.length > 0) {
       const ordered = [...ticketIds, ...rows.filter((row) => !selected.has(row.id)).map((row) => row.id)];
       const update = sqlite.prepare("UPDATE tickets SET position = ?, updated_at = ? WHERE id = ?");
@@ -126,6 +128,6 @@ export function reorderLaneTickets(sqlite: Database.Database, laneId: Id, ticket
       ordered.forEach((id, position) => update.run(position, updatedAt, id));
       touchBoard(sqlite, lane.board_id, updatedAt);
     }
-    return { boardId: lane.board_id, tickets: listTicketSummaries(sqlite, lane.board_id, { laneId }) };
+    return { boardId: lane.board_id, changedTicketIds, tickets: listTicketSummaries(sqlite, lane.board_id, { laneId }) };
   }).immediate();
 }

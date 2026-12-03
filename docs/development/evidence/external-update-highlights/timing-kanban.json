@@ -1,0 +1,1270 @@
+{
+  "animations": [
+    1796283276133
+  ],
+  "samples": [
+    {
+      "active": [],
+      "at": 1796283276042
+    },
+    {
+      "active": [],
+      "at": 1796283276093
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "0.129103",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276143
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "0.773125",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276193
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "0.947457",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276242
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "0.998092",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276294
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276343
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276393
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276443
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276494
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276542
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276594
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276644
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276694
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276745
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276792
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276843
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276893
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276944
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283276992
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277045
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277094
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277144
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277193
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277242
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277294
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277343
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277395
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277443
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277494
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277542
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277593
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277643
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277694
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277756
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277792
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277842
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277894
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277944
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283277993
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278043
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278093
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278142
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278195
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278244
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278292
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278344
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278393
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278444
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278494
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278544
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278593
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278642
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278693
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278742
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278793
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278843
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278893
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278942
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283278994
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279043
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279094
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279143
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279194
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279242
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279293
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279344
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279393
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279443
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279493
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279544
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279593
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279644
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279693
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279742
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279793
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279844
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279893
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279942
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283279994
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280043
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280095
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280144
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280193
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280244
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280292
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280342
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280392
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280442
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280494
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280544
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280594
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280642
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280693
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280743
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280794
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280843
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "1",
+          "state": "active"
+        }
+      ],
+      "at": 1796283280892
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "0.942828",
+          "state": "fading"
+        }
+      ],
+      "at": 1796283280943
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "0.594072",
+          "state": "fading"
+        }
+      ],
+      "at": 1796283280992
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "0.363663",
+          "state": "fading"
+        }
+      ],
+      "at": 1796283281042
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "0.230556",
+          "state": "fading"
+        }
+      ],
+      "at": 1796283281093
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "0.144237",
+          "state": "fading"
+        }
+      ],
+      "at": 1796283281142
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "0.0859027",
+          "state": "fading"
+        }
+      ],
+      "at": 1796283281194
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "0.0465547",
+          "state": "fading"
+        }
+      ],
+      "at": 1796283281244
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "0.0211249",
+          "state": "fading"
+        }
+      ],
+      "at": 1796283281294
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "0.00642401",
+          "state": "fading"
+        }
+      ],
+      "at": 1796283281343
+    },
+    {
+      "active": [
+        {
+          "id": "15",
+          "label": "更新",
+          "opacity": "0.000377465",
+          "state": "fading"
+        }
+      ],
+      "at": 1796283281394
+    },
+    {
+      "active": [],
+      "at": 1796283281444
+    },
+    {
+      "active": [],
+      "at": 1796283281494
+    },
+    {
+      "active": [],
+      "at": 1796283281544
+    },
+    {
+      "active": [],
+      "at": 1796283281594
+    },
+    {
+      "active": [],
+      "at": 1796283281643
+    },
+    {
+      "active": [],
+      "at": 1796283281693
+    },
+    {
+      "active": [],
+      "at": 1796283281742
+    },
+    {
+      "active": [],
+      "at": 1796283281792
+    },
+    {
+      "active": [],
+      "at": 1796283281843
+    },
+    {
+      "active": [],
+      "at": 1796283281892
+    },
+    {
+      "active": [],
+      "at": 1796283281944
+    },
+    {
+      "active": [],
+      "at": 1796283281993
+    },
+    {
+      "active": [],
+      "at": 1796283282042
+    },
+    {
+      "active": [],
+      "at": 1796283282092
+    },
+    {
+      "active": [],
+      "at": 1796283282143
+    },
+    {
+      "active": [],
+      "at": 1796283282194
+    }
+  ],
+  "startedAt": 1796283276042,
+  "operations": [
+    {
+      "at": 1796283276049.032,
+      "finishedAt": 1796283276062.242,
+      "priority": 3,
+      "ticketId": 15,
+      "laneId": 6
+    },
+    {
+      "at": 1796283277710.725,
+      "finishedAt": 1796283277718.2551,
+      "priority": 2,
+      "ticketId": 15,
+      "laneId": 6
+    },
+    {
+      "at": 1796283278378.043,
+      "finishedAt": 1796283278385.507,
+      "priority": 3,
+      "ticketId": 15,
+      "laneId": 6
+    }
+  ],
+  "view": "kanban"
+}

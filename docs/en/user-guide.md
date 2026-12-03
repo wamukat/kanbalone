@@ -26,6 +26,8 @@ Choose a board and switch views in the left sidebar.
 - **List**: review tickets in a table and act on several at once.
 - **Group**: see tickets with a shared purpose together.
 
+When another tab or an API client updates a visible ticket, its card or row shows **Updated** for about three seconds. A folded Kanban lane shows the cue on its strip. Expanding it during the cue carries the remaining time over to the affected cards in view. Your own edits in the current tab leave the cue off. Your filters and scroll position stay in place.
+
 ![Kanban view](../assets/user-guide/01-kanban-overview.png)
 
 ## 3. Set Up Lanes

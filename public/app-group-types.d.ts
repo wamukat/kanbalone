@@ -61,6 +61,7 @@ export type GroupContext = {
   ): Promise<void>;
   beforeGroupRender?(): void;
   afterGroupRender?(): void;
+  syncExternalUpdateScope?(): void;
   saveBoardViewMode?(): void;
   syncViewMode(): void;
   syncBoardUrl(): void;

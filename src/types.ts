@@ -1,4 +1,5 @@
 export type Id = number;
+export type TicketMutationTarget = { boardId: Id; ticketId: Id };
 
 export type BoardRow = {
   id: Id;

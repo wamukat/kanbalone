@@ -556,6 +556,11 @@ paths:
   /api/boards/{boardId}/events:
     get:
       summary: Subscribe to board updates via SSE
+      description: |
+        Ticket mutations can include an optional `affectedTicketIds` array of saved ticket IDs in this board.
+        An optional `origin` echoes the initiating browser document's `X-Kanbalone-Mutation-Origin`
+        UUID when present and valid. It is a correlation value, not an authentication credential.
+        Board-only updates and older server versions can omit these fields.
       operationId: subscribeBoardEvents
       parameters:
         - $ref: "#/components/parameters/BoardId"
@@ -567,7 +572,7 @@ paths:
               schema:
                 type: string
                 example: |
-                  data: {"boardId":3,"event":"board_updated","sentAt":"2026-04-10T00:00:00.000Z"}
+                  data: {"boardId":3,"event":"board_updated","sentAt":"2026-04-10T00:00:00.000Z","affectedTicketIds":[12]}
         "404":
           $ref: "#/components/responses/Error"
 

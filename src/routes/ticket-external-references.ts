@@ -27,7 +27,7 @@ export function registerTicketExternalReferenceRoutes(app: FastifyInstance, ctx:
       return reply.code(409).send({ error: "external reference changed during refresh" });
     }
     const updated = db.getTicket(ticketId)!;
-    publishBoardEvent(updated.boardId);
+    publishBoardEvent(updated.boardId, undefined, "error" in result ? undefined : [updated.id]);
     if ("error" in result) return reply.code(502).send(result);
     return serializeTicket(updated);
   });
@@ -75,7 +75,7 @@ export function registerTicketExternalReferenceRoutes(app: FastifyInstance, ctx:
         displayRef: body.displayRef,
       },
     });
-    publishBoardEvent(updated.boardId);
+    publishBoardEvent(updated.boardId, undefined, [updated.id]);
     return serializeTicket(updated);
   });
 
@@ -101,7 +101,7 @@ export function registerTicketExternalReferenceRoutes(app: FastifyInstance, ctx:
       message: "External reference removed",
       details: { kind },
     });
-    publishBoardEvent(updated.boardId);
+    publishBoardEvent(updated.boardId, undefined, [updated.id]);
     return serializeTicket(updated);
   });
 }

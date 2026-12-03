@@ -4,6 +4,7 @@ import { loadKanbanTicketCollections, loadListTicketCollection } from "./app-tic
 import { readTicketPage, ticketPageUrl } from "./app-ticket-pages.js";
 import { api, createSendJson } from "./app-api.js";
 import { createBoardEventsModule } from "./app-board-events.js";
+import { createTicketUpdateHighlights } from "./app-ticket-update-highlights.js";
 import { createBoardModule } from "./app-board.js";
 import { createCustomViews } from "./app-custom-views.js";
 import { createDialogModule, isDialogBackdrop } from "./app-dialogs.js";
@@ -343,6 +344,7 @@ function collapseCompletionTickets(laneId, count = 5) {
 }
 
 async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLanes = false } = {}) {
+  ticketUpdateHighlights.captureScope();
   if (customViews.active) {
     const owner = state.activeBoardId;
     if (elements.editorDialog.open && owner) {
@@ -361,6 +363,7 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
   state.boardNavigationLoading = true;
   state.boardNavigationReady = false;
   let groupLoad;
+  let externalUpdateRefresh;
   try {
     if (!state.activeBoardId) {
       closeBoardEvents();
@@ -374,6 +377,8 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
     const boardId = state.activeBoardId;
     const viewMode = state.viewMode;
     syncBoardEvents();
+    // Keep unaccepted update metadata available if another read supersedes this one.
+    externalUpdateRefresh = beginExternalUpdateRefresh();
     const detail = await api(`/api/boards/${boardId}`, { signal });
     if (generation !== boardRefreshGeneration || boardId !== state.activeBoardId || viewMode !== state.viewMode) return;
     normalizeBoardFiltersForDetail(detail);
@@ -391,8 +396,7 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
         ? await loadKanbanTicketCollections(api, detail.lanes, url, { limits: completionRequested, isCurrent, signal })
         : await loadListTicketCollection(api, url, { isCurrent, signal });
     if (generation !== boardRefreshGeneration || boardId !== state.activeBoardId || viewMode !== state.viewMode) return;
-    state.boardTickets = allTickets.referenceTickets ?? allTickets.tickets;
-    state.boardDetail = {
+    const nextDetail = {
       board: detail.board,
       lanes: detail.lanes,
       tags: detail.tags,
@@ -401,11 +405,16 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
       completionPages: allTickets.completionPages,
       hasDefaultKanbanTickets,
     };
+    const verification = viewMode === "kanban" && ticketUpdateHighlights.verifyOlderCompletion(nextDetail, signal);
+    if (verification) await verification;
+    if (!isCurrent()) return;
+    state.boardTickets = allTickets.referenceTickets ?? allTickets.tickets;
+    state.boardDetail = nextDetail;
     state.boardNavigationReady = true;
     successfulBoardContext = boardRequestContext();
     syncBoardEvents();
     renderBoards();
-    groupLoad = renderBoardDetail({ reuseReadyKanbanLanes });
+    groupLoad = renderBoardDetail({ reuseReadyKanbanLanes, preserveCompletionScrollFor });
     syncActiveFilterStyles();
   } catch (error) {
     if (generation === boardRefreshGeneration) {
@@ -418,7 +427,10 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
       boardModule.afterKeyboardRender();
     }
   }
-  if (awaitGroupLoad) await groupLoad;
+  const accepted = (!(awaitGroupLoad || externalUpdateRefresh?.hasUpdates) || !groupLoad || await groupLoad)
+    && generation === boardRefreshGeneration;
+  if (accepted) externalUpdateRefresh?.accept();
+  return accepted;
 }
 
 function escapeHtml(value) {
@@ -556,6 +568,8 @@ const {
 } = filtersModule;
 
 const {
+  beginExternalUpdateRefresh,
+  preserveCompletionScrollFor,
   closeBoardEvents,
   deferBoardUpdatesDuringCreationRefresh,
   flushPendingBoardRefreshAfterDialogClose,
@@ -564,10 +578,21 @@ const {
   { state, elements },
   {
     refreshBoardDetail,
+    captureUpdateScope: () => ticketUpdateHighlights.captureScope(),
+    showExternalUpdates: (updates) => ticketUpdateHighlights.enqueue(updates),
+    clearExternalUpdates: () => ticketUpdateHighlights.clear(),
     refreshTicketTasks: () => editorModule.refreshTicketTasks(),
     checkTicketVisitUpdate: () => editorModule.checkTicketVisitUpdate(),
   },
 );
+
+const ticketUpdateHighlights = createTicketUpdateHighlights({
+  state, elements, api,
+  scopeKey: () => state.activeBoardId && !customViews.active
+    ? JSON.stringify([state.activeBoardId, state.viewMode, buildTicketListUrl(),
+      state.viewMode === "group" ? boardModule.selectedGroupScope() : null])
+    : null,
+});
 
 const editorModule = createEditorModule({
   focusRecoveredTicket: (id) => customViews.active ? elements.searchInput.focus() : boardModule.focusRecoveredTicket(id),
@@ -682,6 +707,9 @@ routerModule = createRouterModule(
 
 const boardModule = createBoardModule({
   buildTicketListUrl,
+  syncExternalUpdateScope: () => ticketUpdateHighlights.captureScope(),
+  kanbanDidRender: (detail) => ticketUpdateHighlights.kanbanDidRender(detail),
+  hasPendingExternalUpdate: (id) => ticketUpdateHighlights.hasPending(id),
   deferBoardUpdatesDuringCreationRefresh,
   hasActiveTicketFilters,
   loadMoreCompletionTickets,

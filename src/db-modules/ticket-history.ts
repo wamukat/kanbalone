@@ -1,6 +1,6 @@
 import type Database from "better-sqlite3";
 
-import type { Id } from "../types.js";
+import type { Id, TicketMutationTarget } from "../types.js";
 import { addActivity } from "./ticket-writes.js";
 
 type Reference = { id: Id; label: string; color?: string };
@@ -114,7 +114,8 @@ export function recordTicketPeerHistory(
   after: Map<Id, TicketHistory>,
   excluded: ReadonlySet<Id>,
   createdAt: string,
-): void {
+): TicketMutationTarget[] {
+  const affected: TicketMutationTarget[] = [];
   for (const [ticketId, state] of before) {
     if (excluded.has(ticketId)) continue;
     const current = after.get(ticketId);
@@ -124,5 +125,7 @@ export function recordTicketPeerHistory(
       boardId: current.boardId, ticketId, createdAt,
       action: "ticket_relations_changed", message: "Ticket relations changed", details: historyDetails(changes),
     });
+    affected.push({ boardId: current.boardId, ticketId });
   }
+  return affected;
 }

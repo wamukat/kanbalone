@@ -1,3 +1,4 @@
+import type { PublishBoardEvent } from "../board-event-hub.js";
 import type { KanbanDb } from "../db.js";
 import type { RemoteAdapterRegistry } from "../remote/adapters.js";
 import type { Id, TicketRelationView, TicketSummaryView, TicketView } from "../types.js";
@@ -93,7 +94,7 @@ export type RegisterTicketRoutesContext = {
   getIdParam(params: unknown, key: string): Id;
   parseBooleanQuery(value: string | undefined): boolean | undefined;
   parseTicketMutationBody(body: unknown): TicketMutationBody;
-  publishBoardEvent(boardId: Id, event?: string): void;
+  publishBoardEvent: PublishBoardEvent;
   remoteAdapters: RemoteAdapterRegistry;
   schemas: TicketRoutesSchemas;
   serializeTicket(ticket: TicketView): unknown;

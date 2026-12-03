@@ -3,6 +3,17 @@ import { collectTicketPages } from "./app-ticket-pages.js";
 import { translateError } from "./app-i18n.js";
 import { withOperationUpdater } from "./app-operation-updater.js";
 
+function makeMutationOrigin() {
+  if (typeof window === "undefined" || !globalThis.crypto?.getRandomValues) return null;
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = bytes[6] & 0x0f | 0x40;
+  bytes[8] = bytes[8] & 0x3f | 0x80;
+  const hex = Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+}
+
+export const apiMutationOrigin = makeMutationOrigin();
+
 /**
  * @param {string | URL} url
  * @param {RequestInit} [init]
@@ -17,7 +28,15 @@ export async function api(url, init = {}) {
     const result = await collectTicketPages(requestJson, url, { init, order: relationCandidates ? "id_asc" : undefined });
     return { tickets: result.tickets };
   }
-  return requestJson(url, withOperationUpdater(parsed, init, base.origin));
+  const withUpdater = withOperationUpdater(parsed, init, base.origin);
+  const method = (init.method ?? "GET").toUpperCase();
+  if (apiMutationOrigin && parsed.origin === base.origin && parsed.pathname.startsWith("/api/")
+      && ["POST", "PUT", "PATCH", "DELETE"].includes(method)) {
+    const headers = new Headers(withUpdater.headers);
+    headers.set("X-Kanbalone-Mutation-Origin", apiMutationOrigin);
+    return requestJson(url, { ...withUpdater, headers: Object.fromEntries(headers) });
+  }
+  return requestJson(url, withUpdater);
 }
 
 /** @param {string | URL} url @param {RequestInit} [init] @returns {Promise<unknown>} */

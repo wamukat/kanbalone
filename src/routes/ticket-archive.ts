@@ -28,7 +28,7 @@ export function registerTicketArchiveRoutes(app: FastifyInstance, ctx: RegisterT
     if (result.status !== 200) {
       return reply.code(result.status).send({ error: result.status === 404 ? "ticket not found" : "ticket archive state changed" });
     }
-    publishBoardEvent(result.ticket.boardId);
+    publishBoardEvent(result.ticket.boardId, undefined, [result.ticket.id]);
     return { ...(serializeTicket(result.ticket) as Record<string, unknown>), previousEditToken: result.previousEditToken };
   });
 }

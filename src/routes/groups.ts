@@ -1,11 +1,12 @@
 import { renderMarkdown } from "../markdown.js";
 import type { FastifyInstance } from "fastify";
+import type { PublishBoardEvent } from "../board-event-hub.js";
 import type { KanbanDb } from "../db.js";
 import { getIdParam, sendOperationError } from "../route-helpers.js";
 import { errorSchema, idParamsSchema } from "./schemas/common.js";
 import { groupCreateSchema, groupErrorSchema, groupListQuerySchema, groupMembershipSchema, groupPreviewSchema, groupSchema, groupSummarySchema, groupUpdateSchema } from "./schemas/group.js";
 
-type Context = { db: KanbanDb; publishBoardEvent(boardId: number): void };
+type Context = { db: KanbanDb; publishBoardEvent: PublishBoardEvent };
 export function registerGroupRoutes(app: FastifyInstance, { db, publishBoardEvent }: Context): void {
   app.post("/api/markdown/preview", { schema: {
     body: { type: "object", additionalProperties: false, required: ["bodyMarkdown"], properties: { bodyMarkdown: { type: "string", maxLength: 100_000 } } },
@@ -66,7 +67,7 @@ export function registerGroupRoutes(app: FastifyInstance, { db, publishBoardEven
           if (preview) return db.previewGroupMemberships(boardId, body);
           if (!body.expectedToken) return reply.code(428).send({ error: "expectedToken is required", code: "PRECONDITION_REQUIRED" });
           const result = db.setGroupMemberships(boardId, { ...body, expectedToken: body.expectedToken });
-          publishBoardEvent(boardId);
+          publishBoardEvent(boardId, undefined, result.changedTickets.map(({ id }) => id));
           return result;
         } catch (error) { return sendOperationError(reply, error); }
       },
