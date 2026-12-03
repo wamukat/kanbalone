@@ -116,6 +116,44 @@ Task本文をクリックすると、その場で編集できます。キーボ�
 
 ![コメントと変更履歴](../assets/user-guide/06-ticket-activity.png)
 
+<a id="implementation-records"></a>
+### コードの変更を実装記録に残す
+
+実装記録には、投稿した時点のパッチと、指定したGit参照が残ります。チケットのコメントの下にある **実装記録**、またはコメント内のリンクから開き、変更ファイルを選んで差分を読めます。コミットIDをコピーしてGitの履歴を調べたり、元のパッチをダウンロードしたりできます。バイナリの変更や表示上限を超えた箇所は、プレビューに表示できないことを明示します。
+
+投稿するには、**コメントを追加** から **パッチを添付** を開くか、**実装記録を追加** を選びます。UTF-8のパッチファイルを選ぶか、統一形式の差分を貼り付けます。**Git参照（任意）** でリポジトリ名とコミットIDを指定できます。同じフォームに変更の説明や検証結果を任意で入力し、**実装記録を投稿** を押します。
+
+コメントを編集・削除しても、保存済みのパッチは残ります。パッチを訂正する場合は新しい実装記録を投稿し、古い記録をゴミ箱ボタンで削除してください。実装記録を削除してもコメントは残ります。元の外部課題へコメントを明示的に送る場合、送信対象はコメント本文です。パッチやローカルの参照リンクは添付されません。
+
+#### Gitから投稿する
+
+GitリポジトリのあるPCで、Git・curl・シェルを使って投稿スクリプトを実行します。WindowsではGit Bashを使ってください。Docker版Kanbaloneは通常の起動設定のまま利用できます。
+
+[Kanbaloneのリリース](https://github.com/wamukat/kanbalone/releases)から、利用中のバージョンのソースアーカイブを取得します。展開したフォルダで `scripts/git-kanbalone` を保存先へコピーし、Gitのaliasを登録します。
+
+```sh
+mkdir -p "$HOME/.local/share/kanbalone"
+cp scripts/git-kanbalone "$HOME/.local/share/kanbalone/git-kanbalone"
+git config --global alias.kanbalone '!sh "$HOME/.local/share/kanbalone/git-kanbalone"'
+```
+
+変更を記録するGitリポジトリで、リポジトリを識別する名前を設定します。Kanbaloneが別のアドレスで動いている場合は接続先も設定してください。`KANBALONE_URL` があればGitの設定より優先されます。既定の接続先は `http://127.0.0.1:3000` です。
+
+```sh
+git config --local kanbalone.repository my-project
+git config --local kanbalone.url http://127.0.0.1:3000
+
+git kanbalone 123 HEAD
+git kanbalone 123 HEAD --comment "再起動後の動作を確認しました"
+git kanbalone 123 abc1234 --comment-file "作業 報告.md"
+```
+
+`123` をチケットの数値IDに置き換え、用途に合うコマンドを一つ実行します。保存後はチケットのURLが表示されます。一回の投稿では一コミット分のファイル差分とGit参照を送り、ファイル変更のある初回コミットも対象です。空コミット、マージコミット、比較元の親コミットが手元にない場合は理由を表示して終了します。上限はパッチが1 MiB、コメントが64 KiBです。
+
+結果を確認できなかった場合はチケットを確認し、同じコミット・リポジトリ名・コメント内容で再試行してください。`HEAD` が動いている可能性があれば元の完全なコミットIDを指定します。同じ内容には同じ再試行キーが使われます。意図的に同じ記録をもう一件作る場合は、別の `--request-id` を指定します。エラー時はメッセージを読み、接続先・チケットID・コミットを確認してください。
+
+更新するには、更新先のリリースのソースアーカイブからスクリプトを同じ場所へ上書きします。利用をやめるときは `git config --global --unset alias.kanbalone` を実行して、コピーしたファイルを削除します。リポジトリ独自の設定も不要になったら `git config --local --unset kanbalone.url` と `git config --local --unset kanbalone.repository` で解除できます。
+
 ## 8. 外部サービスのIssueを取り込む
 
 GitHub Issues・GitLab・RedmineのIssueを取り込み、Kanbaloneで作業を進められます。取り込んだ内容を確認しながら自分用のメモを書き、必要なコメントを元のIssueへ送れます。

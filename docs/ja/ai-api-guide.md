@@ -334,6 +334,28 @@ Content-Type: application/json
 
 `PUT /api/tickets/:ticketId/external-references/:kind` を使います。PRは `resourceType: "pull_request"`、MRは `resourceType: "merge_request"` とし、`provider`・`instanceUrl`・`projectKey`・`issueKey`・`displayRef`・`url` を指定します。同じチケットの同じ `kind` は置換されるため、複数登録する場合は `pr-main` / `mr-followup` など別のkindを使います。取得はチケットの `externalReferences` を参照します。GitHubのPRとGitLabのMRは `POST /api/tickets/:ticketId/external-references/:kind/refresh` でKanbaloneが既存の認証設定を使って状態を取得します。呼出側から状態値を送る方式ではなく、定期取得も行いません。`changeRequestStatus` は `state`（`open` / `closed` / `merged` / null）、`isDraft`、`fetchedAt`、`attemptedAt`、秘匿化した `error` を返します。snapshotがnullならリンク設定後の取得試行がありません。取得失敗は502を返し前回成功状態を保持するため、GETで確認してください。後続の取得や参照変更で古くなった応答は409です。同じURLでもPUTすると取得状態をリセットします。追跡Issueインポートへ変換することはありません。
 
+## 実装記録
+
+投稿時点のパッチと、任意の新規ローカルコメントをまとめて保存できます。Gitのalias登録やブラウザの操作は[ユーザーガイド](./user-guide.md#implementation-records)を参照してください。
+
+`POST /api/tickets/:ticketId/implementation-records` はJSONとURLエンコードしたフォームに対応します。`patch` にはUTF-8の統一形式diff、またはGitのformat-patchで生成した一件のパッチを指定します。パッチの上限は1 MiB、エンコード後のリクエスト全体の上限は8 MiBです。空のパッチやマージ用のcombined diffは未対応です。Gitのバイナリデータは元のパッチに保持し、ブラウザのプレビューではバイナリ変更があることを表示します。
+
+コミット本文を含むパッチを手動で作る場合は、区切り行と変更統計を含むGitの標準のインライン出力を使ってください。`--no-stat` で生成し、ファイル差分の前に本文が含まれている場合は、変更統計を付けて作り直すか、差分だけを統一形式diffとして投稿してください。
+
+`repository`、`commitOid`、`baseOid`、`summary`、`commentMarkdown` は任意です。GitのオブジェクトIDには40桁または64桁の完全な16進数を使用します。format-patchのヘッダーからコミットIDを読み取り、別途指定したIDと食い違う場合は拒否します。単純な件名は要約として使用できます。リポジトリや比較元が不明な場合は指定を省略してください。コメントは空白以外の内容を含め、64 KiB以下にします。コメントと実装記録は同時に保存し、Gitの情報は投稿された情報として扱います。
+
+```sh
+curl --fail-with-body http://127.0.0.1:3000/api/tickets/123/implementation-records \
+  -H 'Idempotency-Key: implementation-example-1' \
+  --data-urlencode 'patch@record.patch' \
+  --data-urlencode 'repository=my-project' \
+  --data-urlencode 'commentMarkdown@report.md'
+```
+
+意図した投稿ごとに新しい `Idempotency-Key` を使います。応答を受け取れなかった場合は、元のキーと同じ記録・コメント内容で再試行します。保存時は201、保存済みの同じ要求の再送時は200です。再送時は既存の記録と現在の関連コメントを返し、元の作成者を保持します。別の内容に同じキーを使った場合や、関連する記録が削除済みの場合は409です。成功応答には `{record, comment}` と `Location` ヘッダーが含まれます。コメントがない、または削除済みの場合はcommentがnullになります。
+
+一覧は `GET /api/tickets/:ticketId/implementation-records`、記録とETagの単件取得は `GET /api/implementation-records/:recordId`、元のパッチの取得は `GET /api/implementation-records/:recordId/patch` を使います。削除は `DELETE /api/implementation-records/:recordId` にそのETagを `If-Match` で指定します。412の場合は最新の状態を読みレビューしてからやり直してください。コメントと記録は個別に削除でき、外部へのコメント送信にはパッチは含まれません。
+
 ## Group: 単一所属と親子関係の一括保存
 
 Groupは1つのボードに属し、チケットの所属は最大1つです。親子チケットはアーカイブ済みも含め同じGroupに所属します。重ね合わせる分類にはタグを使います。

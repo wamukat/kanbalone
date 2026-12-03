@@ -22,6 +22,8 @@ export function historyMessage(entry, fallback) {
   const details = entry.details ?? {};
   const commentMessage = commentActions[entry.action];
   if (commentMessage && isId(details.commentId)) return t(commentMessage, { number: details.commentId });
+  if (entry.action === "implementation_record_added") return t("Implementation record added #{id}", { id: details.recordId });
+  if (entry.action === "implementation_record_deleted") return t("Implementation record deleted #{id}", { id: details.recordId });
   if (entry.action === "ticket_relations_changed") return t("Ticket relations changed");
   if (details.changeVersion !== 1) return fallback;
   const fields = Object.keys(details.changes ?? {});

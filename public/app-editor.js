@@ -260,6 +260,7 @@ export function createEditorModule(ctx) {
     if (mode === "edit" && state.dialogTicket) {
       tasksModule.reset();
       commentsModule.discardDrafts();
+      commentsModule.resetImplementationRecords();
       detailModule.resetInlineEdit();
       hydrateEditorForm(state.dialogTicket);
     }
@@ -299,6 +300,7 @@ export function createEditorModule(ctx) {
     }
     if (mode === "view" && state.editingTicketId && isDialogCurrent()) {
       tasksModule.open(state.editingTicketId);
+      commentsModule.openImplementationRecords(state.editingTicketId);
       openVisit();
     }
   }
@@ -318,6 +320,7 @@ export function createEditorModule(ctx) {
     imageAttachments.reset(elements.ticketBody);
     detailModule.resetInlineEdit();
     commentsModule.resetImageUploads();
+    commentsModule.resetImplementationRecords();
     tasksModule.reset();
     relationsModule.resetCandidates();
     shortcut.reset();
@@ -372,6 +375,7 @@ export function createEditorModule(ctx) {
     detailModule.clearActivityInterval();
     imageAttachments.reset(elements.ticketBody);
     commentsModule.resetImageUploads();
+    commentsModule.resetImplementationRecords();
     tasksModule.reset();
     detailModule.resetInlineEdit();
     relationsModule.resetCandidates();
@@ -390,6 +394,7 @@ export function createEditorModule(ctx) {
     state.dialogEvents = events;
     detailModule.syncTicketDetail(ticket, activity, events);
     commentsModule.syncComments(ticket.comments ?? []);
+    void commentsModule.refreshImplementationRecords();
     if (state.dialogMode !== "edit" || state.editorSaving) hydrateEditorForm(ticket);
     if (!preserveTabs) {
       detailModule.setDetailTab("comments");
@@ -569,6 +574,7 @@ export function createEditorModule(ctx) {
     dialogBoardId = boardId;
     imageAttachments.reset(elements.ticketBody);
     commentsModule.resetImageUploads();
+    commentsModule.resetImplementationRecords();
     detailModule.resetInlineEdit();
     state.editingTicketId = ticketId;
     state.editorCreateGroup = ticketId ? null : creationGroup;
@@ -635,6 +641,7 @@ export function createEditorModule(ctx) {
     elements.editorDialog.querySelector(".editor-scroll").scrollTop = 0;
     if (ticketId && mode === "view") {
       tasksModule.open(ticketId);
+      commentsModule.openImplementationRecords(ticketId);
       openVisit();
       queueMicrotask(() => elements.headerEditButton.focus({ preventScroll: true }));
     } else if (!ticketId) {
@@ -687,9 +694,10 @@ export function createEditorModule(ctx) {
     if (!event.repeat && !elements.editorRemoteImportSubmitButton.disabled) elements.editorRemoteImportForm.requestSubmit(elements.editorRemoteImportSubmitButton);
   });
 
-  elements.commentBody.addEventListener("keydown", (event) => {
+  elements.commentForm.addEventListener("keydown", (event) => {
     if (state.dialogMode !== "view" || !isDialogCurrent() || elements.commentForm.hidden
-        || elements.commentsSection.hidden || !isSaveShortcut(event)) return;
+        || elements.commentsSection.hidden || !event.target.closest("textarea, input[type=text]")
+        || !isSaveShortcut(event)) return;
     event.preventDefault();
     if (!event.repeat && !elements.saveCommentButton.disabled) elements.commentForm.requestSubmit();
   });

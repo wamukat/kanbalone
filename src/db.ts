@@ -73,6 +73,7 @@ import {
 } from "./db-modules/ticket-mutations.js";
 import { exportBoardImages, importBoardImages } from "./db-modules/attachment-transfer.js";
 import { importBoardPayload, toBoardExport, validateBoardImport } from "./db-modules/board-transfer.js";
+import { exportImplementationRecords } from "./db-modules/implementation-records.js";
 import { migrate } from "./db-modules/migration.js";
 import {
   getTicketExternalReferences,
@@ -586,7 +587,9 @@ export class KanbanDb {
   }
 
   exportBoard(boardId: Id): BoardExport {
-    const payload = this.sqlite.transaction(() => toBoardExport(this.getBoardDetail(boardId), exportTicketTaskStates(this.sqlite, boardId)))();
+    const payload = this.sqlite.transaction(() => toBoardExport(
+      this.getBoardDetail(boardId), exportTicketTaskStates(this.sqlite, boardId), exportImplementationRecords(this.sqlite, boardId),
+    ))();
     return exportBoardImages(payload, this.attachments);
   }
 

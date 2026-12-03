@@ -6,6 +6,8 @@ import { PortableImportError } from "./portable-import-error.js";
 import { requireValidUpdater } from "../operation-updater.js";
 import type { CreateCommentInput } from "./comments.js";
 import { importTicketTaskState, isTaskBody, isTaskPositiveInteger } from "./ticket-tasks.js";
+import { insertImplementationRecord, type PortableImplementationRecord } from "./implementation-records.js";
+import { readImplementationPatch } from "./implementation-patch.js";
 
 import { replaceTicketBlockers, replaceTicketRelatedLinks } from "./ticket-writes.js";
 import type {
@@ -35,9 +37,13 @@ type ImportBoardOps = {
   getBoardDetail(boardId: Id): BoardDetailView;
 };
 
-export function toBoardExport(detail: BoardDetailView, taskStates: Map<Id, TicketTaskState>): BoardExport {
+export function toBoardExport(
+  detail: BoardDetailView,
+  taskStates: Map<Id, TicketTaskState>,
+  implementationRecords: Map<Id, PortableImplementationRecord[]>,
+): BoardExport {
   return {
-    formatVersion: taskStates.size > 0 ? 4 : 2,
+    formatVersion: implementationRecords.size > 0 ? 5 : taskStates.size > 0 ? 4 : 2,
     groups: (detail.groups ?? []).map(({ id, name, descriptionMarkdown, createdAt, updatedAt }) => ({ id, name, descriptionMarkdown, createdAt, updatedAt })),
     board: detail.board,
     lanes: detail.lanes,
@@ -63,6 +69,7 @@ export function toBoardExport(detail: BoardDetailView, taskStates: Map<Id, Ticke
       ...ticket,
       comments: ticket.comments.map(({ sync: _sync, ...comment }) => comment),
       ...(taskStates.has(ticket.id) ? { taskState: taskStates.get(ticket.id)! } : {}),
+      ...(implementationRecords.has(ticket.id) ? { implementationRecords: implementationRecords.get(ticket.id)! } : {}),
     })),
   };
 }
@@ -117,6 +124,35 @@ export function validateBoardImport(payload: unknown): asserts payload is BoardE
     }
   }
   validateBoardTaskStates(payload as BoardExport);
+  validateBoardImplementationRecords(payload as BoardExport);
+}
+
+function validateBoardImplementationRecords(payload: BoardExport): void {
+  let hasRecords = false;
+  for (const ticket of payload.tickets) {
+    if (!Object.hasOwn(ticket, "implementationRecords")) continue;
+    const records = ticket.implementationRecords;
+    if (payload.formatVersion !== 5 || !Array.isArray(records) || !records.length) {
+      throw new PortableImportError("Implementation records require a non-empty collection in board export format 5");
+    }
+    hasRecords = true;
+    const comments = Array.isArray(ticket.comments) ? ticket.comments : [];
+    const commentIds = new Set(comments.map(comment => comment.id));
+    if (commentIds.size !== comments.length) throw new PortableImportError("Duplicate comment IDs in board export");
+    for (const record of records) {
+      if (!isRecord(record) || typeof record.createdAt !== "string" || !Number.isFinite(Date.parse(record.createdAt)) ||
+          (record.commentId !== null && (!isTaskPositiveInteger(record.commentId) || !commentIds.has(record.commentId))) ||
+          ["patch", "repository", "commitOid", "baseOid", "summary"].some(key => !Object.hasOwn(record, key))) {
+        throw new PortableImportError("Invalid implementation record in board export");
+      }
+      try { readImplementationPatch(record); }
+      catch (error) {
+        if (error instanceof OperationError) throw new PortableImportError(error.message);
+        throw error;
+      }
+    }
+  }
+  if (payload.formatVersion === 5 && !hasRecords) throw new PortableImportError("Implementation records missing from board export format 5");
 }
 
 function validateBoardTaskStates(payload: BoardExport): void {
@@ -124,7 +160,7 @@ function validateBoardTaskStates(payload: BoardExport): void {
   for (const ticket of payload.tickets) {
     if (!Object.hasOwn(ticket, "taskState")) continue;
     hasTaskState = true;
-    if (payload.formatVersion !== 4) throw new PortableImportError("Task data requires board export format 4");
+    if (payload.formatVersion !== 4 && payload.formatVersion !== 5) throw new PortableImportError("Task data requires board export format 4 or 5");
     const state = ticket.taskState;
     if (!state || !isTaskPositiveInteger(state.lastNumber) || !Array.isArray(state.tasks)) {
       throw new PortableImportError("Invalid Task numbering state in board export");
@@ -166,9 +202,9 @@ export function importBoardPayload(
       if (!positiveId(ticket.parentTicketId) || !parent || parent.id === ticket.id || parent.parentTicketId != null) groupError("Invalid parent/child relationships in export", "INVALID_EXPORT_FORMAT", 400);
     }
     const version = payload.formatVersion;
-    if (version !== undefined && version !== 2 && version !== 3 && version !== 4) groupError("Unsupported board export format", "INVALID_EXPORT_FORMAT", 400);
+    if (version !== undefined && version !== 2 && version !== 3 && version !== 4 && version !== 5) groupError("Unsupported board export format", "INVALID_EXPORT_FORMAT", 400);
     if (version === undefined && (Object.hasOwn(payload, "groups") || payload.tickets.some(t => Object.hasOwn(t, "groupId")))) groupError("Group fields require formatVersion 2", "INVALID_EXPORT_FORMAT", 400);
-    if (version === 2 || version === 3 || version === 4) {
+    if (version === 2 || version === 3 || version === 4 || version === 5) {
       if (!Array.isArray(payload.groups) || payload.tickets.some(t => !Object.hasOwn(t, "groupId"))) groupError("Group data missing from board export", "INVALID_EXPORT_FORMAT", 400);
       const validId = (id: unknown) => typeof id === "number" && Number.isSafeInteger(id) && id > 0;
       const validDate = (date: unknown) => typeof date === "string" && Number.isFinite(Date.parse(date));
@@ -263,8 +299,9 @@ export function importBoardPayload(
       if (ticket.taskState) importTicketTaskState(sqlite, createdTicket.id, ticket.taskState);
       // Assign fresh IDs in chronological order to retain the source order for tied timestamps.
       const comments = sortPortableItems(ticket.comments, (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id);
+      const commentById = new Map<Id, Id>();
       for (const comment of comments) {
-        ops.addComment({
+        const imported = ops.addComment({
           ticketId: createdTicket.id,
           bodyMarkdown: comment.bodyMarkdown,
           historical: {
@@ -272,6 +309,14 @@ export function importBoardPayload(
             createdAt: typeof comment.createdAt === "string" && Number.isFinite(Date.parse(comment.createdAt))
               ? comment.createdAt : undefined,
           },
+        });
+        commentById.set(comment.id, imported.id);
+      }
+      for (const record of ticket.implementationRecords ?? []) {
+        insertImplementationRecord(sqlite, createdTicket.id, {
+          ...readImplementationPatch(record),
+          createdAt: new Date(record.createdAt).toISOString(),
+          commentId: record.commentId === null ? null : commentById.get(record.commentId)!,
         });
       }
     });

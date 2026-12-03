@@ -332,6 +332,28 @@ Send `{ "appendMarkdown": "\n\n- Additional task" }` to `PATCH /api/tickets/:tic
 
 Use `PUT /api/tickets/:ticketId/external-references/:kind` with `resourceType: "pull_request"` for a PR or `resourceType: "merge_request"` for an MR, along with `provider`, `instanceUrl`, `projectKey`, `issueKey`, `displayRef`, and `url`. The same ticket/kind is replaced on PUT; use distinct kinds such as `pr-main` / `mr-followup` for multiple references. Read them through the ticket's `externalReferences`. For GitHub pull requests and GitLab merge requests, call `POST /api/tickets/:ticketId/external-references/:kind/refresh` to let Kanbalone fetch status with its configured provider credentials. No state value is supplied by the caller and no periodic fetch runs. `changeRequestStatus` returns `state` (`open`, `closed`, `merged`, or null), `isDraft`, `fetchedAt`, `attemptedAt`, and a sanitized `error`. A null snapshot means no attempt since the link was set. A failed attempt returns 502 and retains the last successful state; GET the ticket to inspect it. A superseded refresh or changed reference returns 409. PUT resets that reference’s cached status, including when replacing it with the same URL. These references never become tracked Issue imports.
 
+## Implementation Records
+
+Save a posted patch alongside an optional new local comment. Open the [user guide](./user-guide.md#implementation-records) for the Git alias and browser workflows.
+
+`POST /api/tickets/:ticketId/implementation-records` accepts JSON or URL-encoded form data. Supply `patch` as one UTF-8 unified diff or one Git format-patch message. The patch limit is 1 MiB, and the encoded request body limit is 8 MiB. Empty or combined merge patches are unsupported. Git binary payloads are kept in the original patch and the browser preview only flags their presence.
+
+For a manually generated Git message with commit prose, use Git's default inline format-patch output with its separator and diffstat. If you used `--no-stat` and the message has prose before the file changes, regenerate the patch with the diffstat or submit the standalone unified diff.
+
+Use optional `repository`, `commitOid`, `baseOid`, `summary` and `commentMarkdown` fields. Git object IDs use their full 40 or 64 hex digits. A format-patch envelope supplies its commit ID when omitted. A supplied conflicting ID is rejected. A simple subject can populate the summary. Without a known repository or base, omit the corresponding field. A comment must be nonblank and at most 64 KiB. The server saves the comment and record together and treats Git metadata as supplied information.
+
+```sh
+curl --fail-with-body http://127.0.0.1:3000/api/tickets/123/implementation-records \
+  -H 'Idempotency-Key: implementation-example-1' \
+  --data-urlencode 'patch@record.patch' \
+  --data-urlencode 'repository=my-project' \
+  --data-urlencode 'commentMarkdown@report.md'
+```
+
+Use a new `Idempotency-Key` for each intended posting. If the response is lost, retry with the original key and identical record and comment content. A new record returns 201. A successful replay returns 200 with the existing record and its current linked comment, preserving the original creator. A changed request or deleted record with a previously used key returns 409. Both successful responses include `{record, comment}` and a `Location` header. The comment is null when absent or removed.
+
+Use `GET /api/tickets/:ticketId/implementation-records` for record metadata, `GET /api/implementation-records/:recordId` for an individual record and its ETag, and `GET /api/implementation-records/:recordId/patch` for the original text. Delete a record with `DELETE /api/implementation-records/:recordId` and that exact ETag in `If-Match`. Read and review the latest result before retrying a 412. Comments and records have separate deletion operations. The explicit remote comment send does not include the patch.
+
 ## Groups: Single Membership And Atomic Parent Editing
 
 A Group belongs to one board. A ticket can belong to at most one Group. Parents and children, including archived children, must have the same Group. Tags remain the mechanism for overlapping classifications.

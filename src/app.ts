@@ -23,6 +23,7 @@ import {
   setErrorHandler,
 } from "./route-helpers.js";
 import { registerGroupRoutes } from "./routes/groups.js";
+import { registerImplementationRecordRoutes } from "./routes/implementation-records.js";
 import { registerAttachmentRoutes } from "./routes/attachments.js";
 import { registerBoardRoutes } from "./routes/boards.js";
 import { registerCustomViewRoutes } from "./routes/custom-views.js";
@@ -131,6 +132,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   registerCustomViewRoutes(app, db.sqlite, boardEventHub);
 
   registerGroupRoutes(app, { db, publishBoardEvent: boardEventHub.publish });
+  registerImplementationRecordRoutes(app, { db, publishBoardEvent: boardEventHub.publish });
 
   registerLaneRoutes(app, {
     db,
