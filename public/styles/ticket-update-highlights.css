@@ -1,0 +1,61 @@
+:is(.ticket-card, .group-ticket-row, .lane-collapsed-button)[data-external-ticket-update] {
+  position: relative;
+}
+
+:is(.ticket-card, .ticket-table-row, .lane-collapsed-button) > .external-ticket-update-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 48%, transparent);
+  opacity: 1;
+  transition: opacity var(--motion-slow) var(--ease-standard);
+}
+
+.external-ticket-update-layer.entering {
+  animation: external-ticket-update-in var(--motion-slow) var(--ease-standard);
+}
+
+[data-external-ticket-update="fading"] > .external-ticket-update-layer {
+  opacity: 0;
+  transition-duration: 500ms;
+}
+
+.external-ticket-update-label {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-end: var(--space-1);
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--surface-1);
+  color: var(--accent);
+  font-size: var(--font-size-tiny);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.lane-collapsed-button .external-ticket-update-label {
+  inset: auto 0 var(--space-2);
+  width: max-content;
+  max-width: 100%;
+  margin-inline: auto;
+  padding-inline: 1px;
+}
+
+@keyframes external-ticket-update-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.external-ticket-update-layer, .external-ticket-update-layer.entering) {
+    animation: none;
+    transition: none;
+  }
+
+  [data-external-ticket-update="fading"] > .external-ticket-update-layer {
+    opacity: 1;
+  }
+}

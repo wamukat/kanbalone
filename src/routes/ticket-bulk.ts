@@ -1,5 +1,7 @@
 import { rejectCompletionFlags } from "./ticket-input.js";
 import type { FastifyInstance } from "fastify";
+import { publishTicketMutation } from "../board-event-hub.js";
+import type { TicketMutationTarget } from "../types.js";
 
 import type { RegisterTicketRoutesContext } from "./ticket-route-context.js";
 import { getBodyBoolean, getBodyNumber, getBodyNumberArray, getBodyString, sendOperationError } from "../route-helpers.js";
@@ -39,7 +41,7 @@ export function registerTicketBulkRoutes(app: FastifyInstance, ctx: RegisterTick
         ticketIds,
         laneName,
       });
-      publishBoardEvent(boardId);
+      publishBoardEvent(boardId, undefined, tickets.map(({ id }) => id));
       return { tickets: serializeTicketSummaries(tickets) };
     } catch (error) {
       return sendOperationError(reply, error, true);
@@ -73,7 +75,7 @@ export function registerTicketBulkRoutes(app: FastifyInstance, ctx: RegisterTick
         ticketIds,
         isArchived: Boolean(getBodyBoolean(request.body, "isArchived")),
       });
-      publishBoardEvent(boardId);
+      publishBoardEvent(boardId, undefined, tickets.map(({ id }) => id));
       return { tickets: serializeTicketSummaries(tickets) };
     } catch (error) {
       return sendOperationError(reply, error, true);
@@ -107,16 +109,15 @@ export function registerTicketBulkRoutes(app: FastifyInstance, ctx: RegisterTick
       if (!targetBoardId || !laneId) {
         return reply.code(400).send({ error: "boardid and laneid are required" });
       }
+      const affected: TicketMutationTarget[] = [];
       const tickets = db.bulkMoveTickets({
         sourceBoardId,
         ticketIds,
         boardId: targetBoardId,
         laneId,
-      });
-      publishBoardEvent(sourceBoardId);
-      if (sourceBoardId !== targetBoardId) {
-        publishBoardEvent(targetBoardId);
-      }
+      }, affected);
+      for (const ticket of tickets) affected.push({ boardId: targetBoardId, ticketId: ticket.id });
+      publishTicketMutation(publishBoardEvent, [sourceBoardId, targetBoardId], affected);
       return { tickets: serializeTicketSummaries(tickets) };
     } catch (error) {
       return sendOperationError(reply, error, true);

@@ -1,6 +1,36 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { ServerResponse } from "node:http";
+import type { FastifyInstance } from "fastify";
 
-import type { Id } from "./types.js";
+import type { Id, TicketMutationTarget } from "./types.js";
+
+export type PublishBoardEvent = (boardId: Id, event?: string, affectedTicketIds?: readonly Id[]) => void;
+type BoardEvent = { event: string; boardId?: Id; sentAt?: string; origin?: string; affectedTicketIds?: Id[] };
+const mutationOrigin = new AsyncLocalStorage<string | undefined>();
+const originPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+export function registerBoardEventOrigins(app: FastifyInstance): void {
+  app.addHook("onRequest", (request, _reply, done) => {
+    const origin = request.headers["x-kanbalone-mutation-origin"];
+    const valid = request.routeOptions.url?.startsWith("/api/") && ["POST", "PUT", "PATCH", "DELETE"].includes(request.method)
+      && typeof origin === "string" && origin.length === 36 && originPattern.test(origin);
+    mutationOrigin.run(valid ? origin : undefined, done);
+  });
+}
+
+export function publishTicketMutation(
+  publish: PublishBoardEvent,
+  boardIds: readonly Id[],
+  tickets: readonly TicketMutationTarget[],
+): void {
+  const targets = new Map(boardIds.map(boardId => [boardId, new Set<Id>()]));
+  for (const { boardId, ticketId } of tickets) {
+    const ids = targets.get(boardId) ?? new Set<Id>();
+    ids.add(ticketId);
+    targets.set(boardId, ids);
+  }
+  for (const [boardId, ids] of targets) publish(boardId, undefined, [...ids]);
+}
 
 export class BoardEventHub {
   readonly #clients = new Map<Id, Set<ServerResponse>>();
@@ -36,15 +66,19 @@ export class BoardEventHub {
     }
   };
 
-  publish = (boardId: Id, event = "board_updated"): void => {
+  publish: PublishBoardEvent = (boardId, event = "board_updated", affectedTicketIds) => {
     this.publishGlobalBoardUpdate(boardId);
     const clients = this.#clients.get(boardId);
     if (!clients) return;
-    this.#broadcast(clients, { boardId, event, sentAt: new Date().toISOString() });
+    const origin = mutationOrigin.getStore();
+    this.#broadcast(clients, {
+      boardId, event, sentAt: new Date().toISOString(),
+      ...(affectedTicketIds?.length ? { affectedTicketIds: [...new Set(affectedTicketIds)], ...(origin ? { origin } : {}) } : {}),
+    });
     if (clients.size === 0) this.#clients.delete(boardId);
   };
 
-  #broadcast(clients: Set<ServerResponse>, data: { event: string; boardId?: Id; sentAt?: string }): void {
+  #broadcast(clients: Set<ServerResponse>, data: BoardEvent): void {
     if (!clients.size) return;
     const payload = `data: ${JSON.stringify(data)}\n\n`;
     for (const client of clients) {

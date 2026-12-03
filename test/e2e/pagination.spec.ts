@@ -81,6 +81,8 @@ test("completion pages preserve expansion and scroll on updates, and priority fi
     expect(moved.ok()).toBe(true);
     await expect(lane(page, doneId).locator(".ticket-card").first()).toHaveAttribute("data-ticket-id", "140");
     await expect(lane(page, doneId).locator(".ticket-card")).toHaveCount(55);
+    await expect.poll(() => lane(page, doneId).evaluate(el => el.scrollTop)).toBe(scroll);
+    await expect(lane(page, doneId).locator('[data-ticket-id="140"]')).not.toHaveAttribute("data-external-ticket-update", /.+/);
     await page.locator('[data-filter-expand="priority"]').first().click();
     await page.locator('[data-priority-filter="urgent"]').click();
     await expect(lane(page, doneId).locator(".ticket-card")).toHaveCount(5);

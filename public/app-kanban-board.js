@@ -238,7 +238,7 @@ export function createKanbanBoardModule(ctx, options) {
     return { retained, current };
   }
 
-  function renderKanbanBoard(detail, { reuseReadyLanes = false } = {}) {
+  function renderKanbanBoard(detail, { reuseReadyLanes = false, preserveCompletionScrollFor } = {}) {
     if (completionBoardId !== state.activeBoardId) {
       completionLimits.clear();
       previousCompletionIds.clear();
@@ -328,18 +328,21 @@ export function createKanbanBoardModule(ctx, options) {
       // Removing the visible head must not make its older replacement an arrival.
       const hasArrival = lane.isCompletionLane && previousIds && head && !previousIds.has(head.id)
         && (headTime > previousTime || (headTime === previousTime && laneTickets.some((ticket) => ticket.id === previousHead?.id)));
+      // Keep the currently viewed portion for external arrivals, including
+      // updates waiting for a deferred drag render.
+      const revealArrival = hasArrival && !preserveCompletionScrollFor?.(head.id) && !ctx.hasPendingExternalUpdate?.(head.id);
       if (lane.isCompletionLane) {
         previousCompletionIds.set(lane.id, new Set(laneTickets.map((ticket) => ticket.id)));
         previousCompletionHeads.set(lane.id, head ?? null);
       }
-      const restoreScrollTop = hasArrival ? 0 : scrollState.laneScrollTopById.get(lane.id) ?? 0;
-      if (hasArrival) laneScrollTopById.set(lane.id, 0);
+      const restoreScrollTop = revealArrival ? 0 : scrollState.laneScrollTopById.get(lane.id) ?? 0;
+      if (revealArrival) laneScrollTopById.set(lane.id, 0);
       const queue = {
         laneId: lane.id,
         list,
         restoreScrollPending: restoreScrollTop > 0,
         restoreScrollTop,
-        restoreAnchor: hasArrival ? null : scrollState.anchorByLane.get(lane.id),
+        restoreAnchor: revealArrival ? null : scrollState.anchorByLane.get(lane.id),
         replacesReadyLane: Boolean(reuse),
         tickets: visibleTickets,
         useWindow,
@@ -382,6 +385,7 @@ export function createKanbanBoardModule(ctx, options) {
       if (canCommitSnapshot && laneSnapshotEpoch === epoch && !drag.writing && kanbanRenderToken === renderToken) {
         completedLaneSnapshot = { scope, lanes: nextSnapshot };
       }
+      ctx.kanbanDidRender?.(detail);
     });
   }
 

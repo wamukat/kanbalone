@@ -35,7 +35,7 @@ export async function loadKanbanTicketCollections(api, lanes, url, options) {
     return {
       tickets: collections.flatMap((item) => item.tickets),
       completionPages: Object.fromEntries(collections.filter((item) => item.lane.isCompletionLane)
-        .map((item) => [item.lane.id, { url: item.url, ...item.page, tickets: item.tickets }])),
+        .map((item) => [item.lane.id, { url: item.url, ...item.page, tickets: item.tickets, ticketRevision: item.ticketRevision }])),
     };
   }
 }

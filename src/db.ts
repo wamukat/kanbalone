@@ -126,6 +126,7 @@ import {
   type TicketRemoteLinkView,
   type TicketRelationsView,
   type TicketEventView,
+  type TicketMutationTarget,
   type TicketTagReasonView,
   type TicketSummaryView,
   type TicketView,
@@ -348,8 +349,8 @@ export class KanbanDb {
     return getTicketChangeSnapshot(this.sqlite, ticketId, this.visitSeries);
   }
 
-  createTicket(input: CreateTicketInput): TicketView {
-    return createTicketRecord(this.sqlite, input, this.now.bind(this));
+  createTicket(input: CreateTicketInput, affected?: TicketMutationTarget[]): TicketView {
+    return createTicketRecord(this.sqlite, input, this.now.bind(this), affected);
   }
 
   createTrackedTicketFromRemote(
@@ -372,16 +373,16 @@ export class KanbanDb {
     return recordRemoteImportBacklinkActivity(this.sqlite, ticketId, activity, this.now.bind(this));
   }
 
-  updateTicket(ticketId: Id, input: UpdateTicketInput): TicketView {
-    return updateTicketRecord(this.sqlite, ticketId, input, this.now.bind(this));
+  updateTicket(ticketId: Id, input: UpdateTicketInput, affected?: TicketMutationTarget[]): TicketView {
+    return updateTicketRecord(this.sqlite, ticketId, input, this.now.bind(this), affected);
   }
 
-  moveTicket(ticketId: Id, input: MoveTicketInput): TicketView {
-    return moveTicketRecord(this.sqlite, ticketId, input, this.now.bind(this));
+  moveTicket(ticketId: Id, input: MoveTicketInput, affected?: TicketMutationTarget[]): TicketView {
+    return moveTicketRecord(this.sqlite, ticketId, input, this.now.bind(this), affected);
   }
 
-  bulkMoveTickets(input: BulkMoveTicketsInput): TicketSummaryView[] {
-    return bulkMoveTicketRecords(this.sqlite, input, this.now.bind(this));
+  bulkMoveTickets(input: BulkMoveTicketsInput, affected?: TicketMutationTarget[]): TicketSummaryView[] {
+    return bulkMoveTicketRecords(this.sqlite, input, this.now.bind(this), affected);
   }
 
   reorderLaneTickets(laneId: Id, ticketIds: Id[]) {
@@ -392,8 +393,8 @@ export class KanbanDb {
     return positionTicketRecord(this.sqlite, ticketId, input, this.now.bind(this));
   }
 
-  deleteTicket(ticketId: Id): void {
-    deleteTicketRecord(this.sqlite, ticketId, this.now.bind(this));
+  deleteTicket(ticketId: Id, affected?: TicketMutationTarget[]): void {
+    deleteTicketRecord(this.sqlite, ticketId, this.now.bind(this), affected);
   }
 
   addComment(input: CreateCommentInput): CommentView {

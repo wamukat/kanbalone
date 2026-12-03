@@ -52,7 +52,10 @@ function fixture(t: TestContext) {
   return { app, db, dbFile, adapter, board, ticket, readStored,
     setLookup: (fn: typeof lookup) => { lookup = fn; },
     reads: () => reads,
-    refresh: () => app.inject({ method: "POST", url: `/api/tickets/${ticket.id}/remote-refresh`, payload: { updater: "Fixture importer" } }),
+    refresh: (origin?: string) => app.inject({
+      method: "POST", url: `/api/tickets/${ticket.id}/remote-refresh`, payload: { updater: "Fixture importer" },
+      headers: origin ? { "x-kanbalone-mutation-origin": origin } : undefined,
+    }),
     actions: () => db.listActivity(ticket.id).filter(row => row.action.startsWith("remote_refresh")),
   };
 }
@@ -110,7 +113,32 @@ test("local refresh failures leave every stored row unchanged and only a committ
     assert.deepEqual(f.readStored(), before);
     assert.deepEqual(f.actions(), []);
 
-    const success = await f.refresh();
+    const other = f.db.createTicket({ boardId: f.board.id, laneId: f.ticket.laneId, title: "Concurrent ticket" });
+    const refreshOrigin = "00000000-0000-4000-8000-000000000001";
+    const otherOrigin = "00000000-0000-4000-8000-000000000002";
+    let begin!: () => void, release!: () => void;
+    const started = new Promise<void>(resolve => { begin = resolve; });
+    const held = new Promise<void>(resolve => { release = resolve; });
+    f.setLookup(async () => {
+      begin();
+      await held;
+      return refreshed;
+    });
+    const pending = Promise.resolve(f.refresh(refreshOrigin));
+    try {
+      await Promise.race([started, pending.then(() => assert.fail("Expected the provider lookup to wait"))]);
+      for (const [title, origin] of [["From another document", otherOrigin], ["Without an origin", undefined]]) {
+        const edit = await f.app.inject({
+          method: "PATCH", url: `/api/tickets/${other.id}`, payload: { title, updater: "Fixture importer" },
+          headers: origin ? { "x-kanbalone-mutation-origin": origin } : undefined,
+        });
+        assert.equal(edit.statusCode, 200, edit.body);
+      }
+    } finally {
+      release();
+      await pending.catch(() => {});
+    }
+    const success = await pending;
     assert.equal(success.statusCode, 200, success.body);
     const ticket = success.json();
     assert.equal(ticket.title, refreshed.title);
@@ -130,9 +158,16 @@ test("local refresh failures leave every stored row unchanged and only a committ
       assert.equal(chunk.done, false);
       events += decoder.decode(chunk.value, { stream: true });
     }
-    const observed = Array.from(events.matchAll(/^data: (.+)$/gm), match => JSON.parse(match[1]).event);
-    assert.deepEqual(observed.filter(event => event === "board_updated" || event === "board_deleted"),
-      ["board_updated", "board_deleted"]);
+    const observed = Array.from(events.matchAll(/^data: (.+)$/gm), match => {
+      const { event, origin, affectedTicketIds } = JSON.parse(match[1]);
+      return { event, origin, affectedTicketIds };
+    });
+    assert.deepEqual(observed, [
+      { event: "board_updated", origin: otherOrigin, affectedTicketIds: [other.id] },
+      { event: "board_updated", origin: undefined, affectedTicketIds: [other.id] },
+      { event: "board_updated", origin: refreshOrigin, affectedTicketIds: [f.ticket.id] },
+      { event: "board_deleted", origin: undefined, affectedTicketIds: undefined },
+    ]);
   } finally {
     controller.abort();
     reader.releaseLock();

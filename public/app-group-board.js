@@ -247,6 +247,7 @@ export function createGroupBoardModule(ctx) {
   async function load({ nameSaved } = {}) {
     if (!state.activeBoardId || state.viewMode !== "group") return;
     if (boardId !== state.activeBoardId) reset(state.activeBoardId);
+    ctx.syncExternalUpdateScope?.();
     if (nameSaved === selectedId) pendingNameRefresh = { boardId: state.activeBoardId, groupId: nameSaved };
     if (pendingNameRefresh && (pendingNameRefresh.boardId !== state.activeBoardId || pendingNameRefresh.groupId !== selectedId)) {
       pendingNameRefresh = null;
@@ -325,7 +326,9 @@ export function createGroupBoardModule(ctx) {
       drafts.restore(nextSelectedId);
       receiveTickets(nextTickets);
       pendingNameRefresh = null;
+      ctx.syncExternalUpdateScope?.();
       render();
+      return true;
     } catch (e) {
       if (!isCurrent()) return;
       const reason = e instanceof Error ? e.message : String(e);
@@ -977,5 +980,5 @@ export function createGroupBoardModule(ctx) {
   /** @param {number} id */
   const isActiveGroup = (id) => state.viewMode === "group" && boardId === state.activeBoardId && selectedId === id;
   return { renderGroupBoard, openGroup, isActiveGroup, captureTicketAnchor, restoreTicketAnchor, leaveGroupNameEdit, isFilteredOutTicket,
-    renderedScope: () => renderedViewScope, captureEditorTicketFocus, focusEditorTicket };
+    renderedScope: () => renderedViewScope, selectedGroupScope: () => selectedId, captureEditorTicketFocus, focusEditorTicket };
 }

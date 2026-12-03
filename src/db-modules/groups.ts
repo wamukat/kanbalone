@@ -247,7 +247,22 @@ export function planTicketGroupChange(db:Sqlite,ticketId:number|null,input:EditI
   if(commit&&preview.requiresResolution&&(!input.groupResolution||!input.expectedToken))groupError("Choose the Group for these parent/child tickets","GROUP_CONFLICT",409,preview);
   return {preview,finalRows,componentIds,targetGroupId,boardId};
 }
-export function applyTicketGroupPlan(db:Sqlite,plan:TicketGroupPlan,newTicketId:number|undefined,now:string):void {
-  for(const change of plan.preview.parentChanges){const id=change.ticketId===0?newTicketId!:change.ticketId;const parent=change.toParentTicketId===0?newTicketId!:change.toParentTicketId;db.prepare("UPDATE tickets SET parent_ticket_id=?,updated_at=? WHERE id=?").run(parent,now,id);}
-  for(const componentId of plan.componentIds){const id=componentId===0?newTicketId!:componentId;const row=db.prepare("SELECT group_id FROM tickets WHERE id=?").get(id) as {group_id:number|null};assignGroup(db,id,plan.boardId,row.group_id,plan.targetGroupId,now);}
+export function applyTicketGroupPlan(db: Sqlite, plan: TicketGroupPlan, newTicketId: number | undefined, now: string): number[] {
+  const affected = new Set<number>();
+  for (const change of plan.preview.parentChanges) {
+    const id = change.ticketId === 0 ? newTicketId! : change.ticketId;
+    const parent = change.toParentTicketId === 0 ? newTicketId! : change.toParentTicketId;
+    db.prepare("UPDATE tickets SET parent_ticket_id=?,updated_at=? WHERE id=?").run(parent, now, id);
+    affected.add(id);
+    if (change.fromParentTicketId !== null) affected.add(change.fromParentTicketId);
+    if (parent !== null) affected.add(parent);
+  }
+  for (const componentId of plan.componentIds) {
+    const id = componentId === 0 ? newTicketId! : componentId;
+    const { group_id } = db.prepare("SELECT group_id FROM tickets WHERE id=?").get(id) as { group_id: number | null };
+    if (group_id === plan.targetGroupId) continue;
+    assignGroup(db, id, plan.boardId, group_id, plan.targetGroupId, now);
+    affected.add(id);
+  }
+  return [...affected];
 }

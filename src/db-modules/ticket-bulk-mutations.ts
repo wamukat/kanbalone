@@ -24,23 +24,26 @@ import type {
   BulkMoveTicketsInput,
   BulkTransitionTicketsInput,
 } from "./ticket-mutations.js";
-import type { Id, LaneRow, TicketSummaryView } from "../types.js";
+import type { Id, LaneRow, TicketMutationTarget, TicketSummaryView } from "../types.js";
 
 export function bulkMoveTickets(
   sqlite: Database.Database,
   input: BulkMoveTicketsInput,
   now: Now,
+  affected?: TicketMutationTarget[],
 ): TicketSummaryView[] {
-  return sqlite.transaction(() => bulkMoveTicketsInTransaction(sqlite, input, now)).immediate();
+  const result = sqlite.transaction(() => bulkMoveTicketsInTransaction(sqlite, input, now)).immediate();
+  if (affected) for (const target of result.peers) affected.push(target);
+  return result.tickets;
 }
 
-function bulkMoveTicketsInTransaction(sqlite: Database.Database, input: BulkMoveTicketsInput, now: Now): TicketSummaryView[] {
+function bulkMoveTicketsInTransaction(sqlite: Database.Database, input: BulkMoveTicketsInput, now: Now) {
   const rows = getTicketRowsForBoard(sqlite, input.sourceBoardId, input.ticketIds);
   if (rows.length !== input.ticketIds.length) {
     throw new OperationError("Some tickets do not belong to board", 400);
   }
   if (rows.length === 0) {
-    return [];
+    return { tickets: [], peers: [] };
   }
   const { targetBoard, targetLane } = getMoveDestination(sqlite, input, 400);
   const sourceBoardName = getBoardName(sqlite, input.sourceBoardId);
@@ -83,14 +86,14 @@ function bulkMoveTicketsInTransaction(sqlite: Database.Database, input: BulkMove
       relationsCleared: movingBoards,
     }, ticketChanges(subjects.get(ticketId), after.get(ticketId)));
   }
-  recordTicketPeerHistory(sqlite, peerBefore, after, new Set(input.ticketIds), updatedAt);
+  const affectedPeers = recordTicketPeerHistory(sqlite, peerBefore, after, new Set(input.ticketIds), updatedAt);
   sourceLaneIds.forEach((laneId) => normalizeVisibleAndArchivedTicketPositions(sqlite, laneId));
   normalizeVisibleAndArchivedTicketPositions(sqlite, input.laneId);
   touchBoard(sqlite, input.sourceBoardId, now());
   if (input.sourceBoardId !== input.boardId) {
     touchBoard(sqlite, input.boardId, now());
   }
-  return listTicketSummariesByIds(sqlite, input.boardId, input.ticketIds);
+  return { tickets: listTicketSummariesByIds(sqlite, input.boardId, input.ticketIds), peers: affectedPeers };
 }
 
 export function bulkTransitionTickets(

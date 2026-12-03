@@ -51,7 +51,7 @@ export function createBoardModule(ctx) {
     `;
   }
 
-  function renderBoardDetail({ reuseReadyKanbanLanes = false } = {}) {
+  function renderBoardDetail({ reuseReadyKanbanLanes = false, preserveCompletionScrollFor } = {}) {
     keyboard.beforeRender();
     const detail = state.boardDetail;
     if (!detail || state.viewMode !== "group") groupModule.leaveGroupNameEdit();
@@ -91,7 +91,7 @@ export function createBoardModule(ctx) {
     sidebarTagsModule.renderSidebarTags();
     let groupLoad;
     if (state.viewMode === "kanban") {
-      kanbanModule.renderKanbanBoard(detail, { reuseReadyLanes: reuseReadyKanbanLanes });
+      kanbanModule.renderKanbanBoard(detail, { reuseReadyLanes: reuseReadyKanbanLanes, preserveCompletionScrollFor });
     } else if (state.viewMode === "group") {
       kanbanModule.cancelPendingRender();
       groupLoad = groupModule.renderGroupBoard();
@@ -115,6 +115,7 @@ export function createBoardModule(ctx) {
     focusRecoveredTicket: keyboard.focusRecoveredTicket,
     afterKeyboardRender: keyboard.afterRender,
     openGroup: groupModule.openGroup,
+    selectedGroupScope: groupModule.selectedGroupScope,
     leaveGroupNameEdit: groupModule.leaveGroupNameEdit,
     isActiveGroup: groupModule.isActiveGroup,
     renderBoards: sidebarBoardsModule.renderBoards,

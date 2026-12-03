@@ -1,4 +1,5 @@
 export default {
+  "Updated": "更新",
   "The board changed. Close this dialog and review it again.": "ボードが変更されました。この画面を閉じて内容を確認してください。",
   "Tickets including archived: {count}": "チケット（アーカイブ済みを含む）: {count}件",
   "Lanes: {count}; tags: {tags}": "レーン: {count}件・タグ: {tags}件",

@@ -104,7 +104,7 @@ export function registerTicketTaskRoutes(app: FastifyInstance, { db, publishBoar
     try {
       const body = taskBody(request, ["bodyMarkdown", "done"]);
       const { boardId, task } = createTicketTask(db.sqlite, ticketId(request), { bodyMarkdown: requireTaskBody(body.bodyMarkdown), done: completion(body) }, db.now());
-      publishBoardEvent(boardId);
+      publishBoardEvent(boardId, undefined, [ticketId(request)]);
       return reply.code(201).send(task);
     } catch (error) {
       return sendTaskError(reply, error);
@@ -120,7 +120,7 @@ export function registerTicketTaskRoutes(app: FastifyInstance, { db, publishBoar
         ...(done === undefined ? {} : { done }),
         ...(Object.hasOwn(body, "bodyMarkdown") ? { bodyMarkdown: requireTaskBody(body.bodyMarkdown) } : {}),
       }, db.now());
-      if (changed) publishBoardEvent(boardId);
+      if (changed) publishBoardEvent(boardId, undefined, [ticketId(request)]);
       return task;
     } catch (error) {
       return sendTaskError(reply, error);
@@ -131,7 +131,7 @@ export function registerTicketTaskRoutes(app: FastifyInstance, { db, publishBoar
     try {
       const expected = revision(taskBody(request, ["expectedRevision"]));
       const { boardId } = deleteTicketTask(db.sqlite, ticketId(request), taskNumber(request), expected, db.now());
-      publishBoardEvent(boardId);
+      publishBoardEvent(boardId, undefined, [ticketId(request)]);
       return reply.code(204).send();
     } catch (error) {
       return sendTaskError(reply, error);

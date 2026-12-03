@@ -19,7 +19,7 @@ export function registerTicketReorderRoutes(app: FastifyInstance, ctx: RegisterT
     try {
       const { ticketIds } = request.body as { ticketIds: number[] };
       const result = db.reorderLaneTickets(getIdParam(request.params, "laneId"), ticketIds);
-      if (ticketIds.length > 0) publishBoardEvent(result.boardId);
+      if (ticketIds.length > 0) publishBoardEvent(result.boardId, undefined, result.changedTicketIds);
       return { tickets: serializeTicketSummaries(result.tickets) };
     } catch (error) {
       return sendOperationError(reply, error);

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 
+import type { PublishBoardEvent } from "../board-event-hub.js";
 import type { KanbanDb } from "../db.js";
 import { remoteImportGeneration, RemoteIssueAlreadyLinkedError } from "../db-modules/remote-tracking.js";
 import { OperationError } from "../db-modules/operation-error.js";
@@ -22,7 +23,7 @@ type BoardRemoteImportSchemas = {
 type RegisterBoardRemoteImportRoutesContext = {
   db: KanbanDb;
   getIdParam(params: unknown, key: string): Id;
-  publishBoardEvent(boardId: Id, event?: string): void;
+  publishBoardEvent: PublishBoardEvent;
   remoteAdapters: RemoteAdapterRegistry;
   schemas: BoardRemoteImportSchemas;
   serializeTicket(ticket: NonNullable<ReturnType<KanbanDb["getTicket"]>>): unknown;
@@ -152,6 +153,7 @@ export function registerBoardRemoteImportRoutes(
         },
       }, generation);
       const notificationBoards = new Set([boardId]);
+      let ticketBoardId = ticket.boardId;
       try {
         if (body.postBacklinkComment) {
           const remote = db.getTicketRemoteLink(ticket.id);
@@ -174,11 +176,14 @@ export function registerBoardRemoteImportRoutes(
               },
             });
             notificationBoards.add(activityBoardId);
+            ticketBoardId = activityBoardId;
           }
         }
       } finally {
         // The local import committed even if its subsequent backlink history failed.
-        for (const affectedBoardId of notificationBoards) publishBoardEvent(affectedBoardId);
+        for (const affectedBoardId of notificationBoards) {
+          publishBoardEvent(affectedBoardId, undefined, affectedBoardId === ticketBoardId ? [ticket.id] : undefined);
+        }
       }
       return reply.code(201).send(serializeTicket(ticket));
     } catch (error) {

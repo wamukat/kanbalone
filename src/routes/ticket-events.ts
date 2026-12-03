@@ -56,7 +56,7 @@ export function registerTicketEventRoutes(app: FastifyInstance, ctx: RegisterTic
       });
       const ticket = db.getTicket(ticketId);
       if (ticket) {
-        publishBoardEvent(ticket.boardId);
+        publishBoardEvent(ticket.boardId, undefined, [ticketId]);
       }
       return reply.code(201).send(event);
     } catch (error) {

@@ -25,7 +25,7 @@ export function registerChangeRequestLinkRoutes(app: FastifyInstance, ctx: Regis
         boardId:ticket.boardId,ticketId,action:'external_reference_set',message:'External reference set',details:{kind,provider:link.provider,displayRef:link.displayRef},
       });
     }).immediate();
-    publishBoardEvent(updated.boardId);
+    publishBoardEvent(updated.boardId, undefined, [updated.id]);
     return serializeTicket(updated);
   });
   app.delete('/api/tickets/:ticketId/change-request-links/:referenceId', { schema: {
@@ -42,7 +42,7 @@ export function registerChangeRequestLinkRoutes(app: FastifyInstance, ctx: Regis
       if (!(ref.provider==='github' && ref.resourceType==='pull_request' || ref.provider==='gitlab' && ref.resourceType==='merge_request')) fail('unsupported change request reference',400);
       return db.deleteTicketExternalReference(ticketId,ref.kind,{boardId:ticket.boardId,action:'external_reference_removed',message:'External reference removed',details:{kind:ref.kind}});
     }).immediate();
-    publishBoardEvent(updated.boardId);
+    publishBoardEvent(updated.boardId, undefined, [updated.id]);
     return serializeTicket(updated);
   });
 }

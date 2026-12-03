@@ -88,7 +88,7 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
       });
       const ticket = db.getTicket(comment.ticketId);
       if (ticket) {
-        publishBoardEvent(ticket.boardId);
+        publishBoardEvent(ticket.boardId, undefined, [comment.ticketId]);
       }
       return reply.code(201).header("Location", `/api/comments/${comment.id}`).send(comment);
     } catch (error) {
@@ -138,7 +138,7 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
       });
       const ticket = db.getTicket(comment.ticketId);
       if (ticket) {
-        publishBoardEvent(ticket.boardId);
+        publishBoardEvent(ticket.boardId, undefined, [comment.ticketId]);
       }
       return comment;
     } catch (error) {
@@ -238,7 +238,7 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
       }
       const final = db.finishCommentRemotePush(claim, outcome);
       if (final.status === "missing") return reply.code(404).send({ error: "comment not found" });
-      publishBoardEvent(final.boardId);
+      publishBoardEvent(final.boardId, undefined, "affectedTicketId" in final && final.affectedTicketId ? [final.affectedTicketId] : undefined);
       if (final.status === "pushed") return db.getComment(commentId);
       if (final.status === "accepted") {
         return reply.code(409).send({ error: "The provider accepted the send without a verified comment association. Check the remote issue and reconcile the existing comment.", code: pushUnresolved });
@@ -340,7 +340,7 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
       const { boardId, comment } = db.reconcileRemoteComment(commentId, {
         expectedState: state, destination: identity.destination, canonicalIssueId, canonicalProjectId,
       }, { remoteCommentId, pushedAt: remoteCreatedAt });
-      publishBoardEvent(boardId);
+      publishBoardEvent(boardId, undefined, [comment.ticketId]);
       return { status: "applied", comment };
     } catch (error) {
       return sendOperationError(reply, error);
@@ -360,7 +360,7 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
   }, async (request, reply) => {
     try {
       const deleted = db.deleteComment(getIdParam(request.params, "commentId"), parseCommentIfMatch(request.headers["if-match"]));
-      publishBoardEvent(deleted.boardId);
+      publishBoardEvent(deleted.boardId, undefined, [deleted.ticketId]);
       return reply.code(204).send();
     } catch (error) {
       return sendOperationError(reply, error, true);
