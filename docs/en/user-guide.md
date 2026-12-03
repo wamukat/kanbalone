@@ -273,9 +273,11 @@ Open the sidebar gear to rename the board, set completion lanes, export or impor
 
 **Set completion lanes**: under **Completion lanes**, click **Set up** (or **Change**), select lanes, and click **Save**. If ticket completion states will change, review the counts before confirming.
 
-**Language**: choose **日本語** or **English** in the gear panel. Kanbalone initially follows your browser language and remembers your choice in this browser. Board names and ticket content stay as you wrote them.
+Under **This browser**, **Updater** and **Language** apply to this browser rather than a single board.
 
-Under **Updater**, enter a name and click **Save**. This browser uses the name for future operations that record activity. The initial name is `画面`. Historical entries retain the name used when each operation was sent.
+**Updater**: click the pencil beside the name, edit it, and press **Enter** to save. Press **Esc** to cancel. This browser uses the name for future operations that record activity. The initial name is `画面`. Historical entries retain the name used when each operation was sent.
+
+**Language**: choose **日本語** or **English**. Kanbalone initially follows your browser language and remembers your choice in this browser. Board names and ticket content stay as you wrote them.
 
 ![Board settings](../assets/user-guide/12-board-settings.png)
 
