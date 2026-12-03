@@ -2,6 +2,8 @@
 
 Assessment source: `8badbedbafdcda66e3ff9ecc7baad79d2ee061ca`. This pass adds tests and evidence without runtime, schema or UI changes. It follows the [twelve-cell assessment](remote-operation-assessment.md) and the [refresh lifecycle fix](remote-refresh-lifecycle.md).
 
+This is the assessment snapshot that discovered the backlink-history finding. The subsequent [backlink lifecycle fix](remote-import-backlink-lifecycle.md) resolves it; use that evidence and the inventory for current status.
+
 ## Decisions
 
 Six remaining cells in that twelve-cell cut become verified: preview dataIntegrity; apply httpRetry and consumersRecovery; and refresh httpRetry, dataIntegrity and consumersRecovery. Apply dataIntegrity becomes a finding after an independent reproduction described below. Together with the preceding five decisions, each targeted cell has an assessment, but the finding remains unresolved. Global totals become **53 verified / 31 not-applicable / 1 finding / 651 pending**, out of 736 cells for 92 operations. Existing nonpending decisions, operation keys and captured testEvidence/sourceRevision are preserved.

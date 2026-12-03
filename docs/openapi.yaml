@@ -1250,7 +1250,7 @@ paths:
   /api/boards/{boardId}/remote-import:
     post:
       summary: Import a remote issue into a board
-      description: Creates one local ticket from a remote issue snapshot. The created ticket uses the remote title and copies the remote body into the local body for initial implementation context. Remote metadata is tracked on the ticket, but board export omits it. Import compares the provider issue ID across verified aliases, with a final check and ticket readback in the local write transaction. Provider lookup failures retain sanitized 400; unexpected local storage failures return generic 500. An optional backlink runs after commit, so a later history or response failure can leave the ticket and remote effect in place. Check preview before retrying; a duplicate returns 409 without sending another backlink.
+      description: Creates one local ticket from a remote issue snapshot. The created ticket uses the remote title and copies the remote body into the local body for initial implementation context. Remote metadata is tracked on the ticket, but board export omits it. Import compares the provider issue ID across verified aliases, with a final check and ticket readback in the local write transaction. Provider lookup failures retain sanitized 400; unexpected local storage failures return generic 500. An optional backlink runs after commit, so a later history or response failure can leave the ticket and remote effect in place. Backlink outcome history resolves the current ticket board in its own transaction; updates notify the import board and that history board if different. Deletion during the provider call leaves a post-commit history failure (500), without restoration or another send. Check preview before retrying; a duplicate returns 409 without sending another backlink.
       operationId: importRemoteIssue
       parameters:
         - $ref: "#/components/parameters/BoardId"
@@ -1268,7 +1268,7 @@ paths:
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "201":
-          description: Imported tracked ticket
+          description: Tracked ticket snapshot at local creation. Read the returned ticket ID for current state after concurrent edits or moves.
           content:
             application/json:
               schema:

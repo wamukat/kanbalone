@@ -77,6 +77,21 @@ export function createTrackedTicketFromRemote(
   return tx.immediate();
 }
 
+export function recordRemoteImportBacklinkActivity(
+  sqlite: Database.Database,
+  ticketId: Id,
+  activity: Omit<TicketActivityInput, "boardId" | "ticketId">,
+  now: Now,
+): Id {
+  return sqlite.transaction(() => {
+    const ticket = getTicketRow(sqlite, ticketId);
+    // Import already committed. Failure to record its later remote effect is not an import rollback.
+    if (!ticket) throw new Error("Imported ticket no longer exists for backlink history");
+    addActivity(sqlite, { ...activity, boardId: ticket.board_id, ticketId, createdAt: now() });
+    return ticket.board_id;
+  }).immediate();
+}
+
 export function upsertTicketExternalReferenceWithActivity(
   sqlite: Database.Database,
   input: UpsertTicketExternalReferenceInput,

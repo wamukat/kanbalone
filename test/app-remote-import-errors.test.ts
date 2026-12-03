@@ -197,6 +197,101 @@ test("a local backlink history fault never fabricates a provider failure or retr
   }
 });
 
+test("backlink outcomes follow the current board and preserve post-commit deletion ambiguity", async t => {
+  for (const mutation of ["move", "delete"]) for (const failed of [false, true]) {
+    await t.test(`${mutation}, provider ${failed ? "failure" : "accepted"}`, { timeout: 20000 }, async t => {
+      const f = fixture(t, failed ? { postError: new Error("Remote response lost") } : {});
+      const destination = f.db.createBoard({ name: "Backlink destination", laneNames: ["Todo"] });
+      const origin = mutation === "move" && !failed ? await f.app.listen({ host: "127.0.0.1", port: 0 }) : undefined;
+      let enter!: () => void, release!: () => void;
+      const entered = new Promise<void>(resolve => { enter = resolve; });
+      const held = new Promise<void>(resolve => { release = resolve; });
+      const postComment = f.adapter.postComment.bind(f.adapter);
+      f.adapter.postComment = async (link, body) => {
+        const outcome = await postComment(link, body).then(value => ({ ok: true as const, value }),
+          (error: unknown) => ({ ok: false as const, error }));
+        enter(); await held;
+        if (!outcome.ok) throw outcome.error;
+        return outcome.value;
+      };
+      const pending = Promise.resolve(f.request(false, true));
+      let stopStream = () => {};
+      try {
+        await Promise.race([entered, pending.then(() => assert.fail("expected backlink call to wait"))]);
+        assert.equal(f.sends, 1);
+        const listed = await f.app.inject({ method: "GET", url: `/api/boards/${f.boardId}/tickets` });
+        assert.equal(listed.statusCode, 200);
+        const imported = listed.json<{ tickets: { id: number; title: string }[] }>().tickets
+          .find(ticket => ticket.title === "Imported remote issue");
+        assert.ok(imported);
+        const changed = mutation === "move"
+          ? await f.app.inject({ method: "POST", url: `/api/tickets/${imported.id}/move`,
+            payload: { boardId: destination.board.id, laneId: destination.lanes[0].id } })
+          : await f.app.inject({ method: "DELETE", url: `/api/tickets/${imported.id}` });
+        assert.equal(changed.statusCode, mutation === "move" ? 200 : 204, changed.body);
+        const current = f.snapshot();
+        let destinationUpdate: Promise<{ boardId: number; event: string }> | undefined;
+        if (origin) {
+          const controller = new AbortController();
+          const stream = await fetch(`${origin}/api/boards/${destination.board.id}/events`, {
+            signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+          });
+          assert.equal(stream.status, 200);
+          const reader = stream.body!.getReader();
+          let stopped = false;
+          stopStream = () => { if (!stopped) { stopped = true; controller.abort(); reader.releaseLock(); } };
+          destinationUpdate = (async () => {
+            const decoder = new TextDecoder(); let text = "";
+            while (true) {
+              const chunk = await reader.read(); assert.equal(chunk.done, false);
+              text += decoder.decode(chunk.value, { stream: true });
+              let end: number;
+              while ((end = text.indexOf("\n\n")) !== -1) {
+                const frame = text.slice(0, end); text = text.slice(end + 2);
+                const data = frame.split("\n").find(line => line.startsWith("data: "));
+                if (!data) continue;
+                const event = JSON.parse(data.slice(6)) as { boardId: number; event: string };
+                if (event.event === "board_updated") return event;
+              }
+            }
+          })();
+          void destinationUpdate.catch(() => {});
+        }
+        release();
+        const response = await pending;
+        assert.equal(f.sends, 1);
+        if (mutation === "delete") {
+          assert.equal(response.statusCode, 500, response.body);
+          assert.deepEqual(response.json(), internalError);
+          assert.deepEqual(f.snapshot(), current);
+          assert.equal(f.db.getTicket(imported.id), null);
+        } else {
+          assert.equal(response.statusCode, 201, response.body);
+          assert.equal(response.json().boardId, f.boardId, "201 retains the creation snapshot");
+          assert.equal(f.db.getTicket(imported.id)?.boardId, destination.board.id);
+          const history = f.db.listActivity(imported.id);
+          assert.deepEqual(history.filter(row => row.action === "remote_imported").map(row => row.boardId), [f.boardId]);
+          assert.deepEqual(history.filter(row => row.action.startsWith("remote_backlink_")).map(row => [row.action, row.boardId]),
+            [[failed ? "remote_backlink_failed" : "remote_backlink_posted", destination.board.id]]);
+          if (destinationUpdate) assert.equal((await destinationUpdate).boardId, destination.board.id);
+        }
+        stopStream();
+        const stored = f.snapshot();
+        await f.reopen();
+        assert.deepEqual(f.snapshot(), stored);
+        if (mutation === "move") {
+          const preview = await f.request(true);
+          assert.equal(preview.statusCode, 200);
+          assert.equal(preview.json().existingTicketId, imported.id);
+          assert.equal((await f.request(false, true)).statusCode, 409);
+          assert.equal(f.sends, 1);
+          assert.deepEqual(f.snapshot(), stored);
+        }
+      } finally { release(); await pending.catch(() => {}); stopStream(); }
+    });
+  }
+});
+
 test("SSE notifies a committed import once despite a backlink history fault, and not rolled-back or duplicate imports", { timeout: 15000 }, async t => {
   const f = fixture(t);
   const origin = await f.app.listen({ host: "127.0.0.1", port: 0 });
