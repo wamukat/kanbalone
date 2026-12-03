@@ -72,7 +72,6 @@ export function createFiltersModule(ctx, options) {
     const laneHidden = elements.laneFilter.hidden;
     const openOnlyHidden = elements.openOnlyButton.hidden;
     const scopeHidden = elements.filterScope.hidden;
-    const resetHidden = elements.resetFiltersButton.hidden;
     const minHeight = toolbar.style.minHeight;
     const filters = toolbar.querySelector(".toolbar-filters");
     const scrollLeft = filters.scrollLeft;
@@ -84,8 +83,6 @@ export function createFiltersModule(ctx, options) {
       elements.laneFilter.hidden = false;
       elements.openOnlyButton.hidden = false;
       elements.filterScope.hidden = false;
-      // Reserving this existing action prevents the first active filter adding a row.
-      elements.resetFiltersButton.hidden = false;
       height = toolbar.getBoundingClientRect().height;
     } finally {
       elements.shell.classList.remove(...viewClasses);
@@ -93,7 +90,6 @@ export function createFiltersModule(ctx, options) {
       elements.laneFilter.hidden = laneHidden;
       elements.openOnlyButton.hidden = openOnlyHidden;
       elements.filterScope.hidden = scopeHidden;
-      elements.resetFiltersButton.hidden = resetHidden;
       toolbar.style.minHeight = minHeight;
       filters.scrollLeft = scrollLeft;
     }
@@ -350,7 +346,8 @@ export function createFiltersModule(ctx, options) {
     const gap = parseFloat(getComputedStyle(toolbarFilters).columnGap) || 0;
     const requiredWidth = controls.reduce((total, control) => total + control.getBoundingClientRect().width, 0)
       + gap * Math.max(0, controls.length - 1);
-    if (width > 620 && requiredWidth <= width + 1) return;
+    const compact = toolbarFilters.parentElement.getBoundingClientRect().width <= 620;
+    if (!compact && requiredWidth <= width + 1) return;
     syncPriorityExpansion(false);
     saveBoardFilterExpansion();
   }
@@ -384,9 +381,7 @@ export function createFiltersModule(ctx, options) {
     elements.priorityFilter.classList.toggle("is-filter-active", state.filters.priority.length > 0);
     tagPicker.update(tags, state.filters.tagIds);
     options.syncSidebarTagControls();
-    const active = hasActiveTicketFilters();
-    elements.resetFiltersButton.hidden = state.viewMode === "kanban" && !active;
-    elements.resetFiltersButton.disabled = !active;
+    elements.resetFiltersButton.disabled = !hasActiveTicketFilters();
     syncSharedToolbarHeight();
   }
 

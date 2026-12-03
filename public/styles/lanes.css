@@ -1,11 +1,12 @@
 .lane {
+  --lane-expanded-width: 304px;
   background: color-mix(in srgb, var(--surface-1) 58%, transparent);
   border: 1px solid color-mix(in srgb, var(--text-muted) 16%, transparent);
   border-radius: var(--radius-surface);
   box-shadow: none;
-  width: 304px;
-  min-width: 304px;
-  max-width: 304px;
+  width: var(--lane-expanded-width);
+  min-width: var(--lane-expanded-width);
+  max-width: var(--lane-expanded-width);
   padding: 0;
   overflow: visible;
 }
@@ -22,6 +23,15 @@
   min-width: 48px;
   max-width: 48px;
   align-self: stretch;
+}
+
+.lane.is-resizing-lane:not(.lane-create-column) {
+  overflow: clip;
+}
+
+/* Keep card wrapping and virtual lane measurements at the final width during expansion. */
+.lane.is-resizing-lane > .ticket-list {
+  min-width: calc(var(--lane-expanded-width) - 2px);
 }
 
 .lane-collapsed-button {

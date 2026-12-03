@@ -51,7 +51,7 @@ export function createBoardModule(ctx) {
     `;
   }
 
-  function renderBoardDetail({ reuseReadyKanbanLanes = false, preserveCompletionScrollFor } = {}) {
+  function renderBoardDetail({ reuseReadyKanbanLanes = false, preserveCompletionScrollFor, laneResize } = {}) {
     keyboard.beforeRender();
     const detail = state.boardDetail;
     if (!detail || state.viewMode !== "group") groupModule.leaveGroupNameEdit();
@@ -91,7 +91,7 @@ export function createBoardModule(ctx) {
     sidebarTagsModule.renderSidebarTags();
     let groupLoad;
     if (state.viewMode === "kanban") {
-      kanbanModule.renderKanbanBoard(detail, { reuseReadyLanes: reuseReadyKanbanLanes, preserveCompletionScrollFor });
+      kanbanModule.renderKanbanBoard(detail, { reuseReadyLanes: reuseReadyKanbanLanes, preserveCompletionScrollFor, laneResize });
     } else if (state.viewMode === "group") {
       kanbanModule.cancelPendingRender();
       groupLoad = groupModule.renderGroupBoard();

@@ -10,16 +10,7 @@
 }
 
 .ticket-table-row .ticket-hierarchy-cell-child {
-  position: relative;
   padding-left: 20px;
-}
-
-.ticket-hierarchy-cell-child::before {
-  position: absolute;
-  content: "";
-  inset: 0 auto 0 8px;
-  width: 1px;
-  background: var(--border-soft);
 }
 
 .ticket-hierarchy-cell .ticket-hierarchy-icon {

@@ -74,6 +74,7 @@ export function createKanbanBoardModule(ctx, options) {
   const plansByList = new WeakMap();
   const laneNameEdits = new Map();
   const laneCollapseFallback = new Map();
+  let activeLaneResize = null;
   let previousSearch = null;
   let unfilteredPosition = null;
   let laneDeletionPending = false;
@@ -121,6 +122,7 @@ export function createKanbanBoardModule(ctx, options) {
   }
 
   function cancelPendingRender() {
+    cancelLaneResize();
     for (const edit of laneNameEdits.values()) leaveLaneNameEdit(edit);
     drag.cancel();
     disposeLaneWindows();
@@ -157,11 +159,46 @@ export function createKanbanBoardModule(ctx, options) {
     elements.laneBoard.querySelector(`.lane[data-lane-id="${laneId}"] [data-lane-toggle]`)?.focus({ preventScroll });
   }
 
+  function cancelLaneResize() {
+    if (!activeLaneResize) return;
+    const { lane, animation } = activeLaneResize;
+    activeLaneResize = null;
+    animation.cancel();
+    lane.classList.remove("is-resizing-lane");
+  }
+
+  function animateLaneResize(lane, fromWidth) {
+    const toWidth = lane.getBoundingClientRect().width;
+    if (Math.abs(fromWidth - toWidth) < 1) return;
+    const style = getComputedStyle(lane);
+    const motion = style.getPropertyValue("--motion-slow").trim();
+    const duration = parseFloat(motion) * (motion.endsWith("ms") ? 1 : 1000);
+    if (!Number.isFinite(duration) || duration <= 0) return;
+    lane.classList.add("is-resizing-lane");
+    const keyframes = [fromWidth, toWidth].map(value => {
+      const width = `${value}px`;
+      return { width, minWidth: width, maxWidth: width };
+    });
+    const animation = lane.animate(keyframes, {
+      duration,
+      easing: style.getPropertyValue("--ease-standard").trim(),
+    });
+    activeLaneResize = { lane, animation };
+    animation.addEventListener("finish", () => {
+      if (activeLaneResize?.animation !== animation) return;
+      cancelLaneResize();
+      syncScrollControls();
+    }, { once: true });
+  }
+
   function toggleLane(lane, collapsed) {
     if (state.viewMode !== "kanban" || lane.boardId !== state.activeBoardId
         || state.boardDetail?.board.id !== lane.boardId || !state.boardDetail.lanes.some(item => item.id === lane.id)) return;
     const key = laneCollapseKey(lane);
     const nextCollapsed = !collapsed;
+    // Read the current width so reversing a running animation starts at the visible size.
+    const fromWidth = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? 0 : elements.laneBoard.querySelector(`.lane[data-lane-id="${lane.id}"]`)?.getBoundingClientRect().width;
     try {
       if (nextCollapsed) localStorage.setItem(key, "true");
       else localStorage.removeItem(key);
@@ -173,7 +210,7 @@ export function createKanbanBoardModule(ctx, options) {
     const edit = laneNameEdits.get(lane.id);
     if (nextCollapsed && edit) leaveLaneNameEdit(edit);
     invalidateLaneSnapshot();
-    options.renderBoardDetail();
+    options.renderBoardDetail({ laneResize: fromWidth > 0 ? { id: lane.id, fromWidth } : undefined });
     focusLaneToggle(lane.id, false);
   }
 
@@ -238,7 +275,7 @@ export function createKanbanBoardModule(ctx, options) {
     return { retained, current };
   }
 
-  function renderKanbanBoard(detail, { reuseReadyLanes = false, preserveCompletionScrollFor } = {}) {
+  function renderKanbanBoard(detail, { reuseReadyLanes = false, preserveCompletionScrollFor, laneResize } = {}) {
     if (completionBoardId !== state.activeBoardId) {
       completionLimits.clear();
       previousCompletionIds.clear();
@@ -287,6 +324,7 @@ export function createKanbanBoardModule(ctx, options) {
       unfilteredPosition = null;
     }
     previousSearch = { q, scope: searchScope };
+    cancelLaneResize();
     disposeLaneWindows(reuse?.retained);
     elements.laneBoard.className = "lane-board";
     if (!reuse) elements.laneBoard.innerHTML = "";
@@ -317,6 +355,7 @@ export function createKanbanBoardModule(ctx, options) {
       });
       if (reuse) reuse.current.get(lane.id).replaceWith(laneElement);
       else elements.laneBoard.append(laneElement);
+      if (laneResize?.id === lane.id) animateLaneResize(laneElement, laneResize.fromWidth);
       if (!list) continue;
       plansByList.set(list, { visibleTickets });
       const previousIds = previousCompletionIds.get(lane.id);

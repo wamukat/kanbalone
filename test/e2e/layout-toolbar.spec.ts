@@ -101,6 +101,73 @@ test("toolbar search aligns with active content edge in kanban and list views", 
   }
 });
 
+for (const language of ["en", "ja"] as const) {
+  test(`board title and reset placement stay consistent when switching views (${language})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.addInitScript(locale => localStorage.setItem("kanbalone:language", locale), language);
+    const { baseUrl, close } = await startTestApp(page);
+    try {
+      const { board, lanes } = await createBoard(page.request, baseUrl, {
+        name: "Toolbar layout",
+        laneNames: ["Plan", "Design", "Build", "Review", "Ship", "Done"],
+      });
+      for (const title of ["Focus task", "Other task"]) {
+        await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title });
+      }
+      const titleRow = page.locator(".board-title-row");
+      const search = page.locator("#search-input");
+      const reset = page.locator("#reset-filters-button");
+      const geometry = () => page.evaluate(() => {
+        const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+        return {
+          searchY: rect(".toolbar-search").y,
+          archiveY: rect("#include-archived-filter").y,
+          reset: rect("#reset-filters-button").toJSON(),
+        };
+      });
+
+      await page.goto(`${baseUrl}/boards/${board.id}`);
+      await expect(page.locator(".ticket-card")).toHaveCount(2);
+      await expect(page.locator(".kanban-scroll-controls")).toBeVisible();
+      await expect(titleRow).toHaveText(board.name);
+      await expect(reset).toBeVisible();
+      await expect(reset).toBeDisabled();
+      const disabledColor = await reset.evaluate(button => getComputedStyle(button).color);
+      const startingGeometry = await geometry();
+
+      await search.fill("Focus");
+      await expect(page.locator(".ticket-card")).toHaveCount(1);
+      await expect(reset).toBeEnabled();
+      await expect(reset).not.toHaveCSS("color", disabledColor);
+      expect(await geometry()).toEqual(startingGeometry);
+
+      for (const [mode, rows] of [
+        ["list", "#list-board .list-row"],
+        ["group", "#group-board .group-ticket-row"],
+      ]) {
+        await page.locator(`button[data-view-mode="${mode}"]`).click();
+        await expect(titleRow).toHaveText(board.name);
+        await expect(page.locator(rows)).toHaveCount(1);
+        await expect(reset).toBeEnabled();
+        expect(await geometry()).toEqual(startingGeometry);
+      }
+
+      await reset.press("Enter");
+      await expect(reset).toBeDisabled();
+      await expect(search).toHaveValue("");
+      await expect(page.locator("#group-board .group-ticket-row")).toHaveCount(2);
+      expect(await geometry()).toEqual(startingGeometry);
+      await page.reload();
+      await expect(titleRow).toHaveText(board.name);
+      await expect(page.locator("#group-board .group-ticket-row")).toHaveCount(2);
+      await expect(reset).toBeDisabled();
+      expect(await geometry()).toEqual(startingGeometry);
+    } finally {
+      await close();
+    }
+  });
+}
+
 test("sidebar toggle stays usable on narrow screens", async ({ page }) => {
   await page.setViewportSize({ width: 820, height: 900 });
   const { baseUrl, close } = await startTestApp(page);
@@ -157,7 +224,7 @@ for (const width of [1100, 980]) test(`reset filters compacts in a constrained t
 
     const toolbarMetrics = await page.evaluate(() => {
       const visibleControls = [
-        ...document.querySelectorAll(".toolbar-filters > *:not([hidden])"),
+        ...document.querySelectorAll(".toolbar-filters > *:not([hidden]), #reset-filters-button"),
       ];
       const resetButton = document.querySelector("#reset-filters-button");
       const resetLabel = resetButton?.querySelector("span");

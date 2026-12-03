@@ -13,6 +13,7 @@
   flex-wrap: wrap;
   min-height: var(--shared-toolbar-height, 0px);
   display: flex;
+  align-content: start;
   align-items: flex-start;
   gap: var(--space-2);
   justify-content: space-between;
@@ -86,8 +87,16 @@
   color: var(--accent);
 }
 
+.toolbar-filter-bar {
+  container: toolbar-filter-bar / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
 .toolbar-filters {
-  container: toolbar-filters / inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -249,7 +258,7 @@
   cursor: default;
 }
 
-@container toolbar-filters (max-width: 620px) {
+@container toolbar-filter-bar (max-width: 620px) {
   .board-filter-picker {
     flex-basis: 138px;
   }

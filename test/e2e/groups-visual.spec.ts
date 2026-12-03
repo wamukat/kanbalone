@@ -190,7 +190,7 @@ test("Group header preserves view context and shares the List search", async ({ 
     await page.getByRole("button", { name: "Group", exact: true }).click();
     await expect(page.locator("#board-title")).toHaveText(board.name);
     await expect(page.locator("#board-title")).toBeVisible();
-    await expect(page.locator(".group-view-label")).toBeVisible();
+    await expect(page.locator(".board-title-row")).toHaveText(board.name);
     await expect(page.locator("#search-input")).toBeVisible();
     await expect(page.locator("#search-input")).toHaveValue("No match for this query");
     await expect(page.locator("#ticket-filter-scope")).toHaveText("Search scope: A focused piece of work");
@@ -200,18 +200,18 @@ test("Group header preserves view context and shares the List search", async ({ 
     await page.getByRole("button", { name: "Kanban", exact: true }).click();
     await expect(page.locator("#search-input")).toBeVisible();
     await expect(page.locator("#search-input")).toHaveValue("No match for this query");
-    await expect(page.locator(".group-view-label")).not.toBeVisible();
+    await expect(page.locator(".board-title-row")).toHaveText(board.name);
     await page.locator("#search-input").fill("");
     await expect(page.locator(".lane").first()).toBeVisible();
     expect(Math.abs((await page.locator("#lane-board").boundingBox())!.y - listY)).toBeLessThanOrEqual(2);
     await page.getByRole("button", { name: "Group", exact: true }).click();
-    await expect(page.locator(".group-view-label")).toBeVisible();
+    await expect(page.locator(".board-title-row")).toHaveText(board.name);
     await page.getByRole("button", { name: "Toggle sidebar", exact: true }).click();
     await expect(page.locator("#board-title")).toBeVisible();
     await expect(page.getByRole("button", { name: "Open sidebar", exact: true })).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator("#group-board")).toBeVisible();
-    await expect(page.locator(".group-view-label")).toBeVisible();
+    await expect(page.locator(".board-title-row")).toHaveText(board.name);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   } finally { await close(); }
 });

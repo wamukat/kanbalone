@@ -12,7 +12,7 @@ import { createGroupRowIconRenderer } from "./app-group-row-icons.js";
  * @typedef {import("./app-group-types.js").GroupSelection} GroupSelection
  * @typedef {import("./app-group-types.js").GroupTicket} GroupTicket
  * @typedef {import("./app-group-types.js").GroupPreview} GroupPreview
- * @typedef {{id: number, boardId: number, form: HTMLFormElement}} NameEdit
+ * @typedef {{id: number, boardId: number, form: HTMLFormElement, origin: "rename-title" | "rename-actions"}} NameEdit
  */
 import {
   relatedTickets,
@@ -135,7 +135,7 @@ export function createGroupBoardModule(ctx) {
     if (nameEdits.get(edit.id) !== edit) return;
     nameEdits.delete(edit.id);
     unmountNameEdit(edit);
-    if (restoreFocus && currentNameGroup()?.id === edit.id) focus('[data-group-action="rename-actions"]');
+    if (restoreFocus && currentNameGroup()?.id === edit.id) focus(`[data-group-action="${edit.origin}"]`);
   }
 
   /** @param {NameEdit} edit */
@@ -145,7 +145,8 @@ export function createGroupBoardModule(ctx) {
     ctx.showToast(tr("The Group was removed while you were editing its name."), "error");
   }
 
-  function startNameEdit() {
+  /** @param {NameEdit["origin"]} origin */
+  function startNameEdit(origin) {
     const group = currentNameGroup();
     if (!group || drafts.view.descriptionEditing || nameEdits.has(group.id)) return;
     nameActionsOpenFor = null;
@@ -177,7 +178,7 @@ export function createGroupBoardModule(ctx) {
       },
     });
     form.dataset.groupForm = "rename";
-    const edit = { id, boardId: originBoard, form };
+    const edit = { id, boardId: originBoard, form, origin };
     nameEdits.set(id, edit);
     render();
     requestAnimationFrame(() => {
@@ -740,7 +741,10 @@ export function createGroupBoardModule(ctx) {
         break;
       }
       case "rename":
-        startNameEdit();
+        startNameEdit("rename-actions");
+        return;
+      case "rename-title":
+        startNameEdit("rename-title");
         return;
       case "edit-description":
         if (!selected || mountedNameEdit?.form.getAttribute("aria-busy") === "true") return;

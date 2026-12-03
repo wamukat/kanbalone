@@ -1,5 +1,6 @@
 // @ts-check
 import { t } from "./app-i18n.js";
+import { createInlineTextForm } from "./app-inline-text-form.js";
 import policy from "./operation-updater-policy.json" with { type: "json" };
 
 const STORAGE_KEY = "kanbalone:operation-updater";
@@ -24,6 +25,23 @@ function readUpdater() {
   return policy.defaultBrowserUpdater;
 }
 
+/** @param {string} value */
+function saveUpdater(value) {
+  const previous = localStorage.getItem(STORAGE_KEY);
+  if (previous === value) return;
+  localStorage.setItem(STORAGE_KEY, value);
+  let stored;
+  try {
+    stored = localStorage.getItem(STORAGE_KEY);
+  } catch (error) {
+    // A write with failed readback must not change subsequent attribution.
+    if (previous === null) localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, previous);
+    throw error;
+  }
+  if (stored !== value) throw new Error("Updater was not stored");
+}
+
 /** @param {URL} url @param {RequestInit} init @param {string} origin @returns {RequestInit} */
 export function withOperationUpdater(url, init, origin) {
   const method = init.method?.toUpperCase() ?? "GET";
@@ -42,48 +60,57 @@ export function withOperationUpdater(url, init, origin) {
 }
 
 export function bindOperationUpdaterSettings() {
-  const form = document.querySelector("#operation-updater-form");
-  const input = document.querySelector("#operation-updater");
-  const status = document.querySelector("#operation-updater-status");
-  const error = document.querySelector("#operation-updater-error");
-  if (!(form instanceof HTMLFormElement) || !(input instanceof HTMLInputElement) || !status || !(error instanceof HTMLElement)) return () => false;
+  const host = document.querySelector("#operation-updater-host");
+  const display = document.querySelector("#operation-updater-value");
+  const button = document.querySelector("#edit-operation-updater");
+  const row = button?.parentElement;
+  if (!host || !(display instanceof HTMLElement) || !(button instanceof HTMLButtonElement) || !row) return () => false;
 
-  const hasDraft = () => input.value !== input.defaultValue;
-  const refreshInput = () => { input.value = input.defaultValue = readUpdater(); };
-  const clearFeedback = () => {
-    status.textContent = "";
-    error.hidden = true;
-    error.textContent = "";
-    input.removeAttribute("aria-invalid");
+  /** @type {{form: HTMLFormElement, input: HTMLInputElement} | null} */
+  let edit = null;
+  const hasDraft = () => edit !== null && edit.input.value !== edit.input.defaultValue;
+  const refresh = (value = readUpdater()) => {
+    display.textContent = value;
+    display.title = value;
+    if (edit && edit.input.value !== value) edit.input.value = edit.input.defaultValue = value;
   };
-  refreshInput();
+  refresh();
   window.addEventListener("storage", event => {
-    if ((event.key === STORAGE_KEY || event.key === null) && !hasDraft()) {
-      refreshInput();
-      clearFeedback();
-    }
+    if ((event.key === STORAGE_KEY || event.key === null) && !hasDraft()) refresh();
   });
-  input.addEventListener("input", clearFeedback);
-  form.addEventListener("submit", event => {
-    event.preventDefault();
-    clearFeedback();
-    const value = input.value;
-    if (!isValidUpdater(value)) {
-      error.textContent = t("Enter an updater of 1 to 80 valid Unicode characters, with at least one non-whitespace character and no control characters.");
-      error.hidden = false;
-      input.setAttribute("aria-invalid", "true");
-      input.focus();
-      return;
-    }
-    try {
-      localStorage.setItem(STORAGE_KEY, value);
-      if (localStorage.getItem(STORAGE_KEY) !== value) throw new Error("Updater was not stored");
-      input.defaultValue = value;
-      status.textContent = t("Saved");
-    } catch {
-      error.textContent = t("Updater could not be saved. Allow browser storage and try again.");
-      error.hidden = false;
-    }
+  const finish = (restoreFocus = false, value = readUpdater()) => {
+    edit?.form.remove();
+    edit = null;
+    row.hidden = false;
+    refresh(value);
+    if (restoreFocus) button.focus({ preventScroll: true });
+  };
+  button.addEventListener("click", () => {
+    if (edit) return;
+    const form = createInlineTextForm({
+      className: "sidebar-board-name-form",
+      html: `<input id="operation-updater" type="text" autocomplete="off" aria-label="${t("Updater")}" aria-describedby="operation-updater-help" />`,
+      inputSelector: "#operation-updater",
+      nameEdit: true,
+      validateName: value => isValidUpdater(value) ? ""
+        : t("Enter an updater of 1 to 80 valid Unicode characters, with at least one non-whitespace character and no control characters."),
+      nameSaveErrorMessage: t("Updater could not be saved. Allow browser storage and try again."),
+      onCancel: reason => finish(reason === "escape"),
+      onSubmit: input => {
+        saveUpdater(input.value);
+        finish(form.contains(document.activeElement), input.value);
+      },
+    });
+    form.id = "operation-updater-form";
+    const input = form.querySelector("input");
+    if (!input) return;
+    input.value = input.defaultValue = readUpdater();
+    edit = { form, input };
+    row.hidden = true;
+    host.append(form);
+    requestAnimationFrame(() => {
+      if (form.isConnected) input.select();
+    });
   });
   return hasDraft;
 }
