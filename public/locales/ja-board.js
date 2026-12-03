@@ -7,6 +7,8 @@ export default {
   "The board name does not match.": "ボード名が一致しません。",
   "Scroll lanes left": "レーンを左へスクロール",
   "Scroll lanes right": "レーンを右へスクロール",
+  "Collapse lane {name}": "レーン「{name}」を折りたたむ",
+  "Expand lane {name} ({count})": "レーン「{name}」を展開（{count}）",
   "Add tickets": "チケットを追加",
   "Add ticket": "チケットを1件追加",
   "Change lane": "レーンを変更",

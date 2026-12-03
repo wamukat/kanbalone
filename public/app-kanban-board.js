@@ -73,6 +73,7 @@ export function createKanbanBoardModule(ctx, options) {
   const measuredByLane = new Map();
   const plansByList = new WeakMap();
   const laneNameEdits = new Map();
+  const laneCollapseFallback = new Map();
   let previousSearch = null;
   let unfilteredPosition = null;
   let laneDeletionPending = false;
@@ -138,6 +139,44 @@ export function createKanbanBoardModule(ctx, options) {
     }
   }
 
+  function laneCollapseKey(lane) {
+    return `kanbalone:lane-collapsed:${lane.boardId}:${lane.id}`;
+  }
+
+  function isLaneCollapsed(lane) {
+    const key = laneCollapseKey(lane);
+    if (laneCollapseFallback.has(key)) return laneCollapseFallback.get(key);
+    try {
+      return localStorage.getItem(key) === "true";
+    } catch {
+      return false;
+    }
+  }
+
+  function focusLaneToggle(laneId, preventScroll) {
+    elements.laneBoard.querySelector(`.lane[data-lane-id="${laneId}"] [data-lane-toggle]`)?.focus({ preventScroll });
+  }
+
+  function toggleLane(lane, collapsed) {
+    if (state.viewMode !== "kanban" || lane.boardId !== state.activeBoardId
+        || state.boardDetail?.board.id !== lane.boardId || !state.boardDetail.lanes.some(item => item.id === lane.id)) return;
+    const key = laneCollapseKey(lane);
+    const nextCollapsed = !collapsed;
+    try {
+      if (nextCollapsed) localStorage.setItem(key, "true");
+      else localStorage.removeItem(key);
+      laneCollapseFallback.delete(key);
+    } catch {
+      // Keep toggles usable for this tab when browser storage is unavailable.
+      laneCollapseFallback.set(key, nextCollapsed);
+    }
+    const edit = laneNameEdits.get(lane.id);
+    if (nextCollapsed && edit) leaveLaneNameEdit(edit);
+    invalidateLaneSnapshot();
+    options.renderBoardDetail();
+    focusLaneToggle(lane.id, false);
+  }
+
   function planLaneTickets(detail) {
     return detail.lanes.sort((a, b) => a.position - b.position).map((lane) => {
       const laneTickets = detail.tickets.filter((item) => item.laneId === lane.id).sort((a, b) => a.position - b.position);
@@ -153,12 +192,13 @@ export function createKanbanBoardModule(ctx, options) {
       const { visibleTickets, hiddenInactiveTickets, inactiveTotal } = lane.isCompletionLane
         ? { visibleTickets: laneTickets.slice(0, limit), hiddenInactiveTickets: [], inactiveTotal: 0 }
         : getKanbanLaneTicketGroups(laneTickets);
-      const useWindow = !lane.isCompletionLane && visibleTickets.length >= VIRTUAL_LANE_THRESHOLD;
+      const collapsed = isLaneCollapsed(lane);
+      const useWindow = !collapsed && !lane.isCompletionLane && visibleTickets.length >= VIRTUAL_LANE_THRESHOLD;
       // Recreate paging controls because their callbacks close over this response.
-      const key = !lane.isCompletionLane && hiddenInactiveTickets.length === 0
+      const key = !collapsed && !lane.isCompletionLane && hiddenInactiveTickets.length === 0
         && visibleTickets.every((ticket) => typeof ticket.hasChildren === "boolean")
         ? JSON.stringify([lane, laneTickets]) : null;
-      return { lane, laneTickets, page, visibleTickets, hiddenInactiveTickets, inactiveTotal, key, useWindow };
+      return { lane, laneTickets, page, visibleTickets, hiddenInactiveTickets, inactiveTotal, key, useWindow, collapsed };
     });
   }
 
@@ -188,7 +228,7 @@ export function createKanbanBoardModule(ctx, options) {
       retained.set(lane.id, cached);
     });
     // Search ArrowDown must still find the first real card while changed lanes fill.
-    const first = plans.find(({ visibleTickets }) => visibleTickets.length > 0);
+    const first = plans.find(({ collapsed, visibleTickets }) => !collapsed && visibleTickets.length > 0);
     const firstList = first && retained.get(first.lane.id)?.list;
     const firstTitle = firstList && (
       laneWindows.get(firstList)?.peekFirstTitle() ?? firstList.querySelector(".ticket-card .ticket-link")
@@ -224,6 +264,8 @@ export function createKanbanBoardModule(ctx, options) {
       }
     }
     const activeInput = document.activeElement;
+    const focusedToggleLane = activeInput?.matches("[data-lane-toggle]") && elements.laneBoard.contains(activeInput)
+      ? Number(activeInput.closest(".lane")?.dataset.laneId) : null;
     const renameSelection = activeInput?.matches("[data-lane-rename-input]") && elements.laneBoard.contains(activeInput)
       ? [activeInput.selectionStart, activeInput.selectionEnd, activeInput.selectionDirection] : null;
     const epoch = laneSnapshotEpoch;
@@ -251,9 +293,9 @@ export function createKanbanBoardModule(ctx, options) {
     const laneQueues = [];
     const obsoleteMeasurementLanes = new Set(measuredByLane.keys());
 
-    for (const { lane, laneTickets, page, visibleTickets, hiddenInactiveTickets, inactiveTotal, key, useWindow } of plans) {
+    for (const { lane, laneTickets, page, visibleTickets, hiddenInactiveTickets, inactiveTotal, key, useWindow, collapsed } of plans) {
       obsoleteMeasurementLanes.delete(lane.id);
-      const measurements = detail.hasDefaultKanbanTickets && !useWindow && measuredByLane.get(lane.id);
+      const measurements = detail.hasDefaultKanbanTickets && !collapsed && !useWindow && measuredByLane.get(lane.id);
       if (measurements) {
         if (!lane.isCompletionLane) discardMeasurementsOutside(measurements, new Set(visibleTickets.map(ticket => ticket.id)));
         if (lane.isCompletionLane || measurements.size === 0) measuredByLane.delete(lane.id);
@@ -263,7 +305,9 @@ export function createKanbanBoardModule(ctx, options) {
         nextSnapshot.set(lane.id, retained);
         continue;
       }
-      const { laneElement, list } = createKanbanLane(ctx, lane, laneTickets, {
+      const { laneElement, list } = createKanbanLane(ctx, lane, page?.total ?? laneTickets.length, {
+        collapsed,
+        toggleLane,
         bindDropZone: drag.bindDropZone,
         bindLaneDrag: drag.bindLaneDrag,
         deleteLane,
@@ -271,8 +315,10 @@ export function createKanbanBoardModule(ctx, options) {
         refreshLaneName,
         nameEdits: laneNameEdits,
       });
+      if (reuse) reuse.current.get(lane.id).replaceWith(laneElement);
+      else elements.laneBoard.append(laneElement);
+      if (!list) continue;
       plansByList.set(list, { visibleTickets });
-      if (page) laneElement.querySelector(".lane-count").textContent = String(page.total);
       const previousIds = previousCompletionIds.get(lane.id);
       const previousHead = previousCompletionHeads.get(lane.id);
       const head = laneTickets[0];
@@ -308,8 +354,6 @@ export function createKanbanBoardModule(ctx, options) {
       };
       trackLaneScroll(list, queue);
 
-      if (reuse) reuse.current.get(lane.id).replaceWith(laneElement);
-      else elements.laneBoard.append(laneElement);
       laneQueues.push(queue);
       if (key) nextSnapshot.set(lane.id, { key, element: laneElement, list });
     }
@@ -333,6 +377,7 @@ export function createKanbanBoardModule(ctx, options) {
       activeInput.focus({ preventScroll: true });
       activeInput.setSelectionRange(...renameSelection);
     }
+    if (focusedToggleLane && !activeInput.isConnected) focusLaneToggle(focusedToggleLane, true);
     renderKanbanTicketsInBatches(renderToken, laneQueues, Boolean(reuse), () => {
       if (canCommitSnapshot && laneSnapshotEpoch === epoch && !drag.writing && kanbanRenderToken === renderToken) {
         completedLaneSnapshot = { scope, lanes: nextSnapshot };

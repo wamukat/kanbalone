@@ -420,7 +420,8 @@ test("native Tab keeps its Kanban card visible after a partial lane finishes reb
         observer.disconnect();
         // Hold the remaining frames while Playwright sends a native key into the partial lane.
         paused = true;
-        boardElement.querySelector<HTMLElement>(".action-menu-toggle")!.focus({ preventScroll: true });
+        // The collapse control is the last header stop before native Tab enters cards.
+        boardElement.querySelector<HTMLElement>("[data-lane-toggle='collapse']")!.focus({ preventScroll: true });
         gate.ready = true;
       });
       observer.observe(boardElement, { childList: true, subtree: true });
