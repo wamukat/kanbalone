@@ -1773,7 +1773,7 @@ paths:
   /api/tickets/{ticketId}/remote-refresh:
     post:
       summary: Refresh remote issue snapshot
-      description: Re-fetches title, body and state after checking the current provider issue ID. The saved locator and local bodyMarkdown are retained. SQLite writes and final readback share one transaction. Check the ticket and its activity before retrying after a 500 or lost response.
+      description: Re-fetches title, body and state after checking the current provider issue ID. The saved locator and local bodyMarkdown are retained. SQLite writes and final readback share one transaction. Success and failure history resolve the current ticket board and link generation when saving; movement during lookup records history on the destination board, and successful updates notify that board. Check the ticket and its activity before retrying after a 500 or lost response.
       operationId: refreshRemoteIssue
       parameters:
         - $ref: "#/components/parameters/TicketId"
@@ -1792,9 +1792,10 @@ paths:
           description: The provider lookup or issue identity check failed, or the ticket has no supported remote link.
         "404":
           $ref: "#/components/responses/Error"
+          description: The ticket is absent, including deletion during provider lookup. Returns only error with the message ticket not found, without refresh writes.
         "409":
           $ref: "#/components/responses/Error"
-          description: The stored link changed during the provider lookup, or an adapter error explicitly carried statusCode 409. Built-in adapters do not forward upstream HTTP status codes.
+          description: The stored link changed during provider lookup, so neither the old success nor failure result is saved. This check takes precedence over the provider outcome; deletion returns 404 instead. Otherwise an adapter error explicitly carrying statusCode 409 retains 409. Responses contain only error. Built-in adapters do not forward upstream HTTP status codes.
         "500":
           $ref: "#/components/responses/Error"
           description: Unexpected local failure with a generic error message.

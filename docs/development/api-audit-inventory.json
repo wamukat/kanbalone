@@ -3832,7 +3832,7 @@
         },
         "dataIntegrity": {
           "status": "pending",
-          "reason": "Ticket/link/activity/readback share an immediate transaction; four injected failures preserve rows/sequences. Separate-app gated refreshes now prove one commit for a shared generation, with retained local body and reopened state. Remaining: ticket deletion/move during provider lookup and post-commit response interruption; provider/local atomicity is not promised. See evidence/remote-operation-assessment.md."
+          "reason": "Ticket/link/activity/readback share an immediate transaction; four injected failures preserve rows/sequences. Separate-app gated refreshes prove one commit for a shared generation, with retained local body and reopened state. The lifecycle follow-up fixes success/failure history using a stale board: move outcomes use the current board, deletion returns 404 and stale-link failure returns 409 without writes, with gated tests and all-row comparisons. See evidence/remote-refresh-lifecycle.md and evidence/remote-operation-assessment.md. Remaining: post-commit response interruption and consumer recovery; provider/local atomicity is not promised."
         },
         "boundaries": {
           "status": "pending",

@@ -97,6 +97,7 @@ import {
   deleteTicketExternalReferenceWithActivity,
   finishCommentRemotePush,
   reconcileRemoteComment,
+  recordRemoteRefreshFailure,
   refreshTrackedTicketFromRemote as refreshTrackedTicketFromRemoteWorkflow,
   upsertCommentRemoteSyncWithActivity,
   upsertTicketExternalReferenceWithActivity,
@@ -453,7 +454,6 @@ export class KanbanDb {
     ticketId: Id,
     input: UpsertTicketRemoteLinkInput,
     activity?: {
-      boardId: Id;
       action: string;
       message: string;
       details?: Record<string, unknown>;
@@ -461,6 +461,14 @@ export class KanbanDb {
     expectedLink?: string,
   ): TicketView {
     return refreshTrackedTicketFromRemoteWorkflow(this.sqlite, ticketId, input, activity, this.now.bind(this), expectedLink);
+  }
+
+  recordRemoteRefreshFailure(
+    ticketId: Id,
+    activity: { action: string; message: string; details?: Record<string, unknown> },
+    expectedLink: string,
+  ): void {
+    recordRemoteRefreshFailure(this.sqlite, ticketId, activity, expectedLink, this.now.bind(this));
   }
 
   getCommentRemoteSync(commentId: Id): CommentRemoteSyncView | null {
