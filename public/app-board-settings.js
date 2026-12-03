@@ -9,32 +9,28 @@ export function createBoardSettingsModule(ctx) {
   let hintBoardId = null;
   let deletionPreviewPending = false;
   const hintSeen = new Set();
+  const nameEdits = new Map();
+  let mountedNameEdit;
+
+  function currentBoard() {
+    const board = state.boardDetail?.board;
+    return board?.id === state.activeBoardId ? board : null;
+  }
 
   function renderBoardNameControl() {
-    if (!elements.boardRenameInlineHost) {
-      return;
+    const host = elements.boardRenameInlineHost;
+    if (!host) return;
+    const board = currentBoard();
+    if (mountedNameEdit && mountedNameEdit.boardId !== board?.id && !mountedNameEdit.keepOnDetach) {
+      nameEdits.delete(mountedNameEdit.boardId);
     }
-    const board = state.boardDetail?.board;
+    mountedNameEdit = nameEdits.get(board?.id);
     if (!board) {
-      elements.boardRenameInlineHost.innerHTML = "";
+      host.replaceChildren();
       return;
     }
-    if (state.isRenamingBoard) {
-      const form = createInlineTextForm({
-        className: "sidebar-board-name-form",
-        html: `<input id="board-rename-input" data-board-rename-input type="text" value="${ctx.escapeHtml(board.name)}" aria-label="${tr("Board name")}" autocomplete="off" />`,
-        inputSelector: "[data-board-rename-input]",
-        requiredMessage: tr("Enter a name."),
-        onSubmit: submitBoardRename,
-        onCancel: cancelBoardRename,
-        cancelOnFocusOut: "always",
-      });
-      form.dataset.boardRenameForm = "";
-      elements.boardRenameInlineHost.replaceChildren(form);
-      requestAnimationFrame(() => {
-        const input = elements.boardRenameInlineHost.querySelector("[data-board-rename-input]");
-        input?.select();
-      });
+    if (mountedNameEdit) {
+      if (host.firstElementChild !== mountedNameEdit.form) host.replaceChildren(mountedNameEdit.form);
       return;
     }
 
@@ -52,40 +48,104 @@ export function createBoardSettingsModule(ctx) {
   }
 
   function startBoardRename() {
-    if (!state.boardDetail) {
-      return;
-    }
-    state.isRenamingBoard = true;
-    state.boardRenameError = "";
+    const board = state.boardDetail?.board;
+    if (!board || board.id !== state.activeBoardId || nameEdits.has(board.id)) return;
+    const edit = { boardId: board.id, keepOnDetach: false };
+    const form = createInlineTextForm({
+      className: "sidebar-board-name-form",
+      html: `<input id="board-rename-input" data-board-rename-input type="text" value="${ctx.escapeHtml(board.name)}" aria-label="${tr("Board name")}" autocomplete="off" />`,
+      inputSelector: "[data-board-rename-input]",
+      requiredMessage: tr("Enter a name."),
+      nameEdit: true,
+      onSubmit: (input) => submitBoardRename(edit, board.name, input.value.trim()),
+      onCancel: (reason) => finishBoardRename(edit, reason === "escape"),
+    });
+    form.dataset.boardRenameForm = "";
+    edit.form = form;
+    nameEdits.set(board.id, edit);
     renderBoardNameControl();
+    requestAnimationFrame(() => {
+      if (form.isConnected) form.querySelector("[data-board-rename-input]").select();
+    });
   }
 
-  function cancelBoardRename() {
-    state.isRenamingBoard = false;
-    state.boardRenameError = "";
-    renderBoardNameControl();
+  function finishBoardRename(edit, restoreFocus = false) {
+    if (nameEdits.get(edit.boardId) !== edit) return;
+    nameEdits.delete(edit.boardId);
+    if (state.activeBoardId === edit.boardId && edit.form.isConnected) {
+      renderBoardNameControl();
+      if (restoreFocus) elements.boardRenameInlineHost.querySelector("[data-board-rename-start]")?.focus({ preventScroll: true });
+    }
   }
 
-  async function submitBoardRename(input) {
-    if (!state.boardDetail) {
+  async function submitBoardRename(edit, originalName, name) {
+    const { boardId } = edit;
+    if (state.activeBoardId !== boardId || nameEdits.get(boardId) !== edit) return;
+    if (name === originalName) {
+      finishBoardRename(edit, true);
       return;
     }
-    const name = input?.value.trim() ?? "";
-    if (!name) {
-      cancelBoardRename();
-      return;
-    }
-    if (name === state.boardDetail.board.name) {
-      cancelBoardRename();
-      return;
-    }
-    await ctx.sendJson(`/api/boards/${state.activeBoardId}`, {
+    // Keep this exact form available if navigation detaches it before the result.
+    edit.keepOnDetach = true;
+    await ctx.sendJson(`/api/boards/${boardId}`, {
       method: "PATCH",
       body: { name },
     });
-    state.isRenamingBoard = false;
-    state.boardRenameError = "";
-    await ctx.refreshBoards();
+    finishBoardRename(edit, edit.form.contains(document.activeElement));
+    // A delayed write response may describe a name that has since been changed.
+    // The save has succeeded even if a separate read of the latest name fails.
+    void refreshSavedBoardName(boardId);
+  }
+
+  function observedBoardNames(boardId) {
+    const board = currentBoard();
+    return {
+      listed: state.boards.find((entry) => entry.id === boardId),
+      active: board?.id === boardId ? board : null,
+    };
+  }
+
+  async function refreshSavedBoardName(boardId) {
+    const before = observedBoardNames(boardId);
+    let fetched;
+    try {
+      ({ board: fetched } = await ctx.api(`/api/boards/${boardId}`));
+    } catch (error) {
+      ctx.showToast(tr("The name was saved, but the display could not be refreshed: {reason}", { reason: error.message }), "error");
+    }
+
+    let latest = fetched;
+    const after = observedBoardNames(boardId);
+    for (const source of ["listed", "active"]) {
+      const candidate = after[source];
+      if (!candidate) continue;
+      // Timestamps can match even if the name changed and changed back. Keep a
+      // new board snapshot observed while this read was in flight.
+      const observedDuringRead = candidate !== before[source];
+      if (!latest || candidate.updatedAt > latest.updatedAt
+        || (candidate.updatedAt === latest.updatedAt && (observedDuringRead || !fetched))) {
+        latest = candidate;
+      }
+    }
+    if (latest) displayBoardName(boardId, latest);
+  }
+
+  function displayBoardName(boardId, { name, updatedAt }) {
+    const index = state.boards.findIndex((board) => board.id === boardId);
+    if (index !== -1) state.boards[index] = { ...state.boards[index], name, updatedAt };
+    const button = elements.boardList.querySelector(`[data-board-id="${boardId}"]`);
+    if (button) button.textContent = name;
+    const board = currentBoard();
+    if (board?.id === boardId) {
+      state.boardDetail.board = { ...board, name, updatedAt };
+      elements.boardTitle.textContent = name;
+      elements.boardTitle.title = name;
+      const display = elements.boardRenameInlineHost.querySelector(".sidebar-board-name-text");
+      if (display) {
+        display.textContent = name;
+        display.title = name;
+      }
+    }
   }
 
   async function deleteBoard() {

@@ -59,8 +59,6 @@ export function createBoardModule(ctx) {
       elements.boardTitle.removeAttribute("title");
       elements.sidebarTagSection.hidden = true;
       elements.sidebarBoardSection.hidden = false;
-      state.isRenamingBoard = false;
-      state.boardRenameError = "";
       state.isCreatingLane = false;
       sidebarTagsModule.renderSidebarTags();
       boardSettingsModule.syncBoardSettingsPanel();

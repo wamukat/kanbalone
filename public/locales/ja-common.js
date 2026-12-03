@@ -25,6 +25,9 @@ export default {
 
   "{label} (HEX)": "{label}（16進数）",
   "Enter a name.": "名前を入力してください。",
+  "Could not save the name: {reason}": "名前を保存できませんでした：{reason}",
+  "The name was saved, but the display could not be refreshed: {reason}": "名前は保存されましたが、表示を更新できませんでした：{reason}",
+  "Wait for the name to finish saving before changing language.": "名前の保存が終わってから言語を変更してください。",
   "{action} (Ctrl/Cmd+Enter)": "{action}（Ctrl/Cmd+Enter）",
   "Import (Ctrl/Cmd+Enter)": "取り込み（Ctrl/Cmd+Enter）",
   "Change language?": "言語を変更しますか？",

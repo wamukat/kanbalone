@@ -34,12 +34,12 @@
 
 ## 単一行の名前編集の採用状況
 
-[名前編集契約](ui-component-contracts.md#単一行の名前編集)は決定済みです。以下の現状は `4a39a8556ff4643e7ba33e04ba65539a54c9374e` のソース確認であり、新しい操作試験の結果ではありません。共通部品、レーン名、グループ名の順で実装と証拠を追加します。この文書変更では製品UIを変更していません。
+[名前編集契約](ui-component-contracts.md#単一行の名前編集)のうち、共通部品とボード名への適用を実装済みです。レーン名・グループ名は個別に移行します。
 
 | 対象 | 現行の定義元・差 | 採用予定と代表検証 |
 | --- | --- | --- |
-| 共通処理 | `public/app-inline-text-form.js` の `createInlineTextForm`。focusoutの既定は `empty`、Escは取消。IME・保存中・遅延イベントの契約は未整備。 | 短い名前向けの明示的な利用方法を提供。変換中Enter／Esc、二重送信、遅延focusout、保存失敗後の再試行を検証する。 |
-| ボード名 | `public/app-board-settings.js` は `cancelOnFocusOut: "always"`。設定内の編集入口と同位置の入力を使用。外側クリック取消の基準であり、全契約の実装済み証拠ではない。 | 既存の入口・配置を維持し、共有部品の採用時に保存中・失敗・フォーカスを確認。`test/e2e/board.spec.ts`、`required-names.spec.ts` と言語切替の既存試験を基に回帰確認。 |
+| 共通処理 | `public/app-inline-text-form.js` の `createInlineTextForm` に `nameEdit: true` を指定。IME・保存中の送信と取消を扱い、失敗理由を入力の下に表示する。`onCancel` はEscと領域外操作を区別し、終了時の描画・フォーカスは利用先が扱う。 | `test/e2e/board-name-edit.spec.ts` で変換中Enter／Esc、離脱・再編集、二重送信、保存失敗後の再試行、保存中の言語切替を確認する。 |
+| ボード名 | `public/app-board-settings.js` が設定内の入口と入力位置を維持。保存対象とフォームを固定し、成功後に対象ボードの最新名を読み取る。保存失敗した入力は再試行でき、表示の読み直しの失敗は保存結果と区別する。 | `test/e2e/board-name-edit.spec.ts` で遅延応答時の別ボードの入力、名前が続けて変わった場合の表示、および再読込後の保存結果を確認する。既存の `board.spec.ts`、`required-names.spec.ts`、`i18n.spec.ts` も回帰確認に使う。 |
 | レーン名 | `public/app-kanban-lane.js` の `startLaneRename`。既存の「…」から同位置の入力へ。focusoutは既定の `empty` に依存。 | 外側クリックを値の有無にかかわらず取消へ変更。`test/e2e/kanban.spec.ts`、`required-names.spec.ts` を基に、取消のAPI未送信と再読込後の値、Enter保存を確認。 |
 | グループ名 | `public/app-group-view.js` の別フォーム、`app-group-board.js` のイベント、`app-group-drafts.js` の対象・下書き・revision管理。 | 共有部品と小さい入力へ移行。編集入口、Esc／外側クリック、IME、周囲の位置、保存失敗・競合・別Group切替を確認。既存の説明編集、所属操作、下書き管理を照合する。 |
 | 非適用の既存利用先 | `app-sidebar-boards.js` のボード作成、`app-kanban-lane.js` のレーン作成、`app-sidebar-tags.js` のタグ作成も共通関数を使用。タグの名前・色編集は別フォーム。 | 既定値や取消条件を一律変更しない。`board.spec.ts`、`kanban.spec.ts`、`tags.spec.ts`、`required-names.spec.ts` の関係する既存操作を回帰確認する。 |

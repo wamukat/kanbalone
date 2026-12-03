@@ -9,6 +9,7 @@ import { createCustomViews } from "./app-custom-views.js";
 import { createDialogModule, isDialogBackdrop } from "./app-dialogs.js";
 import { getAppElements } from "./app-elements.js";
 import { bindOperationUpdaterSettings } from "./app-operation-updater.js";
+import { hasPendingInlineNameSave } from "./app-inline-text-form.js";
 import { createEditorModule } from "./app-editor.js";
 import { createFiltersModule } from "./app-filters.js";
 import { createUiPreferencesController, saveEditorDialogSize } from "./app-preferences.js";
@@ -75,9 +76,15 @@ function bindEvents() {
   const hasUpdaterDraft = bindOperationUpdaterSettings();
   const languageSelect = document.querySelector("#language-select");
   languageSelect.value = getLocale();
+  const nameSaveBlocksLanguageChange = () => {
+    if (!hasPendingInlineNameSave()) return false;
+    languageSelect.value = getLocale();
+    showToast(t("Wait for the name to finish saving before changing language."), "error");
+    return true;
+  };
   languageSelect.addEventListener("change", async () => {
     const selected = languageSelect.value;
-    if (selected === getLocale()) return;
+    if (selected === getLocale() || nameSaveBlocksLanguageChange()) return;
     languageSelect.focus();
     if (!await confirmDiscardChanges()) {
       languageSelect.value = getLocale();
@@ -95,6 +102,7 @@ function bindEvents() {
       languageSelect.value = getLocale();
       return;
     }
+    if (nameSaveBlocksLanguageChange()) return;
     if (!saveLocale(selected)) {
       languageSelect.value = getLocale();
       showToast(t("Language settings could not be saved. Allow browser storage and try again."), "error");
@@ -277,8 +285,6 @@ async function selectBoard(boardId) {
   saveBoardFilterExpansion();
   saveBoardViewMode();
   state.activeBoardId = boardId;
-  state.isRenamingBoard = false;
-  state.boardRenameError = "";
   state.isCreatingSidebarTag = false;
   state.editingSidebarTagId = null;
   restoreBoardViewMode(boardId);

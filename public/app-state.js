@@ -13,8 +13,6 @@ export function createAppState() {
     boardRefreshQueued: false,
     boardRefreshPendingAfterDialog: false,
     isCreatingBoard: false,
-    isRenamingBoard: false,
-    boardRenameError: "",
     isCreatingLane: false,
     isCreatingSidebarTag: false,
     editingSidebarTagId: null,
