@@ -17,6 +17,66 @@
   overflow: hidden;
 }
 
+.lane.lane-collapsed {
+  width: 48px;
+  min-width: 48px;
+  max-width: 48px;
+  align-self: stretch;
+}
+
+.lane-collapsed-button {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-3) 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.lane-collapsed-button:hover,
+.lane-collapse-button:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.lane-collapsed-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.lane-collapsed-caption {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 0;
+  writing-mode: vertical-rl;
+  text-orientation: sideways;
+}
+
+.lane-collapsed-caption .lane-title {
+  min-height: 0;
+}
+
+.lane-collapsed-caption .lane-count {
+  flex: none;
+  width: 1.25rem;
+  height: auto;
+  min-width: 0;
+  min-height: 1.45rem;
+  padding: 0.38rem 0;
+}
+
+.lane-collapse-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
 .lane-header {
   position: sticky;
   top: 0;

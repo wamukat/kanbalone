@@ -2,6 +2,7 @@ import { t as tr } from "./app-i18n.js";
 
 const DRAG_SCROLL_EDGE = 56;
 const DRAG_SCROLL_MAX = 26;
+const FIRST_POSITION = { position: 0, beforeTicketId: null, afterTicketId: null };
 
 // Owns gesture lifetime, drop validation, preview/scroll feedback and writes.
 // The board supplies current windows and plans; it retains rendering and caches.
@@ -10,30 +11,50 @@ export function createKanbanDragController(ctx, {
 }) {
   const { state, elements } = ctx;
   let laneDragPreview = null;
-  let laneWriteCount = 0;
+  const pendingWrites = new Map();
   let cardDrag = null;
   let laneDrag = null;
   let deferredRender = false;
-  let virtualWriteScope = null;
   let dragScroll = null;
   let dragScrollFrame = 0;
 
+  function isWriting() {
+    return (pendingWrites.get(state.activeBoardId) ?? 0) > 0;
+  }
+
+  function beginWrite() {
+    const boardId = state.activeBoardId;
+    pendingWrites.set(boardId, (pendingWrites.get(boardId) ?? 0) + 1);
+    return () => {
+      const remaining = (pendingWrites.get(boardId) ?? 1) - 1;
+      if (remaining) pendingWrites.set(boardId, remaining);
+      else pendingWrites.delete(boardId);
+    };
+  }
+
   function beginCardDrag(event) {
-    if (!laneWindows.size || !(event.target instanceof Element)) return;
+    const virtual = laneWindows.size > 0;
+    if (!(event.target instanceof Element)) return;
     const card = event.target.closest(".ticket-card");
     const list = card?.closest(".ticket-list");
     if (!list || !elements.laneBoard.contains(list)) return;
+    if (isWriting()) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (!virtual && !elements.laneBoard.querySelector(".lane-collapsed")) return;
     const ticketId = Number(card.dataset.ticketId);
     const sourceLaneId = Number(list.dataset.laneId);
     const tickets = state.boardDetail?.tickets;
     const source = tickets?.find(ticket => ticket.id === ticketId && ticket.laneId === sourceLaneId);
-    if (laneWriteCount || !source) {
+    if (!source) {
       event.preventDefault();
       event.stopPropagation();
       return;
     }
     invalidateLaneSnapshot();
-    cardDrag = { card, list, ticketId, sourceLaneId, sourcePosition: source.position, tickets, scope: boardScope() };
+    cardDrag = { card, list, ticketId, sourceLaneId, sourcePosition: source.position, tickets, scope: boardScope(), virtual };
     laneWindows.get(list)?.pinDrag(ticketId);
   }
 
@@ -53,7 +74,7 @@ export function createKanbanDragController(ctx, {
   }
 
   async function refreshAfterCancelledDrag() {
-    if (!deferredRender || laneWriteCount || state.viewMode !== "kanban") return;
+    if (!deferredRender || isWriting() || cardDrag || laneDrag || state.viewMode !== "kanban") return;
     deferredRender = false;
     try {
       await ctx.refreshBoardDetail();
@@ -112,7 +133,7 @@ export function createKanbanDragController(ctx, {
   }
 
   function logicalDrop(list, beforeCard, movingId, lane) {
-    if (lane.isCompletionLane) return { position: 0, beforeTicketId: null, afterTicketId: null };
+    if (lane.isCompletionLane) return FIRST_POSITION;
     const plan = plansByList.get(list);
     if (!plan) return null;
     const ordinaryIds = plan.visibleTickets.map(ticket => ticket.id);
@@ -128,11 +149,15 @@ export function createKanbanDragController(ctx, {
     return { position, beforeTicketId: sequence[position] ?? null, afterTicketId: sequence[position - 1] ?? null };
   }
 
-  function isCurrentDrop(list, drag, order, lane) {
-    if (!order || drag.scope !== boardScope() || !drag.card.isConnected || state.boardNavigationLoading
-        || !state.boardDetail?.tickets.some(ticket => ticket.id === drag.ticketId &&
-          ticket.laneId === drag.sourceLaneId && ticket.position === drag.sourcePosition)) return false;
-    if (lane.isCompletionLane) return true;
+  function isCurrentSource(drag) {
+    return drag.scope === boardScope() && drag.card.isConnected && !state.boardNavigationLoading
+      && state.boardDetail?.tickets.some(ticket => ticket.id === drag.ticketId
+        && ticket.laneId === drag.sourceLaneId && ticket.position === drag.sourcePosition);
+  }
+
+  function isCurrentDrop(list, drag, order, lane, front) {
+    if (!order || !list.isConnected || !isCurrentSource(drag)) return false;
+    if (front || lane.isCompletionLane) return true;
     const current = state.boardDetail.tickets.filter(ticket => ticket.laneId === lane.id).sort((a, b) => a.position - b.position);
     const { visibleTickets, hiddenInactiveTickets } = getKanbanLaneTicketGroups(current);
     const hiddenIds = new Set(hiddenInactiveTickets.map(ticket => ticket.id));
@@ -153,38 +178,46 @@ export function createKanbanDragController(ctx, {
     return { ...expected, expectedAnchorOrder: comparison < 0 ? "after-before" : "before-after" };
   }
 
-  async function dropVirtualCard(list, clientY, drag) {
+  async function refreshRejectedDrop(drag) {
+    if (drag.scope !== boardScope()) return;
+    deferredRender = true;
+    await refreshAfterCancelledDrag();
+  }
+
+  async function dropGuardedCard(list, clientY, drag, front) {
     const lane = state.boardDetail?.lanes.find(item => item.id === Number(list.dataset.laneId));
     laneWindows.get(list)?.paint();
-    const order = lane && logicalDrop(list, getTicketDropAnchor(list, clientY), drag.ticketId, lane);
+    const order = lane && (front ? FIRST_POSITION : logicalDrop(list, getTicketDropAnchor(list, clientY), drag.ticketId, lane));
     const expected = positionPrecondition(drag, order);
-    const valid = lane && expected && isCurrentDrop(list, drag, order, lane);
+    const valid = lane && expected && isCurrentDrop(list, drag, order, lane, front);
     releaseCardDrag();
     clearDropLaneFeedback();
     invalidateLaneSnapshot();
     if (!valid) {
-      deferredRender = true;
-      await refreshAfterCancelledDrag();
+      await refreshRejectedDrop(drag);
       return;
     }
-    laneWriteCount += 1;
-    virtualWriteScope = drag.scope;
+    const endWrite = beginWrite();
     try {
       await persistTicketPosition(drag.card, list, { ...order, ...expected });
     } finally {
-      laneWriteCount -= 1;
-      virtualWriteScope = null;
+      endWrite();
       await refreshAfterCancelledDrag();
     }
   }
 
-  function bindDropZone(list) {
+  function bindDropZone(list, { front = false } = {}) {
     function markTicketDragTarget(event) {
       const dragging = cardDrag?.card ?? elements.laneBoard.querySelector(".ticket-card.dragging");
-      if (!dragging || (laneWindows.size && !cardDrag)) return;
+      if (!dragging || ((front || laneWindows.size) && !cardDrag)) return;
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
       setActiveDropLane(list);
+      if (front) {
+        clearTicketInsertionFeedback();
+        stopDragScroll();
+        return;
+      }
       laneWindows.get(list)?.paint();
       showDropPosition(list, event.clientY);
       requestDragScroll(list, event.clientY);
@@ -193,24 +226,33 @@ export function createKanbanDragController(ctx, {
     list.addEventListener("dragover", markTicketDragTarget);
 
     list.addEventListener("drop", async (event) => {
-      if (cardDrag) {
+      if (cardDrag && (front || cardDrag.virtual)) {
         event.preventDefault();
-        await dropVirtualCard(list, event.clientY, cardDrag);
+        await dropGuardedCard(list, event.clientY, cardDrag, front);
         return;
       }
       const dragging = elements.laneBoard.querySelector(".ticket-card.dragging");
-      if (!dragging || laneWindows.size) return;
+      if (!dragging || front || laneWindows.size) return;
       event.preventDefault();
+      const captured = cardDrag;
+      if (captured && (!list.isConnected || !isCurrentSource(captured))) {
+        releaseCardDrag();
+        clearDropLaneFeedback();
+        await refreshRejectedDrop(captured);
+        return;
+      }
       const afterElement = getTicketDropAnchor(list, event.clientY);
       const endControl = list.querySelector(".completion-ticket-summary, .inactive-ticket-summary");
+      releaseCardDrag();
       invalidateLaneSnapshot();
-      laneWriteCount += 1;
+      const endWrite = beginWrite();
       try {
         list.insertBefore(dragging, afterElement ?? endControl);
         clearDropLaneFeedback();
-        await persistTicketPosition(dragging, list);
+        await persistTicketPosition(dragging, list, null, captured);
       } finally {
-        laneWriteCount -= 1;
+        endWrite();
+        await refreshAfterCancelledDrag();
       }
     });
 
@@ -265,11 +307,11 @@ export function createKanbanDragController(ctx, {
     handle.classList.add("lane-draggable");
 
     handle.addEventListener("dragstart", (event) => {
+      if (isWriting()) {
+        event.preventDefault();
+        return;
+      }
       if (laneWindows.size) {
-        if (laneWriteCount) {
-          event.preventDefault();
-          return;
-        }
         laneDrag = { scope: boardScope(), initialOrder: currentLaneOrder(), accepted: false };
       }
       invalidateLaneSnapshot();
@@ -306,13 +348,11 @@ export function createKanbanDragController(ctx, {
         await refreshAfterCancelledDrag();
         return;
       }
-      laneWriteCount += 1;
-      virtualWriteScope = gesture?.scope ?? null;
+      const endWrite = beginWrite();
       try {
         await persistLaneOrder();
       } finally {
-        laneWriteCount -= 1;
-        virtualWriteScope = null;
+        endWrite();
         await refreshAfterCancelledDrag();
       }
     });
@@ -466,42 +506,53 @@ export function createKanbanDragController(ctx, {
     ).element;
   }
 
-  async function persistTicketPosition(card, list, logicalPosition) {
+  async function persistTicketPosition(card, list, logicalPosition, captured) {
     if (!state.boardDetail) {
       return;
     }
     const ticketId = Number(card.dataset.ticketId);
+    const boardId = state.activeBoardId;
+    const isCurrentBoard = () => state.activeBoardId === boardId && !elements.laneBoard.closest(".custom-view-active");
     const laneId = Number(list.dataset.laneId);
     const targetLane = state.boardDetail.lanes.find((lane) => lane.id === laneId);
     const sourceTicket = state.boardDetail.tickets.find((ticket) => ticket.id === ticketId);
     if (targetLane?.isCompletionLane && sourceTicket?.laneId === laneId) {
-      await ctx.refreshBoardDetail();
-      ctx.showToast(tr("Completion lanes show the most recently completed tickets first."));
+      if (isCurrentBoard()) await ctx.refreshBoardDetail();
+      if (isCurrentBoard()) ctx.showToast(tr("Completion lanes show the most recently completed tickets first."));
       return;
     }
     const cards = logicalPosition ? null : [...list.querySelectorAll(".ticket-card[data-ticket-id]")];
     const position = logicalPosition ? logicalPosition.position : cards.indexOf(card);
     const beforeTicketId = logicalPosition ? logicalPosition.beforeTicketId : Number(cards[position + 1]?.dataset.ticketId) || null;
     const afterTicketId = logicalPosition ? logicalPosition.afterTicketId : Number(cards[position - 1]?.dataset.ticketId) || null;
+    // A folded lane makes the gesture retain its source across SSE updates even
+    // if the user ultimately drops into an ordinary, non-windowed lane.
+    const expected = captured && positionPrecondition(captured, { beforeTicketId, afterTicketId });
     try {
+      if (captured && !expected) {
+        if (isCurrentBoard()) await ctx.refreshBoardDetail();
+        return;
+      }
       await ctx.api(`/api/tickets/${ticketId}/position`, {
         method: "PATCH",
         body: JSON.stringify({
           ...logicalPosition,
+          ...expected,
           laneId,
           position: targetLane?.isCompletionLane ? 0 : Math.max(0, position),
           beforeTicketId: targetLane?.isCompletionLane ? null : beforeTicketId,
           afterTicketId: targetLane?.isCompletionLane ? null : afterTicketId,
         }),
       });
-      await ctx.refreshBoardDetail();
+      if (isCurrentBoard()) await ctx.refreshBoardDetail();
     } catch (error) {
+      if (!isCurrentBoard()) return;
       try {
         await ctx.refreshBoardDetail();
       } catch (refreshError) {
-        ctx.showToast(refreshError.message, "error");
+        if (isCurrentBoard()) ctx.showToast(refreshError.message, "error");
       }
-      ctx.showToast(error.message, "error");
+      if (isCurrentBoard()) ctx.showToast(error.message, "error");
     }
   }
 
@@ -532,9 +583,9 @@ export function createKanbanDragController(ctx, {
 
   return {
     bindDropZone, bindLaneDrag, handleLaneDragOver,
-    get writing() { return laneWriteCount > 0; },
+    get writing() { return isWriting(); },
     deferRender(scope) {
-      if (cardDrag?.scope !== scope && laneDrag?.scope !== scope && virtualWriteScope !== scope) return false;
+      if (cardDrag?.scope !== scope && laneDrag?.scope !== scope && !isWriting()) return false;
       deferredRender = true;
       return true;
     },

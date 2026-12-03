@@ -2,17 +2,35 @@ import { t as tr } from "./app-i18n.js";
 import { createInlineTextForm } from "./app-inline-text-form.js";
 import { icon } from "./icons.js";
 
-export function createKanbanLane(ctx, lane, laneTickets, handlers) {
+export function createKanbanLane(ctx, lane, count, handlers) {
   const laneElement = document.createElement("section");
   laneElement.className = "lane";
   laneElement.dataset.laneId = String(lane.id);
+
+  if (handlers.collapsed) {
+    laneElement.classList.add("lane-collapsed");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "lane-collapsed-button";
+    button.dataset.laneToggle = "expand";
+    button.dataset.laneId = String(lane.id);
+    const ticketCount = tr(count === 1 ? "1 ticket" : "{count} tickets", { count });
+    button.title = tr("Expand lane {name} ({count})", { name: lane.name, count: ticketCount });
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-expanded", "false");
+    button.innerHTML = `${icon("chevron-right")}<span class="lane-collapsed-caption"><span class="lane-title">${ctx.escapeHtml(lane.name)}</span><span class="lane-count">${count}</span>${lane.isCompletionLane ? icon("check") : ""}</span>`;
+    button.addEventListener("click", () => handlers.toggleLane(lane, true));
+    handlers.bindDropZone(button, { front: true });
+    laneElement.append(button);
+    return { laneElement, list: null };
+  }
 
   const header = document.createElement("div");
   header.className = "lane-header";
   header.innerHTML = `
     <div class="lane-title-row">
       <h3 class="lane-title" data-action="drag-lane" title="${tr("Drag to reorder")}">${ctx.escapeHtml(lane.name)}</h3>
-      <span class="lane-count">${laneTickets.length}</span>
+      <span class="lane-count">${count}</span>
       ${lane.isCompletionLane ? `<span title="${tr("Tickets in this lane are resolved")}" aria-label="${tr("Completion lane")}">${icon("check")}</span>` : ""}
     </div>
     <div class="lane-actions">
@@ -21,6 +39,7 @@ export function createKanbanLane(ctx, lane, laneTickets, handlers) {
         <button type="button" class="icon-button" data-action="rename-lane" title="${tr("Rename lane")}" aria-label="${tr("Rename lane")}">${icon("pencil")}</button>
         <button type="button" class="icon-button danger" data-action="delete-lane" title="${tr("Delete lane")}" aria-label="${tr("Delete lane")}">${icon("trash-2")}</button>
       </span>
+      <button type="button" class="icon-button lane-collapse-button" data-lane-toggle="collapse" aria-expanded="true" title="${ctx.escapeHtml(tr("Collapse lane {name}", { name: lane.name }))}" aria-label="${ctx.escapeHtml(tr("Collapse lane {name}", { name: lane.name }))}">${icon("chevron-left")}</button>
     </div>
   `;
 
@@ -44,6 +63,7 @@ export function createKanbanLane(ctx, lane, laneTickets, handlers) {
   header.querySelector("[data-action='toggle-lane-actions']").addEventListener("click", (event) => {
     toggleInlineActionMenu(event.currentTarget);
   });
+  header.querySelector("[data-lane-toggle]").addEventListener("click", () => handlers.toggleLane(lane, false));
   handlers.bindLaneDrag(header.querySelector("[data-action='drag-lane']"), laneElement);
   const edit = handlers.nameEdits.get(lane.id);
   if (edit) mountNameEdit(header, edit);
