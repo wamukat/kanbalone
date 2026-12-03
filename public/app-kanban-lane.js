@@ -45,6 +45,8 @@ export function createKanbanLane(ctx, lane, laneTickets, handlers) {
     toggleInlineActionMenu(event.currentTarget);
   });
   handlers.bindLaneDrag(header.querySelector("[data-action='drag-lane']"), laneElement);
+  const edit = handlers.nameEdits.get(lane.id);
+  if (edit) mountNameEdit(header, edit);
 
   laneElement.append(header, list, addTicketButton);
   return { laneElement, list };
@@ -65,22 +67,29 @@ export function createKanbanLaneInputColumn(onSubmit, onCancel) {
 }
 
 function startLaneRename(ctx, header, lane, handlers) {
-  if (header.querySelector("[data-lane-rename-input]")) {
-    header.querySelector("[data-lane-rename-input]")?.focus();
+  const existing = handlers.nameEdits.get(lane.id);
+  if (existing) {
+    existing.form.querySelector("[data-lane-rename-input]")?.focus();
     return;
   }
 
   collapseInlineActionMenu(header);
 
-  const titleRow = header.querySelector(".lane-title-row");
-  const title = titleRow?.querySelector(".lane-title");
-  if (!titleRow || !title) {
-    return;
+  function unmount() {
+    const mountedHeader = form.closest(".lane-header");
+    const title = mountedHeader?.querySelector(".lane-title");
+    if (title) title.hidden = false;
+    form.remove();
+    return mountedHeader;
   }
 
-  function restoreTitle() {
-    title.hidden = false;
-    titleRow.querySelector(".lane-title-edit-form")?.remove();
+  function finish(restoreFocus = false) {
+    if (handlers.nameEdits.get(lane.id) !== edit) return;
+    handlers.nameEdits.delete(lane.id);
+    const mountedHeader = unmount();
+    if (restoreFocus) {
+      mountedHeader?.querySelector("[data-action='toggle-lane-actions']")?.focus({ preventScroll: true });
+    }
   }
 
   const form = createInlineTextForm({
@@ -90,25 +99,36 @@ function startLaneRename(ctx, header, lane, handlers) {
     `,
     inputSelector: "[data-lane-rename-input]",
     requiredMessage: tr("Enter a name."),
+    nameEdit: true,
     onSubmit: async (input) => {
-      const name = input?.value.trim() ?? "";
-      if (!name || name === lane.name) {
-        restoreTitle();
+      const name = input.value.trim();
+      if (name === lane.name) {
+        finish(true);
         return;
       }
-      await handlers.renameLane(lane, name);
+      const saved = await handlers.renameLane(lane, name);
+      finish();
+      if (saved) handlers.refreshLaneName(lane);
     },
-    onCancel: restoreTitle,
+    onCancel: (reason) => finish(reason === "escape"),
   });
 
+  const edit = { form, boardId: lane.boardId, unmount, finish, detachedDuringSave: false };
+  handlers.nameEdits.set(lane.id, edit);
   form.addEventListener("click", (event) => event.stopPropagation());
   form.addEventListener("dragstart", (event) => event.preventDefault());
-  title.hidden = true;
-  title.after(form);
+  mountNameEdit(header, edit);
   requestAnimationFrame(() => {
     const input = form.querySelector("[data-lane-rename-input]");
-    input?.select();
+    if (form.isConnected) input?.select();
   });
+}
+
+function mountNameEdit(header, edit) {
+  const title = header.querySelector(".lane-title");
+  title.hidden = true;
+  title.after(edit.form);
+  edit.detachedDuringSave = false;
 }
 
 function toggleInlineActionMenu(toggleButton) {
