@@ -126,6 +126,8 @@ The [remote issue identity evidence](evidence/remote-issue-identity.md) covers c
 
 The [remote refresh evidence](evidence/remote-refresh-errors.md) compares provider lookup failures, a stale local link and unexpected local errors. Ticket and link updates, success activity and final readback share an immediate transaction. The tests cover four rollback points, a failure to record provider-failure activity, and board notifications. The wider refresh assessment and ambiguous transport outcomes remain under assessment.
 
+The [lifecycle follow-up](evidence/remote-refresh-lifecycle.md) reproduces and fixes history assigned to the old board when a ticket moves during provider lookup, plus generic 500 responses after concurrent deletion. Success and failure history now resolve the current ticket/link inside their storage transaction. The inventory retains pending status for response-loss recovery; this fix does not complete the broad integrity axis.
+
 ## Request bounds follow-up
 
 OpenAPI now describes the existing length and numeric bounds on affected JSON bodies and the relevant ID bounds and pattern on URL parameters. The Custom View request adds safe integer bounds without changing its shared response definition. The Task Markdown request and operation updater also describe the existing well-formed Unicode requirement. Runtime validation and the portable board format are unchanged.

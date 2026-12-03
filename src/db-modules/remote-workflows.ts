@@ -25,7 +25,7 @@ import {
 } from "./ticket-external-references.js";
 import { createTicket, type CreateTicketInput } from "./ticket-mutations.js";
 import { getComment } from "./comments.js";
-import { getTicket } from "./ticket-read-model.js";
+import { getTicket, getTicketRow } from "./ticket-read-model.js";
 import { addActivity } from "./ticket-writes.js";
 import type { CommentRemoteSyncView, Id, TicketView } from "../types.js";
 
@@ -125,23 +125,17 @@ export function refreshTrackedTicketFromRemote(
   sqlite: Database.Database,
   ticketId: Id,
   input: UpsertTicketRemoteLinkInput,
-  activity: Omit<TicketActivityInput, "ticketId"> | undefined,
+  activity: Omit<TicketActivityInput, "ticketId" | "boardId"> | undefined,
   now: Now,
   expectedLink?: string,
 ): TicketView {
   const tx = sqlite.transaction(() => {
-    getRequiredTicket(sqlite, ticketId);
-    if (expectedLink !== undefined) {
-      const current = getTicketRemoteLink(sqlite, ticketId);
-      if (!current || remoteLinkGeneration(current) !== expectedLink) {
-        throw new OperationError("The local link changed. Check it again.", 409, "REMOTE_ISSUE_IDENTITY_CHANGED");
-      }
-    }
+    const ticket = getRefreshTicket(sqlite, ticketId, expectedLink);
     sqlite.prepare("UPDATE tickets SET title = ?, updated_at = ? WHERE id = ?").run(input.title, now(), ticketId);
     upsertTicketRemoteLink(sqlite, input, now());
     if (activity) {
       addActivity(sqlite, {
-        boardId: activity.boardId,
+        boardId: ticket.boardId,
         ticketId,
         action: activity.action,
         message: activity.message,
@@ -152,6 +146,31 @@ export function refreshTrackedTicketFromRemote(
     return getRequiredTicket(sqlite, ticketId);
   });
   return tx.immediate();
+}
+
+export function recordRemoteRefreshFailure(
+  sqlite: Database.Database,
+  ticketId: Id,
+  activity: Omit<TicketActivityInput, "ticketId" | "boardId">,
+  expectedLink: string,
+  now: Now,
+): void {
+  sqlite.transaction(() => {
+    const ticket = getRefreshTicket(sqlite, ticketId, expectedLink);
+    addActivity(sqlite, { ...activity, ticketId, boardId: ticket.boardId, createdAt: now() });
+  }).immediate();
+}
+
+function getRefreshTicket(sqlite: Database.Database, ticketId: Id, expectedLink?: string): { boardId: Id } {
+  const ticket = getTicketRow(sqlite, ticketId);
+  if (!ticket) throw missingResource("Ticket");
+  if (expectedLink !== undefined) {
+    const current = getTicketRemoteLink(sqlite, ticketId);
+    if (!current || remoteLinkGeneration(current) !== expectedLink) {
+      throw new OperationError("The local link changed. Check it again.", 409, "REMOTE_ISSUE_IDENTITY_CHANGED");
+    }
+  }
+  return { boardId: ticket.board_id };
 }
 
 export function upsertCommentRemoteSyncWithActivity(

@@ -44,6 +44,8 @@ Import apply commits locally before the optional backlink and its history. Exist
 
 The next bounded cut is apply's post-commit response-loss scenario through the browser with an isolated mock provider, persisted ticket/history checks, and backlink send counting. Then apply the same response-loss approach to refresh before addressing lookup-versus-delete/move. Register a finding only when expected and observed behavior establish an actionable defect; do not turn a pending experiment into a defect report.
 
+A subsequent gated probe established stale-board history and deletion-status defects, addressed in the [refresh lifecycle follow-up](remote-refresh-lifecycle.md). It supersedes the lookup-versus-move/delete gap above; response-loss and consumer recovery remain pending. The table records this assessment's original cut, not a claim that later evidence is absent.
+
 ## Verification
 
 Run `pnpm test` (418 tests after these additions), the repository full check and the two preview/import Chromium files. Preserve all operation keys, testEvidence and previous nonpending statuses; only these twelve assessment cells and their three assessmentRevision fields change. Independent review is required before merge. There is no runtime/UI/schema change or new UI ticket to close.

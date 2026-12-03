@@ -210,9 +210,7 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
       } catch (error) {
         const identityMismatch = error instanceof OperationError && error.code === "REMOTE_ISSUE_IDENTITY_UNVERIFIED";
         const message = identityMismatch ? "remote refresh returned a different issue" : sanitizeRemoteRefreshError(error);
-        db.addTicketActivity({
-          boardId: ticket.boardId,
-          ticketId,
+        db.recordRemoteRefreshFailure(ticketId, {
           action: "remote_refresh_failed",
           message: "Remote issue refresh failed",
           details: {
@@ -220,7 +218,7 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
             displayRef: remote.displayRef,
             error: message,
           },
-        });
+        }, remoteLinkGeneration(remote));
         const providerConflict = !identityMismatch && error !== null && typeof error === "object" &&
           "statusCode" in error && error.statusCode === 409;
         return reply.code(providerConflict ? 409 : 400).send({ error: message });
@@ -243,7 +241,6 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
         updatedAt: snapshot.updatedAt,
         lastSyncedAt: new Date().toISOString(),
       }, {
-        boardId: ticket.boardId,
         action: "remote_refreshed",
         message: "Remote issue refreshed",
         details: {
@@ -256,6 +253,9 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
       publishBoardEvent(updated.boardId);
       return serializeTicket(updated);
     } catch (error) {
+      if (error instanceof OperationError && error.code === "TICKET_NOT_FOUND") {
+        return reply.code(404).send({ error: "ticket not found" });
+      }
       if (error instanceof OperationError && error.code === "REMOTE_ISSUE_IDENTITY_CHANGED") {
         return reply.code(409).send({ error: error.message });
       }

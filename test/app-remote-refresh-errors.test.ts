@@ -166,7 +166,7 @@ test("remote lookup failure keeps its sanitized 400, while failure to save its h
     f.db.sqlite.exec("DROP TRIGGER fail_refresh_failure_history");
   }
 
-  const mock = t.mock.method(KanbanDb.prototype, "addTicketActivity", () => {
+  const mock = t.mock.method(KanbanDb.prototype, "recordRemoteRefreshFailure", () => {
     throw Object.assign(new Error("private history fault with status metadata"), { statusCode: 409 });
   });
   try {
@@ -275,6 +275,57 @@ test("overlapping refreshes commit once, while a later repeat records another ob
     releases.forEach(release => release());
     await requests.catch(() => {});
     await second.close();
+  }
+});
+
+test("refresh resolves movement, deletion and stale failure history at commit time", async t => {
+  for (const [mutation, providerFails] of [["move", false], ["move", true], ["delete", false],
+    ["delete", true], ["relink", true]] as const) {
+    await t.test(`${mutation}, provider ${providerFails ? "failure" : "success"}`, { timeout: 15000 }, async t => {
+      const f = fixture(t);
+      const destination = f.db.createBoard({ name: "Refresh destination", laneNames: ["Todo"] });
+      let enter!: () => void, release!: () => void;
+      const entered = new Promise<void>(resolve => { enter = resolve; });
+      const held = new Promise<void>(resolve => { release = resolve; });
+      f.setLookup(async () => {
+        enter(); await held;
+        if (providerFails) throw new Error("private provider failure");
+        return refreshed;
+      });
+      const pending = Promise.resolve(f.refresh());
+      try {
+        await Promise.race([entered, pending.then(() => assert.fail("expected a pending provider read"))]);
+        if (mutation === "move") f.db.moveTicket(f.ticket.id, {
+          boardId: destination.board.id, laneId: destination.lanes[0].id,
+        });
+        else if (mutation === "delete") f.db.deleteTicket(f.ticket.id);
+        else f.db.upsertTicketRemoteLink({ ...remote, ticketId: f.ticket.id, canonicalIssueId: "207",
+          projectKey: "fixture/other", lastSyncedAt: remote.updatedAt! });
+        const current = snapshot(f.db.sqlite);
+        release();
+        const response = await pending;
+        if (mutation === "move") {
+          assert.equal(response.statusCode, providerFails ? 400 : 200, response.body);
+          assert.deepEqual(f.actions().map(row => [row.action, row.boardId]),
+            [[providerFails ? "remote_refresh_failed" : "remote_refreshed", destination.board.id]]);
+          const read = await f.app.inject({ method: "GET", url: `/api/tickets/${f.ticket.id}` });
+          assert.equal(read.statusCode, 200);
+          assert.equal(read.json().boardId, destination.board.id);
+          assert.equal(read.json().title, providerFails ? remote.title : refreshed.title);
+          assert.equal(read.json().bodyMarkdown, "Retain the local body");
+          assert.equal(read.json().remote.title, providerFails ? remote.title : refreshed.title);
+          if (providerFails) assert.deepEqual(response.json(), { error: "remote refresh failed" });
+          else assert.equal(response.json().boardId, destination.board.id);
+        } else {
+          assert.equal(response.statusCode, mutation === "delete" ? 404 : 409, response.body);
+          assert.deepEqual(response.json(), mutation === "delete" ? { error: "ticket not found" } :
+            { error: "The local link changed. Check it again." });
+          assert.deepEqual(snapshot(f.db.sqlite), current);
+          assert.deepEqual(f.actions(), []);
+        }
+        assert.deepEqual(f.readStored(), snapshot(f.db.sqlite));
+      } finally { release(); await pending.catch(() => {}); }
+    });
   }
 });
 
