@@ -2,6 +2,8 @@
 
 Runtime assessed: `fb1a779a2b03493d9c44c62a7aff8103785ea523`. This pass changes tests and evidence only. All provider calls use mocks and all writes use disposable SQLite fixtures.
 
+This is the earlier assessment snapshot. The [recovery follow-up](remote-recovery-assessment.md) subsequently evaluates its seven pending cells as six verified and one finding; use that report and the inventory for current status.
+
 ## Twelve-cell decision
 
 | Operation | resourceModel | httpRetry | dataIntegrity | consumersRecovery |
