@@ -121,7 +121,7 @@ test("Group description and Markdown preview use the same theme-aware link style
       await expect(body).toHaveCSS("text-decoration-line", "underline");
       await body.hover();
       await expect(body).toHaveCSS("color", hover);
-      await page.locator(".group-name").press("Tab");
+      await page.locator('[data-group-action="rename-actions"]').press("Tab");
       await expect(body).toBeFocused();
       await expect(body).toHaveCSS("outline-color", accent);
       await expect(body).toHaveCSS("outline-style", "solid");

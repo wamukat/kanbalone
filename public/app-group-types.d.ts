@@ -60,6 +60,7 @@ export type GroupContext = {
   saveBoardViewMode?(): void;
   syncViewMode(): void;
   syncBoardUrl(): void;
+  showToast(message: string, tone: "error"): void;
   refreshBoardDetail(options?: { awaitGroupLoad?: boolean }): Promise<void>;
   openFormDialog(options: FormDialogOptions): Promise<boolean>;
   confirmAndRun(options: {
@@ -98,8 +99,7 @@ export type GroupViewState = GroupSearchState & {
   openOnly?: boolean;
   creating: boolean;
   createName: string;
-  renaming: boolean;
-  renameName: string;
+  nameActionsOpen?: boolean;
   descriptionEditing: boolean;
   descriptionDraft: string;
   descriptionPreview: string | null;

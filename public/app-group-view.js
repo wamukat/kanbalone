@@ -73,8 +73,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     openOnly = false,
     creating,
     createName,
-    renaming,
-    renameName,
+    nameActionsOpen = false,
     descriptionEditing,
     descriptionDraft,
     descriptionPreview,
@@ -247,18 +246,14 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
 
   /** @param {GroupView} group */
   function groupHeading(group) {
-    if (renaming) {
-      return [
-        '<form data-group-form="rename" class="group-edit-form">',
-        `<label>${tr("Group name")}<input name="name" value="${esc(renameName)}" required maxlength="100"></label>`,
-        `<div class="group-actions"><button type="button" class="ghost" data-group-action="cancel-rename">${tr("Cancel")}</button>`,
-        `<button type="submit" class="primary-action" ${busy ? "disabled" : ""}>${tr("Save")}</button></div></form>`,
-      ].join("");
-    }
     return [
-      '<div class="group-detail-heading"><h3>',
-      `<button class="ghost group-name" data-group-action="rename" title="${tr("Rename Group")}" aria-label="${esc(tr("Rename Group"))}: ${esc(group.name)}">${esc(group.name)}${icon("pencil")}</button></h3>`,
-      `<span class="muted group-ticket-count">${counts(group)}</span></div>`,
+      '<div class="group-detail-heading group-editable-heading">',
+      `<div class="group-name-slot" data-group-name-slot><h3 class="group-name" title="${esc(group.name)}">${esc(group.name)}</h3></div>`,
+      `<span class="muted group-ticket-count">${counts(group)}</span>`,
+      '<div class="group-name-actions">',
+      `<button type="button" class="icon-button action-menu-toggle" data-group-action="rename-actions" aria-expanded="${nameActionsOpen}" title="${tr("Group actions")}" aria-label="${tr("Group actions")}" ${descriptionEditing ? "disabled" : ""}>${icon("ellipsis")}</button>`,
+      `<span class="inline-action-menu${nameActionsOpen ? " expanded" : ""}" ${nameActionsOpen ? "" : "hidden inert"}><button type="button" class="icon-button" data-group-action="rename" title="${tr("Rename Group")}" aria-label="${tr("Rename Group")}">${icon("pencil")}</button></span>`,
+      '</div></div>',
     ].join("");
   }
 

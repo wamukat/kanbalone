@@ -448,6 +448,7 @@ let boardBeforeView;
 let returningInHistory = false;
 
 function beginBoardOverride() {
+  boardModule.leaveGroupNameEdit();
   closeBoardFilterPickers();
   editorModule.invalidateOpening();
   ++routeGeneration;

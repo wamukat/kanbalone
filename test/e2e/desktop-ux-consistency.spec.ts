@@ -81,11 +81,12 @@ for (const locale of ['ja', 'en']) {
       await capture(page, `${locale}-group-create`);
       await page.locator('[data-group-form="create"] button[type="submit"]').click();
       {
+        await page.locator('[data-group-action="rename-actions"]').click();
         await page.locator('[data-group-action="rename"]').click();
-        await order(page, '[data-group-action="cancel-rename"]', '[data-group-form="rename"] button[type="submit"]');
-        await page.locator('[data-group-form="rename"] input').fill('Release review');
-        await page.locator('[data-group-form="rename"] button[type="submit"]').click();
-        await expect(page.locator('[data-group-action="rename"]')).toHaveText('Release review');
+        await expect(page.locator('[data-group-form="rename"] button')).toHaveCount(0);
+        await page.locator('#group-rename-input').fill('Release review');
+        await page.locator('#group-rename-input').press('Enter');
+        await expect(page.locator('.group-name')).toHaveText('Release review');
         await page.locator('[data-group-action="edit-description"]').click();
         await order(page, '[data-group-action="cancel-description"]', '[data-group-form="description"] button[type="submit"]');
         await page.locator('[data-group-form="description"] textarea').fill('Keep the review notes');

@@ -54,6 +54,7 @@ export function createBoardModule(ctx) {
   function renderBoardDetail({ reuseReadyKanbanLanes = false } = {}) {
     keyboard.beforeRender();
     const detail = state.boardDetail;
+    if (!detail || state.viewMode !== "group") groupModule.leaveGroupNameEdit();
     if (!detail) {
       elements.boardTitle.textContent = tr("No board selected");
       elements.boardTitle.removeAttribute("title");
@@ -114,6 +115,7 @@ export function createBoardModule(ctx) {
     focusRecoveredTicket: keyboard.focusRecoveredTicket,
     afterKeyboardRender: keyboard.afterRender,
     openGroup: groupModule.openGroup,
+    leaveGroupNameEdit: groupModule.leaveGroupNameEdit,
     isActiveGroup: groupModule.isActiveGroup,
     renderBoards: sidebarBoardsModule.renderBoards,
     renderBoardDetail,

@@ -180,6 +180,8 @@ export default {
   "{count} tickets": "{count} 件",
   "{count} total": "全{count}件",
   "Rename Group": "グループ名を変更",
+  "Group actions": "グループの操作",
+  "The Group was removed while you were editing its name.": "名前の編集中にグループが削除されました。",
   "Add existing tickets": "既存チケットを追加",
   "This Group is inactive because it has no open, unarchived tickets.": "未完了かつ未アーカイブのチケットがないため、このグループは非アクティブです。",
   "Open only": "未完了のみ",
