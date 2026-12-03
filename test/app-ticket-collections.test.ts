@@ -1,8 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadKanbanTicketCollections, loadListTicketCollection } from "../public/app-ticket-collections.js";
+import { loadGroupTicketCollection, loadKanbanTicketCollections, loadListTicketCollection } from "../public/app-ticket-collections.js";
+import { api } from "../public/app-api.js";
 
-const page = (tickets: Array<{id:number}>, revision:string) => ({tickets,page:{total:tickets.length,nextCursor:null},ticketRevision:revision});
+test("Group width metadata is optional and does not change the JSON page contract", async t => {
+  const body = { tickets: [], page: { total: 0, nextCursor: null } };
+  let header: string | null = "400";
+  t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify(body), {
+    headers: header === null ? {} : { "X-Kanbalone-Max-Ticket-Id": header },
+  }));
+  for (const [value, expected] of [["400", 400], ["0", 0], [null, undefined], ["invalid", undefined], ["-1", undefined]] as const) {
+    header = value;
+    const result = await api("/api/boards/1/group-tickets?limit=200") as { maxTicketId?: number };
+    assert.deepEqual(result, body);
+    assert.equal(result.maxTicketId, expected);
+  }
+});
+
+const page = <T extends {id:number}>(tickets: T[], revision:string) => ({tickets,page:{total:tickets.length,nextCursor:null},ticketRevision:revision});
 test("moving a ticket between separately queried lanes retries all lanes before exposing duplicates", async () => {
   let calls = 0;
   const result = await loadKanbanTicketCollections(async url => {
@@ -34,77 +49,72 @@ test("completion lanes request the current expansion while other lanes use bound
   assert.equal(seen.get("1"),"200:position_asc:4");
   assert.equal(seen.get("2"),"55:completed_desc:4");
 });
-test("List keeps lower priority references while filtering display tickets on the server", async () => {
+test("List keeps reference parents separate from exact archived, search and priority matches", async () => {
   const result = await loadListTicketCollection(async url => {
-    const { pathname, searchParams: query } = new URL(url,"http://localhost");
-    assert.equal(query.get("tag"),"release");
-    assert.equal(pathname, query.has("priority") ? "/api/boards/1/tickets" : "/api/boards/1/list-ticket-references");
-    assert.equal(query.get("include_blocker_references"), query.has("priority") ? "true" : null);
-    return page(query.has("priority") ? [{id:1}] : [{id:1},{id:2}],"1");
-  },"/api/boards/1/tickets?priority=4&tag=release",{isCurrent:()=>true});
-  assert.deepEqual(result.tickets,[{id:1}]);
-  assert.deepEqual(result.referenceTickets,[{id:1},{id:2}]);
+    const { pathname, searchParams: query } = new URL(url, "http://localhost");
+    if (pathname.endsWith("/list-ticket-references")) {
+      assert.equal(query.get("archived"), "all");
+      assert.equal(query.has("q"), false);
+      return page([{id:1}, {id:2}, {id:3}], "1");
+    }
+    if (query.get("parent") === "none") {
+      assert.equal(query.get("archived"), "all");
+      assert.equal(query.has("priority"), false);
+      return page([{id:1, isArchived:true}, {id:3}], "1");
+    }
+    assert.equal(query.get("priority"), "4");
+    assert.equal(query.get("q"), "release");
+    assert.equal(query.get("include_blocker_references"), "true");
+    return page([{id:2, parentTicketId:1}, {id:4, parentTicketId:400}], "1");
+  }, "/api/boards/1/tickets?priority=4&q=release", {isCurrent:()=>true});
+  assert.deepEqual(result.tickets.map(ticket => ticket.id), [2, 4]);
+  assert.deepEqual(result.contextTickets, [{id:1, isArchived:true}]);
+  assert.deepEqual(result.referenceTickets.map(ticket => ticket.id), [1, 2, 3]);
 });
 
-test("List reuses the displayed collection when all four priorities are selected", async () => {
-  const seen: string[] = [];
-  const result = await loadListTicketCollection(async url => {
-    seen.push(url);
-    return page([{id:1},{id:2}], "1");
-  }, "/api/boards/1/tickets?priority=4,1,2,4,3", {isCurrent:()=>true});
-  assert.equal(seen.length, 1);
-  const query = new URL(seen[0]!, "http://localhost").searchParams;
-  assert.equal(query.get("priority"), "4,1,2,4,3");
-  assert.equal(query.get("include_blocker_references"), "true");
-  assert.equal(result.referenceTickets, result.tickets);
-});
-
-test("List recollects display and lightweight references when snapshots differ", async () => {
+test("List discards matched and reference pages when the parent snapshot changes", async () => {
   let calls = 0;
-  const result = await loadListTicketCollection(async url => {
-    const display = new URL(url, "http://localhost").searchParams.has("priority");
-    const firstDisplay = ++calls === 1;
-    return page(display ? [{id:1}] : [{id:2},{id:1}], firstDisplay ? "1" : "2");
-  }, "/api/boards/1/tickets?priority=4", {isCurrent:()=>true});
-  assert.equal(calls, 4);
-  assert.deepEqual(result.tickets, [{id:1}]);
-  assert.deepEqual(result.referenceTickets, [{id:2},{id:1}]);
-});
-
-test("List refresh behind an editor keeps archived and filtered-out references", async () => {
-  const display = "/api/boards/1/tickets?lane_id=1&q=release&tag=build&resolved=false&priority=4";
-  let editorOpen = false;
-  const references: string[] = [];
   const result = await loadListTicketCollection(async url => {
     const { pathname, searchParams } = new URL(url, "http://localhost");
-    assert.equal(searchParams.get("order"), "position_asc");
-    searchParams.delete("order");
-    searchParams.delete("limit");
-    if (pathname.endsWith("/tickets")) {
-      assert.equal(pathname + "?" + searchParams.toString(), `${display}&include_blocker_references=true`);
-      editorOpen = true;
-      return page([{id:1}], "1");
-    }
-    assert.equal(pathname, "/api/boards/1/list-ticket-references");
-    references.push(searchParams.toString());
-    return page([{id:2},{id:1}], "1");
-  }, display, {isCurrent:()=>true, allReferences:()=>editorOpen});
-  assert.deepEqual(references, ["lane_id=1&q=release&tag=build&resolved=false", "archived=all"]);
-  assert.deepEqual(result.tickets, [{id:1}]);
-  assert.deepEqual(result.referenceTickets, [{id:2},{id:1}]);
+    calls++;
+    if (pathname.endsWith("/list-ticket-references")) return page([{id:1}, {id:2}], calls <= 3 ? "1" : "2");
+    if (searchParams.has("parent")) return page([{id:1}], "2");
+    return page([{id:2, parentTicketId:1}], calls <= 3 ? "1" : "2");
+  }, "/api/boards/1/tickets?priority=4", {isCurrent:()=>true});
+  assert.equal(calls, 6);
+  assert.deepEqual(result.contextTickets, [{id:1}]);
+  assert.deepEqual(result.tickets, [{id:2, parentTicketId:1}]);
 });
 
-test("List does not expand its references after an editor closes during the refresh", async () => {
+test("Group same-revision projections preserve the full family and collect exact scoped search IDs", async () => {
   let calls = 0;
-  let editorOpen = true;
-  const result = await loadListTicketCollection(async () => {
-    calls += 1;
-    editorOpen = false;
-    return page([{id:1}], "1");
-  }, "/api/boards/1/tickets?tag=release", {
-    isCurrent: () => true,
-    allReferences: () => editorOpen,
-  });
-  assert.equal(calls, 1);
-  assert.equal(result.referenceTickets, result.tickets);
+  const result = await loadGroupTicketCollection(async url => {
+    const { pathname, searchParams } = new URL(url, "http://localhost");
+    const attempt = Math.floor(calls++ / 2);
+    assert.equal(pathname.endsWith("/list-ticket-references"), false);
+    assert.equal(searchParams.get("groupId"), "5");
+    if (pathname.endsWith("/group-tickets")) {
+      assert.equal(searchParams.has("q"), false);
+      return { ...page([{id:1, isArchived:true}, {id:2, parentTicketId:1}], attempt ? "2" : "1"), maxTicketId: 400 };
+    }
+    assert.equal(searchParams.get("q"), "body term");
+    assert.equal(searchParams.get("resolved"), "false");
+    return page([{id:2}], "2");
+  }, "/api/boards/1/tickets?groupId=5&q=body+term&resolved=false", {isCurrent:()=>true});
+  assert.equal(calls, 4);
+  assert.deepEqual(result.scope.tickets.map(ticket => ticket.id), [1, 2]);
+  assert.deepEqual(result.matchingIds, [2]);
+  assert.equal(result.boardIdDigits, 3);
+});
+
+test("No Group evaluates completion and archive flags on its scoped projection", async () => {
+  const seen: string[] = [];
+  const result = await loadGroupTicketCollection(async url => {
+    seen.push(url);
+    return page([{id:1, isArchived:true}, {id:2, isResolved:true}, {id:3}], "1");
+  }, "/api/boards/1/tickets?ungrouped=true&archived=all&resolved=false", {isCurrent:()=>true});
+  assert.equal(seen.length, 1);
+  assert.ok(seen[0]?.startsWith("/api/boards/1/group-tickets?"));
+  assert.deepEqual(result.matchingIds, [1, 3]);
+  assert.equal(result.boardIdDigits, 1);
 });

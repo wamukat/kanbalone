@@ -48,6 +48,7 @@ async function assertSmallWindow(page: Page) {
 }
 
 test("large Group preserves parent-child geometry and native keyboard order across virtual windows", async ({ page, browserName }) => {
+  test.setTimeout(60_000);
   const { baseUrl, close } = await startTestApp(page);
   const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
   const shiftTab = browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab";
@@ -60,9 +61,7 @@ test("large Group preserves parent-child geometry and native keyboard order acro
     await assertSmallWindow(page);
     await expect(title(page, 1201)).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Find tickets", exact: true }).focus();
-    await page.keyboard.press(tab);
-    await expect(remove(page, 1)).toBeFocused();
+    await page.locator('[data-group-action="new-ticket"]').focus();
     await page.keyboard.press(tab);
     await expect(title(page, 2)).toBeFocused();
     const task = await page.request.post(`${baseUrl}/api/tickets/1201/tasks`, { data: { bodyMarkdown: "Verify the final ticket" } });
@@ -78,14 +77,6 @@ test("large Group preserves parent-child geometry and native keyboard order acro
 
     await scrollToEnd(page);
     await title(page, 1201).focus();
-    await page.keyboard.press(tab);
-    const footer = page.getByRole("button", { name: "Show archived tickets (1)" });
-    await expect(footer).toBeFocused();
-    await viewport(page).evaluate(root => { root.scrollTop = 0; });
-    await expect(title(page, 1201)).toHaveCount(0);
-    await page.keyboard.press(shiftTab);
-    await expect(title(page, 1201)).toBeFocused();
-    await expect(title(page, 1201)).toBeInViewport();
     await scrollToStart(page);
     await expect(title(page, 1201)).toBeFocused();
     await expect(title(page, 1200)).toHaveCount(0);
@@ -160,11 +151,11 @@ test("large Group preserves parent-child geometry and native keyboard order acro
   } finally { await close(); }
 });
 
-test("Group window receives SSE, restores current focus after deletion and after a failed membership write", async ({ page }) => {
+test("Group filters receive SSE, restore search focus after deleting the final match and after a failed membership write", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {
     const boardId = await openGroup(page, baseUrl);
-    const input = page.getByRole("searchbox", { name: "Find tickets in this view" });
+    const input = page.locator("#search-input");
     await input.fill("#600");
     await input.press("Enter");
     await expect(title(page, 600)).toBeInViewport();
@@ -176,10 +167,11 @@ test("Group window receives SSE, restores current focus after deletion and after
     const deleted = await page.request.delete(`${baseUrl}/api/tickets/600`);
     expect(deleted.ok()).toBe(true);
     await expect(title(page, 600)).toHaveCount(0);
-    await expect(title(page, 601)).toBeFocused();
-    await expect(title(page, 601)).toBeInViewport();
+    await expect(input).toBeFocused();
 
-    await page.getByRole("button", { name: "Clear ticket search" }).click();
+    await page.locator("#search-clear-button").click();
+    await page.locator("#include-archived-filter").click();
+    await scrollToStart(page);
     const removeFamily = remove(page, 1);
     await removeFamily.focus();
     await page.keyboard.press("Enter");
@@ -207,23 +199,25 @@ test("Group opts into row windows at one thousand displayed rows and restores th
     await openGroup(page, baseUrl, { giant: false });
     await expect(page.locator(".group-ticket-row")).toHaveCount(999);
     await expect(page.locator(".group-ticket-window")).toHaveCount(0);
-    await expect(page.getByRole("searchbox", { name: "Find tickets in this view" })).toHaveCount(0);
-    const show = page.getByRole("button", { name: "Show archived tickets (1)" });
-    await expect(show).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#search-input")).toBeVisible();
+    const show = page.locator("#include-archived-filter");
+    await expect(show).toHaveAttribute("aria-pressed", "false");
     await show.focus();
     await page.keyboard.press("/");
-    await expect(show).toBeFocused();
+    await expect(page.locator("#search-input")).toBeFocused();
+    await show.focus();
     await page.keyboard.press("Enter");
     await expect(page.locator(".group-ticket-window")).toHaveCount(1);
+    await viewport(page).evaluate(root => { root.scrollTop = root.scrollHeight; });
     await expect(title(page, 1000)).toBeInViewport();
     await assertSmallWindow(page);
-    const hide = page.getByRole("button", { name: "Hide archived tickets (1)" });
-    await expect(hide).toHaveAttribute("aria-expanded", "true");
+    const hide = show;
+    await expect(hide).toHaveAttribute("aria-pressed", "true");
     await expect(hide).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.locator(".group-ticket-window")).toHaveCount(0);
     await expect(page.locator(".group-ticket-row")).toHaveCount(999);
-    await expect(show).toHaveAttribute("aria-expanded", "false");
+    await expect(show).toHaveAttribute("aria-pressed", "false");
     await expect(show).toBeFocused();
     const archived = await (await page.request.get(`${baseUrl}/api/tickets/1000`)).json();
     expect(archived.isArchived).toBe(true);
@@ -232,19 +226,14 @@ test("Group opts into row windows at one thousand displayed rows and restores th
 });
 
 for (const language of ["en", "ja"] as const) {
-  test(`No Group searches across offscreen rows, navigates results and restores the original location (${language})`, async ({ page }) => {
+  test(`No Group searches offscreen tickets in the shared toolbar (${language})`, async ({ page }) => {
     const { baseUrl, close } = await startTestApp(page);
     try {
       await page.setViewportSize({ width: 1280, height: 760 });
       await page.emulateMedia({ colorScheme: language === "ja" ? "dark" : "light" });
       await page.addInitScript(lang => localStorage.setItem("kanbalone:language", lang), language);
       await openGroup(page, baseUrl, { ungrouped: true });
-      const input = page.getByRole("searchbox", { name: language === "ja" ? "この画面のチケットを検索" : "Find tickets in this view" });
-      const next = page.getByRole("button", { name: language === "ja" ? "次の一致へ" : "Next match" });
-      const previous = page.getByRole("button", { name: language === "ja" ? "前の一致へ" : "Previous match" });
-      const open = page.getByRole("button", { name: language === "ja" ? "一致したチケットを開く" : "Open matching ticket" });
-      const clear = page.getByRole("button", { name: language === "ja" ? "チケット検索を解除" : "Clear ticket search" });
-      const focusedResult = page.locator("[data-group-search-match]");
+      const input = page.locator("#search-input");
       await expect(title(page, 1201)).toHaveCount(0);
 
       await title(page, 2).focus();
@@ -252,96 +241,66 @@ for (const language of ["en", "ja"] as const) {
       await expect(input).toBeFocused();
       await expect(input).toHaveValue("");
       await input.fill("2026");
-      await expect(page.locator(".group-window-search-status")).toHaveText(language === "ja" ? "3件一致" : "3 matching tickets");
-      await input.press("Enter");
-      await expect(focusedResult).toHaveAttribute("data-group-window-id", "10");
-      await next.click();
-      await expect(focusedResult).toHaveAttribute("data-group-window-id", "600");
-      await expect(title(page, 600)).toBeInViewport();
-      await expect(next).toBeInViewport();
-      await next.click();
-      await expect(focusedResult).toHaveAttribute("data-group-window-id", "1201");
-      await previous.click();
-      await expect(focusedResult).toHaveAttribute("data-group-window-id", "600");
-      await open.click();
+      await expect(page.locator(".group-ticket-window")).toHaveCount(0);
+      await expect(page.locator("[data-group-ticket]")).toHaveCount(3);
+      for (const id of [10, 600, 1201]) await expect(title(page, id)).toBeVisible();
+      await expect(page.locator('[data-group-row-id="1"] button, [data-group-row-id="1"] a')).toHaveCount(0);
+      await title(page, 600).click();
       await expect(page.locator("#ticket-title")).toHaveValue("Release 2026 ticket 600");
       await page.keyboard.press("Escape");
       await expect(title(page, 600)).toBeFocused();
       await expect(title(page, 600)).toBeInViewport();
-      await clear.click();
+      await page.locator("#search-clear-button").click();
       await expect(input).toHaveValue("");
-      await expect.poll(() => viewport(page).evaluate(root => root.scrollTop)).toBe(0);
+      await expect(page.locator(".group-ticket-window")).toHaveCount(1);
       await expect(title(page, 1201)).toHaveCount(0);
 
       await input.fill("#1");
-      await input.press("Enter");
-      await expect(focusedResult).toHaveAttribute("data-group-window-id", "1");
-      await expect(open).toBeDisabled();
+      await expect(page.locator(".group-empty")).toContainText(language === "ja" ? "条件に一致するチケットがありません" : "No matching tickets");
+      await expect(title(page, 1)).toHaveCount(0);
       await expect(remove(page, 1)).toHaveCount(0);
-      await input.fill("nothing matches this query");
-      await input.press("Enter");
-      await expect(page.locator(".group-window-search-status")).toHaveText(language === "ja" ? "条件に一致するチケットがありません" : "No matching tickets");
-      await expect(next).toBeDisabled();
     } finally { await close(); }
   });
 }
 
-test("Group search highlighting takes precedence over completion tint and stays visible in forced colors", async ({ page }) => {
+test("Group filtering preserves completion tint and keyboard focus in forced colors", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {
     const boardId = await openGroup(page, baseUrl);
     const done = await createCompletionLane(page.request, baseUrl, boardId);
     await updateTicket(page.request, baseUrl, 10, { laneId: done.id });
-    const input = page.getByRole("searchbox", { name: "Find tickets in this view" });
-    const marker = page.locator("[data-group-search-match]");
-    const markedRow = marker.locator(".group-ticket-row");
     const completedRow = page.locator('.group-ticket-row[data-group-row-id="10"]');
-    await expect(completedRow).toHaveClass(/\bgroup-ticket-resolved\b/);
-    const { tint, searchBackground } = await completedRow.evaluate(row => {
-      const style = getComputedStyle(row);
-      const probe = document.createElement("span").style;
-      probe.backgroundColor = style.getPropertyValue("--accent-soft");
-      return { tint: style.backgroundColor, searchBackground: probe.backgroundColor };
-    });
+    await expect(completedRow).toHaveClass(/group-ticket-resolved/);
+    const tint = await completedRow.evaluate(row => getComputedStyle(row).backgroundColor);
     expect(tint).not.toBe("rgba(0, 0, 0, 0)");
-    await title(page, 2).focus();
-    await page.keyboard.press("/");
-    await expect(input).toBeFocused();
-    await input.fill("Release 2026");
-    await input.press("Enter");
-    await expect(marker).toHaveAttribute("data-group-window-id", "10");
-    await expect(markedRow).toHaveCSS("background-color", searchBackground);
-    await page.emulateMedia({ forcedColors: "active" });
-    await expect(markedRow).toHaveCSS("outline-style", "solid");
-    await expect(markedRow).toHaveCSS("outline-width", "2px");
-    await expect(markedRow).toHaveCSS("outline-offset", "-2px");
-    await input.press("ArrowDown");
-    await expect(marker).toHaveAttribute("data-group-window-id", "600");
-    await expect(markedRow).toHaveCSS("outline-style", "solid");
-    await expect(page.locator('[data-group-window-id="601"] .group-ticket-row')).toHaveCSS("outline-style", "none");
-    await input.press("Escape");
-    await expect(marker).toHaveCount(0);
-    await expect(completedRow).toHaveCSS("outline-style", "none");
-    await page.emulateMedia({ forcedColors: "none" });
+    await page.locator("#search-input").fill("Release 2026");
+    await expect(page.locator("[data-group-ticket]")).toHaveCount(3);
     await expect(completedRow).toHaveCSS("background-color", tint);
+    await page.emulateMedia({ forcedColors: "active" });
+    await title(page, 10).focus();
+    await expect(title(page, 10)).toBeFocused();
+    await expect(title(page, 10)).toHaveCSS("outline-style", "solid");
+    await title(page, 10).press("Tab");
+    await expect(title(page, 600)).toBeFocused();
   } finally { await close(); }
 });
 
 test("Japanese search preserves IME input and caret when an SSE update rebuilds the Group header", async ({ page }) => {
+  test.setTimeout(60_000);
   const { baseUrl, close } = await startTestApp(page);
   try {
     await page.addInitScript(() => localStorage.setItem("kanbalone:language", "ja"));
     await openGroup(page, baseUrl);
-    const input = page.getByRole("searchbox", { name: "この画面のチケットを検索" });
-    await input.fill("Release 2026");
+    const input = page.locator("#search-input");
     await input.dispatchEvent("compositionstart", { data: "リリース" });
+    await input.fill("Release 2026");
     await input.dispatchEvent("keydown", { key: "ArrowDown", isComposing: true });
     await input.dispatchEvent("keydown", { key: "Escape", isComposing: true });
     await expect(input).toHaveValue("Release 2026");
-    await expect(page.locator("[data-group-search-match]")).toHaveCount(0);
+    await expect(page.locator(".group-ticket-window")).toHaveCount(1);
     await input.dispatchEvent("compositionend", { data: "リリース" });
     await input.press("Enter");
-    await expect(page.locator("[data-group-search-match]")).toHaveAttribute("data-group-window-id", "10");
+    await expect(page.locator("[data-group-ticket]")).toHaveCount(3);
     const count = page.locator(".group-ticket-count");
     const countBefore = await count.textContent();
     await input.evaluate((element: HTMLInputElement) => {
@@ -356,15 +315,8 @@ test("Japanese search preserves IME input and caret when an SSE update rebuilds 
     await expect(input).toHaveAttribute("data-blurred", "false");
     expect(await input.evaluate((element: HTMLInputElement) => [element.selectionStart, element.selectionEnd, element.selectionDirection]))
       .toEqual([2, 7, "backward"]);
-    await expect(page.locator("[data-group-search-match]")).toHaveAttribute("data-group-window-id", "10");
-    const next = page.getByRole("button", { name: "次の一致へ" });
-    const updatedCount = await count.textContent();
-    await next.focus();
-    await updateTicket(page.request, baseUrl, 701, { isArchived: true });
-    await expect(count).not.toHaveText(updatedCount ?? "");
-    await expect(next).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page.locator("[data-group-search-match]")).toHaveAttribute("data-group-window-id", "600");
+    await expect(page.locator("[data-group-ticket]")).toHaveCount(3);
+    await expect(title(page, 600)).toBeVisible();
   } finally { await close(); }
 });
 

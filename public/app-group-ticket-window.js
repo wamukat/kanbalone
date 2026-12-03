@@ -157,15 +157,18 @@ export function createGroupTicketWindow(root, section, initial) {
   function capture() {
     const top = viewportTop(root);
     const viewportBottom = top + root.clientHeight;
+    const bottom = isAtBottom(root);
     for (const child of canvas.children) {
       const rect = child.getBoundingClientRect();
       if (rect.top >= viewportBottom) break;
       if (rect.bottom <= top) continue;
       const id = Number(child.getAttribute("data-group-window-id"));
       const index = indices.get(id);
-      if (index !== undefined) return { id, index, offset: rect.top - top, bottom: isAtBottom(root) };
+      if (index !== undefined) return { id, index, offset: rect.top - top, bottom };
     }
-    return null;
+    // A jump to the end can outrun mounting and measurement of the final window.
+    const index = order.length - 1;
+    return bottom && index >= 0 ? { id: order[index], index, offset: 0, bottom } : null;
   }
 
   /** @param {number} index */
@@ -252,8 +255,7 @@ export function createGroupTicketWindow(root, section, initial) {
 
   /** @param {number} index */
   function canFocus(index) {
-    const row = model.rows[index];
-    return !row.context || (row.canRemove && !busy) || (row.ticket.blockerReferences?.length ?? 0) > 0;
+    return !model.rows[index].context;
   }
 
   /** @param {number} start @param {number} step */
@@ -370,14 +372,18 @@ export function createGroupTicketWindow(root, section, initial) {
   /** @param {Anchor | null} anchor */
   function restore(anchor) {
     if (!anchor || !root.clientHeight) return;
-    if (anchor.bottom) root.scrollTop = root.scrollHeight;
-    else {
-      const index = indices.get(anchor.id) ?? Math.min(anchor.index, model.rows.length - 1);
-      root.scrollTop = canvasTop() + offsets[index] - anchor.offset;
+    if (anchor.bottom) {
+      root.scrollTop = root.scrollHeight;
       paint();
-      const item = mounted.get(model.rows[index]?.ticket.id);
-      if (item) root.scrollTop += item.node.getBoundingClientRect().top - viewportTop(root) - anchor.offset;
+      // Newly mounted rows can extend past their estimated height until measured.
+      root.scrollTop = root.scrollHeight;
+      return;
     }
+    const index = indices.get(anchor.id) ?? Math.min(anchor.index, model.rows.length - 1);
+    root.scrollTop = canvasTop() + offsets[index] - anchor.offset;
+    paint();
+    const item = mounted.get(model.rows[index]?.ticket.id);
+    if (item) root.scrollTop += item.node.getBoundingClientRect().top - viewportTop(root) - anchor.offset;
     paint();
   }
 
@@ -403,7 +409,7 @@ export function createGroupTicketWindow(root, section, initial) {
       updated = true;
     }
     if (updated) writeOffsets();
-    if ((updated || keepBottom) && anchor) restore(anchor);
+    if (anchor && (updated || anchor.bottom)) restore(anchor);
     else paint();
     lastTop = root.scrollTop;
     lastAnchor = capture();

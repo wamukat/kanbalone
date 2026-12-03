@@ -43,10 +43,10 @@ test("Group keeps completed work visible and aligns completion and archive marke
       const parentStyle = await row(parent.id).locator(".group-ticket-title").evaluate(e => ({ color: getComputedStyle(e).color, weight: Number(getComputedStyle(e).fontWeight) }));
       const childStyle = await row(child.id).locator(".group-ticket-title").evaluate(e => ({ color: getComputedStyle(e).color, weight: Number(getComputedStyle(e).fontWeight) }));
       expect(childStyle.color).not.toBe(parentStyle.color);
-      expect(childStyle.weight).toBeGreaterThan(parentStyle.weight);
+      expect(childStyle.weight).toBe(parentStyle.weight);
       const before = await Promise.all([parent.id, child.id, completedChild.id, standalone.id].map(titleBounds));
 
-      await page.locator('[data-group-action="archive"]').click();
+      await page.locator("#include-archived-filter").click();
       await expect(page.locator(".group-ticket-row")).toHaveCount(6);
       expect(await Promise.all([parent.id, child.id, completedChild.id, standalone.id].map(titleBounds))).toEqual(before);
       for (const id of [archived.id, both.id]) {
@@ -63,7 +63,7 @@ test("Group keeps completed work visible and aligns completion and archive marke
       for (const id of [child.id, completedChild.id, standalone.id, archived.id, both.id]) {
         expect(await left(id, ".group-ticket-meta")).toBeCloseTo(laneX, 1);
       }
-      await page.locator('[data-group-action="archive"]').click();
+      await page.locator("#include-archived-filter").click();
       await expect(page.locator(".group-ticket-row")).toHaveCount(4);
       expect(await Promise.all([parent.id, child.id, completedChild.id, standalone.id].map(titleBounds))).toEqual(before);
     }
@@ -94,6 +94,8 @@ test("Groups create, describe, search whole parent/child sets and remove with co
     await page.getByRole("button", { name: "Add 2 tickets", exact: true }).click();
     await expect(page.locator(".group-ticket-context")).toContainText("Archived parent");
     await expect(page.locator(`[data-group-ticket="${child.id}"]`)).toBeVisible();
+    await expect(page.locator("[data-group-remove]")).toHaveCount(0);
+    await page.locator("#include-archived-filter").click();
     await expect(page.locator("[data-group-remove]")).toHaveCount(1);
     await page.emulateMedia({ colorScheme: "dark" });
     await page.locator("[data-group-remove]").click();
@@ -201,7 +203,7 @@ test("inactive Group detail links reveal All and duplicate names stay editable",
     await page.locator("[data-ticket-group]").click();
     await expect(page.getByRole("button", { name: "All", exact: true })).toHaveClass("active");
     await expect(page.locator(".group-name")).toHaveText("Old work");
-    await page.getByRole("button", { name: "Show archived tickets (1)", exact: true }).click();
+    await page.locator("#include-archived-filter").click();
     await expect(page.locator(`[data-group-ticket="${ticket.id}"]`)).toBeVisible();
     await page.getByRole("button", { name: "Add Group", exact: true }).click();
     await page.getByLabel("Group name", { exact: true }).fill("Old work");

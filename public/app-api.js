@@ -41,10 +41,15 @@ async function requestJson(url, init = {}) {
   const payload = await response.json();
   const revision = response.headers.get("X-Kanbalone-Ticket-Revision");
   const pageLimit = Number(response.headers.get("X-Kanbalone-Ticket-Page-Limit"));
+  const maximum = response.headers.get("X-Kanbalone-Max-Ticket-Id");
+  const maxTicketId = Number(maximum);
   if (payload && typeof payload === "object") {
     if (revision) Object.defineProperty(payload, "ticketRevision", { value: revision });
     if (Number.isSafeInteger(pageLimit) && pageLimit > 0) {
       Object.defineProperty(payload, "ticketPageLimit", { value: pageLimit });
+    }
+    if (maximum !== null && Number.isSafeInteger(maxTicketId) && maxTicketId >= 0) {
+      Object.defineProperty(payload, "maxTicketId", { value: maxTicketId });
     }
   }
   return payload;

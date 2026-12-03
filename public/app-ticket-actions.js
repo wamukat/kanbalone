@@ -110,9 +110,9 @@ export function createTicketActionsModule(ctx, options) {
         options.closeEditor();
         ctx.showToast(t("Ticket created"));
       }
-      await ctx.refreshBoardDetail();
-      if (!editingTicketId) await ctx.onTicketCreated?.(savedTicket.boardId);
+      await ctx.refreshBoardDetail({ awaitGroupLoad: !editingTicketId });
       if (!editingTicketId && creationGroup && savedTicket.groupId != null && savedTicket.groupId !== creationGroup.id) await ctx.openGroup?.(savedTicket.groupId);
+      if (!editingTicketId) await ctx.onTicketCreated?.(savedTicket.boardId, savedTicket);
       return savedTicket;
     } catch (error) {
       if (editingTicketId && !scope()) return savedTicket;

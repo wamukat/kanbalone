@@ -1,4 +1,5 @@
 import type { GroupTicketView, GroupView } from "../src/types.js";
+import type { BoardFilters } from "./app-preferences.js";
 
 export type { GroupView };
 export type GroupSummary = Omit<GroupView, "descriptionMarkdown" | "descriptionHtml">;
@@ -39,11 +40,14 @@ export type GroupContext = {
   state: {
     activeBoardId: number | null;
     viewMode: string;
+    filters: BoardFilters;
     boardDetail: { lanes: Array<{ id: number; name: string }> } | null;
   };
   elements: { groupBoard: HTMLElement };
   escapeHtml(value: string): string;
   api(url: string, options?: RequestInit): Promise<unknown>;
+  buildTicketListUrl(groupSelection?: GroupSelection): string;
+  hasActiveTicketFilters(): boolean;
   sendJson(
     url: string,
     options: { method: string; body: unknown },
@@ -60,7 +64,7 @@ export type GroupContext = {
   saveBoardViewMode?(): void;
   syncViewMode(): void;
   syncBoardUrl(): void;
-  showToast(message: string, tone: "error"): void;
+  showToast(message: string, tone?: "error"): void;
   refreshBoardDetail(options?: { awaitGroupLoad?: boolean }): Promise<void>;
   openFormDialog(options: FormDialogOptions): Promise<boolean>;
   confirmAndRun(options: {
@@ -97,6 +101,10 @@ export type GroupViewState = GroupSearchState & {
   sort: string;
   showArchived: boolean;
   openOnly?: boolean;
+  matchingIds?: ReadonlySet<number>;
+  boardIdDigits?: number;
+  referenceCount?: number;
+  hasFilters?: boolean;
   creating: boolean;
   createName: string;
   nameActionsOpen?: boolean;

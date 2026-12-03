@@ -196,7 +196,9 @@ export function listGroupTicketPage(sqlite: Database.Database, boardId: number, 
   const query = createHash("sha256").update(JSON.stringify(["group-tickets", filtered.sql, filtered.params, order])).digest("hex");
   const projection = `${referenceProjection}, t.priority, t.is_archived,
     EXISTS (SELECT 1 FROM tickets child WHERE child.parent_ticket_id = t.id) AS has_children`;
-  return readTicketPage(sqlite, boardId, filtered, { ...options, reuseTotal: true }, order, query, projection,
+  return sqlite.transaction(() => {
+    const maxTicketId = (sqlite.prepare("SELECT COALESCE(MAX(id), 0) AS id FROM tickets WHERE board_id = ?").get(boardId) as { id: number }).id;
+    const result = readTicketPage(sqlite, boardId, filtered, { ...options, reuseTotal: true }, order, query, projection,
     (rows: GroupTicketRow[]): GroupTicketView[] => {
       const ids = rows.map(row => row.id);
       const tags = getTagsForTicketIds(sqlite, ids);
@@ -222,4 +224,6 @@ export function listGroupTicketPage(sqlite: Database.Database, boardId: number, 
         };
       });
     });
+    return { ...result, maxTicketId };
+  })();
 }

@@ -27,6 +27,7 @@ test("a superseded post-save read does not report a failed refresh", async ({ pa
   const { baseUrl, close } = await startTestApp(page);
   const sampled = deferred();
   const release = deferred();
+  const delivered = deferred();
   try {
     // Isolate the post-save read from an independently scheduled SSE refresh.
     await page.addInitScript(() => Object.defineProperty(window, "EventSource", {
@@ -44,7 +45,8 @@ test("a superseded post-save read does not report a failed refresh", async ({ pa
       const response = await route.fetch();
       sampled.resolve();
       await release.promise;
-      return route.fulfill({ response });
+      await route.fulfill({ response });
+      delivered.resolve();
     });
     await page.goto(`${baseUrl}/boards/${board.id}/group`);
     const input = await openName(page);
@@ -55,10 +57,9 @@ test("a superseded post-save read does not report a failed refresh", async ({ pa
     expect((await (await page.request.get(firstUrl)).json()).name).toBe("Saved first");
     await page.locator(`[data-select-group="${second.id}"]`).click();
     await expect(page.locator(".group-name")).toHaveText("Second");
-    const received = page.waitForResponse(response => response.url().includes("/group-tickets?")
-      && new URL(response.url()).searchParams.get("groupId") === String(first.id));
     release.resolve();
-    await received;
+    // The superseded fetch may be aborted, so the browser need not receive a response.
+    await delivered.promise;
     await page.waitForLoadState("networkidle");
     await expect(page.getByText(/^The name was saved, but the display could not be refreshed:/)).toHaveCount(0);
     await expect(page.locator(".group-name")).toHaveText("Second");

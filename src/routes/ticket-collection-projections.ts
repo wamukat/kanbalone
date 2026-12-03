@@ -92,9 +92,10 @@ export function registerTicketCollectionProjectionRoutes(app: FastifyInstance, {
     const boardId = getIdParam(request.params, "boardId");
     if (!db.getBoard(boardId)) return reply.code(404).send({ error: "board not found" });
 
-    const { tickets, page, revision } = db.listGroupTicketPage(boardId, request.query.groupId ?? null, request.query);
+    const { tickets, page, revision, maxTicketId } = db.listGroupTicketPage(boardId, request.query.groupId ?? null, request.query);
     reply.header("X-Kanbalone-Ticket-Revision", String(revision));
     reply.header("X-Kanbalone-Ticket-Page-Limit", String(ticketProjectionPageLimit));
+    reply.header("X-Kanbalone-Max-Ticket-Id", String(maxTicketId));
     return { tickets, page };
   });
 

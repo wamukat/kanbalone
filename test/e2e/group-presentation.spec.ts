@@ -39,7 +39,7 @@ test("Group progress uses completed members and distinguishes empty and archive-
     await checkProgress(complete.id, 1, 1, true);
     await checkProgress(archiveOnly.id, 0, 1);
     await expect(choice(archiveOnly.id)).toContainText("Inactive");
-    await page.locator('[data-group-action="archive"]').click();
+    await page.locator("#include-archived-filter").click();
     await expect(page.locator(`[data-group-ticket="${archived.id}"]`)).toBeVisible();
     await checkProgress(mixed.id, 1, 3);
 
@@ -171,7 +171,7 @@ test("No Group is a conditional view of unassigned tickets with ordinary ticket 
     await expect(ticketTitle(child.id)).toBeVisible();
     await expect(ticketTitle(groupTicket.id)).toHaveCount(0);
     await expect(page.locator('[data-group-action="rename"], [data-group-action="add"], [data-group-remove]')).toHaveCount(0);
-    await page.locator('[data-group-action="archive"]').click();
+    await page.locator("#include-archived-filter").click();
     await expect(ticketTitle(parent.id)).toBeVisible();
     await page.getByRole("button", { name: "All", exact: true }).click();
     await expect(view).toHaveAttribute("aria-current", "true");

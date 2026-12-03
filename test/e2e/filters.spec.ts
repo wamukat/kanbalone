@@ -345,7 +345,8 @@ test("ticket filters are preserved per board during the session", async ({ page 
     await expect(page.getByRole("button", { name: "Reset filters" })).toBeVisible();
 
     await page.getByRole("button", { name: "Reset filters" }).click();
-    await expect(page.getByRole("button", { name: "Reset filters" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Reset filters" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reset filters" })).toBeDisabled();
     await expect(page.locator("#search-input")).toHaveValue("");
     await expect(page.locator("#priority-filter")).not.toHaveClass(/is-filter-active/);
     await expect(page.locator("#tag-filter-button")).not.toHaveClass(/is-filter-active/);
@@ -436,8 +437,10 @@ test("sidebar tags share toolbar filters while the tag editor preserves its draf
     await expect(secondBadge).toHaveAttribute("aria-pressed", "true");
 
     await page.locator('[data-view-mode="group"]').click();
-    await expect(manage).toBeHidden();
-    await expect(firstBadge).toHaveAccessibleName("Edit tag: Alpha");
+    await expect(manage).toBeVisible();
+    await expect(manage).toHaveAttribute("aria-pressed", "false");
+    await expect(firstBadge).toHaveAccessibleName("Filter by tag: Alpha");
+    await expect(firstBadge).toHaveAttribute("aria-pressed", "true");
     await page.locator('[data-view-mode="list"]').click();
     await expect(firstBadge).toHaveAttribute("aria-pressed", "true");
     await expect(rows).toHaveCount(2);

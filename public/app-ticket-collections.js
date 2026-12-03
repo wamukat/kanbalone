@@ -40,39 +40,74 @@ export async function loadKanbanTicketCollections(api, lanes, url, options) {
   }
 }
 
-/**
- * Priority used to filter only visible rows. Keep the complete priority-independent
- * reference set for selecting a parent's children. Display pages carry their own blocker references.
- * A board refreshed with its editor open uses references across every filter.
- * @param {FetchPage} api @param {string} url @param {LoadOptions & { allReferences?: () => boolean }} options
- */
+/** @param {string} pathname */
+const boardReferences = pathname => pathname.replace(/\/tickets$/, "/list-ticket-references") + "?archived=all";
+
+/** Matched rows and reference parents have separate purposes and share one board revision.
+ * @param {FetchPage} api @param {string} url @param {LoadOptions} options */
 export async function loadListTicketCollection(api, url, options) {
-  const referenceUrl = new URL(url, "http://kanbalone.invalid");
-  const displayUrl = new URL(referenceUrl);
+  const displayUrl = new URL(url, "http://kanbalone.invalid");
   displayUrl.searchParams.set("include_blocker_references", "true");
-  const priority = referenceUrl.searchParams.get("priority");
-  const selected = new Set(priority?.split(","));
-  referenceUrl.searchParams.delete("priority");
-  const needsReferences = priority !== null && !["1", "2", "3", "4"].every(value => selected.has(value));
-  referenceUrl.pathname = referenceUrl.pathname.replace(/\/tickets$/, "/list-ticket-references");
-  const referenceOptions = { isCurrent: options.isCurrent, init: { signal: options.signal }, followPageLimit: true };
+  const fetchOptions = { isCurrent: options.isCurrent, init: { signal: options.signal } };
   for (let attempt = 0; ; attempt += 1) {
-    const [display, filteredReferences] = await Promise.all([
-      collectTicketPages(api, displayUrl.pathname + displayUrl.search, { isCurrent: options.isCurrent, init: { signal: options.signal } }),
-      needsReferences ? collectTicketPages(api, referenceUrl.pathname + referenceUrl.search, referenceOptions) : null,
+    const [display, references] = await Promise.all([
+      collectTicketPages(api, displayUrl.pathname + displayUrl.search, fetchOptions),
+      collectTicketPages(api, boardReferences(displayUrl.pathname), { ...fetchOptions, followPageLimit: true }),
     ]);
-    if (filteredReferences && display.ticketRevision !== filteredReferences.ticketRevision) {
+    if (display.ticketRevision !== references.ticketRevision) {
       if (attempt < 2 && options.isCurrent()) continue;
       throw changed();
     }
-    // The dialog can open or close while the visible collection is loading.
-    const references = options.allReferences?.() && referenceUrl.search !== "?archived=all"
-      ? await collectTicketPages(api, referenceUrl.pathname + "?archived=all", referenceOptions)
-      : filteredReferences;
-    if (references !== filteredReferences && display.ticketRevision !== references?.ticketRevision) {
+    const matched = new Set(display.tickets.map(ticket => ticket.id));
+    const parents = new Set(display.tickets.map(ticket => ticket.parentTicketId)
+      .filter(id => typeof id === "number" && !matched.has(id)));
+    const needsParents = references.tickets.some(ticket => parents.has(ticket.id));
+    /** @type {import("./app-ticket-pages.js").TicketPage["tickets"]} */
+    let contextTickets = [];
+    if (needsParents) {
+      const roots = await collectTicketPages(api, displayUrl.pathname + "?archived=all&parent=none", fetchOptions);
+      if (display.ticketRevision !== roots.ticketRevision) {
+        if (attempt < 2 && options.isCurrent()) continue;
+        throw changed();
+      }
+      contextTickets = roots.tickets.filter(ticket => parents.has(ticket.id));
+    }
+    return { ...display, contextTickets, referenceTickets: references.tickets };
+  }
+}
+
+/** Query matches in the selected Group while keeping its complete family projection.
+ * @param {FetchPage} api @param {string} url @param {LoadOptions} options */
+export async function loadGroupTicketCollection(api, url, options) {
+  const matchesUrl = new URL(url, "http://kanbalone.invalid");
+  const scopeUrl = matchesUrl.pathname.replace(/\/tickets$/, "/group-tickets");
+  const group = matchesUrl.searchParams.get("groupId");
+  const archive = matchesUrl.searchParams.get("archived") === "all";
+  const openOnly = matchesUrl.searchParams.get("resolved") === "false";
+  const search = ["q", "lane_ids", "tag_ids", "priority"].some(key => matchesUrl.searchParams.has(key));
+  const fetchOptions = { isCurrent: options.isCurrent, init: { signal: options.signal }, order: "id_asc" };
+  const projectionOptions = { ...fetchOptions, followPageLimit: true };
+  for (let attempt = 0; ; attempt += 1) {
+    let maxTicketId = 0;
+    const scopeApi = async (/** @type {string} */ pageUrl, /** @type {RequestInit | undefined} */ init) => {
+      const response = await api(pageUrl, init);
+      const maximum = /** @type {{maxTicketId?: number}} */ (response).maxTicketId;
+      // Older servers lack the scalar metadata: use scoped IDs without fetching other Groups.
+      maxTicketId = Number.isSafeInteger(maximum) && Number(maximum) >= 0 ? Number(maximum) : 0;
+      return response;
+    };
+    const [scope, matches] = await Promise.all([
+      collectTicketPages(scopeApi, scopeUrl + (group ? `?groupId=${group}` : ""), projectionOptions),
+      search ? collectTicketPages(api, matchesUrl.pathname + matchesUrl.search, fetchOptions) : null,
+    ]);
+    if (matches && scope.ticketRevision !== matches.ticketRevision) {
       if (attempt < 2 && options.isCurrent()) continue;
       throw changed();
     }
-    return { ...display, referenceTickets: references?.tickets ?? display.tickets };
+    const matchingIds = matches
+      ? matches.tickets.map(ticket => Number(ticket.id))
+      : scope.tickets.filter(ticket => (archive || !ticket.isArchived) && (!openOnly || !ticket.isResolved)).map(ticket => Number(ticket.id));
+    const boardIdDigits = scope.tickets.reduce((size, ticket) => Math.max(size, String(ticket.id).length), String(maxTicketId).length);
+    return { scope, matchingIds, boardIdDigits };
   }
 }

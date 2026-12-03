@@ -27,6 +27,8 @@ export function getAppElements() {
     laneFilter: document.querySelector("#lane-filter"),
     viewModeButtons: [...document.querySelectorAll("#view-mode-toggle button")],
     includeArchivedButton: document.querySelector("#include-archived-filter"),
+    openOnlyButton: document.querySelector("#open-only-filter"),
+    filterScope: document.querySelector("#ticket-filter-scope"),
     priorityFilter: document.querySelector("#priority-filter"),
     priorityFilterToggles: [...document.querySelectorAll("#priority-filter [data-filter-expand='priority']")],
     priorityFilterButtons: [...document.querySelectorAll("#priority-filter [data-priority-filter]")],

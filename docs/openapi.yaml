@@ -1091,6 +1091,9 @@ paths:
         '200':
           description: A page of projected ticket rows
           headers:
+            X-Kanbalone-Max-Ticket-Id:
+              description: Optional maximum ticket ID across this board, including archived tickets, from the same read snapshot. Zero for an empty board. Used for shared ID column sizing; older servers omit it.
+              schema: { type: integer, minimum: 0 }
             X-Kanbalone-Ticket-Revision:
               description: The board ticket-list revision from the same read transaction as this page.
               schema: { type: integer, minimum: 0 }

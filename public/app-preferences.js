@@ -6,7 +6,7 @@ const EDITOR_DIALOG_SIZE_KEY = "kanbalone:editor-dialog-size";
 
 /**
  * @typedef {"kanban" | "list" | "group"} BoardViewMode
- * @typedef {{ q: string; laneIds: number[]; includeArchived: boolean; priority: string[]; tagIds: number[]; legacyTagName?: string }} BoardFilters
+ * @typedef {{ q: string; laneIds: number[]; includeArchived: boolean; priority: string[]; tagIds: number[]; openOnly?: boolean; legacyTagName?: string }} BoardFilters
  * @typedef {{ priority: boolean }} FilterExpansion
  * @typedef {{
  *   activeBoardId: number | null;
@@ -260,6 +260,7 @@ export function normalizeStoredFilters(filters) {
       : Array.isArray(filters?.status) && filters.status.includes("archived"),
     priority: [...new Set(priority)],
     tagIds: normalizeFilterIds(filters?.tagIds),
+    ...(typeof filters?.openOnly === "boolean" ? { openOnly: filters.openOnly } : {}),
     // A board's old tag name can be resolved once its tags are loaded.
     ...(typeof legacyTagName === "string" && legacyTagName ? { legacyTagName } : {}),
   };

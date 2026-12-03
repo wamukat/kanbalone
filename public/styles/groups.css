@@ -237,11 +237,7 @@
   margin: 0;
   padding: 0;
 }
-.group-ticket-table .group-ticket-child .group-ticket-title-cell {
-  border-left: 1px solid var(--border-soft);
-  padding-left: var(--space-4);
-}
-.group-ticket-table .group-ticket-title { padding: 0; min-height: 0; align-items: center; }
+.group-ticket-table .group-ticket-title { padding: 0; min-height: 0; }
 .group-ticket-table .group-row-actions { display: flex; justify-content: center; }
 .group-ticket-table .group-remove-button { grid-area: auto; }
 .group-ticket-table .group-ticket-tags { margin: 0; grid-area: auto; }
@@ -392,10 +388,6 @@
   font-size: var(--font-size-meta);
   grid-column: 1 / -1;
 }
-.shell.view-group .toolbar-actions {
-  display: none;
-}
-/* Keep the shared toolbar footprint while Group has no ticket filters. */
 .group-view-label {
   display: none;
 }
@@ -404,7 +396,6 @@
 }
 .shell.view-group .board-title-row {
   display: flex;
-  min-height: 2.45rem;
   max-width: 100%;
 }
 .shell.view-group .collapsed-board-title {

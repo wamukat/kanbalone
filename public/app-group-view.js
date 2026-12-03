@@ -5,7 +5,8 @@ import { icon } from "./icons.js";
 import { ticketInlineIcon } from "./app-ticket-inline-icons.js";
 import { renderTicketRowMetadata } from "./app-ticket-row-metadata.js";
 import { getListTicketComparator } from "./app-ticket-sort.js";
-import { renderTicketHierarchyIcon, indexTicketHierarchy } from "./app-ticket-hierarchy.js";
+import { indexTicketHierarchy } from "./app-ticket-hierarchy.js";
+import { renderTicketHierarchyTitle } from "./app-ticket-hierarchy-title.js";
 import { renderTicketTaskCount } from "./app-ticket-task-count.js";
 /**
  * @typedef {import("./app-group-types.js").GroupView} GroupView
@@ -71,6 +72,10 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     sort,
     showArchived,
     openOnly = false,
+    matchingIds,
+    boardIdDigits = 1,
+    referenceCount = 0,
+    hasFilters = false,
     creating,
     createName,
     nameActionsOpen = false,
@@ -113,30 +118,26 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
       <span class="visually-hidden">${esc(progressLabel)}</span>
     </button>`;
   }
-  /** @param {GroupTicket} ticket */
-  function parentContextReason(ticket) {
-    if (!openOnly || !ticket.isResolved) return tr("Archived parent · shown for context");
-    if (ticket.isArchived && !showArchived) return tr("Resolved and archived parent · shown for context");
-    return tr("Resolved parent · shown for context");
-  }
   /** @param {GroupTicket} t @param {boolean} [canRemove] @param {boolean} [context] */
   function row(t, canRemove = false, context = false) {
-    const reason = context ? parentContextReason(t) : "";
-    const visibilityNote = context && openOnly ? `<small class="group-context-reason">${esc(reason)}</small>` : "";
-    const title = context
-      ? `<span class="list-ticket-link group-ticket-title" title="${esc(reason)}"><span class="ticket-ref">#${t.id}</span><span>${esc(t.title)}${visibilityNote}</span></span>`
-      : `<button class="list-ticket-link group-ticket-title" data-group-ticket="${t.id}"><span class="ticket-ref">#${t.id}</span><span>${esc(t.title)}</span></button>`;
-    const taskCount = renderTicketTaskCount(t, esc);
+    const children = hierarchy().childrenByParent.get(t.id) ?? [];
+    const title = renderTicketHierarchyTitle(t, {
+      escapeHtml: esc, digits: boardIdDigits, view: "group", context, renderIcon: rowIcon,
+      tasks: renderTicketTaskCount(t, esc),
+      parentOutside: t.parentTicketId !== null && !hierarchy().byId.has(t.parentTicketId),
+      hiddenChildren: children.filter(child => !matchesFilters(child)).length,
+    });
     return `<div data-group-row-id="${t.id}" role="row" class="ticket-table-row group-ticket-row ${context ? "group-ticket-context" : ""} ${t.isResolved ? "group-ticket-resolved" : ""} ${t.isArchived ? "group-ticket-archived" : ""}">
-    <div class="list-ticket-title-cell group-ticket-title-cell" role="cell">${renderTicketHierarchyIcon(t, tickets, { renderIcon: rowIcon })}${taskCount ? `<div class="ticket-title-stack">${title}${taskCount}</div>` : title}</div>
-    ${renderTicketRowMetadata(t, { tagListClass: "group-ticket-tags", laneCellClass: "group-ticket-meta", boardTickets: tickets, escapeHtml: esc, lanes, renderTicketStatusIcons: ticket => { const icons = renderTicketStatusIcons(ticket, { renderIcon: rowIcon }); return icons ? `<span class="ticket-status-icons group-ticket-status">${icons}</span>` : ""; } })}
+    ${title}
+    ${context ? '<div role="cell"></div>'.repeat(5) : renderTicketRowMetadata(t, { tagListClass: "group-ticket-tags", laneCellClass: "group-ticket-meta", boardTickets: tickets, escapeHtml: esc, lanes, renderTicketStatusIcons: ticket => { const icons = renderTicketStatusIcons(ticket, { renderIcon: rowIcon }); return icons ? `<span class="ticket-status-icons group-ticket-status">${icons}</span>` : ""; } })}
     <div role="cell" class="group-row-actions">
     ${canRemove ? `<button class="ghost icon-button group-remove-button group-text-action" data-group-remove="${t.id}" title="${tr("Remove {count} ticket(s) from Group", { count: hierarchy().relatedCount(t.id) })}" aria-label="${hierarchy().relatedCount(t.id) > 1 ? tr("Remove {count} tickets from Group", { count: hierarchy().relatedCount(t.id) }) : tr("Remove from Group")}" ${busy ? "disabled" : ""}>${rowIcon("folder-minus")}</button>` : ""}
     </div>
   </div>`;
   }
   /** @param {GroupTicket} ticket */
-  const matchesFilters = ticket => (showArchived || !ticket.isArchived) && (!openOnly || !ticket.isResolved);
+  const matchesFilters = ticket => matchingIds ? matchingIds.has(ticket.id)
+    : (showArchived || !ticket.isArchived) && (!openOnly || !ticket.isResolved);
   function ticketFamilies() {
     const comparator = getListTicketComparator(null);
     return tickets
@@ -146,7 +147,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
         const children = (hierarchy().childrenByParent.get(parent.id) ?? []).filter(matchesFilters).sort(comparator);
         const context = !matchesFilters(parent);
         if (context && !children.length) return [];
-        return [{ parent, children, context, canRemove: !showUngrouped && !(openOnly && context) }];
+        return [{ parent, children, context, canRemove: !showUngrouped && !context }];
       });
   }
   /** @param {TicketFamily} family */
@@ -257,56 +258,49 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     ].join("");
   }
 
-  function archiveToggle() {
-    const count = tickets.filter((t) => t.isArchived).length;
-    if (!count) return "";
-    return [
-      `<button class="ghost group-archive-toggle group-text-action" data-group-action="archive" aria-expanded="${showArchived}">`,
-      icon(showArchived ? "chevron-left" : "chevron-right"),
-      `${showArchived ? tr("Hide archived tickets ({count})", { count }) : tr("Show archived tickets ({count})", { count })}</button>`,
-    ].join("");
-  }
-
   const createTicket = `<button class="ghost group-text-action" data-group-action="new-ticket">${tr("Create ticket")}</button>`;
-  const filter = `<button type="button" class="ghost group-text-action${openOnly ? " active" : ""}" data-group-action="open-only" aria-pressed="${openOnly}">${icon("circle")}${tr("Open only")}</button>`;
+  const resultCount = matchingIds && tickets.length
+    ? `<p class="muted group-result-count" role="status">${tr("{count} of {total} tickets match", { count: matchingIds.size, total: tickets.length })}${referenceCount ? ` · ${tr(referenceCount === 1 ? "1 reference parent" : "{count} reference parents", { count: referenceCount })}` : ""}</p>`
+    : "";
   const header = selected ? [
     groupHeading(selected),
     description(),
     '<div class="group-ticket-toolbar">',
     `<button class="ghost group-text-action" data-group-action="add">${tr("Add existing tickets")}</button>`,
-    `${createTicket}${filter}</div>`,
+    `${createTicket}</div>`, resultCount,
     !selected.isActive
       ? `<p class="muted">${tr("This Group is inactive because it has no open, unarchived tickets.")}</p>`
       : "",
     adding ? addForm() : "",
   ].join("") : showUngrouped ? [
-    `<div class="group-detail-heading"><h3>${tr("No Group")}</h3><span class="muted group-ticket-count">${openOnly ? tr("{count} total", { count: ungroupedTicketCount }) : ungroupedCount}</span></div>`,
-    `<div class="group-ticket-toolbar">${createTicket}${filter}</div>`,
+    `<div class="group-detail-heading"><h3>${tr("No Group")}</h3><span class="muted group-ticket-count">${ungroupedCount}</span></div>`,
+    `<div class="group-ticket-toolbar">${createTicket}</div>`, resultCount,
   ].join("") : "";
   const families = includeTickets && (selected || showUngrouped) ? ticketFamilies() : null;
   /** @type {import("./app-group-types.js").GroupTicketWindowModel | null} */ let ticketWindow = null;
   if (includeTickets === "auto" && families && families.reduce((count, family) => count + family.children.length + 1, 0) >= 1000) {
     const rows = families.flatMap(({ parent, children, context, canRemove }) => [
-      { ticket: parent, familyId: parent.id, child: false, context, canRemove, searchable: !openOnly || !context, lastInFamily: !children.length },
+      { ticket: parent, familyId: parent.id, child: false, context, canRemove, searchable: !context, lastInFamily: !children.length },
       ...children.map((ticket, index) => ({
         ticket, familyId: parent.id, child: true, context: false, canRemove: false, searchable: true, lastInFamily: index === children.length - 1,
       })),
     ]);
     ticketWindow = { rows, renderRow: renderWindowRow };
   }
+  const allArchived = tickets.length > 0 && !showArchived && tickets.every(ticket => ticket.isArchived);
   function emptyTicketMessage() {
     if (!tickets.length) return tr("Add or create tickets to get started.");
-    if (!showArchived && tickets.every(ticket => ticket.isArchived)) return tr("All tickets are archived.");
+    if (allArchived) return tr("All tickets are archived.");
+    if (matchingIds) return tr("No matching tickets");
     if (openOnly) return tickets.every(ticket => ticket.isResolved)
       ? tr("All tickets are resolved. Turn off Open only to see them.")
       : tr("All open tickets are archived. Show archived tickets to see them.");
     return tr("No matching tickets");
   }
   const rows = !includeTickets || ticketWindow ? null : families
-    ? families.map(renderFamily).join("") || `<p class="group-empty muted">${emptyTicketMessage()}</p>`
+    ? families.map(renderFamily).join("") || `<div class="group-empty muted"><p>${emptyTicketMessage()}</p>${allArchived ? `<button type="button" class="ghost group-text-action" data-group-action="include-archived">${tr("Include archived tickets")}</button>` : ""}${tickets.length && hasFilters ? `<button type="button" class="ghost group-text-action" data-group-action="reset-filters">${tr("Reset filters")}</button>` : ""}</div>`
     : `<p class="group-empty muted">${groups.length ? tr("Select All to see your inactive Groups.") : tr("Create a Group to organize tickets.")}</p>`;
   const footer = [
-    selected || showUngrouped ? archiveToggle() : "",
     selected && !tickets.length
       ? `<button class="ghost danger group-delete" data-group-action="delete">${tr("Delete empty Group")}</button>`
       : "",

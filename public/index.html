@@ -200,6 +200,10 @@
                   <button type="button" class="ghost board-filter-clear" data-i18n="Clear selection" disabled>Clear selection</button>
                 </div>
               </div>
+              <button type="button" id="open-only-filter" class="ghost filter-text-action" aria-pressed="false" hidden>
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#circle"></use></svg>
+                <span data-i18n="Open only">Open only</span>
+              </button>
               <button type="button" id="include-archived-filter" class="ghost filter-text-action" aria-pressed="false">
                 <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#archive"></use></svg>
                 <span data-i18n="Include archived tickets">Include archived tickets</span>
@@ -210,6 +214,7 @@
               </button>
             </div>
           </div>
+          <p id="ticket-filter-scope" class="ticket-filter-scope muted" hidden></p>
         </header>
 
         <aside id="completion-hint" class="completion-hint" role="status" hidden></aside>

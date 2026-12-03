@@ -339,9 +339,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
     const source = event.target;
     if (source instanceof Element && (source.closest("input, textarea, select, [role='textbox'], [role='searchbox']")
         || (source instanceof HTMLElement && source.isContentEditable))) return;
-    const search = state.viewMode === "group"
-      ? elements.groupBoard.querySelector(".group-window-search input")
-      : elements.searchInput;
+    const search = elements.searchInput;
     if (!(search instanceof HTMLInputElement) || search.disabled || !visible(search)) return;
     event.preventDefault();
     search.focus();

@@ -166,7 +166,7 @@ After archiving one ticket from its details, a notification shows its number and
 
 If restoration fails, use **Retry** on the same notification. If another archive operation or board move has changed the ticket, use **Review** to check its current state before restoring it. You can also restore later: turn on **Include archived tickets**, open the ticket, and choose **Archived** → **Restore ticket**. Bulk archiving does not show an Undo notification.
 
-Kanban and List show open and resolved tickets. In List, choose a completion lane to focus on finished work. Turn on **Include archived tickets** to show archived tickets in either view. Press the same button again to hide them.
+Kanban, List, and Group show open and resolved tickets by default. In List or Group, choose a completion lane to focus on finished work or turn on **Open only** to show unfinished work. Turn on **Include archived tickets** to show archived tickets in any of the three views.
 
 On upgrade, your archive setting is kept and any old Kanban or List completion selection is cleared.
 
@@ -174,7 +174,7 @@ Completion lanes in Kanban show the five most recently completed tickets. Use **
 
 ## 10. Find Tickets
 
-Type in the search field above Kanban or List to narrow down tickets.
+Use the search field above Kanban, List, or Group to narrow down tickets. In List, the scope is the entire board. In Group, it is the selected Group or **No Group**.
 
 - **Keywords**: search titles and bodies, for example `login`.
 - **Ticket numbers**: `#123` or `123`.
@@ -186,11 +186,11 @@ Click **×** at the right of the search field to clear your search and return fo
 
 ![Clearing a search](../assets/user-guide/14-search-clear.png)
 
-Large Kanban lanes and Group views render cards and rows around the visible area. The browser's Find command searches only the rendered content. Use Kanban's search field to search all tickets in the current filters. In a large Group or No Group view, use that view's ticket search to find a ticket by title or `#ID`, including rows outside the visible area.
+Large boards render cards and rows around the visible area. The browser's Find command searches only the rendered content. The toolbar search covers all tickets in its scope, including rows outside the visible area.
 
 ### Find And Open Tickets With The Keyboard
 
-Press **/** to focus search in Kanban or List. In Group and No Group it focuses the ticket search when that field is available. You can use the shortcut while working on the board outside a text field or a dialog.
+Press **/** to focus search in Kanban, List, or Group when working on the board outside a text field or a dialog.
 
 In Kanban or List, press **↓** in the search field to select a displayed ticket.
 
@@ -205,10 +205,10 @@ Your filters stay in place, so you can continue to the next ticket. If the origi
 
 ## 11. Classify Work With Tags
 
-Add tags to classify tickets by type or purpose. In Kanban or List, click tags in the sidebar or select them from the toolbar's **Tag** filter. Both controls share the same selection. A ticket must have any selected tag and match your other filters.
+Add tags to classify tickets by type or purpose. In Kanban, List, or Group, click tags in the sidebar or select them from the toolbar's **Tag** filter. Both controls share the same selection. A ticket must have any selected tag and match your other filters.
 
 - **Create a tag**: click **＋** beside **Tags** in the sidebar.
-- **Rename, recolor, or delete a tag**: click the **Manage tags** pencil beside **Tags**, then choose a tag. **Esc** cancels the edit. Press **Esc** again to exit tag management. In Group view, click a tag to edit it directly.
+- **Rename, recolor, or delete a tag**: click the **Manage tags** pencil beside **Tags**, then choose a tag. **Esc** cancels the edit. Press **Esc** again to exit tag management.
 - **Add it to a ticket**: choose it under **Tags** when creating or editing a ticket. To add a new name, type it and press **Enter** or choose **Create**. It appears as **Unsaved** until you save the ticket. Saving adds it to the board and to the ticket. Discarding the edit drops the draft. If saving fails, the draft stays available to retry.
 
 ## 12. Review In List View
@@ -221,9 +221,9 @@ The **Blockers** column keeps showing a blocker when filters hide its row. Selec
 
 Open **Lane** and select one or more lanes. A ticket must be in a selected lane and have any selected tag when both filters are active.
 
-An empty selection includes all lanes or tags. Use **Clear selection** inside a filter to clear that selection, or **Reset filters** in the toolbar to clear all conditions. Selections are saved per board in this browser. If a selected lane or tag is deleted, its choice is removed and any other choices stay selected.
+An empty selection includes all lanes or tags. Use **Clear selection** inside a filter to clear that selection, or **Reset filters** in the toolbar to clear all conditions. List and Group share the board's saved filters in this browser. If a selected lane or tag is deleted, its choice is removed and any other choices stay selected.
 
-Check tickets to reveal bulk actions.
+Check tickets to reveal bulk actions. When filters exclude a selected ticket, the selection drops that ticket and shows a notice. Switching to Kanban or Group clears the List selection. The family icon selects the matching tickets in that family.
 
 - **Move**: move the selected tickets. Choose a completion lane to mark them all resolved.
 - **Archive**: hide them from the list.
@@ -251,9 +251,9 @@ By default, completed tickets stay in the list with a check mark and subdued tex
 
 **Active** shows Groups with unresolved, unarchived tickets, plus empty Groups. Find Groups whose work is finished under **All**.
 
-Starting in v1.4.0, use **Open only** above the ticket list to hide completed tickets in the selected Group or **No Group**. It starts off, and this browser remembers the choice separately for each board. **Show archived tickets** remains an independent condition. A completed parent with an open child stays as a labelled, non-interactive reference row so the relationship remains visible. To open that parent’s details, turn the filter off and enable **Show archived tickets** if the parent is archived.
+The toolbar uses the same filters as List and applies them to the selected Group or **No Group**. A matching child can show its filtered parent as a labelled reference row. Adjust the filters to bring that parent into the results before opening it.
 
-The progress and membership counts describe the whole Group, and the open count excludes archived tickets. The filter changes only which tickets appear in the list.
+The progress and membership counts describe the whole Group, and the open count excludes archived tickets. When a ticket you add or create falls outside the filters, a notification confirms that the write succeeded and the filters stay in place.
 
 A ticket can belong to one Group. Parent and child tickets are added or removed together. When connecting tickets from different Groups, choose which Group they should share.
 

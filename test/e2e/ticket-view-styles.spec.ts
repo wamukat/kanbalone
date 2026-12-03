@@ -94,9 +94,9 @@ test("List and Group share completion tint while archive and context rows retain
       await expect(groupRow(completed.id).locator(".ticket-status-icon-resolved")).toBeVisible();
       await expect(groupRow(child.id)).toHaveCSS("background-color", clearBackground);
       await expect(groupRow(parent.id)).toHaveClass(/\bgroup-ticket-context\b/);
-      await expect(groupRow(parent.id)).toHaveCSS("background-color", clearBackground);
+      await expect(groupRow(parent.id)).toHaveCSS("background-color", tint);
 
-      await page.locator('[data-group-action="archive"]').click();
+      await page.locator("#include-archived-filter").click();
       await expect(groupRow(archived.id)).toHaveCSS("background-color", clearBackground);
       await expect(groupRow(archived.id).locator(".ticket-status-icon-archived")).toBeVisible();
       await expect(groupRow(parent.id)).not.toHaveClass(/\bgroup-ticket-context\b/);
@@ -105,6 +105,7 @@ test("List and Group share completion tint while archive and context rows retain
 
       await page.locator('[data-select-group="ungrouped"]').click();
       await expect(groupRow(ungrouped.id)).toHaveCSS("background-color", tint);
+      await page.locator("#include-archived-filter").click();
     }
   } finally { await close(); }
 });

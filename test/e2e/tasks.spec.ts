@@ -75,8 +75,8 @@ test("Task Markdown, filters, counts, attribution and independent completion per
     await expect(taskRow(page, 3)).toContainText("Verify delivery");
 
     await boardPage.locator('[data-view-mode="list"]').click();
-    const stack = boardPage.locator("#list-board .ticket-title-stack").filter({ hasText: ticket.title });
-    await expect(stack.locator(".list-ticket-link + .ticket-task-count")).toHaveText("0/2 done");
+    const stack = boardPage.locator("#list-board .ticket-hierarchy-copy").filter({ hasText: ticket.title });
+    await expect(stack.locator(".ticket-hierarchy-notes .ticket-task-count")).toHaveText("0/2 done");
     await page.reload();
     await showCurrentTicket(page);
     await expect(taskRow(page, 3)).toContainText("Verify delivery");
@@ -333,7 +333,7 @@ test("Group rows show per-ticket Task counts and refresh them while retaining hi
     await page.goto(`${baseUrl}/boards/${board.id}/group`);
     await events;
     const row = (id: number) => page.locator(`[data-group-row-id="${id}"]`);
-    const counter = (id: number) => row(id).locator(".group-ticket-title + .ticket-task-count");
+    const counter = (id: number) => row(id).locator(".ticket-hierarchy-notes .ticket-task-count");
     await expect(counter(parent.id)).toHaveText("1/1 done");
     await expect(counter(child.id)).toHaveText("0/1 done");
     await expect(row(empty.id)).toBeVisible();
@@ -345,10 +345,10 @@ test("Group rows show per-ticket Task counts and refresh them while retaining hi
     await expect(counter(child.id)).toHaveText("1/1 done");
     await expect(childTitle).toBeFocused();
 
-    await page.locator('[data-group-action="open-only"]').click();
+    await page.locator("#open-only-filter").click();
     await expect(row(parent.id)).toHaveClass(/group-ticket-context/);
     await expect(row(parent.id).locator("button, a[href]")).toHaveCount(0);
-    await expect(counter(parent.id)).toHaveText("1/1 done");
+    await expect(counter(parent.id)).toHaveCount(0);
     await expect(counter(child.id)).toHaveText("1/1 done");
 
     await page.locator('[data-select-group="ungrouped"]').click();

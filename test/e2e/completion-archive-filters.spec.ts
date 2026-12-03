@@ -31,7 +31,7 @@ async function setOldBoardFilters(page: Page, boardId: number, filters: Record<s
 }
 
 for (const locale of ["en-US", "ja-JP"]) {
-  test(`${locale}: a saved completion lane works after upgrade and archives remain independent of Group`, async ({ browser }) => {
+  test(`${locale}: a saved completion lane works after upgrade and filter conditions stay shared with Group`, async ({ browser }) => {
     const context = await browser.newContext({ locale, viewport: { width: 1280, height: 844 } });
     const page = await context.newPage();
     if (process.env.EVIDENCE_DIR) await page.emulateMedia({ colorScheme: locale === "ja-JP" ? "dark" : "light" });
@@ -71,13 +71,18 @@ for (const locale of ["en-US", "ja-JP"]) {
       await expect(page.locator("#lane-board")).toContainText("Focus done archived");
       if (process.env.EVIDENCE_DIR) await page.screenshot({animations: "disabled", path: `${process.env.EVIDENCE_DIR}/${locale}-kanban.png`});
       await page.locator('[data-view-mode="group"]').click();
-      await expect(archived).toBeHidden();
+      await expect(archived).toHaveAttribute("aria-pressed", "true");
       await expect(page.locator(".group-ticket-row")).toHaveCount(2);
       await expect(page.locator("#group-board")).toContainText("Focus done visible");
-      await page.locator('[data-group-action="open-only"]').click();
+      await page.locator("#open-only-filter").click();
+      await expect(page.locator(".group-ticket-row")).toHaveCount(0);
+      await page.locator("#lane-filter-button").click();
+      await page.locator("#lane-filter-options .board-filter-clear").click();
+      await page.keyboard.press("Escape");
+      await archived.click();
       await expect(page.locator(".group-ticket-row")).toHaveCount(1);
       await expect(page.locator(".group-ticket-row")).toContainText("Focus open visible");
-      await page.locator('[data-group-action="archive"]').click();
+      await page.locator("#include-archived-filter").click();
       await expect(page.locator(".group-ticket-row")).toHaveCount(2);
       await expect(page.locator("#group-board")).toContainText("Focus open archived");
       await expect(page.locator("#group-board")).not.toContainText("Focus done visible");
@@ -93,9 +98,9 @@ for (const locale of ["en-US", "ja-JP"]) {
       await page.reload();
       await expect(page.locator("#list-board .list-row")).toHaveCount(2);
       await page.locator('[data-view-mode="group"]').click();
-      await expect(page.locator('[data-group-action="open-only"]')).toHaveAttribute("aria-pressed", "true");
-      await expect(page.locator(".group-ticket-row")).toHaveCount(1);
-      await expect(page.locator(".group-ticket-row")).toContainText("Focus open visible");
+      await expect(page.locator("#open-only-filter")).toHaveAttribute("aria-pressed", "false");
+      await expect(page.locator(".group-ticket-row")).toHaveCount(2);
+      await expect(page.locator(".group-ticket-row")).toContainText(["Focus open visible", "Focus done visible"]);
       const response = await page.request.post(`${f.baseUrl}/api/custom-views`, { data: {
         name: "Finished work", scope: "selected", boardIds: [f.board.id],
         rules: [{ boardId: f.board.id, mode: "all", tagIds: [] }],
@@ -154,7 +159,7 @@ test("the archive action works with Enter and Space and restores both states on 
     const archive = page.locator("#include-archived-filter");
     const label = "Include archived tickets";
 
-    await page.locator("#tag-filter-button").focus();
+    await page.locator("#open-only-filter").focus();
     await page.keyboard.press("Tab");
     await expect(archive).toBeFocused();
     await page.keyboard.press("Enter");
@@ -167,7 +172,7 @@ test("the archive action works with Enter and Space and restores both states on 
     await page.reload();
     await expect(page.locator("#list-board .list-row")).toHaveCount(4);
     await expect(archive).toHaveAttribute("aria-pressed", "true");
-    await page.locator("#tag-filter-button").focus();
+    await page.locator("#open-only-filter").focus();
     await page.keyboard.press("Tab");
     await expect(archive).toBeFocused();
     await page.keyboard.press("Space");

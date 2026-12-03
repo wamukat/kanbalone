@@ -2,6 +2,7 @@ import { t as tr } from "./app-i18n.js";
 export function describeTicketFilters(filters, lanes, tags) {
   const priorityLabels = { low: tr("Low"), medium: tr("Medium"), high: tr("High"), urgent: tr("Urgent") };
   const parts = [];
+  if (filters.openOnly) parts.push(tr("Open only"));
   if (filters.includeArchived) parts.push(tr("Include archived tickets"));
   if (filters.q) parts.push(tr("Search: “{value}”", { value: filters.q }));
   if (filters.laneIds.length) parts.push(tr("Lane: {value}", { value: selectedNames(lanes, filters.laneIds) }));
