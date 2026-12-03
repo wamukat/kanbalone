@@ -16,8 +16,9 @@ const overscan = 650;
 
 /** @param {Row} row */
 function estimate(row) {
-  const { title, tags, taskCount } = row.ticket;
-  return 64 + (tags.length > 2 || row.ticket.externalReferences?.length ? 20 : 0) + (taskCount > 0 ? 20 : 0)
+  const { title, tags, taskCount, remote, externalReferences, blockerIds } = row.ticket;
+  const notes = row.context ? 2 : [tags.length, remote || externalReferences?.length, blockerIds.length, taskCount].filter(Boolean).length;
+  return 76 + Math.max(0, notes - 1) * 20
     + Math.max(0, Math.ceil(title.length / 130) - 1) * 20;
 }
 
@@ -119,7 +120,7 @@ export function createGroupTicketWindow(root, section, initial) {
       const previousIndex = indices.get(id);
       const nextIndex = nextIndices.get(id);
       if (previousIndex === undefined || nextIndex === undefined
-          || (model.rows[previousIndex].ticket.taskCount > 0) !== (next.rows[nextIndex].ticket.taskCount > 0)) {
+          || estimate(model.rows[previousIndex]) !== estimate(next.rows[nextIndex])) {
         measured.delete(id);
       }
     }
