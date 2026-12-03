@@ -18,7 +18,7 @@ export function createKanbanLane(ctx, lane, count, handlers) {
     button.title = tr("Expand lane {name} ({count})", { name: lane.name, count: ticketCount });
     button.setAttribute("aria-label", button.title);
     button.setAttribute("aria-expanded", "false");
-    button.innerHTML = `${icon("chevron-right")}<span class="lane-collapsed-caption"><span class="lane-title">${ctx.escapeHtml(lane.name)}</span><span class="lane-count">${count}</span>${lane.isCompletionLane ? icon("check") : ""}</span>`;
+    button.innerHTML = `${icon("maximize-2")}<span class="lane-collapsed-caption"><span class="lane-title">${ctx.escapeHtml(lane.name)}</span><span class="lane-count">${count}</span>${lane.isCompletionLane ? icon("check") : ""}</span>`;
     button.addEventListener("click", () => handlers.toggleLane(lane, true));
     handlers.bindDropZone(button, { front: true });
     laneElement.append(button);
@@ -39,7 +39,7 @@ export function createKanbanLane(ctx, lane, count, handlers) {
         <button type="button" class="icon-button" data-action="rename-lane" title="${tr("Rename lane")}" aria-label="${tr("Rename lane")}">${icon("pencil")}</button>
         <button type="button" class="icon-button danger" data-action="delete-lane" title="${tr("Delete lane")}" aria-label="${tr("Delete lane")}">${icon("trash-2")}</button>
       </span>
-      <button type="button" class="icon-button lane-collapse-button" data-lane-toggle="collapse" aria-expanded="true" title="${ctx.escapeHtml(tr("Collapse lane {name}", { name: lane.name }))}" aria-label="${ctx.escapeHtml(tr("Collapse lane {name}", { name: lane.name }))}">${icon("chevron-left")}</button>
+      <button type="button" class="icon-button lane-collapse-button" data-lane-toggle="collapse" aria-expanded="true" title="${ctx.escapeHtml(tr("Collapse lane {name}", { name: lane.name }))}" aria-label="${ctx.escapeHtml(tr("Collapse lane {name}", { name: lane.name }))}">${icon("minimize-2")}</button>
     </div>
   `;
 
