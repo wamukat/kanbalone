@@ -26,14 +26,19 @@ export type TicketRowData = {
   isArchived: boolean;
 };
 
+type TicketMetadata = Omit<TicketRowData, "relatedIds">;
+type TicketMetadataOptions = {
+  boardTickets: import("../src/types.js").ListTicketReferenceView[];
+  escapeHtml(value: string): string;
+  lanes: Array<{ id: number; name: string }>;
+};
+
+export function renderTicketMetadataContent(
+  ticket: TicketMetadata,
+  options: TicketMetadataOptions & { showBlockerStatus?: boolean },
+): { tags: string; remoteReferences: string; blockers: string; laneName: string; priority: string };
+
 export function renderTicketRowMetadata(
-  ticket: Omit<TicketRowData, "relatedIds">,
-  options: {
-    tagListClass?: string;
-    laneCellClass?: string;
-    boardTickets: import("../src/types.js").ListTicketReferenceView[];
-    escapeHtml(value: string): string;
-    lanes: Array<{ id: number; name: string }>;
-    renderTicketStatusIcons(ticket: Omit<TicketRowData, "relatedIds">): string;
-  },
+  ticket: TicketMetadata,
+  options: TicketMetadataOptions & { renderTicketStatusIcons(ticket: TicketMetadata): string },
 ): string;

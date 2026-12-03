@@ -253,6 +253,8 @@ By default, completed tickets stay in the list with a check mark and subdued tex
 
 The toolbar uses the same filters as List and applies them to the selected Group or **No Group**. A matching child can show its filtered parent as a labelled reference row. Adjust the filters to bring that parent into the results before opening it.
 
+Group rows show lane, status, and priority beside the title. Tags, references, and blockers appear under the title when present. Select a blocker ID to open its ticket, and read the adjacent status to see whether it is still open, resolved, or archived.
+
 The progress and membership counts describe the whole Group, and the open count excludes archived tickets. When a ticket you add or create falls outside the filters, a notification confirms that the write succeeded and the filters stay in place.
 
 A ticket can belong to one Group. Parent and child tickets are added or removed together. When connecting tickets from different Groups, choose which Group they should share.

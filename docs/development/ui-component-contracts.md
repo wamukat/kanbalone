@@ -101,7 +101,7 @@ For initial ticket display, optimize for reading the relevant content without ex
 
 ### Shared List/Group row identity
 
-`app-ticket-row-metadata.js` owns shared metadata rendering. `.ticket-table-row` owns shared row presentation; `.list-row` identifies only List rows and `.group-ticket-row` identifies Group rows. Keep view-specific actions and queries scoped to their view, including retained hidden panels. Group supplies its tag/lane class variants without making the shared renderer select a view.
+`app-ticket-row-metadata.js` owns the shared tag, reference, blocker, lane, and priority rendering. `.ticket-table-row` owns shared row presentation, with `.list-row` identifying List rows and `.group-ticket-row` identifying Group rows. Keep actions and queries scoped to their view, including retained hidden panels. Group places lane and status in one column and displays tags, references, and blocker states below the title. Only existing blocker links and membership actions are interactive in those areas.
 
 `app-ticket-hierarchy-title.js` and `styles/ticket-hierarchy-title.css` share the title layout, hierarchy marks, and reference labels. The hierarchy icon is 16px, both gaps are 8px, and ID width follows the board's longest ID. Child content starts 20px to the right of its parent. Wrapped text and notes start at the title's text edge. List retains the family selection action for matched rows. Group uses display-only hierarchy icons.
 

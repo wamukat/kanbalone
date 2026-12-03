@@ -3,7 +3,7 @@ import { t as tr } from "./app-i18n.js";
 import { renderTicketStatusIcons } from "./app-ticket-status.js";
 import { icon } from "./icons.js";
 import { ticketInlineIcon } from "./app-ticket-inline-icons.js";
-import { renderTicketRowMetadata } from "./app-ticket-row-metadata.js";
+import { renderTicketMetadataContent } from "./app-ticket-row-metadata.js";
 import { getListTicketComparator } from "./app-ticket-sort.js";
 import { indexTicketHierarchy } from "./app-ticket-hierarchy.js";
 import { renderTicketHierarchyTitle } from "./app-ticket-hierarchy-title.js";
@@ -121,17 +121,28 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
   /** @param {GroupTicket} t @param {boolean} [canRemove] @param {boolean} [context] */
   function row(t, canRemove = false, context = false) {
     const children = hierarchy().childrenByParent.get(t.id) ?? [];
+    const fields = context ? null : renderTicketMetadataContent(t, { boardTickets: tickets, escapeHtml: esc, lanes, showBlockerStatus: true });
+    const metadata = fields ? [
+      fields.tags ? `<div class="tag-list group-ticket-tags">${fields.tags}</div>` : "",
+      fields.remoteReferences ? `<div class="list-remote-ref-row">${fields.remoteReferences}</div>` : "",
+      fields.blockers ? `<div class="group-ticket-blockers" role="group" aria-label="${tr("Blockers")}">${fields.blockers}</div>` : "",
+    ].join("") : "";
+    const status = fields ? renderTicketStatusIcons(t, { renderIcon: rowIcon }) : "";
+    const count = canRemove ? hierarchy().relatedCount(t.id) : 0;
+    const removeLabel = count > 1 ? tr("Remove {count} tickets from Group", { count }) : tr("Remove from Group");
     const title = renderTicketHierarchyTitle(t, {
       escapeHtml: esc, digits: boardIdDigits, view: "group", context, renderIcon: rowIcon,
       tasks: renderTicketTaskCount(t, esc),
+      metadata,
       parentOutside: t.parentTicketId !== null && !hierarchy().byId.has(t.parentTicketId),
       hiddenChildren: children.filter(child => !matchesFilters(child)).length,
     });
     return `<div data-group-row-id="${t.id}" role="row" class="ticket-table-row group-ticket-row ${context ? "group-ticket-context" : ""} ${t.isResolved ? "group-ticket-resolved" : ""} ${t.isArchived ? "group-ticket-archived" : ""}">
     ${title}
-    ${context ? '<div role="cell"></div>'.repeat(5) : renderTicketRowMetadata(t, { tagListClass: "group-ticket-tags", laneCellClass: "group-ticket-meta", boardTickets: tickets, escapeHtml: esc, lanes, renderTicketStatusIcons: ticket => { const icons = renderTicketStatusIcons(ticket, { renderIcon: rowIcon }); return icons ? `<span class="ticket-status-icons group-ticket-status">${icons}</span>` : ""; } })}
+    <div role="cell" class="group-ticket-meta">${fields ? `<span>${fields.laneName}</span>${status ? `<span class="ticket-status-icons group-ticket-status">${status}</span>` : ""}` : ""}</div>
+    <div role="cell" class="group-ticket-priority">${fields?.priority ?? ""}</div>
     <div role="cell" class="group-row-actions">
-    ${canRemove ? `<button class="ghost icon-button group-remove-button group-text-action" data-group-remove="${t.id}" title="${tr("Remove {count} ticket(s) from Group", { count: hierarchy().relatedCount(t.id) })}" aria-label="${hierarchy().relatedCount(t.id) > 1 ? tr("Remove {count} tickets from Group", { count: hierarchy().relatedCount(t.id) }) : tr("Remove from Group")}" ${busy ? "disabled" : ""}>${rowIcon("folder-minus")}</button>` : ""}
+    ${canRemove ? `<button class="ghost icon-button group-remove-button group-text-action" data-group-remove="${t.id}" title="${count === 1 ? tr("Remove 1 ticket from Group") : removeLabel}" aria-label="${removeLabel}" ${busy ? "disabled" : ""}>${rowIcon("folder-minus")}</button>` : ""}
     </div>
   </div>`;
   }
@@ -306,6 +317,6 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
       : "",
     `<p class="group-error" role="alert">${esc(error)}</p>`,
   ].join("");
-  const columns = selected || showUngrouped ? `<div class="list-header group-list-header" role="row">${["ID / Title", "Blockers", "Tags", "Priority", "Lane", "Status"].map(label => `<div role="columnheader">${tr(label)}</div>`).join("")}<div role="columnheader"><span class="visually-hidden">${tr("Remove from Group")}</span></div></div>` : "";
+  const columns = selected || showUngrouped ? `<div class="list-header group-list-header" role="row">${["ID / Title", "Lane / Status", "Priority"].map(label => `<div role="columnheader">${tr(label)}</div>`).join("")}<div role="columnheader"><span class="visually-hidden">${tr("Remove from Group")}</span></div></div>` : "";
   return { list: groupList(), header, columns, tickets: rows, footer, ticketWindow };
 }

@@ -3,7 +3,7 @@ import { renderTicketHierarchyIcon } from "./app-ticket-hierarchy.js";
 
 /**
  * @param {{id: number, title: string, parentTicketId: number | null, hasChildren?: boolean, isArchived?: boolean, isResolved?: boolean}} ticket
- * @param {{escapeHtml: (value: string) => string, digits: number, view: "list" | "group", context?: boolean, hiddenChildren?: number, parentOutside?: boolean, tasks?: string, renderIcon?: (name: string) => string}} options
+ * @param {{escapeHtml: (value: string) => string, digits: number, view: "list" | "group", context?: boolean, hiddenChildren?: number, parentOutside?: boolean, tasks?: string, metadata?: string, renderIcon?: (name: string) => string}} options
  */
 export function renderTicketHierarchyTitle(ticket, options) {
   const { escapeHtml: esc, view, context, hiddenChildren, parentOutside, tasks, renderIcon } = options;
@@ -20,6 +20,7 @@ export function renderTicketHierarchyTitle(ticket, options) {
   }
   if (parentOutside) notes.push(`<small>${tr("Parent is outside this scope")}</small>`);
   if (hiddenChildren) notes.push(`<small>${tr(hiddenChildren === 1 ? "1 hidden child ticket" : "{count} hidden child tickets", { count: hiddenChildren })}</small>`);
+  if (options.metadata && !context) notes.push(options.metadata);
   if (tasks && !context) notes.push(tasks);
   const child = ticket.parentTicketId !== null;
   return `<div role="cell" class="list-ticket-title-cell ticket-hierarchy-cell${child ? " ticket-hierarchy-cell-child" : ""}${group ? " group-ticket-title-cell" : ""}" style="--ticket-hierarchy-id-digits:${options.digits + 1}">
