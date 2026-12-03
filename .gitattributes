@@ -1,2 +1,3 @@
 # Project-maintenance skills are for source checkouts, not release consumers.
 dev/skills export-ignore
+scripts/git-kanbalone text eol=lf

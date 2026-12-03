@@ -431,6 +431,7 @@ export type BoardExport = {
     Omit<TicketView, keyof TicketTaskCounts | "bodyHtml" | "blockers" | "blockedBy" | "related" | "parent" | "children" | "ref" | "shortRef" | "remote" | "externalReferences" | "comments" | "group" | "editToken" | "archiveVersion" | "resolvedAt"> & {
       resolvedAt?: string | null;
       taskState?: TicketTaskState;
+      implementationRecords?: import("./db-modules/implementation-records.js").PortableImplementationRecord[];
       comments: Array<Omit<CommentView, "sync" | "updater"> & { updater?: string | null }>;
       isCompleted?: boolean;
     }

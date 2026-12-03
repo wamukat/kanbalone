@@ -307,14 +307,48 @@
                 <span data-i18n="Add Comment">Add Comment</span>
                 <textarea id="comment-body" rows="5" aria-label="Add Comment" data-i18n-aria-label="Add Comment"></textarea>
               </label>
+              <details id="comment-implementation-fields" class="implementation-composer">
+                <summary data-i18n="Attach patch">Attach patch</summary>
+                <div class="implementation-fields">
+                  <label><span data-i18n="Patch file">Patch file</span>
+                    <input type="file" accept=".patch,.diff,text/plain" data-implementation-file>
+                  </label>
+                  <p class="muted" data-implementation-file-status role="status"></p>
+                  <label><span data-i18n="Paste patch">Paste patch</span>
+                    <textarea rows="5" spellcheck="false" data-implementation-paste></textarea>
+                  </label>
+                  <details class="implementation-reference-fields">
+                    <summary data-i18n="Git reference (optional)">Git reference (optional)</summary>
+                    <label><span data-i18n="Repository">Repository</span>
+                      <input type="text" maxlength="250" data-implementation-repository>
+                    </label>
+                    <label><span data-i18n="Commit ID">Commit ID</span>
+                      <input type="text" spellcheck="false" maxlength="64" data-implementation-oid>
+                    </label>
+                  </details>
+                  <button type="button" class="ghost" data-implementation-restore hidden data-i18n="Restore pending submission">Restore pending submission</button>
+                  <button type="button" class="ghost" data-implementation-remove hidden data-i18n="Remove patch">Remove patch</button>
+                </div>
+              </details>
               <div class="editor-actions">
-                <div id="comment-save-state" class="editor-save-state comment-save-state" hidden></div>
+                <div id="comment-save-state" class="editor-save-state comment-save-state" role="status" hidden></div>
                 <div class="editor-actions-right">
                   <button id="save-comment-button" type="submit" class="primary-action" aria-keyshortcuts="Control+Enter Meta+Enter" title="Add Comment (Ctrl/Cmd+Enter)" data-i18n-title="Add Comment (Ctrl/Cmd+Enter)" data-i18n="Add Comment">Add Comment</button>
                 </div>
               </div>
             </form>
             <div id="ticket-comments" class="comments-list"></div>
+            <section id="ticket-implementation-records" class="implementation-records" aria-labelledby="ticket-implementation-heading" hidden>
+              <div class="implementation-heading">
+                <h3 id="ticket-implementation-heading" data-i18n="Implementation records">Implementation records</h3>
+                <button type="button" class="ghost action-with-icon" data-add-implementation-record>
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#plus"></use></svg>
+                  <span data-i18n="Add implementation record">Add implementation record</span>
+                </button>
+              </div>
+              <div class="muted" role="status" data-implementation-status></div>
+              <div data-implementation-list></div>
+            </section>
           </section>
         </section>
 

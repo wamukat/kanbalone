@@ -1,6 +1,7 @@
 import { migrateTicketArchiveVersion } from "./ticket-archive-version.js";
 import { migrateTicketPagination } from "./ticket-pagination-revision.js";
 import { migrateTicketTasks } from "./ticket-tasks.js";
+import { migrateImplementationRecords } from "./implementation-records.js";
 import { migrateCustomViews } from "./custom-views.js";
 import { migrateTicketContentActivity } from "./ticket-content-activity.js";
 import { migrateTicketChangeSnapshots } from "./ticket-change-snapshot.js";
@@ -328,6 +329,7 @@ export function migrate(sqlite: Database.Database): void {
   migrateCompletionTime(sqlite);
   migrateTicketArchiveVersion(sqlite);
   migrateTicketTasks(sqlite);
+  migrateImplementationRecords(sqlite);
   migrateTicketPagination(sqlite);
   migrateCustomViews(sqlite);
   migrateTicketContentActivity(sqlite);

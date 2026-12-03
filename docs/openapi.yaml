@@ -2083,6 +2083,147 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
 
+  /api/tickets/{ticketId}/implementation-records:
+    parameters:
+      - $ref: '#/components/parameters/SafeTicketId'
+    get:
+      summary: List implementation records
+      operationId: listImplementationRecords
+      description: Returns newest records first, without the patch text.
+      responses:
+        "200":
+          description: Implementation records
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [records]
+                properties:
+                  records:
+                    type: array
+                    items: { $ref: '#/components/schemas/ImplementationRecord' }
+        "400": { $ref: '#/components/responses/Error' }
+        "404": { $ref: '#/components/responses/Error' }
+        "500": { $ref: '#/components/responses/Error' }
+    post:
+      summary: Save an implementation record and an optional comment
+      operationId: createImplementationRecord
+      description: >
+        Both resources are saved in one transaction. After an uncertain result, retry with the
+        same key and same input. A successful replay returns the existing record and its current
+        linked comment. Its original updater is preserved even if the current updater changes.
+        Reuse of a key for different patch or comment content, or after record deletion, returns 409.
+        A new key represents a new posting, even for the same commit. The server does not
+        apply the patch, inspect Git, or automatically send the patch to the remote issue.
+        The total request body limit is 8 MiB.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ImplementationRecordCreate' }
+          application/x-www-form-urlencoded:
+            schema: { $ref: '#/components/schemas/ImplementationRecordCreate' }
+      responses:
+        "200": &implementation_record_posted
+          description: Existing record after a successful replay
+          headers:
+            Location:
+              description: Canonical API URI of the implementation record.
+              required: true
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [record, comment]
+                properties:
+                  record: { $ref: '#/components/schemas/ImplementationRecord' }
+                  comment:
+                    anyOf:
+                      - { $ref: '#/components/schemas/Comment' }
+                      - { type: 'null' }
+        "201":
+          <<: *implementation_record_posted
+          description: Created implementation record
+        "400": { $ref: '#/components/responses/Error' }
+        "403": { $ref: '#/components/responses/OriginForbidden' }
+        "404": { $ref: '#/components/responses/Error' }
+        "409": { $ref: '#/components/responses/Error' }
+        "413": { $ref: '#/components/responses/Error' }
+        "415": { $ref: '#/components/responses/Error' }
+        "428": { $ref: '#/components/responses/Error' }
+        "500": { $ref: '#/components/responses/Error' }
+
+  /api/implementation-records/{recordId}:
+    parameters:
+      - &implementation_record_id
+        name: recordId
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1, maximum: 9007199254740991 }
+    get:
+      summary: Get an implementation record
+      operationId: getImplementationRecord
+      responses:
+        "200":
+          description: Implementation record metadata
+          headers:
+            ETag:
+              description: Exact validator required by delete.
+              required: true
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImplementationRecord' }
+        "400": { $ref: '#/components/responses/Error' }
+        "404": { $ref: '#/components/responses/Error' }
+        "500": { $ref: '#/components/responses/Error' }
+    delete:
+      summary: Delete an implementation record
+      operationId: deleteImplementationRecord
+      description: Keeps any linked comment. To correct a record, create a fresh posting and explicitly delete the obsolete record.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string, pattern: '^"[a-f0-9]{64}"$' }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                updater: { $ref: '#/components/schemas/OperationUpdater' }
+      responses:
+        "204": { description: Deleted implementation record }
+        "400": { $ref: '#/components/responses/Error' }
+        "403": { $ref: '#/components/responses/OriginForbidden' }
+        "404": { $ref: '#/components/responses/Error' }
+        "412": { $ref: '#/components/responses/Error' }
+        "428": { $ref: '#/components/responses/Error' }
+        "500": { $ref: '#/components/responses/Error' }
+
+  /api/implementation-records/{recordId}/patch:
+    parameters: [*implementation_record_id]
+    get:
+      summary: Download the original patch
+      operationId: getImplementationRecordPatch
+      responses:
+        "200":
+          description: The original UTF-8 patch, with a Content-Disposition attachment header.
+          content:
+            text/plain:
+              schema: { type: string }
+        "400": { $ref: '#/components/responses/Error' }
+        "404": { $ref: '#/components/responses/Error' }
+        "500": { $ref: '#/components/responses/Error' }
+
   /api/tickets/{ticketId}/tasks:
     parameters:
       - $ref: '#/components/parameters/SafeTicketId'
@@ -3793,6 +3934,8 @@ components:
                   required: [groupId]
                 - properties: { taskState: {} }
                   required: [taskState]
+                - properties: { implementationRecords: {} }
+                  required: [implementationRecords]
           type: array
       required:
       - board
@@ -3839,7 +3982,7 @@ components:
                 groups: {}
               required:
               - groups
-      description: Legacy payloads omit formatVersion and all Group and Task fields. Format 4 carries Task numbers and contents. Partial data and unknown versions are rejected.
+      description: Legacy payloads omit formatVersion and all Group, Task and implementation record fields. Format 4 carries Task data. Format 5 carries implementation records and may also carry Tasks. Partial data and unknown versions are rejected.
     Board:
       type: object
       properties:
@@ -4952,8 +5095,62 @@ components:
               items:
                 $ref: "#/components/schemas/Ticket"
           required: [tickets]
+    ImplementationRecordCreate:
+      type: object
+      additionalProperties: false
+      required: [patch]
+      properties:
+        patch:
+          type: string
+          minLength: 1
+          description: UTF-8 unified diff or one Git format-patch message, up to 1 MiB. When the message has commit prose, include the Git separator before the changes. Root commits with file changes are accepted. Empty and combined merge patches are unsupported. Binary payloads are stored as opaque text.
+        repository: &implementation_repository
+          type: [string, 'null']
+          maxLength: 250
+          description: Repository label or portable identifier supplied by the client.
+        commitOid: &implementation_oid
+          type: [string, 'null']
+          pattern: '^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$'
+          description: Full SHA-1 or SHA-256 Git object ID.
+        baseOid: *implementation_oid
+        summary: &implementation_summary
+          type: [string, 'null']
+          maxLength: 500
+          description: One-line summary. A simple format-patch subject is used when omitted and available.
+        commentMarkdown:
+          type: string
+          minLength: 1
+          description: Optional new local comment. Non-blank UTF-8 text of up to 64 KiB.
+        updater: { $ref: '#/components/schemas/OperationUpdater' }
+    ImplementationRecord:
+      type: object
+      required: [id, ticketId, commentId, repository, commitOid, baseOid, summary, patchBytes, createdAt]
+      properties:
+        id: { type: integer, minimum: 1 }
+        ticketId: { type: integer, minimum: 1 }
+        commentId: &implementation_comment_id
+          type: [integer, 'null']
+          minimum: 1
+          description: Linked local comment, or null if omitted or deleted.
+        repository: *implementation_repository
+        commitOid: *implementation_oid
+        baseOid: *implementation_oid
+        summary: *implementation_summary
+        patchBytes: { type: integer, minimum: 1, maximum: 1048576 }
+        createdAt: { type: string, format: date-time }
+    PortableImplementationRecord:
+      type: object
+      required: [commentId, repository, commitOid, baseOid, summary, patch, createdAt]
+      properties:
+        commentId: *implementation_comment_id
+        repository: *implementation_repository
+        commitOid: *implementation_oid
+        baseOid: *implementation_oid
+        summary: *implementation_summary
+        patch: { type: string, minLength: 1, maxLength: 1048576 }
+        createdAt: { type: string, format: date-time }
     BoardExport:
-      description: Format 2 carries Groups and tickets. Format 3 also embeds referenced local images. Format 4 preserves Task records and the highest allocated Task numbers and embeds local images when referenced. Import remaps ticket IDs and validates parent/child Group membership. Use a database backup to preserve existing activity history.
+      description: Format 2 carries Groups and tickets. Format 3 also embeds referenced local images. Format 4 preserves Task records and the highest allocated Task numbers. Format 5 preserves posted patches, Git references and associated comments, and may include Task data. Formats 4 and 5 embed local images when referenced. Import remaps ticket and comment IDs. Use a database backup to preserve activity history and posting retry keys.
       allOf:
       - $ref: '#/components/schemas/VersionedBoardTransfer'
       - type: object
@@ -4980,6 +5177,10 @@ components:
             properties:
               taskState:
                 $ref: '#/components/schemas/TicketTaskExportState'
+              implementationRecords:
+                type: array
+                minItems: 1
+                items: { $ref: '#/components/schemas/PortableImplementationRecord' }
               resolvedAt:
                 type: [string, 'null']
                 format: date-time
@@ -5001,7 +5202,7 @@ components:
             - groupId
         formatVersion:
           type: integer
-          enum: [2, 3, 4]
+          enum: [2, 3, 4, 5]
         attachments:
           type: array
           items:
@@ -5043,7 +5244,9 @@ components:
                 type: object
                 properties: { taskState: {} }
                 required: [taskState]
-        else:
+      - if:
+          properties: { formatVersion: { enum: [2, 3] } }
+        then:
           properties:
             tickets:
               items:
@@ -5051,3 +5254,20 @@ components:
                 not:
                   properties: { taskState: {} }
                   required: [taskState]
+      - if:
+          properties: { formatVersion: { const: 5 } }
+        then:
+          properties:
+            tickets:
+              contains:
+                type: object
+                properties: { implementationRecords: {} }
+                required: [implementationRecords]
+        else:
+          properties:
+            tickets:
+              items:
+                type: object
+                not:
+                  properties: { implementationRecords: {} }
+                  required: [implementationRecords]

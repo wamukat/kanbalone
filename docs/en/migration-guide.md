@@ -435,9 +435,16 @@ Before upgrading, [back up the database and attachments together](#database-and-
 
 Startup adds Task and numbering tables without changing existing ticket contents, timestamps, lane completion, comments or activity. Existing tickets start with zero Tasks. Existing ticket APIs keep working and include the new read-only Task counts in ticket detail and summaries.
 
-A board with Task data exports as format 4. An allocated number counts as Task data even after every Task on its ticket is deleted. The export carries live Tasks, their revisions and each ticket's highest allocated number. It embeds referenced local images, including those used only in Task Markdown. Versions that do not support format 4 reject the export. Use the matching or a later compatible version to import it. Earlier export formats continue to import.
+A board with Task data and no implementation records exports as format 4. An allocated number counts as Task data even after every Task on its ticket is deleted. The export carries live Tasks, their revisions and each ticket's highest allocated number. It embeds referenced local images, including those used only in Task Markdown. Versions that do not support format 4 reject the export. Use the matching or a later compatible version to import it. Earlier export formats continue to import.
 
 Portable JSON transfers current Task content and numbering. For Task history, including deleted Markdown and the recorded updater, use a full [database and attachment backup](#database-and-image-backup). Restore the pre-upgrade backup with the prior version for rollback. Keep a current backup if you need to recover Tasks recorded after the upgrade.
+
+<a id="implementation-record-migration"></a>
+## Implementation records
+
+Startup adds tables for local implementation records and posting retry keys. Existing ticket data stays readable. A board with saved implementation records exports as format 5, with their original patches, Git references and comment associations, alongside any Tasks and referenced images. On import, the record and its comment receive new IDs. A server without support for format 5 rejects the export.
+
+Use a [database and attachment backup](#database-and-image-backup) to retain the original IDs, activity history and retry keys. Portable exports transfer the current records and associations. For rollback, restore the pre-upgrade backup with the previous version and keep a current backup if you need to recover later postings.
 
 <a id="comment-preconditions-migration"></a>
 ## Optional comment preconditions

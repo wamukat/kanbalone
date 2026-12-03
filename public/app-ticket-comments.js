@@ -1,6 +1,7 @@
 import { t } from "./app-i18n.js";
 import { icon } from "./icons.js";
 import { createTicketCommentRenderers } from "./app-ticket-comment-renderers.js";
+import { createTicketImplementationRecords } from "./app-ticket-implementation-records.js";
 
 export function createTicketCommentsModule(ctx) {
   const { state, elements } = ctx;
@@ -17,6 +18,7 @@ export function createTicketCommentsModule(ctx) {
   });
   const { humanizeRemoteSyncError, renderComments } = commentRenderers;
   const isCurrent = () => ctx.isDialogCurrent() && state.dialogMode === "view";
+  const implementationRecords = createTicketImplementationRecords(ctx, { openComposer, isCurrent });
   ctx.imageAttachments.bind(elements.commentBody, isCurrent);
 
   elements.ticketComments.addEventListener("input", event => {
@@ -57,7 +59,7 @@ export function createTicketCommentsModule(ctx) {
   function hasUnsavedComments() {
     if (state.dialogMode !== "view") return false;
     const composer = elements.commentBody;
-    if (composer.value.trim()) return true;
+    if (composer.value.trim() || implementationRecords.hasDraft()) return true;
     return inlineInputs().some(input => input.readOnly || input.value !== input.defaultValue);
   }
 
@@ -87,6 +89,7 @@ export function createTicketCommentsModule(ctx) {
     if (drafts.size === 0) {
       for (const input of inlineInputs()) ctx.imageAttachments.reset(input);
       list.replaceChildren(template.content);
+      implementationRecords.syncCommentLinks();
       restoreCommentFocus();
       return;
     }
@@ -103,6 +106,7 @@ export function createTicketCommentsModule(ctx) {
       if (item !== currentItem) list.insertBefore(item, currentItem ?? null);
     }
     if (active instanceof HTMLElement && list.contains(active) && document.activeElement !== active) active.focus({ preventScroll: true });
+    implementationRecords.syncCommentLinks();
     restoreCommentFocus();
   }
 
@@ -129,6 +133,13 @@ export function createTicketCommentsModule(ctx) {
     }
   }
 
+  function openComposer() {
+    if (!isCommentComposerOpen) {
+      isCommentComposerOpen = true;
+      syncCommentComposer();
+    }
+  }
+
   function resetCommentComposer() {
     isCommentComposerOpen = false;
     remoteRetryConfirmation = null;
@@ -137,6 +148,7 @@ export function createTicketCommentsModule(ctx) {
     elements.commentBody.value = "";
     elements.commentBody.readOnly = false;
     elements.saveCommentButton.disabled = false;
+    implementationRecords.resetDraft();
     clearCommentState();
     syncCommentComposer();
   }
@@ -187,13 +199,24 @@ export function createTicketCommentsModule(ctx) {
     }
     const stillCurrent = ctx.captureDialogScope();
     const bodyMarkdown = elements.commentBody.value.trim();
-    if (!bodyMarkdown) {
+    const postingRecord = implementationRecords.isComposing();
+    if (!bodyMarkdown && !postingRecord) {
       ctx.showToast(t("Comment is required"), "error");
       return;
     }
     try {
       elements.saveCommentButton.disabled = true;
       elements.commentBody.readOnly = true;
+      implementationRecords.setBusy(true);
+      if (postingRecord) {
+        await implementationRecords.submit(ticketId, bodyMarkdown, stillCurrent);
+        if (!stillCurrent()) return;
+        ctx.imageAttachments.reset(elements.commentBody);
+        elements.commentBody.value = "";
+        setCommentState("saved", t("Implementation record saved"));
+        await Promise.allSettled([ctx.refreshDialogTicket(ticketId), ctx.refreshBoardDetail()]);
+        return;
+      }
       await ctx.sendJson(`/api/tickets/${ticketId}/comments`, {
         method: "POST",
         body: { bodyMarkdown },
@@ -207,13 +230,14 @@ export function createTicketCommentsModule(ctx) {
       if (stillCurrent()) setCommentState("saved", t("Comment saved"));
     } catch (error) {
       if (stillCurrent()) {
-        setCommentState("error", t("Save failed"));
+        setCommentState("error", postingRecord ? error.message : t("Save failed"));
         ctx.showToast(error.message, "error");
       }
     } finally {
       if (stillCurrent()) {
         elements.saveCommentButton.disabled = false;
         elements.commentBody.readOnly = false;
+        implementationRecords.setBusy(false);
       }
     }
   }
@@ -622,5 +646,8 @@ export function createTicketCommentsModule(ctx) {
     resetImageUploads,
     resetCommentComposer,
     toggleCommentComposer,
+    openImplementationRecords: implementationRecords.open,
+    refreshImplementationRecords: implementationRecords.refresh,
+    resetImplementationRecords: implementationRecords.reset,
   };
 }

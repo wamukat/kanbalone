@@ -1,0 +1,158 @@
+#!/bin/sh
+set -eu
+
+usage() {
+  cat <<'EOF'
+Usage: git kanbalone TICKET_ID COMMIT [--comment TEXT | --comment-file FILE] [--request-id KEY]
+
+Save one Git commit's patch to a Kanbalone ticket, with an optional local comment.
+Set kanbalone.repository in Git config to identify this repository.
+Set KANBALONE_URL or kanbalone.url to the Kanbalone origin (default http://127.0.0.1:3000).
+Repeat the same command to retry safely. Pass a new --request-id for an intentional repeat.
+EOF
+}
+
+fail() {
+  printf 'git kanbalone: %s\n' "$*" >&2
+  exit 1
+}
+
+case "${1:-}" in -h|--help) usage; exit 0 ;; esac
+if [ "$#" -lt 2 ]; then usage >&2; exit 1; fi
+ticket_id=$1
+ref=$2
+shift 2
+case "$ticket_id" in ""|0*|*[!0-9]*) fail "TICKET_ID must be a positive numeric ticket ID." ;; esac
+[ "$ticket_id" -le 9007199254740991 ] 2>/dev/null || fail "TICKET_ID is out of range."
+[ -n "$ref" ] || fail "Supply a commit hash or ref."
+
+comment_kind=
+comment=
+request_id=
+while [ "$#" -gt 0 ]; do
+  option=$1
+  case "$option" in
+    --comment|--comment-file)
+      [ "$#" -ge 2 ] || fail "$option needs a value."
+      [ -z "$comment_kind" ] || fail "Choose one of --comment and --comment-file."
+      comment_kind=$option
+      comment=$2
+      shift 2
+      ;;
+    --request-id)
+      [ "$#" -ge 2 ] && [ -n "$2" ] || fail "--request-id needs a value."
+      [ -z "$request_id" ] || fail "Provide --request-id only once."
+      request_id=$2
+      shift 2
+      ;;
+    *) fail "Unknown option: $option" ;;
+  esac
+done
+case "$request_id" in *[!A-Za-z0-9._:-]*) fail "--request-id contains unsupported characters." ;; esac
+[ "${#request_id}" -le 128 ] || fail "--request-id must have at most 128 characters."
+
+for dependency in git curl mktemp wc cat rm awk; do
+  command -v "$dependency" >/dev/null 2>&1 || fail "Required command not found: $dependency"
+done
+git rev-parse --is-inside-work-tree 2>/dev/null | { read -r answer && [ "$answer" = true ]; } ||
+  fail "Run this command from a Git worktree."
+repository=$(git config --get kanbalone.repository || :)
+[ -n "$repository" ] || fail "Set the repository label with git config --local kanbalone.repository NAME."
+base_url=${KANBALONE_URL:-$(git config --get kanbalone.url || :)}
+base_url=${base_url:-http://127.0.0.1:3000}
+base_url=${base_url%/}
+case "$base_url" in http://*|https://*) ;; *) fail "Kanbalone URL must use HTTP or HTTPS." ;; esac
+authority=${base_url#*://}
+case "$authority" in
+  ""|*[/?#@]*|*\\*|*[[:space:]]*) fail "Use a Kanbalone origin without a path, credentials, query, or fragment." ;;
+esac
+
+oid=$(git --no-replace-objects rev-parse --verify --end-of-options "$ref^{commit}" 2>/dev/null) ||
+  fail "Could not resolve the requested commit."
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/kanbalone-record.XXXXXXXX") || fail "Could not create a temporary directory."
+trap 'rm -rf -- "$scratch"' 0
+trap 'exit 1' HUP INT TERM
+patch_file=$scratch/record.patch
+comment_file=$scratch/comment.md
+
+git --no-replace-objects cat-file commit "$oid" >"$scratch/commit" || fail "Could not read the commit."
+base_oid=$(awk '/^$/ { exit } /^parent [a-f0-9]+$/ { printf "%s%s", separator, $2; separator = " " }' "$scratch/commit")
+case "$base_oid" in *" "*) fail "Merge commits need a chosen comparison parent and are unsupported." ;; esac
+parents=$(git --no-replace-objects rev-list --parents -1 "$oid") ||
+  fail "Could not read the commit's parent."
+effective_parent=${parents#"$oid"}
+effective_parent=${effective_parent# }
+[ "$effective_parent" = "$base_oid" ] || fail "The commit parent is unavailable in this history. Use a repository with the parent available."
+if git --no-replace-objects diff-tree --root -r --quiet --no-commit-id --no-ext-diff --no-textconv --ignore-submodules=none "$oid" --; then
+  fail "The commit has no file changes to record."
+else
+  [ "$?" -eq 1 ] || fail "Could not inspect the commit's changes."
+fi
+
+# Generate the exact commit's file changes. Git compares a root commit to the empty tree.
+LC_ALL=C git --no-replace-objects -c core.quotePath=true -c diff.suppressBlankEmpty=false \
+  diff-tree -r -p --root --no-commit-id --full-index --binary --no-ext-diff --no-textconv --no-color \
+  --ignore-submodules=none --submodule=short --src-prefix=a/ --dst-prefix=b/ "$oid" -- >"$patch_file" ||
+  fail "Could not generate the patch."
+[ -s "$patch_file" ] || fail "Git did not produce a patch."
+[ "$(wc -c < "$patch_file")" -le 1048576 ] || fail "The patch exceeds 1 MiB."
+summary=$(git --no-replace-objects --no-pager show -s --no-show-signature --encoding=UTF-8 --format=%s "$oid") ||
+  fail "Could not read the commit subject."
+if [ "${#summary}" -gt 500 ]; then summary=; fi
+
+case "$comment_kind" in
+  --comment) printf '%s' "$comment" >"$comment_file" ;;
+  --comment-file)
+    case "$comment" in
+      /*|[A-Za-z]:*|\\*) ;;
+      *) comment=${GIT_PREFIX:-}$comment ;;
+    esac
+    [ -f "$comment" ] && [ -r "$comment" ] || fail "Could not read the comment file."
+    cat <"$comment" >"$comment_file" || fail "Could not read the comment file."
+    ;;
+esac
+comment_present=no
+if [ -n "$comment_kind" ]; then
+  comment_present=yes
+  [ -s "$comment_file" ] || fail "The comment is empty."
+  [ "$(wc -c < "$comment_file")" -le 65536 ] || fail "The comment exceeds 64 KiB."
+fi
+
+if [ -z "$request_id" ]; then
+  request_id=$(
+    {
+      printf '%s\000' "kanbalone-implementation-record-v1" "$ticket_id" "$repository" "$oid" "$base_oid" "$summary" "$comment_present"
+      cat "$patch_file"
+      printf '\000'
+      if [ -n "$comment_kind" ]; then cat "$comment_file"; fi
+    } | git hash-object --stdin
+  ) || fail "Could not compute the submission's retry key."
+fi
+
+# Keep user text and the temporary directory path out of native curl's argv.
+# Some Windows curl builds convert non-ASCII arguments to the current code page.
+printf '%s' "$repository" >"$scratch/repository.txt"
+if [ -n "$summary" ]; then printf '%s' "$summary" >"$scratch/summary.txt"; fi
+
+set -- --disable --silent --show-error --proto '=http,https' --connect-timeout 5 --max-time 60 \
+  --output response.json --write-out '%{http_code}' \
+  --header "Idempotency-Key: $request_id" \
+  --data-urlencode patch@record.patch \
+  --data-urlencode repository@repository.txt --data-urlencode "commitOid=$oid"
+if [ -n "$base_oid" ]; then set -- "$@" --data-urlencode "baseOid=$base_oid"; fi
+if [ -n "$summary" ]; then set -- "$@" --data-urlencode summary@summary.txt; fi
+if [ -n "$comment_kind" ]; then set -- "$@" --data-urlencode commentMarkdown@comment.md; fi
+
+if ! status=$(cd "$scratch" && curl "$@" "$base_url/api/tickets/$ticket_id/implementation-records"); then
+  fail "Could not confirm the result. Retry with the same command and unchanged inputs."
+fi
+case "$status" in
+  201) printf 'Saved implementation record for %s\n' "$oid" ;;
+  200) printf 'Implementation record for %s was already saved.\n' "$oid" ;;
+  *)
+    printf 'git kanbalone: Kanbalone returned HTTP %s.\n' "$status" >&2
+    if [ -s "$scratch/response.json" ]; then cat "$scratch/response.json" >&2; printf '\n' >&2; fi
+    fail "Check the response before retrying. Use the same command and unchanged inputs if the result is uncertain."
+    ;;
+esac
+printf '%s/tickets/%s\n' "$base_url" "$ticket_id"
