@@ -72,6 +72,7 @@ export function createKanbanBoardModule(ctx, options) {
   const laneWindows = new Map();
   const measuredByLane = new Map();
   const plansByList = new WeakMap();
+  const laneNameEdits = new Map();
   let previousSearch = null;
   let unfilteredPosition = null;
   let laneDeletionPending = false;
@@ -119,12 +120,22 @@ export function createKanbanBoardModule(ctx, options) {
   }
 
   function cancelPendingRender() {
+    for (const edit of laneNameEdits.values()) leaveLaneNameEdit(edit);
     drag.cancel();
     disposeLaneWindows();
     invalidateLaneSnapshot();
     state.boardKeyboardRenderPending = false;
     kanbanRenderToken += 1;
     kanbanNextLaneIndex = 0;
+  }
+
+  function leaveLaneNameEdit(edit) {
+    if (edit.form.getAttribute("aria-busy") === "true") {
+      edit.detachedDuringSave = true;
+      edit.unmount();
+    } else if (!edit.detachedDuringSave) {
+      edit.finish();
+    }
   }
 
   function planLaneTickets(detail) {
@@ -202,6 +213,19 @@ export function createKanbanBoardModule(ctx, options) {
     drag.prepareRender();
     const plans = planLaneTickets(detail);
     const reuse = reuseReadyLanes ? retainOrdinaryLanes(scope, plans) : null;
+    if (laneNameEdits.size > 0) {
+      const laneIds = new Set(plans.map(({ lane }) => lane.id));
+      for (const [id, edit] of laneNameEdits) {
+        if (edit.boardId !== detail.board.id) leaveLaneNameEdit(edit);
+        else if (!laneIds.has(id)) {
+          edit.finish();
+          ctx.showToast(tr("The lane was removed while you were editing its name."), "error");
+        }
+      }
+    }
+    const activeInput = document.activeElement;
+    const renameSelection = activeInput?.matches("[data-lane-rename-input]") && elements.laneBoard.contains(activeInput)
+      ? [activeInput.selectionStart, activeInput.selectionEnd, activeInput.selectionDirection] : null;
     const epoch = laneSnapshotEpoch;
     const canCommitSnapshot = !drag.writing && state.activeLaneDragId === null
       && !elements.laneBoard.classList.contains("is-dragging-ticket");
@@ -244,6 +268,8 @@ export function createKanbanBoardModule(ctx, options) {
         bindLaneDrag: drag.bindLaneDrag,
         deleteLane,
         renameLane,
+        refreshLaneName,
+        nameEdits: laneNameEdits,
       });
       plansByList.set(list, { visibleTickets });
       if (page) laneElement.querySelector(".lane-count").textContent = String(page.total);
@@ -303,6 +329,10 @@ export function createKanbanBoardModule(ctx, options) {
     }
 
     restoreKanbanBoardScrollState(scrollState);
+    if (renameSelection && activeInput.isConnected && activeInput !== document.activeElement) {
+      activeInput.focus({ preventScroll: true });
+      activeInput.setSelectionRange(...renameSelection);
+    }
     renderKanbanTicketsInBatches(renderToken, laneQueues, Boolean(reuse), () => {
       if (canCommitSnapshot && laneSnapshotEpoch === epoch && !drag.writing && kanbanRenderToken === renderToken) {
         completedLaneSnapshot = { scope, lanes: nextSnapshot };
@@ -657,15 +687,21 @@ export function createKanbanBoardModule(ctx, options) {
   }
 
   async function renameLane(lane, name) {
-    const nextName = name?.trim() ?? "";
-    if (!nextName || nextName === lane.name) {
-      return;
-    }
+    if (state.activeBoardId !== lane.boardId || state.viewMode !== "kanban") return false;
     await ctx.sendJson(`/api/lanes/${lane.id}`, {
       method: "PATCH",
-      body: { name: nextName },
+      body: { name },
     });
-    await ctx.refreshBoardDetail();
+    return true;
+  }
+
+  function refreshLaneName(lane) {
+    if (state.activeBoardId !== lane.boardId) return;
+    void ctx.refreshBoardDetail({ reuseReadyKanbanLanes: true }).catch((error) => {
+      if (state.activeBoardId === lane.boardId) {
+        ctx.showToast(tr("The name was saved, but the display could not be refreshed: {reason}", { reason: error.message }), "error");
+      }
+    });
   }
 
   function laneDeletionNotice(lane, counts, conflict = false) {
