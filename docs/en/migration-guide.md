@@ -1,5 +1,7 @@
 # Migrating Completion State To Lanes
 
+For v1.8.0 installations, start with [upgrading to v1.9.0](#upgrade-v1-9).
+
 For adopting optional conditional comment writes, see [comment preconditions](#comment-preconditions-migration).
 
 This guide covers the change from per-ticket completion flags to completion determined by the ticket's lane. It is intended for users and for AI agents asked to perform an upgrade.
@@ -449,3 +451,29 @@ Conditional comment writes require no database migration or stored token convers
 When connecting to an older server without the single-comment ETag contract, do not assume that it enforces `If-Match`. Require a supporting server for guarded writes or explicitly retain the older unguarded behavior. Rolling back the client does not require a database change, but removing the header removes the concurrency protection.
 
 Keep existing Group, Custom View, Task, archive and multi-ticket preview conditions. They protect different state and retain their established 400/409/428 responses. Do not replace preview tokens with a comment ETag. See the Concurrent changes section of [the API guide](./ai-api-guide.md) for the per-operation rules.
+
+<a id="upgrade-v1-9"></a>
+## Upgrading from v1.8.0 to v1.9.0
+
+This release changes accepted API inputs and recovery behavior. Review API clients before switching the running service; the bundled browser client already uses the current contracts.
+
+| Previous caller behavior | v1.9.0 behavior and migration |
+| --- | --- |
+| Send a response object back as an update, including read-only or unknown fields | Send only documented writable fields. Unknown fields now return 400 instead of being silently discarded. |
+| Rely on JSON type coercion | Use the declared types, such as `"priority":2`, `"isArchived":false`, and `"tagIds":[1]`. Incorrect body types return 400. Textual URL/query parameters remain supported. |
+| Include `groupId`, even `null`, in an existing ticket PATCH or change-preview | Omit it; the response is 400 `GROUP_MEMBERSHIP_API_REQUIRED`. POST `/api/boards/:boardId/group-memberships/preview`, review the affected family, then PATCH `/api/boards/:boardId/group-memberships` with the same selection and its `expectedToken`. Creation still accepts `groupId`; membership PUT remains an alias. |
+| Mutate through a browser page on another origin | Cross-origin mutations return 403 `ORIGIN_NOT_ALLOWED`. Use the same-origin app. For a TLS-terminating proxy, set `KANBALONE_PUBLIC_ORIGIN` to the exact public HTTP(S) origin without a path or trailing slash. CLI clients omitting browser Origin headers remain supported; this guard is not authentication. |
+| Automatically repeat an uncertain `push-remote` | Stop automatic retries. Inspect the remote issue and local comment first. A failed record returns 409 `REMOTE_COMMENT_OUTCOME_UNKNOWN` with a current `details.retryToken`; send that token only after checking the outcome and deliberately choosing to retry. A `pushing` record can instead return `REMOTE_COMMENT_PUSH_UNRESOLVED` without a retry token. |
+| Treat any 500 or lost response as proof that nothing was saved | Read current state before retrying. Import can commit before an optional backlink fails; a response can also be lost after a successful write. Storage faults now return sanitized 500 responses instead of being misclassified as client errors. |
+
+If a `push_failed` comment is found remotely, do not resend it; that state is not eligible for reconciliation. Reconciliation applies only to a linked comment left in unresolved `pushing` state after the active send has finished. For that eligible state, POST the existing remote comment's `remoteCommentId` to `/api/comments/:commentId/reconcile-remote` for a read-only preview. Review the verified destination and exact Markdown match, then send the same ID with the returned `confirmationToken`. This associates an existing comment without posting again; it does not establish the original send's outcome or guarantee exactly-once delivery. See [comment recovery](./ai-api-guide.md#5-comments-can-be-listed-added-edited-and-deleted).
+
+Direct comment GET, creation `Location`, optional comment `If-Match`, and SSE target/origin fields are additive. Calls without comment preconditions retain their previous unguarded behavior. Keep Task revisions and Group/selection preview tokens; they are not interchangeable with ETags. Remote adapters reject redirects and apply a 15-second deadline per attempt including the response body; configure the intended provider endpoint rather than relying on a redirect.
+
+### Database and browser state
+
+1. Save pending edits and stop other writers before the upgrade backup. Use the [database and image backup](#database-and-image-backup), retain its manifest and the v1.8.0 image, and test restoration in a separate directory.
+2. Start v1.9.0 with the existing data volume. Startup adds nullable `canonical_issue_id` and `canonical_project_id` to `ticket_remote_links`, nullable `canonical_destination` to `comment_remote_sync`, and lookup indexes. Existing values are not guessed. Do not re-import boards or recreate tickets for this migration.
+3. Compare ticket IDs, bodies, lane/completion/archive state, parent links, Group membership, Tasks and numbering, comments, history, saved views and image bytes. Check database integrity and foreign keys, and verify preservation after restart. Review existing remote associations before reusing an ambiguous legacy identity.
+4. Reload browser tabs after saving edits. List and Group now share board filters; previously saved filters are normalized by the new interface. Lane folding is stored per board in the browser, separately from DB backups. Adjust visible filters if expected tickets are hidden.
+5. For rollback, stop the new service, restore the pre-upgrade database/image bundle into a separate data directory, then start v1.8.0 against that restored data. Do not run old and new services against one database. Changes after the backup must be reconciled separately.
