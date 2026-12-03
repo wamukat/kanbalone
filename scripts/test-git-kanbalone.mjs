@@ -25,11 +25,17 @@ test("Git alias posts exact commit patches and optional comments, with portable 
   const repo = path.join(temporary, "source test");
   const nested = path.join(repo, "フォルダ test");
   const globalConfig = path.join(temporary, "gitconfig");
+  const scratchParent = path.join(temporary, "一時ファイル test");
   await fs.mkdir(path.dirname(installed));
   await fs.copyFile(source, installed);
   await fs.mkdir(nested, { recursive: true });
+  await fs.mkdir(scratchParent);
   await fs.writeFile(globalConfig, "");
-  const env = { ...process.env, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: globalConfig.replaceAll("\\", "/") };
+  const env = {
+    ...process.env, GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: globalConfig.replaceAll("\\", "/"),
+    TMPDIR: scratchParent.replaceAll("\\", "/"),
+  };
   delete env.KANBALONE_URL;
   const git = (...args) => execFileSync("git", args, { cwd: repo, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   const post = (...args) => run("git", ["kanbalone", ...args], { cwd: nested, env });
@@ -72,6 +78,7 @@ test("Git alias posts exact commit patches and optional comments, with portable 
   git("config", "alias.kanbalone", '!sh "' + installed.replaceAll("\\", "/") + '"');
   git("config", "kanbalone.url", origin);
   git("config", "kanbalone.repository", "例 / App");
+  assert.equal(git("config", "--get", "kanbalone.repository"), "例 / App", "Git must retain the repository label before posting");
 
   const textPath = path.join(nested, "メモ a.txt");
   await fs.writeFile(textPath, "before\n\ncontext\n");
@@ -84,6 +91,7 @@ test("Git alias posts exact commit patches and optional comments, with portable 
   git("update-index", "--add", "--cacheinfo", "160000," + root + ",linked-entry");
   git("commit", "-m", "保存の変更", "-m", "An example from the investigation:\n\n---\n\ndiff --cc quoted-example\ndiff --git a/phantom b/phantom");
   const target = git("rev-parse", "HEAD");
+  assert.equal(git("show", "-s", "--encoding=UTF-8", "--format=%s", target), "保存の変更", "Git must retain the commit subject before posting");
   const commentFile = "実装 報告.md";
   const comment = "再起動後も確認しました。\r\n\r\n- 100% & A+B\r\n";
   await fs.writeFile(path.join(nested, commentFile), comment);

@@ -51,7 +51,7 @@ done
 case "$request_id" in *[!A-Za-z0-9._:-]*) fail "--request-id contains unsupported characters." ;; esac
 [ "${#request_id}" -le 128 ] || fail "--request-id must have at most 128 characters."
 
-for dependency in git curl mktemp wc cat rm uname awk; do
+for dependency in git curl mktemp wc cat rm awk; do
   command -v "$dependency" >/dev/null 2>&1 || fail "Required command not found: $dependency"
 done
 git rev-parse --is-inside-work-tree 2>/dev/null | { read -r answer && [ "$answer" = true ]; } ||
@@ -129,25 +129,21 @@ if [ -z "$request_id" ]; then
   ) || fail "Could not compute the submission's retry key."
 fi
 
-case "$(uname -s)" in
-  MINGW*|MSYS*)
-    command -v cygpath >/dev/null 2>&1 || fail "Could not find cygpath in Git Bash."
-    # curl's file arguments embed paths after @. Convert explicitly for Windows curl.
-    scratch_for_curl=$(cygpath -m "$scratch")
-    ;;
-  *) scratch_for_curl=$scratch ;;
-esac
+# Keep user text and the temporary directory path out of native curl's argv.
+# Some Windows curl builds convert non-ASCII arguments to the current code page.
+printf '%s' "$repository" >"$scratch/repository.txt"
+if [ -n "$summary" ]; then printf '%s' "$summary" >"$scratch/summary.txt"; fi
 
 set -- --disable --silent --show-error --proto '=http,https' --connect-timeout 5 --max-time 60 \
-  --output "$scratch_for_curl/response.json" --write-out '%{http_code}' \
+  --output response.json --write-out '%{http_code}' \
   --header "Idempotency-Key: $request_id" \
-  --data-urlencode "patch@$scratch_for_curl/record.patch" \
-  --data-urlencode "repository=$repository" --data-urlencode "commitOid=$oid"
+  --data-urlencode patch@record.patch \
+  --data-urlencode repository@repository.txt --data-urlencode "commitOid=$oid"
 if [ -n "$base_oid" ]; then set -- "$@" --data-urlencode "baseOid=$base_oid"; fi
-if [ -n "$summary" ]; then set -- "$@" --data-urlencode "summary=$summary"; fi
-if [ -n "$comment_kind" ]; then set -- "$@" --data-urlencode "commentMarkdown@$scratch_for_curl/comment.md"; fi
+if [ -n "$summary" ]; then set -- "$@" --data-urlencode summary@summary.txt; fi
+if [ -n "$comment_kind" ]; then set -- "$@" --data-urlencode commentMarkdown@comment.md; fi
 
-if ! status=$(curl "$@" "$base_url/api/tickets/$ticket_id/implementation-records"); then
+if ! status=$(cd "$scratch" && curl "$@" "$base_url/api/tickets/$ticket_id/implementation-records"); then
   fail "Could not confirm the result. Retry with the same command and unchanged inputs."
 fi
 case "$status" in
