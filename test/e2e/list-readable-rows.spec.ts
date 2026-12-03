@@ -53,8 +53,12 @@ test("List measures complex rows without clipping and preserves a deep anchor", 
     }
 
     const deep = row(87);
-    await viewport.evaluate(element => { element.scrollTop = 86 * 64; });
-    await expect(deep).toBeAttached();
+    // Scroll through measured rows: compact layouts need more than the minimum height.
+    await expect.poll(async () => {
+      if (await deep.count()) return true;
+      await viewport.evaluate(element => { element.scrollTop += element.clientHeight; });
+      return false;
+    }, { timeout: 15_000, intervals: [100] }).toBe(true);
     await deep.evaluate(element => {
       const root = element.closest(".list-viewport")!;
       root.scrollTop += element.getBoundingClientRect().top - root.getBoundingClientRect().top + 105;

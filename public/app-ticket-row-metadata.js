@@ -24,7 +24,7 @@ export function renderTicketRowMetadata(ticket, options) {
   const compactLabel = label => `<span class="list-compact-label" aria-hidden="true">${tr(label)}</span>`;
   return `      <div class="list-cell muted list-blocker-cell" role="cell">${compactLabel("Blockers")}${blockers || `<span aria-hidden="true">-</span><span class="visually-hidden">${tr("No blockers")}</span>`}</div>
       <div class="list-tag-cell" role="cell">
-        ${compactLabel("Tags")}
+        ${compactLabel("Tags / References")}
         ${tags ? `<div class="tag-list list-tag-row">${tags}</div>` : ""}
         ${remoteReferences ? `<div class="list-remote-ref-row">${remoteReferences}</div>` : ""}
         ${!tags && !remoteReferences ? '<span class="muted">-</span>' : ""}

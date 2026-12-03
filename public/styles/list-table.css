@@ -1,7 +1,21 @@
 .list-grid {
   --list-columns:
-    1.5rem minmax(0, 1.38fr) minmax(0, 0.6fr) minmax(0, 1.25fr)
-    minmax(3.2rem, 0.6fr) minmax(3.75rem, 0.65fr) minmax(2.8rem, 0.5fr);
+    20px minmax(0, 2.8fr) minmax(85px, 0.8fr) minmax(120px, 1.1fr)
+    80px 88px 48px;
+}
+
+.list-grid .list-header,
+.list-grid .list-row {
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.list-grid .list-header {
+  padding-inline-end: calc(var(--space-4) + var(--list-viewport-gutter, 0px));
+}
+
+.list-grid .list-row {
+  min-height: 76px;
 }
 
 .list-header {
@@ -239,7 +253,7 @@
   display: none;
 }
 
-@container (max-width: 37.5rem) {
+@container list-grid (max-width: 760px) {
   .list-header,
   .ticket-table-row {
     grid-template-columns: 1.5rem minmax(0, 1fr) minmax(0, 1fr);

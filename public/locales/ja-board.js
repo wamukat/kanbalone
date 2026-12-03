@@ -42,6 +42,7 @@ export default {
   "Status": "状態",
   "Priority": "優先度",
   "Tags": "タグ",
+  "Tags / References": "タグ / 参照",
   "Blockers": "ブロッカー",
   "Lane / Status": "レーン / 状態",
   "Waiting:": "待ち：",

@@ -26,6 +26,7 @@
 }
 
 .list-grid {
+  container-name: list-grid;
   container-type: inline-size;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
