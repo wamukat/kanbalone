@@ -36,7 +36,7 @@ Click **＋** at the bottom of the board, enter a lane name, and press **Enter**
 
 Use the buttons at the top right of each lane to rename or delete it. Choose which lanes mark work as complete under **Completion lanes** in the sidebar gear panel.
 
-Use the left chevron in a Kanban lane header to fold it into a strip showing its name and ticket count. Click the strip or press **Enter** or **Space** while it has focus to expand it. Your browser remembers folded lanes separately for each board. Drag a ticket onto the strip to move it to the front of the lane while keeping the lane folded. Archived tickets stay in the lane's archived section, and completion lanes keep their usual order by completion time.
+Use the minimize button (inward arrows) in a Kanban lane header to fold it into a strip showing its name and ticket count. Click the strip or press **Enter** or **Space** while it has focus to expand it. Your browser remembers folded lanes separately for each board. Drag a ticket onto the strip to move it to the front of the lane while keeping the lane folded. Archived tickets stay in the lane's archived section, and completion lanes keep their usual order by completion time.
 
 A lane can be deleted once every ticket has moved out. Archived tickets still belong to their lane. Turn on **Include archived tickets** to find them and move them to another lane. If a ticket is added after you open the delete confirmation, the lane stays in place.
 
