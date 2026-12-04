@@ -127,6 +127,8 @@ test("posts a patch file with a comment and reviews the exact saved record after
     const newToggle = section.locator("[data-implementation-record]").filter({ hasText: "Newer snapshot" }).locator("[data-open-record]");
     await newToggle.press("Enter");
     await expect(newToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(section.locator(".implementation-file-name")).toHaveText("example.txt");
+    await expect(section.getByRole("combobox")).toHaveCount(0);
     const originalEntry = section.locator("[data-implementation-record]").filter({ has: page.locator("code", { hasText: oid.slice(0, 12) }) });
     await originalEntry.getByRole("button", { name: "Copy commit ID" }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(oid);
@@ -298,6 +300,8 @@ test("reports a failed metadata read in Comments and restores the attachment on 
     await expect(page.locator("#ticket-implementation-records")).toBeHidden();
     await toggle.click();
     await expect(comments.getByLabel("Patch preview")).toContainText("-before");
+    await expect(comments.locator(".implementation-file-name")).toHaveText("example.txt");
+    await expect(comments.getByRole("combobox")).toHaveCount(0);
     await page.getByRole("tab", { name: "Implementation records" }).click();
     await expect(page.getByRole("tabpanel", { name: "Implementation records" }).getByText("Saved changes")).toBeVisible();
   } finally { await close(); }

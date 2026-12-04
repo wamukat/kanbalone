@@ -230,11 +230,13 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
       return;
     }
     panel.innerHTML = info + `
-      <label class="implementation-file-select"><span>${escape(t("Changed files"))}</span>
+      ${result.files.length === 1
+        ? '<div class="implementation-file-name"><code>' + escape(result.files[0].path || t("Unknown file")) + '</code></div>'
+        : `<label class="implementation-file-select"><span>${escape(t("Changed files"))}</span>
         <select data-implementation-select>
           ${result.files.map((file, index) => '<option value="' + index + '"' + (selection.selected === index ? " selected" : "") + ">" + escape(file.path || t("Unknown file")) + "</option>").join("")}
         </select>
-      </label>
+      </label>`}
       ${result.truncated ? '<p class="muted" role="status">' + escape(t("Preview limited. Download the patch to see all changes.")) + "</p>" : ""}
       <div data-implementation-file-preview></div>` + footer;
     renderSelectedFile(panel, selection);

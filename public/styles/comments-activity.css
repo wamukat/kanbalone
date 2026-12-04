@@ -154,6 +154,11 @@
   margin: var(--space-2) 0;
 }
 
+.implementation-file-name {
+  margin: var(--space-2) 0;
+  overflow-wrap: anywhere;
+}
+
 .implementation-diff {
   max-height: 22rem;
   margin: var(--space-2) 0 0;
