@@ -11,6 +11,9 @@
 .cv-header, .cv-toolbar, .cv-actions { flex-wrap: wrap; }
 .cv-header { padding: var(--space-2) 0 var(--space-4); }
 .cv-header h2 { font-size: 1.45rem; line-height: var(--line-height-tight); }
+.cv-heading-actions,
+.cv-confirm-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.cv-heading-actions h2 { min-width: 0; }
 .cv-header .cv-context { margin-top: var(--space-1) !important; color: var(--muted); }
 .cv-toolbar { padding: var(--space-3) 0; border-top: 1px solid var(--line); }
 .cv-toolbar > .cv-choices { flex: 1 1 24rem; }
@@ -59,8 +62,7 @@
 #custom-view-form select[name="sort"] { font-weight: var(--font-weight-regular); }
 .cv-form option, .cv-order option { background: var(--panel); color: var(--text); }
 .cv-choices .cv-order { flex-wrap: wrap; gap: var(--space-2); }
-.cv-actions { justify-content: start; }
-.cv-delete { margin-inline-start: auto; }
+.cv-confirm-actions { margin-inline-start: auto; justify-content: end; }
 .cv-rules .cv-rule { margin-top: var(--space-3); border-top: 1px solid var(--line); padding-top: var(--space-3); }
 .cv-rule h3 { font-size: var(--font-size-body); }
 .cv-rule-fields { display: grid; gap: var(--space-2); padding: var(--space-2) 0 0 var(--space-4); }

@@ -1,0 +1,44 @@
+{
+  "checks": [
+    "Task persisted after reload",
+    "Close clears query preserves open-only",
+    "Open Tasks restored",
+    "View save failure keeps draft",
+    "View saved after retry and reload"
+  ],
+  "task": {
+    "taskCount": 1,
+    "doneTaskCount": 0,
+    "tasks": [
+      {
+        "number": 1,
+        "bodyMarkdown": "Verify inline task saving",
+        "bodyHtml": "<p>Verify inline task saving</p>\n",
+        "done": false,
+        "revision": 1
+      }
+    ]
+  },
+  "view": {
+    "name": "Release checks — saved",
+    "scope": "all",
+    "boardIds": [],
+    "completion": "open",
+    "showBody": true,
+    "showLatestComment": true,
+    "sort": "position_asc",
+    "rules": [
+      {
+        "boardId": 1,
+        "mode": "all",
+        "tagIds": [],
+        "laneMode": "all",
+        "laneIds": []
+      }
+    ],
+    "id": 1,
+    "version": 2
+  },
+  "injectedFailure": "PUT custom view 500, only test browser route",
+  "priorRun": "Task inline/repeated plus/save succeeded; initial reload locator timed out because prior-visit comparison selected. Explicit Current tab used for persisted result."
+}

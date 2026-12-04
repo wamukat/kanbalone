@@ -28,19 +28,24 @@ const foldAscii = /** @param {string} value */ (value) => value.replace(/[A-Z]/g
 /** @param {HTMLElement} host @param {TaskContext} ctx */
 export function createTicketTasks(host, ctx) {
   const { escapeHtml: esc, imageAttachments } = ctx;
+  const addLabel = esc(t("Add Task"));
+  const searchLabel = esc(t("Search Task text"));
   host.innerHTML = `
     <header class="ticket-task-heading">
       <h3 id="ticket-tasks-heading">${esc(t("Tasks"))}</h3>
-      <button id="ticket-task-add" type="button" class="ghost action-with-icon" aria-controls="ticket-task-form" aria-expanded="false">
-        ${icon("plus")}<span>${esc(t("Add Task"))}</span>
-      </button>
+      <div class="ticket-task-controls">
+        <button id="ticket-task-open-only" type="button" class="ghost group-text-action ticket-task-open-only" aria-pressed="false" hidden>
+          ${icon("circle")}<span>${esc(t("Open only"))}</span>
+        </button>
+        <button id="ticket-task-search" type="button" class="ghost icon-button" aria-controls="ticket-task-query" aria-expanded="false" aria-label="${searchLabel}" title="${searchLabel}" hidden>
+          ${icon("search")}
+        </button>
+        <button id="ticket-task-add" type="button" class="ghost icon-button" aria-controls="ticket-task-form" aria-expanded="false" aria-label="${addLabel}" title="${addLabel}">
+          ${icon("plus")}
+        </button>
+      </div>
     </header>
-    <div class="ticket-task-controls">
-      <input id="ticket-task-query" type="search" placeholder="${esc(t("Search Task text"))}" aria-label="${esc(t("Search Task text"))}" autocomplete="off" />
-      <button id="ticket-task-open-only" type="button" class="ghost group-text-action ticket-task-open-only" aria-pressed="false">
-        ${icon("circle")}<span>${esc(t("Open only"))}</span>
-      </button>
-    </div>
+    <input id="ticket-task-query" type="search" placeholder="${searchLabel}" aria-label="${searchLabel}" autocomplete="off" hidden />
     <form id="ticket-task-form" class="ticket-task-form" hidden>
       <label for="ticket-task-body">${esc(t("Task text (Markdown)"))}</label>
       <textarea id="ticket-task-body" class="ticket-detail-body-input" rows="4" required></textarea>
@@ -58,6 +63,7 @@ export function createTicketTasks(host, ctx) {
     <p id="ticket-task-empty" class="muted" hidden></p>
   `;
   const add = /** @type {HTMLButtonElement} */ (host.querySelector("#ticket-task-add"));
+  const search = /** @type {HTMLButtonElement} */ (host.querySelector("#ticket-task-search"));
   const query = /** @type {HTMLInputElement} */ (host.querySelector("#ticket-task-query"));
   const openOnly = /** @type {HTMLButtonElement} */ (host.querySelector("#ticket-task-open-only"));
   const form = /** @type {HTMLFormElement} */ (host.querySelector("#ticket-task-form"));
@@ -82,6 +88,14 @@ export function createTicketTasks(host, ctx) {
 
   function hasUnsaved() {
     return Boolean(active?.draft && (body.value !== active.draft.originalBody || imageAttachments.isPending(body)));
+  }
+
+  /** @param {boolean} open */
+  function setSearchOpen(open) {
+    query.hidden = !open;
+    search.setAttribute("aria-expanded", String(open));
+    search.classList.toggle("active", open);
+    if (!open) query.value = "";
   }
 
   /** @param {TaskSession} session */
@@ -147,6 +161,13 @@ export function createTicketTasks(host, ctx) {
 
   /** @param {TaskSession} session */
   function renderList(session) {
+    const hasTasks = session.tasks.length > 0;
+    if (!hasTasks) {
+      const focused = document.activeElement;
+      if (focused === query || focused === search || focused === openOnly) add.focus({ preventScroll: true });
+      setSearchOpen(false);
+    }
+    search.hidden = openOnly.hidden = !hasTasks;
     const needle = foldAscii(query.value);
     const onlyOpen = openOnly.getAttribute("aria-pressed") === "true";
     const editingNumber = session.draft?.number ?? null;
@@ -171,8 +192,8 @@ export function createTicketTasks(host, ctx) {
       if (editRow) syncInlineEditor(session, editRow);
     }
     list.hidden = list.childElementCount === 0;
-    empty.hidden = !list.hidden || (!session.loaded && !session.loading);
-    empty.textContent = t(!session.loaded ? "Loading Tasks…" : session.tasks.length ? "No matching Tasks." : "No Tasks yet.");
+    empty.hidden = !list.hidden || !(hasTasks || (!session.loaded && session.loading));
+    empty.textContent = t(session.loaded ? "No matching Tasks." : "Loading Tasks…");
     if (focusedNumber && focusedAction && focused !== document.activeElement) {
       const selector = `[data-task-${focusedAction}]:not([hidden]):not(:disabled)`;
       const next = list.querySelector(`[data-task-number="${focusedNumber}"] ${selector}`) ?? list.querySelector(selector) ?? add;
@@ -245,7 +266,7 @@ export function createTicketTasks(host, ctx) {
     if (list.contains(form)) list.before(form, notice);
     imageAttachments.reset(body);
     body.value = "";
-    query.value = "";
+    setSearchOpen(false);
     openOnly.setAttribute("aria-pressed", "false");
     openOnly.classList.remove("active");
     host.hidden = true;
@@ -289,6 +310,10 @@ export function createTicketTasks(host, ctx) {
 
   /** @param {TaskSession} session @param {TicketTask | null} task */
   async function startDraft(session, task) {
+    if (!task && session.draft?.number === null) {
+      if (current(session) && !session.busy) body.focus();
+      return;
+    }
     if (task && session.draft?.number === task.number) return;
     if (!await mayDiscard(session)) return;
     if (task && !session.tasks.some(item => item.number === task.number)) return;
@@ -360,6 +385,20 @@ export function createTicketTasks(host, ctx) {
 
   add.addEventListener("click", () => {
     if (active) void startDraft(active, null);
+  });
+  search.addEventListener("click", () => {
+    const open = query.hasAttribute("hidden");
+    setSearchOpen(open);
+    if (open) query.focus();
+    else if (active) renderList(active);
+  });
+  query.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setSearchOpen(false);
+    search.focus();
+    if (active) renderList(active);
   });
   query.addEventListener("input", () => { if (active) renderList(active); });
   openOnly.addEventListener("click", () => {

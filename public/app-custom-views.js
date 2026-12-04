@@ -258,14 +258,18 @@ export function createCustomViews(ctx) {
     const seq = ++previewRequest;
     clearTimeout(previewTimer);
     const target = panel.querySelector(".cv-preview");
+    const matchLabel = total => total === 1 ? t("1 matching ticket · archived tickets excluded")
+      : t("{count} matching tickets · archived tickets excluded", { count: total });
     target.textContent = "";
-    if (def.scope === "selected" && !def.boardIds.length) return;
+    if (def.scope === "selected" && !def.boardIds.length) {
+      target.textContent = matchLabel(0);
+      return;
+    }
     previewTimer = setTimeout(async () => {
       try {
         const result = await query({ definition: { ...def, name: def.name || t("New custom view"), showBody: false, showLatestComment: false }, limit: 1 });
         if (seq === previewRequest && target.isConnected) {
-          target.textContent = result.total === 1 ? t("1 matching ticket · archived tickets excluded")
-            : t("{count} matching tickets · archived tickets excluded", { count: result.total });
+          target.textContent = matchLabel(result.total);
         }
       } catch (error) { if (seq === previewRequest && target.isConnected) target.textContent = error.message; }
     }, 180);

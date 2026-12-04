@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page, type Route } from "@playwright/test";
 
 import { createBoard, createCompletionLane, createTag, createTicket, startTestApp, showCurrentTicket } from "./helpers.js";
 
@@ -68,6 +68,21 @@ test("creates a named cross-board view and independently persists display settin
     await page.goto(`${baseUrl}/boards/${data.a}/list`);
     await page.locator("#new-custom-view-button").click();
     const settings = page.locator(form);
+    const cancel = settings.locator(control("cancel"));
+    const submit = settings.locator('button[type="submit"]');
+    const help = settings.getByRole("button", { name: "About board filters" });
+    const explanation = settings.locator("#cv-filter-help");
+    await expect(settings.locator(".cv-preview")).toHaveText("0 matching tickets · archived tickets excluded");
+    await expect(explanation).toBeHidden();
+    await help.press("Space");
+    await expect(explanation).toBeVisible();
+    await expect(help).toHaveAttribute("aria-expanded", "true");
+    await settings.locator('input[name="name"]').press("Escape");
+    await expect(explanation).toBeHidden();
+    await expect(help).toBeFocused();
+    await cancel.press("Tab");
+    await expect(submit).toBeFocused();
+    expect((await cancel.boundingBox())!.x).toBeLessThan((await submit.boundingBox())!.x);
     await settings.locator('input[name="name"]').fill(data.definition.name);
     await settings.locator('input[name="scope"][value="all"]').check();
     await settings.locator(mode(data.a)).selectOption("tags");
@@ -150,8 +165,19 @@ test("keeps empty, unfiltered, missing, and new board rules distinct in the view
     await page.goto(url);
     await expect(page.locator(total)).toContainText(/\b3\b/);
 
-    await page.locator(control("edit")).click();
+    const edit = page.getByRole("button", { name: "Edit view", exact: true });
+    await expect(edit).toHaveText("");
+    await edit.click();
     const settings = page.locator(form);
+    const remove = settings.getByRole("button", { name: "Delete view", exact: true });
+    const cancel = settings.locator(control("cancel"));
+    const submit = settings.locator('button[type="submit"]');
+    await remove.press("Tab");
+    await expect(cancel).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(submit).toBeFocused();
+    expect((await remove.boundingBox())!.x).toBeLessThan((await cancel.boundingBox())!.x);
+    expect((await cancel.boundingBox())!.x).toBeLessThan((await submit.boundingBox())!.x);
     await settings.locator(boardTag(data.a, data.copy.id)).uncheck();
     await settings.locator(boardTag(data.a, data.design.id)).uncheck();
     await settings.locator('button[type="submit"]').click();
@@ -198,6 +224,49 @@ test("keeps empty, unfiltered, missing, and new board rules distinct in the view
       { boardId: data.a, tagId: data.copy.id, kind: "missing_tag" },
       { boardId: later.board.id, kind: "unset" },
     ]));
+  } finally {
+    await close();
+  }
+});
+
+test("keeps a view draft through cancelled navigation and a failed save", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const data = await seed(page.request, baseUrl);
+    const saved = await saveView(page.request, baseUrl, data.definition);
+    const url = `${baseUrl}/views/${saved.id}`;
+    const endpoint = `${baseUrl}${viewApi}/${saved.id}`;
+    const readSaved = async () => (await page.request.get(endpoint)).json();
+    await page.goto(url);
+    await page.locator(control("edit")).click();
+    const settings = page.locator(form);
+    const name = settings.locator('input[name="name"]');
+    await name.fill("Revised release checks");
+    await page.locator("#new-custom-view-button").click();
+    await expect(page.locator("#ux-title")).toHaveText("Discard changes?");
+    await page.locator("#ux-cancel-button").click();
+    await expect(name).toHaveValue("Revised release checks");
+    expect(await readSaved()).toMatchObject({ name: saved.name });
+
+    const failSave = async (route: Route) => {
+      if (route.request().method() === "PUT") {
+        await route.fulfill({ status: 500, json: { error: "Injected view save failure" } });
+      } else {
+        await route.continue();
+      }
+    };
+    await page.route(endpoint, failSave);
+    await settings.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(settings.getByRole("alert")).toHaveText("Injected view save failure");
+    await expect(name).toHaveValue("Revised release checks");
+    expect(await readSaved()).toMatchObject({ name: saved.name });
+    await page.unroute(endpoint, failSave);
+
+    await settings.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.locator(heading)).toHaveText("Revised release checks");
+    expect(await readSaved()).toMatchObject({ name: "Revised release checks" });
+    await page.reload();
+    await expect(page.locator(heading)).toHaveText("Revised release checks");
   } finally {
     await close();
   }

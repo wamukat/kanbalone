@@ -1,4 +1,5 @@
 import { t } from "./app-i18n.js";
+import { icon } from "./icons.js";
 
 export const emptyDefinition = () => ({
   name: "", scope: "all", boardIds: [], rules: [], completion: "open",
@@ -48,6 +49,8 @@ export function createViewSettings(panel, definition, catalog, { escapeHtml: esc
   const knownIds = new Set(catalog.map(board => board.id));
   const referenced = new Set([...draft.boardIds, ...draft.rules.map(rule => rule.boardId)]);
   const boards = [...catalog, ...[...referenced].filter(id => !knownIds.has(id)).map(id => ({ id, name: missingBoard(id), tags: [], lanes: [] }))];
+  const filterHelpLabel = esc(t("About board filters"));
+  const deleteLabel = esc(t("Delete view"));
   panel.innerHTML = `
     <header class="cv-header"><h2 id="custom-view-heading" tabindex="-1">${editing ? t("Edit custom view") : t("New custom view")}</h2></header>
     <form id="custom-view-form" class="cv-form">
@@ -56,8 +59,10 @@ export function createViewSettings(panel, definition, catalog, { escapeHtml: esc
         <div class="cv-choices">${["all", "selected"].map(value => `<label><input type="radio" name="scope" value="${value}" ${value === draft.scope ? "checked" : ""}> ${value === "all" ? t("All boards") : t("Selected boards")}</label>`).join("")}</div>
         <div class="cv-choices cv-board-checks" ${draft.scope === "all" ? "hidden" : ""}>${boards.map(board => `<label><input type="checkbox" name="boards" value="${board.id}" ${draft.boardIds.includes(board.id) ? "checked" : ""}> ${esc(board.name)}</label>`).join("")}</div>
       </fieldset>
-      <fieldset><legend>${t("Filters by board")}</legend>
-        <p class="muted">${t("Tickets must match both filters. An unconfigured board or an empty selection matches no tickets.")}</p>
+      <fieldset><legend><span class="cv-heading-actions">${t("Filters by board")}
+        <button type="button" class="ghost icon-button" data-cv-filter-help aria-label="${filterHelpLabel}" title="${filterHelpLabel}" aria-controls="cv-filter-help" aria-expanded="false">${icon("info")}</button>
+      </span></legend>
+        <p id="cv-filter-help" class="muted" hidden>${t("Tickets must match both filters. An unconfigured board or an empty selection matches no tickets.")}</p>
         <div class="cv-rules"></div>
       </fieldset>
       <label class="cv-field">${t("Completion status")}<select name="completion">${["open", "done", "all"].map(value => option(value, draft.completion, completionLabel(value), esc)).join("")}</select></label>
@@ -68,13 +73,29 @@ export function createViewSettings(panel, definition, catalog, { escapeHtml: esc
       </div></fieldset>
       <p class="cv-preview muted" role="status"></p>
       <p class="cv-error" role="alert" hidden></p>
-      <div class="cv-actions"><button type="submit" class="primary-action">${t("Save")}</button><button type="button" data-view-action="cancel">${t("Cancel")}</button>
-        ${editing ? `<button class="danger cv-delete" type="button" data-view-action="delete">${t("Delete view")}</button>` : ""}
+      <div class="cv-actions">
+        ${editing ? `<button class="ghost icon-button danger" type="button" data-view-action="delete" aria-label="${deleteLabel}" title="${deleteLabel}">${icon("trash-2")}</button>` : ""}
+        <div class="cv-confirm-actions"><button type="button" data-view-action="cancel">${t("Cancel")}</button><button type="submit" class="primary-action">${t("Save")}</button></div>
       </div>
     </form>`;
 
   const form = panel.querySelector("form");
   const ruleArea = form.querySelector(".cv-rules");
+  const help = form.querySelector("#cv-filter-help");
+  const helpButton = form.querySelector("[data-cv-filter-help]");
+  const setHelpOpen = open => {
+    help.hidden = !open;
+    helpButton.setAttribute("aria-expanded", String(open));
+    helpButton.classList.toggle("active", open);
+  };
+  helpButton.addEventListener("click", () => setHelpOpen(help.hidden));
+  form.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || help.hidden || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setHelpOpen(false);
+    helpButton.focus();
+  });
 
   function updateRules() {
     const targetBoards = boards.filter(board => draft.scope === "all" || draft.boardIds.includes(board.id));

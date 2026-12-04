@@ -2,6 +2,7 @@ import { getLocale, t } from "./app-i18n.js";
 import { renderTicketStatusIcons } from "./app-ticket-status.js";
 import { renderPriorityBadge } from "./app-priority.js";
 import { renderTag } from "./app-tags.js";
+import { icon } from "./icons.js";
 import { completionLabel, missingBoard, missingLane, missingTag, ruleLabel, sortOptions } from "./app-custom-view-settings.js";
 
 export function displayChanged(display, view) {
@@ -72,9 +73,11 @@ export function renderCustomView({ view, display, page, catalog, pageIndex, page
   }
 
   const paging = pageIndex > 0 || Boolean(page.nextCursor);
-  return `<header class="cv-header"><div><h2 id="custom-view-heading" tabindex="-1">${esc(view.name)}</h2><p class="cv-context">
+  const editLabel = esc(t("Edit view"));
+  return `<header class="cv-header"><div><div class="cv-heading-actions"><h2 id="custom-view-heading" tabindex="-1">${esc(view.name)}</h2>
+    <button type="button" class="ghost icon-button" data-view-action="edit" aria-label="${editLabel}" title="${editLabel}">${icon("pencil")}</button></div><p class="cv-context">
       ${view.scope === "all" ? t("All boards; only configured boards match") : t("Selected boards")} · ${completionLabel(view.completion)} · ${t("Archived tickets excluded")}
-    </p></div><button type="button" data-view-action="edit">${t("Edit view")}</button></header>
+    </p></div></header>
     <div class="cv-toolbar"><strong id="custom-view-total">${esc(countLabel(page.total))}</strong>
       <div class="cv-choices">
         <label class="cv-order">${t("Order within boards")}<select data-view-appearance="sort">${sortOptions(display.sort, esc)}</select></label>
