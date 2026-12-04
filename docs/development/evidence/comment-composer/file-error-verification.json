@@ -1,0 +1,40 @@
+[
+  {
+    "phase": "before",
+    "lang": "ja",
+    "statusVisible": false,
+    "posts": [
+      "comment"
+    ],
+    "commentDraft": "Keep this intended patch report",
+    "error": "保存に失敗しました"
+  },
+  {
+    "phase": "before",
+    "lang": "en",
+    "statusVisible": false,
+    "posts": [
+      "comment"
+    ],
+    "commentDraft": "Keep this intended patch report",
+    "error": "Save failed"
+  },
+  {
+    "phase": "after",
+    "lang": "ja",
+    "statusVisible": true,
+    "posts": [],
+    "commentDraft": "Keep this intended patch report",
+    "error": "UTF-8 のパッチファイルを指定してください。",
+    "recoveryClearsOnlyResolvedError": true
+  },
+  {
+    "phase": "after",
+    "lang": "en",
+    "statusVisible": true,
+    "posts": [],
+    "commentDraft": "Keep this intended patch report",
+    "error": "Choose a UTF-8 patch file.",
+    "recoveryClearsOnlyResolvedError": true
+  }
+]

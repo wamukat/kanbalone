@@ -175,7 +175,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     if (descriptionEditing)
       return `<form data-group-form="description" class="group-edit-form"><label>${tr("Description")} <span class="muted">Markdown</span><textarea name="description" rows="7" maxlength="100000">${esc(descriptionDraft)}</textarea></label>${descriptionPreview !== null ? `<div class="markdown group-description-preview">${descriptionPreview}</div>` : ""}<div class="group-actions"><button type="button" data-group-action="preview-description">${tr("Preview")}</button><button type="button" class="ghost" data-group-action="cancel-description">${tr("Cancel")}</button><button type="submit" class="primary-action" ${busy ? "disabled" : ""}>${tr("Save")}</button></div></form>`;
     if (!selected.descriptionMarkdown)
-      return `<button class="ghost group-description-add group-text-action" data-group-action="edit-description">${icon("pencil")}${tr("Add description")}</button>`;
+      return actionIcon("edit-description", "Add description", "pencil", "group-description-add");
     // Parse the already-sanitized HTML in an inert template. A plain summary cannot
     // leave invisible links, tables or images focusable behind a CSS height clip.
     const template = document.createElement("template");
@@ -196,7 +196,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
       );
     const summary =
       first.length > 180 ? `${first.slice(0, 177).trimEnd()}…` : first;
-    return `<div class="group-description"><div id="group-description-body" class="${long && !expanded ? "group-description-summary" : "markdown group-description-body"}">${long && !expanded ? esc(summary) : selected.descriptionHtml}</div><div class="group-description-actions">${long ? `<button class="ghost group-text-action" data-group-action="expand-description" aria-controls="group-description-body" aria-expanded="${expanded}">${icon(expanded ? "chevron-left" : "chevron-right")}${expanded ? tr("Show less") : tr("Read more")}</button>` : "<span></span>"}<button class="ghost group-text-action" data-group-action="edit-description">${icon("pencil")}${tr("Edit description")}</button></div></div>`;
+    return `<div class="group-description"><div id="group-description-body" class="${long && !expanded ? "group-description-summary" : "markdown group-description-body"}">${long && !expanded ? esc(summary) : selected.descriptionHtml}</div><div class="group-description-actions">${long ? `<button class="ghost group-text-action" data-group-action="expand-description" aria-controls="group-description-body" aria-expanded="${expanded}">${icon(expanded ? "chevron-left" : "chevron-right")}${expanded ? tr("Show less") : tr("Read more")}</button>` : "<span></span>"}${actionIcon("edit-description", "Edit description", "pencil")}</div></div>`;
   }
   function addForm() {
     const count = chosen.flatMap((id) => related(id, candidates)).length;
@@ -272,7 +272,13 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     ].join("");
   }
 
-  const createTicket = `<button type="button" class="ghost group-text-action action-with-icon" data-group-action="new-ticket">${icon("plus")}<span>${tr("Create ticket")}</span></button>`;
+  /** @param {string} action @param {string} wording @param {string} glyph */
+  function actionIcon(action, wording, glyph, extraClass = "") {
+    const label = esc(tr(wording));
+    return `<button type="button" class="ghost icon-button${extraClass ? " " + extraClass : ""}" data-group-action="${action}" aria-label="${label}" title="${label}">${icon(glyph)}</button>`;
+  }
+
+  const createTicket = actionIcon("new-ticket", "Create ticket", "file-plus-2");
   const resultCount = matchingIds && tickets.length
     ? `<p class="muted group-result-count" role="status">${tr("{count} of {total} tickets match", { count: matchingIds.size, total: tickets.length })}${referenceCount ? ` · ${tr(referenceCount === 1 ? "1 reference parent" : "{count} reference parents", { count: referenceCount })}` : ""}</p>`
     : "";
@@ -280,7 +286,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     groupHeading(selected),
     description(),
     '<div class="group-ticket-toolbar">',
-    `<button type="button" class="ghost group-text-action action-with-icon" data-group-action="add">${icon("search")}<span>${tr("Add existing tickets")}</span></button>`,
+    actionIcon("add", "Add existing tickets", "list-plus"),
     `${createTicket}</div>`, resultCount,
     !selected.isActive
       ? `<p class="muted">${tr("This Group is inactive because it has no open, unarchived tickets.")}</p>`
@@ -316,7 +322,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     : `<p class="group-empty muted">${groups.length ? tr("Select All to see your inactive Groups.") : tr("Create a Group to organize tickets.")}</p>`;
   const footer = [
     selected && !tickets.length
-      ? `<button class="ghost danger group-delete" data-group-action="delete">${tr("Delete empty Group")}</button>`
+      ? actionIcon("delete", "Delete empty Group", "trash-2", "danger group-delete")
       : "",
     `<p class="group-error" role="alert">${esc(error)}</p>`,
   ].join("");

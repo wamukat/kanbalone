@@ -1,6 +1,5 @@
 @media (prefers-color-scheme: dark) {
-  button,
-  .import-button {
+  button {
     border-color: var(--border-soft);
     background: var(--surface-inset);
     color: var(--text-strong);
@@ -90,8 +89,7 @@
     color: var(--text-strong);
   }
 
-  button:hover,
-  .import-button:hover {
+  button:hover {
     border-color: var(--border-strong);
     background: var(--surface-2);
   }
@@ -127,7 +125,8 @@
     color: var(--accent);
   }
 
-  .ghost.active {
+  .ghost.active,
+  .ghost[data-section-help][aria-expanded="true"] {
     border-color: color-mix(in srgb, var(--accent) 42%, transparent);
     background: var(--accent-soft);
     color: var(--accent);

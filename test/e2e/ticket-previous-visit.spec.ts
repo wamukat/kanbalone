@@ -61,6 +61,16 @@ test("the displayed comparison stays fixed while the current ticket updates", as
     await expect(changes(page)).toContainText("Revision B");
     await expect.poll(() => savedBody(page, ticket.id)).toBe("Revision B");
 
+    const comparisonHelp = page.getByRole("button", { name: "Comparison help" });
+    const guidance = page.locator("#ticket-visit-guidance");
+    await expect(guidance).toBeHidden();
+    await comparisonHelp.press("Space");
+    await expect(guidance).toBeVisible();
+    await page.getByRole("button", { name: "Open activity" }).press("Escape");
+    await expect(comparisonHelp).toBeFocused();
+    await expect(guidance).toBeHidden();
+    await expect(changes(page).locator("time")).toHaveCount(2);
+
     const checkedOther = page.waitForResponse(response => response.url().endsWith("change-snapshot?metadataOnly=true"));
     await patch("Unrelated update", other.id);
     await checkedOther;
@@ -134,6 +144,7 @@ test("failed reads and writes do not replace the browser comparison point", asyn
     await blocked.goto(url);
     await expect(changes(blocked)).toContainText("Unseen endpoint");
     await expect(changes(blocked)).toContainText("Could not save the comparison point");
+    await expect(blocked.getByRole("button", { name: "Comparison help" })).toBeHidden();
     await expect.poll(() => savedBody(page, ticket.id)).toBe("Saved starting point");
     await page.reload();
     await expect(changes(page)).toContainText("Unseen endpoint");

@@ -343,10 +343,9 @@ export function createTicketDetailModule(ctx) {
     elements.ticketViewBody.innerHTML = `
       <textarea class="ticket-detail-body-input" data-detail-body-input rows="10" aria-label="${t("Ticket body")}" ${state.editorSaving ? "readonly" : ""}>${ctx.escapeHtml(state.dialogTicket?.bodyMarkdown ?? "")}</textarea>
       <div class="ticket-detail-body-actions">
-        <span class="muted">${t("Ctrl+Enter / Cmd+Enter to save")}</span>
         <div class="editor-actions-right">
           <button type="button" class="ghost" data-detail-cancel="body">${t("Cancel")}</button>
-          <button type="button" class="primary-action" aria-keyshortcuts="Control+Enter Meta+Enter" data-detail-save-body>${t("Save")}</button>
+          <button type="button" class="primary-action" aria-keyshortcuts="Control+Enter Meta+Enter" title="${t("Save (Ctrl/Cmd+Enter)")}" data-detail-save-body>${t("Save")}</button>
         </div>
       </div>
     `;
@@ -371,8 +370,8 @@ export function createTicketDetailModule(ctx) {
     }
     elements.ticketViewBody.innerHTML = `
       <div class="ticket-detail-body-content">${ticket?.bodyHtml || `<p class="muted">${t("No description")}</p>`}</div>
-      <button type="button" class="ticket-detail-inline-edit-button" data-detail-edit="body">
-        ${icon("pencil")}<span>${t("Edit local body")}</span>
+      <button type="button" class="ghost icon-button ticket-detail-inline-edit-button" data-detail-edit="body" aria-label="${t("Edit local body")}" title="${t("Edit local body")}">
+        ${icon("pencil")}
       </button>
     `;
     for (const marker of elements.ticketViewBody.querySelectorAll(".task-checkbox[data-task-offset]")) {

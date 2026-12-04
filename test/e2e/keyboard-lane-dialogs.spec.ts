@@ -133,6 +133,14 @@ test("comment edit uses cancel-then-save keys without submitting another form", 
     await page.locator(`[data-edit-comment-id="${comment.id}"]`).click();
     const input = page.locator('[data-comment-edit-body]');
     await input.fill('Keyboard revision'); await input.press('Tab');
+    const help = input.locator('+ .image-attachment-feedback').getByRole('button', { name: 'Image attachment help' });
+    await expect(help).toBeFocused();
+    await help.press('Enter');
+    await expect(help).toHaveAttribute('aria-expanded', 'true');
+    await help.press('Escape');
+    await expect(help).toHaveAttribute('aria-expanded', 'false');
+    await expect(help).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(page.locator('[data-cancel-comment-edit]')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.locator('[data-save-comment-id]')).toBeFocused();

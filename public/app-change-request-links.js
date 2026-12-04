@@ -29,8 +29,8 @@ export function createChangeRequestLinks(ctx, applyReferences) {
           details:[reference.displayRef,reference.url],submitLabel:t('Unlink'),submitIcon:'x',detailsLabel:t('Link to unlink:'),onSubmit});
       } else {
         result = ctx.openFormDialog({title:t('Link MR/PR'),submitLabel:t('Link'),onSubmit,
-          fields:`<label>${t('MR/PR URL')}<input type="url" data-change-request-url required maxlength="4096" autocomplete="off" placeholder="https://github.com/owner/repo/pull/123" aria-describedby="change-request-link-help change-request-link-preview"></label>
-            <p id="change-request-link-help" class="muted">${t('Link a GitHub PR or GitLab MR. This does not import an Issue or fetch its status.')}</p>
+          headingHelp: { label: t('MR/PR link help'), text: t('Link a GitHub PR or GitLab MR. This does not import an Issue or fetch its status.') },
+          fields:`<label>${t('MR/PR URL')}<input type="url" data-change-request-url required maxlength="4096" autocomplete="off" placeholder="https://github.com/owner/repo/pull/123" aria-describedby="ux-help change-request-link-preview"></label>
             <p id="change-request-link-preview" class="muted change-request-link-preview" aria-live="polite"></p>`});
         const input=elements.uxFields.querySelector('[data-change-request-url]');
         input.addEventListener('input',()=>{

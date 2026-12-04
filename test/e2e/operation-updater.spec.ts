@@ -36,6 +36,13 @@ test("the browser records the configured updater without overwriting existing at
     await expect(editUpdater(settings)).toHaveAccessibleName("Edit updater");
     const updater = settings.getByRole("textbox", { name: "Updater", exact: true });
     await expect(updater).toHaveCount(0);
+    const updaterHelp = settings.getByRole("button", { name: "Updater help" });
+    const updaterGuidance = settings.locator("#operation-updater-help");
+    await expect(updaterGuidance).toBeHidden();
+    await updaterHelp.click();
+    await expect(updaterGuidance).toBeVisible();
+    await updaterHelp.press("Escape");
+    await expect(updaterGuidance).toBeHidden();
 
     const reader = await context.newPage();
     const ticketUrl = `${baseUrl}/tickets/${ticket.id}`;
@@ -48,6 +55,22 @@ test("the browser records the configured updater without overwriting existing at
     await editUpdater(settings).press("Enter");
     await expect(updater).toBeFocused();
     await expect(updater).toHaveValue("画面");
+    await updater.fill("Unsubmitted updater");
+    await updaterHelp.click();
+    await expect(updaterGuidance).toBeVisible();
+    await expect(updater).toHaveValue("Unsubmitted updater");
+    await updater.press("Escape");
+    await expect(updaterHelp).toBeFocused();
+    await expect(updaterGuidance).toBeHidden();
+    await expect(updater).toHaveValue("Unsubmitted updater");
+    await updater.press("Escape");
+    await expect(editUpdater(settings)).toBeFocused();
+    await expect(updater).toHaveCount(0);
+    await editUpdater(settings).press("Enter");
+    await updater.fill("Cancelled by outside click");
+    await settings.getByRole("heading", { name: "Board name", exact: true }).click();
+    await expect(updater).toHaveCount(0);
+    await editUpdater(settings).press("Enter");
     await updater.fill("変換中");
     await updater.dispatchEvent("compositionstart");
     await updater.dispatchEvent("keydown", { key: "Enter", isComposing: true });

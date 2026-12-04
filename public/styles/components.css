@@ -2,8 +2,7 @@ button {
   font: inherit;
 }
 
-button,
-.import-button {
+button {
   font-size: var(--font-size-control);
   font-weight: var(--font-weight-medium);
   line-height: var(--line-height-control);
@@ -15,8 +14,7 @@ button,
   cursor: pointer;
 }
 
-button:hover,
-.import-button:hover {
+button:hover {
   border-color: var(--accent);
 }
 
@@ -24,7 +22,8 @@ button:hover,
   background: transparent;
 }
 
-.ghost.active {
+.ghost.active,
+.ghost[data-section-help][aria-expanded="true"] {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   border-color: color-mix(in srgb, var(--accent) 22%, transparent);
   color: var(--accent);
@@ -74,11 +73,6 @@ button:hover,
   border-color: color-mix(in srgb, var(--danger) 76%, black);
   background: color-mix(in srgb, var(--danger) 76%, black);
   color: var(--on-accent);
-}
-
-.import-button.icon-button {
-  position: relative;
-  overflow: hidden;
 }
 
 .icon-button {

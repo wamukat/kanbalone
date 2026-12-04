@@ -71,5 +71,7 @@ export default {
   "This browser": "このブラウザの設定",
   "Unrecorded": "未記録",
   "Used for future changes in this browser.": "このブラウザーで以降の操作に使います。",
+  "Updater help": "更新者の説明",
+  "Export board": "ボードをエクスポート",
   "Updater could not be saved. Allow browser storage and try again.": "更新者を保存できませんでした。ブラウザの保存設定を確認してください。",
 };

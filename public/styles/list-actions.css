@@ -2,23 +2,12 @@
   display: flex;
   gap: 0.5rem;
   align-items: center;
-  padding: 0.35rem 0.7rem;
+  padding: 0.2rem 0.7rem;
   flex-wrap: nowrap;
   justify-content: start;
   min-height: 2.7rem;
   overflow-x: auto;
   background: color-mix(in srgb, var(--text-muted) 4%, transparent);
-}
-
-.list-actions-empty {
-  color: var(--muted);
-  font-size: var(--font-size-body);
-}
-
-.list-actions-empty span {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2rem;
 }
 
 .list-selection-count {
@@ -39,14 +28,4 @@
 
 .list-actions .list-action-button {
   flex: 0 0 auto;
-  width: auto;
-  justify-content: center;
-  min-height: 2rem;
-  padding: 0.3rem 0.65rem;
-  font-size: var(--font-size-label);
-}
-
-.list-actions .list-action-button .icon {
-  width: var(--icon-size-meta);
-  height: var(--icon-size-meta);
 }

@@ -1,0 +1,18 @@
+{
+  "baseline": "7d0f77a13df857f421f5b50b561f11e4f015bbed",
+  "appearance": {
+    "class": "primary-action icon-button",
+    "text": "",
+    "icon": "/icons.svg#send",
+    "width": 32,
+    "height": 32
+  },
+  "closeAdjacent": true,
+  "commentAndPatchDraftPreserved": true,
+  "patchCloseFocus": true,
+  "hiddenPatchRetrySameKey": true,
+  "savedComments": 1,
+  "patchBytesEqual": true,
+  "reloadVerified": true,
+  "runtimeErrors": []
+}

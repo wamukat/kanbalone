@@ -68,6 +68,16 @@
   border-radius: var(--radius-surface);
 }
 
+.ux-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ux-help {
+  margin: 0;
+}
+
 .ux-confirm-section-label {
   display: block;
   margin-top: 0.7rem;

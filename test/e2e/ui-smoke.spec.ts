@@ -202,7 +202,8 @@ test("board renders and ticket dialog actions are wired", async ({ page }) => {
     await expect(page.locator("#list-board")).toBeVisible();
     await expect(page.locator(".list-header")).toContainText("Lane");
     await expect(page.locator(".list-header")).toContainText("Status");
-    await expect(page.locator(".list-actions").first()).toContainText("Select tickets to edit in bulk");
+    await expect(page.locator(".list-actions").first().getByRole("status")).toContainText(/\d+ tickets/);
+    await expect(page.getByText("Select tickets to edit in bulk", { exact: true })).toHaveCount(0);
     await expect(page.locator(".list-action-button")).toHaveCount(0);
     const smokeTicketPriorityCell = page.locator(".list-row", { hasText: "Smoke ticket" }).locator(".list-priority-cell");
     await expect(smokeTicketPriorityCell.locator(".list-compact-label[aria-hidden='true']")).toHaveText("Priority");
@@ -257,7 +258,7 @@ test("board renders and ticket dialog actions are wired", async ({ page }) => {
     await expect(resolvedCardStatus).toHaveAttribute("aria-label", "Resolved");
     await expect(resolvedCardStatus.locator(".kanban-card-icon")).toHaveCSS("mask-image", /\/group-row-icons\/check\.svg/);
     await expect(page.locator("#export-board-button use[href='/icons.svg#download']")).toHaveCount(1);
-    await expect(page.locator(".import-button use[href='/icons.svg#upload']")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Import board" }).locator("use[href='/icons.svg#upload']")).toHaveCount(1);
     await expect(page.locator("#board-rename-inline-host")).toContainText("UI Smoke");
     await expect(page.locator("[data-board-rename-start] use[href='/icons.svg#pencil']")).toHaveCount(1);
     await expect(page.locator("#delete-board-button use[href='/icons.svg#trash-2']")).toHaveCount(1);
@@ -316,7 +317,27 @@ test("board renders and ticket dialog actions are wired", async ({ page }) => {
     await page.locator("#comment-compose-toggle").click();
     await expect(page.locator("#comment-form")).toBeVisible();
     await expect(page.locator("#comment-compose-toggle")).toHaveAttribute("aria-expanded", "true");
-    await expect(page.locator("#save-comment-button")).toHaveClass(/primary-action/);
+    const commentSubmit = page.locator("#save-comment-button");
+    const commentClose = page.locator("#comment-form #comment-compose-toggle + #save-comment-button");
+    await expect(commentClose).toHaveCount(1);
+    await expect(commentSubmit).toHaveAccessibleName("Post comment");
+    await expect(commentSubmit).toHaveText("");
+    await expect(commentSubmit.locator("use")).toHaveAttribute("href", "/icons.svg#send");
+    const submitSize = () => commentSubmit.evaluate(button => {
+      const { width, height } = button.getBoundingClientRect();
+      return { width, height };
+    });
+    const plainSubmitSize = await submitSize();
+    const paperclip = page.locator(".implementation-attach-toggle");
+    await paperclip.press("Space");
+    await expect(commentSubmit).toHaveAccessibleName("Post implementation record");
+    await expect(commentSubmit.locator("use")).toHaveAttribute("href", "/icons.svg#send");
+    expect(await submitSize()).toEqual(plainSubmitSize);
+    await page.getByRole("button", { name: "Close patch input", exact: true }).press("Enter");
+    await expect(paperclip).toBeFocused();
+    await expect(page.locator("#comment-patch-fields")).toBeHidden();
+    await expect(commentSubmit).toHaveAccessibleName("Post comment");
+    expect(await submitSize()).toEqual(plainSubmitSize);
     const commentFormBeforeList = await page.locator("#comment-form").evaluate((form) => {
       const list = document.querySelector("#ticket-comments");
       return Boolean(list && form.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -324,7 +345,16 @@ test("board renders and ticket dialog actions are wired", async ({ page }) => {
     expect(commentFormBeforeList).toBe(true);
 
     await page.locator("#comment-body").fill("E2E comment **saved**");
-    await page.locator("#save-comment-button").click();
+    await page.getByRole("button", { name: "Hide Comment Form" }).press("Enter");
+    await expect(page.locator("#comment-form")).toBeHidden();
+    const commentEntry = page.locator("#comment-compose-toggle");
+    await expect(page.locator("#comment-compose-toggle + #comment-form")).toHaveCount(1);
+    await expect(commentEntry).toHaveAccessibleName("Add Comment");
+    await expect(commentEntry).toBeFocused();
+    await commentEntry.press("Enter");
+    await expect(page.locator("#comment-body")).toHaveValue("E2E comment **saved**");
+    await expect(page.locator("#comment-body")).toBeFocused();
+    await commentSubmit.click();
     await expect(page.locator("#ticket-comments .comment-item")).toContainText("E2E comment saved");
     await expect(page.locator("#comment-save-state")).toHaveText("Comment saved");
     await expect(page.locator("#comment-save-state")).toBeVisible();

@@ -10,7 +10,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto(`${baseUrl}/boards/${board.id}`);
       await page.getByRole("button", { name: "Board settings", exact: true }).click();
       const settings = page.locator("#sidebar-lane-settings");
-      await settings.getByRole("button", { name: "Set up", exact: true }).click();
+      await settings.getByRole("button", { name: "Edit completion lanes", exact: true }).click();
       const save = settings.getByRole("button", { name: "Save", exact: true });
       await expect(save).toBeDisabled();
       await expect(save).toHaveCSS("cursor", "not-allowed");
@@ -44,7 +44,7 @@ test("completion settings preserve drafts, review impacts and leave other settin
     await page.goto(`${baseUrl}/boards/${board.board.id}`);
     await page.getByRole("button", { name: "Board settings", exact: true }).click();
     const settings = page.locator("#sidebar-lane-settings");
-    await settings.getByRole("button", { name: "Set up", exact: true }).click();
+    await settings.getByRole("button", { name: "Edit completion lanes", exact: true }).click();
     await settings.getByRole("checkbox", { name: "Acceptance", exact: true }).check();
     expect((await (await page.request.get(`${baseUrl}/api/tickets/${active.id}`)).json()).isResolved).toBe(false);
     await settings.getByRole("button", { name: "Save", exact: true }).click();
@@ -52,7 +52,7 @@ test("completion settings preserve drafts, review impacts and leave other settin
     await expect(settings).toContainText("Includes archived tickets");
     await settings.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(settings).toContainText("Not configured");
-    await settings.getByRole("button", { name: "Set up", exact: true }).click();
+    await settings.getByRole("button", { name: "Edit completion lanes", exact: true }).click();
     await settings.getByRole("checkbox", { name: "Acceptance", exact: true }).check();
     // An SSE refresh must not discard an in-progress selection.
     await page.request.patch(`${baseUrl}/api/lanes/${board.lanes[1].id}`, { data: { name: "Accepted" } });
@@ -63,7 +63,7 @@ test("completion settings preserve drafts, review impacts and leave other settin
     await expect(page.getByLabel("Completion lane", { exact: true })).toBeVisible();
     const ticket = await (await page.request.get(`${baseUrl}/api/tickets/${archived.id}`)).json();
     expect(ticket.isResolved).toBe(true); expect(ticket.isArchived).toBe(true);
-    await settings.getByRole("button", { name: "Change", exact: true }).click();
+    await settings.getByRole("button", { name: "Edit completion lanes", exact: true }).click();
     await settings.getByRole("checkbox", { name: "Acceptance", exact: true }).uncheck();
     await settings.getByRole("button", { name: "Save", exact: true }).click();
     await expect(settings).toContainText("2 resolved tickets will be reopened");
@@ -71,7 +71,7 @@ test("completion settings preserve drafts, review impacts and leave other settin
     await expect(page.getByLabel("Completion lane", { exact: true })).toHaveCount(0);
     await expect(page.locator("#ux-dialog")).not.toBeVisible();
     await expect(page.getByRole("button", { name: "Rename board", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Export", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Export board", exact: true })).toBeVisible();
     await expect(page.locator("#delete-board-button")).toBeVisible();
   } finally { await close(); }
 });
@@ -99,7 +99,7 @@ test("first ticket hint is nonblocking, leads to inline setup and stays dismisse
     await expect(settings.getByRole("checkbox", { name: "Done", exact: true })).toBeVisible();
     await settings.getByRole("checkbox", { name: "Done", exact: true }).check();
     await settings.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(settings.getByRole("button", { name: "Change", exact: true })).toBeVisible();
+    await expect(settings.getByRole("button", { name: "Edit completion lanes", exact: true })).toBeVisible();
     await page.reload(); await expect(hint).toBeHidden();
     const another = await createBoard(page.request, baseUrl, { name: "Later", laneNames: ["Todo"] });
     await page.goto(`${baseUrl}/boards/${another.board.id}`);

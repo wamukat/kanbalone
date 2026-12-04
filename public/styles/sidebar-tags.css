@@ -8,11 +8,6 @@
   background: var(--accent-soft);
 }
 
-.sidebar-tag-manage-hint {
-  margin: 0 0 0.55rem;
-  font-size: var(--font-size-label);
-}
-
 .sidebar-tag-badge [data-tag-selected] {
   display: none;
 }

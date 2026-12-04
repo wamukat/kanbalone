@@ -1,6 +1,7 @@
 import { t } from "./app-i18n.js";
 import { createTicketVisitStore, compareVisitOrder, isTicketVisit } from "./app-ticket-visit-store.js";
 import { createVisitMarkdown } from "./app-ticket-visit-markdown.js";
+import { setSectionHelpExpanded } from "./app-section-help.js";
 import { renderTicketVisit } from "./app-ticket-visit-renderer.js";
 
 export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showActivity, refreshNormal }) {
@@ -51,7 +52,12 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
       if (!view.isCurrent()) return;
       view.result.saveError = true;
       storageNotice.hidden = false;
-      content.querySelector(".ticket-visit-guidance")?.setAttribute("hidden", "");
+      const button = content.querySelector('[aria-controls="ticket-visit-guidance"]');
+      if (button) {
+        setSectionHelpExpanded(button, false);
+        button.hidden = true;
+        if (document.activeElement === button) content.querySelector("[data-visit-history]")?.focus();
+      }
     });
   }
 

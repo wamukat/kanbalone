@@ -1,4 +1,5 @@
 import { initializeShortcutHelp } from "./app-shortcut-help.js";
+import { bindSectionHelp } from "./app-section-help.js";
 import { getLocale, initializeLanguage, saveLocale, t } from "./app-i18n.js";
 import { loadKanbanTicketCollections, loadListTicketCollection } from "./app-ticket-collections.js";
 import { readTicketPage, ticketPageUrl } from "./app-ticket-pages.js";
@@ -74,6 +75,7 @@ async function loadAppMeta() {
 
 function bindEvents() {
   initializeCardTooltips();
+  bindSectionHelp();
   const hasUpdaterDraft = bindOperationUpdaterSettings();
   const languageSelect = document.querySelector("#language-select");
   languageSelect.value = getLocale();
@@ -201,6 +203,7 @@ function bindEvents() {
   });
   elements.uxDialog.addEventListener("click", handleDialogBackdropClick);
   elements.exportBoardButton.addEventListener("click", exportBoard);
+  elements.importBoardButton.addEventListener("click", () => elements.importBoardInput.click());
   elements.importBoardInput.addEventListener("change", importBoard);
   elements.laneBoard.addEventListener("dragover", handleLaneDragOver);
   window.addEventListener("beforeunload", (event) => {

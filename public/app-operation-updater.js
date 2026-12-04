@@ -92,6 +92,7 @@ export function bindOperationUpdaterSettings() {
       html: `<input id="operation-updater" type="text" autocomplete="off" aria-label="${t("Updater")}" aria-describedby="operation-updater-help" />`,
       inputSelector: "#operation-updater",
       nameEdit: true,
+      nameEditScope: host.closest("[data-section-help-scope]"),
       validateName: value => isValidUpdater(value) ? ""
         : t("Enter an updater of 1 to 80 valid Unicode characters, with at least one non-whitespace character and no control characters."),
       nameSaveErrorMessage: t("Updater could not be saved. Allow browser storage and try again."),

@@ -1,0 +1,38 @@
+[
+  {
+    "check": "attachment-help",
+    "keyboardEnterAndScopedEscape": true
+  },
+  {
+    "check": "body failure retained draft, shortcut save, reload and API",
+    "passed": true
+  },
+  {
+    "check": "comment post/reload/API",
+    "passed": true
+  },
+  {
+    "check": "link-help",
+    "keyboardEnterAndScopedEscape": true
+  },
+  {
+    "check": "comparison-help",
+    "keyboardEnterAndScopedEscape": true
+  },
+  {
+    "check": "updater-help",
+    "keyboardEnterAndScopedEscape": true
+  },
+  {
+    "check": "import keyboard opens chooser",
+    "passed": true
+  },
+  {
+    "check": "export saved and parsed JSON",
+    "passed": true
+  },
+  {
+    "check": "runtime errors",
+    "passed": true
+  }
+]
