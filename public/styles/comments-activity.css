@@ -52,11 +52,11 @@
 
 .implementation-record-toggle {
   flex: none;
-  color: var(--accent);
 }
 
-.implementation-record-toggle[aria-expanded="true"] .icon {
-  transform: rotate(90deg);
+.implementation-record-toggle[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .implementation-records > [data-implementation-status]:not(:empty) {

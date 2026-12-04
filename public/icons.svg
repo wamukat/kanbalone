@@ -68,6 +68,13 @@
   <symbol id="chevron-right" viewBox="0 0 24 24">
     <path d="m9 18 6-6-6-6" />
   </symbol>
+  <!-- https://github.com/lucide-icons/lucide/blob/0.552.0/icons/file-diff.svg -->
+  <symbol id="file-diff" viewBox="0 0 24 24">
+    <path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" />
+    <path d="M9 10h6" />
+    <path d="M12 13V7" />
+    <path d="M9 17h6" />
+  </symbol>
   <symbol id="minimize-2" viewBox="0 0 24 24">
     <path d="m14 10 7-7" />
     <path d="M20 10h-6V4" />

@@ -126,7 +126,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     }
   }
 
-  function toggleLabel(id, open) {
+  function toggleTitle(id, open) {
     return t(open ? "Hide diff for implementation record #{id}" : "Show diff for implementation record #{id}", { id });
   }
 
@@ -140,7 +140,8 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     const metadata = inline ? commit : `
       ${record.repository ? "<bdi>" + escape(record.repository) + "</bdi>" : ""}${commit}
       <time datetime="${escape(record.createdAt)}">${escape(new Date(record.createdAt).toLocaleString(getLocale()))}</time>`;
-    const label = escape(toggleLabel(id, false));
+    const label = escape(t("Diff for implementation record #{id}", { id }));
+    const title = escape(toggleTitle(id, false));
     const panelId = `implementation-${view}-panel-${id}`;
     return `
       <article class="implementation-entry ${inline ? "implementation-comment-entry" : ""}"
@@ -151,8 +152,8 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
             ${metadata ? '<div class="implementation-metadata muted">' + metadata + "</div>" : ""}
           </div>
           <button type="button" class="ghost icon-button implementation-record-toggle" ${inline ? "data-comment-record" : "data-open-record"}="${id}"
-            aria-label="${label}" title="${label}" aria-expanded="false" aria-controls="${panelId}">
-            ${icon("chevron-right")}
+            aria-label="${label}" title="${title}" aria-pressed="false" aria-expanded="false" aria-controls="${panelId}">
+            ${icon("file-diff")}
           </button>
         </div>
         <div id="${panelId}" class="implementation-panel" hidden></div>
@@ -184,9 +185,8 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     const selection = expanded[view];
     const open = selection?.id === id;
     toggle.setAttribute("aria-expanded", String(open));
-    const label = toggleLabel(id, open);
-    toggle.setAttribute("aria-label", label);
-    toggle.title = label;
+    toggle.setAttribute("aria-pressed", String(open));
+    toggle.title = toggleTitle(id, open);
     panel.hidden = !open;
     if (open) renderPanel(panel, currentRecord(id), selection, inline);
     else panel.replaceChildren();

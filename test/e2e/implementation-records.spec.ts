@@ -56,8 +56,9 @@ test("posts a patch file with a comment and reviews the exact saved record after
     const recordLink = page.locator("[data-comment-record]");
     await expect(recordLink).toBeVisible();
     await expect(recordLink).toHaveText("");
-    await expect(recordLink.locator("svg use")).toHaveAttribute("href", "/icons.svg#chevron-right");
-    await expect(recordLink).toHaveAccessibleName(/Show diff for implementation record #/);
+    await expect(recordLink.locator("svg use")).toHaveAttribute("href", "/icons.svg#file-diff");
+    await expect(recordLink).toHaveAccessibleName(/Diff for implementation record #/);
+    await expect(recordLink).toHaveAttribute("aria-pressed", "false");
     await expect(recordLink).toHaveAttribute("title", /Show diff for implementation record #/);
     const comment = recordLink.locator("xpath=ancestor::article[@data-comment-id]");
     await expect(comment).toContainText("Verified after restart");
@@ -69,7 +70,9 @@ test("posts a patch file with a comment and reviews the exact saved record after
     await expect(commentsTab).toHaveAttribute("aria-selected", "true");
     await expect(section).toBeHidden();
     await expect(recordLink).toHaveAttribute("aria-expanded", "true");
-    await expect(recordLink).toHaveAccessibleName(/Hide diff for implementation record #/);
+    await expect(recordLink).toHaveAttribute("aria-pressed", "true");
+    await expect(recordLink).toHaveAccessibleName(/Diff for implementation record #/);
+    await expect(recordLink).toHaveAttribute("title", /Hide diff for implementation record #/);
     await expect(preview).toContainText("+<img src=x onerror=alert(1)>");
     await expect(preview.locator("img")).toHaveCount(0);
     await comment.getByLabel("Changed files").selectOption({ label: "binary.dat" });
@@ -82,8 +85,11 @@ test("posts a patch file with a comment and reviews the exact saved record after
     await recordsTab.click();
     const listToggle = section.locator("[data-open-record]");
     await expect(listToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(listToggle).toHaveAttribute("aria-pressed", "false");
     await expect(listToggle).toHaveText("");
+    await expect(listToggle.locator("svg use")).toHaveAttribute("href", "/icons.svg#file-diff");
     await listToggle.click();
+    await expect(listToggle).toHaveAttribute("aria-pressed", "true");
     await expect(section.getByLabel("Patch preview")).toContainText("-before");
     const panelIds = await Promise.all([recordLink.getAttribute("aria-controls"), listToggle.getAttribute("aria-controls")]);
     expect(new Set(panelIds).size).toBe(2);
@@ -96,6 +102,7 @@ test("posts a patch file with a comment and reviews the exact saved record after
     expect(await fs.readFile((await (await downloadEvent).path())!, "utf8")).toBe(mailed);
     await recordLink.press("Space");
     await expect(preview).toBeHidden();
+    await expect(recordLink).toHaveAttribute("aria-pressed", "false");
     await expect(recordLink).toBeFocused();
     const newer = await page.request.post(f.recordsApi, {
       data: { patch: plain, summary: "Newer snapshot" }, headers: { "Idempotency-Key": "newer-record-fixture" },
