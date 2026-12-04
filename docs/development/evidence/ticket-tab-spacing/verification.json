@@ -1,0 +1,16 @@
+[
+  {
+    "phase": "before",
+    "gapPx": 0,
+    "editTabsHaveNoLayoutBox": true,
+    "viewingDoesNotChangeTicket": true,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "gapPx": 12,
+    "editTabsHaveNoLayoutBox": true,
+    "viewingDoesNotChangeTicket": true,
+    "errors": []
+  }
+]

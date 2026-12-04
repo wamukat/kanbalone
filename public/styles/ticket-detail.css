@@ -638,6 +638,7 @@ a.ticket-external-reference-ref:hover {
   flex: none;
   flex-wrap: wrap;
   margin-inline: var(--space-3);
+  margin-bottom: var(--space-3);
 }
 
 .ticket-visit-changes {
