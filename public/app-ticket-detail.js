@@ -177,7 +177,9 @@ export function createTicketDetailModule(ctx) {
   }, true);
 
   function syncEditorHeader(ticket) {
+    elements.ticketViewMeta.hidden = !ticket || state.dialogMode !== "view";
     if (!ticket) {
+      elements.ticketViewMeta.innerHTML = "";
       elements.editorHeaderState.hidden = true;
       elements.editorHeaderId.textContent = "";
       elements.editorHeaderTitle.hidden = true;

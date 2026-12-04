@@ -1,0 +1,27 @@
+{
+  "baseline": "379e08344417328e68003f01bf4dae6bf391de01",
+  "captureDate": "2026-12-04",
+  "sources": {
+    "public/app-dialogs.js": "f731739461fe5a4a59a0ffeb8aaf2f20f50a7cd6dd1030f5f4282e48343355c6",
+    "public/app-editor.js": "a292014212d97038eaa30aa0aead66e5c53035b765eda13972a5d63500e98725",
+    "public/app-ticket-detail-renderers.js": "e3b4467cc5c256dec7a084f08e6dacb228db80a7b6ab6990385e3c9b60ef966a",
+    "public/app-ticket-detail.js": "76bdee8ce77992532323a097ff1858265147dd886be78fa8d44a88a781b3a41b",
+    "public/index.html": "8cfd2f4a0d88e4a1807009718e9f37e58bfa617e2f27d5f403e8fb5779d4936e",
+    "public/styles/dialog-shell.css": "419b73221a0551eb2a278822737eed026a3c8d8ec2da3b55dd94db492eb626cf",
+    "public/styles/ticket-detail.css": "7e3b8be6ef376deafa4302c14512b52b799151ef7c2707771d2a6d69df1937f2"
+  },
+  "images": {
+    "after-en-current.png": "b2044d0d10ad15e4ac44aceee31dbb1732657538344f2cd2fd8a2788a206fcb6",
+    "after-ja-changes.png": "75b04620eb66e3b81eca87f0a399b9f480c6028b54be01d4c95564cc4581bdb6",
+    "after-ja-current.png": "1035e539254e55d5ead4d0bbb6737c378368bb81c75bf53fcaeb59e59fb3d4f6",
+    "after-ja-dense-small-dialog.png": "17f18462178d1fb9e49967337526a14dd6809edaa2513ce4a1e6c43b31590cd4",
+    "after-ja-long-group.png": "46555c043733d627e1766f3ac1dbe14edba65ec795e037516dd6c66a3436e237",
+    "after-ja-unassigned.png": "e6ddd509ef3ee1311f0285882be7dd07a8389caeb101d85ca07973a03de2de4c",
+    "before-en-current.png": "b0abf0b6b9f6b58d9012043a2263a2340d8552bc7314ec8b6b8b6242b9eae785",
+    "before-ja-changes.png": "b4cac5b4838a9a0c0d56390585bbab0de54e8e2fac26d530032bc1a041bb4bd9",
+    "before-ja-current.png": "68e8e79184748dc79ab087a66b497baaeb411d9074d9533ad1a48289e5924342",
+    "before-ja-dense-small-dialog.png": "310711d73e57e3807a4f42e74ac5d0a9c6cce84a5ebb47cc378698a2b713721e",
+    "before-ja-long-group.png": "44c1a61b1ffb1d5d1b9262cdb763580c38ce27840255592ad2eb6e60229c594c",
+    "before-ja-unassigned.png": "dc74d1bad30f8a2a765d5f9f79515896d7b41301a346a25235208226c11475c7"
+  }
+}

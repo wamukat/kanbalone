@@ -278,6 +278,7 @@ export function createEditorModule(ctx) {
     elements.linkChangeRequestButton.hidden = elements.headerEditButton.hidden;
     elements.editorHeaderTitle.hidden = mode !== "view" || !state.editingTicketId;
     if (mode !== "view") {
+      elements.ticketViewMeta.hidden = true;
       elements.editorHeaderState.hidden = true;
       elements.editorHeaderPriority.hidden = true;
     } else if (state.dialogTicket) {

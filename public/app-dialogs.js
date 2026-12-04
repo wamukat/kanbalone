@@ -111,7 +111,7 @@ export function createDialogModule(ctx, options) {
       return;
     }
     const target = /** @type {Element | null} */ (event.target instanceof Element ? event.target : null);
-    if (event.button !== 0 || target?.closest("button, input, textarea, select")) {
+    if (event.button !== 0 || target?.closest("a, button, input, textarea, select, #ticket-view-meta")) {
       return;
     }
     const rect = elements.editorDialog.getBoundingClientRect();

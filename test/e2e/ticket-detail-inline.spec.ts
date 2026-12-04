@@ -7,6 +7,55 @@ async function addRelation(page: Page, type: "blocker" | "related" | "parent" | 
   await page.locator(`[data-relation-add-type="${type}"]`).click();
 }
 
+test("header context wraps and keeps Group navigation separate from dialog dragging", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Header context", laneNames: ["In progress"] });
+    const name = "チケット詳細の所属情報と操作アイコンの一貫性を確認する".repeat(3);
+    const groupResponse = await page.request.post(`${baseUrl}/api/boards/${board.id}/groups`, { data: { name } });
+    expect(groupResponse.status()).toBe(201);
+    const group = await groupResponse.json();
+    const tag = await createTag(page.request, baseUrl, board.id, { name: "UI" });
+    const ticket = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id, title: "Header context", groupId: group.id, tagIds: [tag.id], bodyMarkdown: "Original body",
+    });
+    await page.goto(`${baseUrl}/tickets/${ticket.id}`);
+    await expect(page.locator(".editor-header .ticket-group-meta a")).toHaveText(name.trim());
+    await expect(page.locator(".editor-header .ticket-tags-meta")).toContainText("UI");
+    const bounds = await page.locator(".editor-dialog-heading").boundingBox();
+    const link = page.locator("[data-ticket-group]");
+    const linkBounds = await link.boundingBox();
+    expect(linkBounds!.x + linkBounds!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width + 1);
+    expect(linkBounds!.height).toBeGreaterThan(24);
+    await expect(page.locator("#ticket-view-body")).toBeVisible();
+    expect((await page.request.patch(`${baseUrl}/api/tickets/${ticket.id}`, { data: { priority: 3 } })).ok()).toBe(true);
+    await page.reload();
+    await expect(page.locator("#ticket-visit-changes")).toBeVisible();
+    await expect(page.locator(".editor-header .ticket-lane-meta")).toBeVisible();
+    await showCurrentTicket(page);
+    await page.locator("[data-detail-edit='body']").click();
+    await page.locator("[data-detail-body-input]").fill("Unsaved draft");
+    const before = await page.locator("#editor-dialog").boundingBox();
+    await link.click();
+    await expect(page.locator("#ux-title")).toHaveText("Discard changes?");
+    await page.locator("#ux-dismiss-button").click();
+    await expect(page.locator("[data-detail-body-input]")).toHaveValue("Unsaved draft");
+    expect(await page.locator("#editor-dialog").boundingBox()).toEqual(before);
+    await link.focus();
+    await link.press("Enter");
+    await page.locator("#ux-submit-button").click();
+    await expect(page.locator("#editor-dialog")).not.toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/boards/${board.id}/group`));
+    const saved = await (await page.request.get(`${baseUrl}/api/tickets/${ticket.id}`)).json();
+    expect(saved.bodyMarkdown).toBe("Original body");
+    expect(saved.group.id).toBe(group.id);
+    expect(saved.tags.map((item: { id: number }) => item.id)).toEqual([tag.id]);
+  } finally {
+    await close();
+  }
+});
+
 test("ticket detail supports focused inline updates", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
 
@@ -29,6 +78,10 @@ test("ticket detail supports focused inline updates", async ({ page }) => {
     await expect(page.locator("#editor-dialog")).toHaveJSProperty("open", true);
     await showCurrentTicket(page);
     await expect(page.locator("#ticket-view")).toBeVisible();
+    await expect(page.locator(".editor-header #ticket-view-meta")).toBeVisible();
+    await expect(page.locator("#ticket-view #ticket-view-meta")).toHaveCount(0);
+    await expect(page.locator(".ticket-group-meta")).toContainText("Unassigned");
+    await expect(page.locator(".ticket-tags-meta")).toHaveCount(0);
 
     await page.locator("[data-detail-edit='title']").click();
     await page.locator("[data-detail-title-input]").fill("Cancelled inline title");
@@ -67,8 +120,11 @@ test("ticket detail supports focused inline updates", async ({ page }) => {
 
     await expect(page.locator("[data-detail-state-action='resolved']")).toHaveCount(0);
     await page.locator("#header-edit-button").click();
+    await expect(page.locator("#ticket-view-meta")).toBeHidden();
     await page.locator("#ticket-lane").selectOption(String(reviewLane.id));
     await page.locator("#save-ticket-button").click();
+    await expect(page.locator(".editor-header #ticket-view-meta")).toBeVisible();
+    await expect(page.locator(".ticket-lane-meta")).toContainText("Review");
     await expect(page.locator(".ticket-state-pill-resolved")).toHaveCount(0);
 
     const archivedResponse = page.waitForResponse(
@@ -93,6 +149,39 @@ test("ticket detail supports focused inline updates", async ({ page }) => {
     expect((await bodyResponse).status()).toBe(200);
     await expect(page.locator("#ticket-view-body")).toContainText("Updated body");
     await expect(page.locator("[data-detail-body-input]")).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});
+
+test("many tags leave ticket content reachable in a resized desktop dialog", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Dense context", laneNames: ["Work"] });
+    const tagIds: number[] = [];
+    for (let index = 0; index < 16; index++) {
+      tagIds.push((await createTag(page.request, baseUrl, board.id, { name: `表示確認用の長いタグ名と説明-${index}` })).id);
+    }
+    const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Dense context", bodyMarkdown: "Reachable body", tagIds });
+    await page.goto(`${baseUrl}/tickets/${ticket.id}`);
+    await showCurrentTicket(page);
+    const handle = (await page.locator("#editor-dialog-resize-handle").boundingBox())!;
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handle.x - 800, handle.y - 800);
+    await page.mouse.up();
+    const dialog = (await page.locator("#editor-dialog").boundingBox())!;
+    const scroller = (await page.locator(".editor-scroll").boundingBox())!;
+    expect(scroller.height).toBeGreaterThan(100);
+    expect(scroller.y + scroller.height).toBeLessThanOrEqual(dialog.y + dialog.height);
+    const meta = page.locator(".editor-dialog-heading-top");
+    expect(await meta.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+    await meta.hover();
+    await page.mouse.wheel(0, 500);
+    await expect.poll(() => meta.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await page.locator("[data-detail-edit='body']").click();
+    await expect(page.locator("[data-detail-body-input]")).toHaveValue("Reachable body");
   } finally {
     await close();
   }
