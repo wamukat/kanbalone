@@ -22,6 +22,8 @@ Click **＋** in the upper-left sidebar, enter a board name, and press **Enter**
 
 Choose a board and switch views in the left sidebar.
 
+Press an information (i) button to read a short explanation in a balloon beside it. Press it again, click outside, or press Escape to close it. Keyboard users can open it with Enter or Space. Opening help does not move the form; upload status and errors remain in the form.
+
 - **Kanban**: drag tickets between lanes as work progresses.
 - **List**: review tickets in a table and act on several at once.
 - **Group**: see tickets with a shared purpose together.

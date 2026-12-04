@@ -280,10 +280,13 @@
   font-size: var(--font-size-label);
 }
 
-.image-attachment-feedback:not(:has(button, span:not([hidden]):not(:empty))) {
+.image-attachment-feedback:not(:has(button, span:not([hidden]):not(.section-help-balloon):not(:empty))) {
   position: absolute;
   width: 1px;
   height: 1px;
+}
+
+.image-attachment-feedback:not(:has(button, span:not([hidden]):not(:empty))) {
   overflow: hidden;
   clip-path: inset(50%);
 }

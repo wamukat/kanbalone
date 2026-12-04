@@ -33,6 +33,25 @@ button:hover {
   color: var(--danger);
 }
 
+.section-help-balloon[role="tooltip"] {
+  position: fixed;
+  inset: auto;
+  z-index: 1000;
+  margin: 0;
+  width: 22rem;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-1);
+  color: var(--text-strong);
+  box-shadow: var(--shadow-popover);
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-body);
+  overflow-wrap: anywhere;
+}
+
 .primary-action {
   border-color: color-mix(in srgb, var(--accent) 80%, transparent);
   background: var(--accent);
