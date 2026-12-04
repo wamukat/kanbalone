@@ -1,0 +1,40 @@
+[
+  {
+    "side": "before",
+    "lang": "ja",
+    "ticket": 1,
+    "buttonText": "履歴を開く",
+    "accessibleName": "navigated",
+    "focus": "activity-tab-button",
+    "storedBody": "Review the final notes."
+  },
+  {
+    "side": "before",
+    "lang": "en",
+    "ticket": 2,
+    "buttonText": "Open activity",
+    "accessibleName": "navigated",
+    "focus": "activity-tab-button",
+    "storedBody": "Review the final notes."
+  },
+  {
+    "side": "after",
+    "lang": "ja",
+    "ticket": 1,
+    "buttonText": "",
+    "accessibleName": "履歴を開く",
+    "tooltip": "履歴を開く",
+    "focus": "activity-tab-button",
+    "storedBody": "Review the final notes."
+  },
+  {
+    "side": "after",
+    "lang": "en",
+    "ticket": 2,
+    "buttonText": "",
+    "accessibleName": "Open activity",
+    "tooltip": "Open activity",
+    "focus": "activity-tab-button",
+    "storedBody": "Review the final notes."
+  }
+]

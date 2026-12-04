@@ -2,6 +2,7 @@ import { getLocale, t } from "./app-i18n.js";
 import { buildBodyDiffRows } from "./app-ticket-detail-renderers.js";
 import { getPriorityLevel } from "./app-priority.js";
 import { renderTag } from "./app-tags.js";
+import { icon } from "./icons.js";
 
 const textLimit = 12000;
 const lineLimit = 24;
@@ -21,7 +22,7 @@ export function renderTicketVisit(result, escape, registerText = () => "", repor
   if (kind === "loading") return '<p class="ticket-visit-loading muted">' + label("Loading changes…") + '</p>';
   const range = '<div class="ticket-visit-range"><div><span class="muted">' + label("Previous view") + '</span> ' + time(before?.seenAt) +
     ' <span class="muted" aria-hidden="true">→</span> <span class="muted">' + label("This view") + '</span> ' + time(current?.seenAt) +
-    '</div><button type="button" class="ghost ticket-visit-link" data-visit-history>' + label("Open activity") + '</button></div>';
+    '</div><button type="button" class="ghost icon-button" data-visit-history aria-label="' + label("Open activity") + '" title="' + label("Open activity") + '">' + icon("history") + '</button></div>';
   const guidance = current && !saveError ? '<p class="muted ticket-visit-guidance">' +
     label("Opening this ticket saves the displayed state for next time in this browser.") + '</p>' : "";
   if (kind === "error") return range + notice("Could not load changes", "Your previous comparison point is unchanged. Reopen this ticket to try again.", true);

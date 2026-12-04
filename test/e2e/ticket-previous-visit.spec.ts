@@ -78,7 +78,7 @@ test("the displayed comparison stays fixed while the current ticket updates", as
     await expect(changes(page)).not.toContainText("Revision C");
     await expect.poll(() => savedBody(page, ticket.id)).toBe("Revision B");
 
-    await page.getByRole("button", { name: "Open activity" }).click();
+    await page.getByRole("button", { name: "Open activity" }).press("Enter");
     await expect(page.getByRole("tab", { name: "All history" })).toBeFocused();
     await expect(page.locator("#ticket-activity")).toContainText("Activity between these views");
     await expect(page.locator("#ticket-activity")).not.toContainText("The attachment checks out");
