@@ -30,7 +30,7 @@ async function expectLoaded(image: Locator) {
 }
 
 function uploadStatus(input: Locator) {
-  return input.locator("+ .image-attachment-feedback [data-image-upload-status]");
+  return input.locator("..").locator("+ .image-attachment-feedback [data-image-upload-status]");
 }
 
 function deferred() {
@@ -195,6 +195,8 @@ test("comment composer and inline editor keep uploads with the correct draft", a
     await help.click();
     await composer.focus();
     await composer.press("Tab");
+    await expect(help).toBeFocused();
+    await help.press("Tab");
     await expect(guidance).toBeHidden();
     await expect(help).toHaveAttribute("aria-expanded", "false");
     await transfer(composer, "paste", [{ name: "comment.png" }], 2);
@@ -281,8 +283,8 @@ test("rejected files preserve the selection, report errors and allow a retry", a
     await page.getByRole("button", { name: "New ticket" }).click();
     const input = page.locator("#ticket-body");
     await input.fill("Keep selected text");
-    const attachments = input.locator("+ .image-attachment-feedback");
-    const help = attachments.getByRole("button", { name: "Image attachment help" });
+    const attachments = input.locator("..").locator("+ .image-attachment-feedback");
+    const help = input.locator("..").getByRole("button", { name: "Image attachment help" });
     const guidance = attachments.getByText("Drop or paste an image (PNG, JPEG, GIF, WebP, up to 10 MiB)", { exact: true });
     await expect(guidance).toBeHidden();
     await help.press("Enter");

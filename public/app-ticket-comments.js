@@ -19,7 +19,7 @@ export function createTicketCommentsModule(ctx) {
   const { humanizeRemoteSyncError, renderComments } = commentRenderers;
   const isCurrent = () => ctx.isDialogCurrent() && state.dialogMode === "view";
   const implementationRecords = createTicketImplementationRecords(ctx, { openComposer, isCurrent });
-  ctx.imageAttachments.bind(elements.commentBody, isCurrent, elements.commentForm.querySelector(".comment-input-heading"));
+  ctx.imageAttachments.bind(elements.commentBody, isCurrent);
 
   elements.ticketComments.addEventListener("input", event => {
     if (remoteReconciliation && event.target.matches("[data-remote-reconciliation-id]")) {

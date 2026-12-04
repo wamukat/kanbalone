@@ -329,13 +329,29 @@ test("board renders and ticket dialog actions are wired", async ({ page }) => {
     });
     const plainSubmitSize = await submitSize();
     const paperclip = page.locator(".implementation-attach-toggle");
+    const expectCommentActionRow = async () => {
+      const boxes = await Promise.all([paperclip, page.locator("#comment-form #comment-compose-toggle"), commentSubmit].map(control => control.boundingBox()));
+      expect(boxes[0]!.y).toBe(boxes[1]!.y);
+      expect(boxes[1]!.y).toBe(boxes[2]!.y);
+      expect(boxes[0]!.x).toBeLessThan(boxes[1]!.x);
+      expect(boxes[1]!.x).toBeLessThan(boxes[2]!.x);
+      const row = await paperclip.locator("..").boundingBox();
+      expect(boxes[0]!.x).toBe(row!.x);
+      expect(boxes[2]!.x + boxes[2]!.width).toBe(row!.x + row!.width);
+    };
+    await expectCommentActionRow();
     await paperclip.press("Space");
+    await expect(paperclip).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("[data-implementation-paste]")).toBeFocused();
+    await expectCommentActionRow();
     await expect(commentSubmit).toHaveAccessibleName("Post implementation record");
     await expect(commentSubmit.locator("use")).toHaveAttribute("href", "/icons.svg#send");
     expect(await submitSize()).toEqual(plainSubmitSize);
     await page.getByRole("button", { name: "Close patch input", exact: true }).press("Enter");
     await expect(paperclip).toBeFocused();
     await expect(page.locator("#comment-patch-fields")).toBeHidden();
+    await expect(paperclip).toHaveAttribute("aria-expanded", "false");
+    await expectCommentActionRow();
     await expect(commentSubmit).toHaveAccessibleName("Post comment");
     expect(await submitSize()).toEqual(plainSubmitSize);
     const commentFormBeforeList = await page.locator("#comment-form").evaluate((form) => {

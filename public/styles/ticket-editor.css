@@ -271,6 +271,30 @@
   gap: var(--space-2);
 }
 
+.image-attachment-editor {
+  position: relative;
+  min-width: 0;
+}
+
+.image-attachment-editor > textarea[data-section-help-target] {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  min-height: calc(var(--control-size-icon) + var(--space-4) * 2);
+  padding-inline-end: calc(var(--control-size-icon) + var(--space-4) * 2);
+}
+
+.image-attachment-editor > textarea.ticket-detail-body-input {
+  min-height: 13rem;
+}
+
+.image-attachment-editor > [data-section-help] {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-3);
+  background: var(--control-bg);
+}
+
 .image-attachment-feedback {
   display: flex;
   align-items: center;

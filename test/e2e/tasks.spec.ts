@@ -39,6 +39,11 @@ test("Task Markdown, filters, counts, attribution and independent completion per
     await add.click();
     const body = taskBody(page);
     await expect(body).toBeFocused();
+    await expect(page.locator("#ticket-task-cancel")).toHaveText("");
+    await expect(page.locator("#ticket-task-cancel use")).toHaveAttribute("href", "/icons.svg#x");
+    await expect(page.locator("#ticket-task-save")).toHaveText("");
+    await expect(page.locator("#ticket-task-save")).toHaveAccessibleName("Add");
+    await expect(page.locator("#ticket-task-save use")).toHaveAttribute("href", "/icons.svg#send");
     await body.fill("Run **release checks**\n\n");
     await add.click();
     await expect(body).toHaveValue("Run **release checks**\n\n");
@@ -311,7 +316,8 @@ test("a delayed Task list stays scoped to the ticket that requested it", async (
     await expect(taskRow(page, 1)).toContainText("Second task body");
     await expect(page.locator("#ticket-task-query")).toHaveValue("Second task");
     await page.locator("#ticket-task-add").click();
-    await expect(page.locator("#ticket-task-save")).toHaveText("追加");
+    await expect(page.locator("#ticket-task-save")).toHaveAccessibleName("追加");
+    await expect(page.locator("#ticket-task-save")).toHaveText("");
   } finally {
     release();
     await close();
