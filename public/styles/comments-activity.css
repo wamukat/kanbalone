@@ -14,28 +14,16 @@
 
 .implementation-records {
   min-width: 0;
-  border-top: 1px solid var(--border-soft);
-  padding-top: var(--space-2);
+  min-height: 320px;
 }
 
-.implementation-heading,
 .implementation-metadata,
-.implementation-actions,
-.implementation-comment-links {
+.implementation-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
   min-width: 0;
-}
-
-.implementation-heading {
-  justify-content: space-between;
-}
-
-.implementation-heading h3 {
-  margin: 0;
-  font-size: var(--font-size-section-title);
 }
 
 .implementation-entry,
@@ -46,21 +34,33 @@
   border-radius: var(--radius-control);
 }
 
-.implementation-title {
+.implementation-comment-entry {
+  background: var(--surface-2);
+}
+
+.implementation-record-header {
   display: flex;
-  align-items: start;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
-  padding: 0;
-  text-align: left;
   overflow-wrap: anywhere;
 }
 
-.implementation-title .icon {
+.implementation-record-title {
+  font-weight: var(--font-weight-semibold);
+}
+
+.implementation-record-toggle {
   flex: none;
 }
 
-.implementation-title[aria-expanded="true"] .icon {
-  transform: rotate(90deg);
+.implementation-record-toggle[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.implementation-records > [data-implementation-status]:not(:empty) {
+  margin-block-start: var(--space-2);
 }
 
 .implementation-metadata {

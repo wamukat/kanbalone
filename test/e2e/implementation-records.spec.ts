@@ -31,15 +31,23 @@ test("posts a patch file with a comment and reviews the exact saved record after
     const f = await fixture(page, baseUrl);
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseUrl });
     await openTicket(page, baseUrl, f.target.id);
-    const section = page.getByRole("region", { name: "Implementation records" });
+    const section = page.locator("#ticket-implementation-records");
+    const recordsTab = page.getByRole("tab", { name: "Implementation records" });
+    const commentsTab = page.getByRole("tab", { name: "Comments" });
+    await expect(section).toBeHidden();
+    await recordsTab.click();
     await expect(section.getByText("No implementation records yet.")).toBeVisible();
     await page.waitForFunction(async id => {
       const module = await import(new URL("/app-ticket-visit-store.js", location.href).href);
       return Boolean(await module.createTicketVisitStore().read(id));
     }, f.target.id);
-    await page.locator("#comment-compose-toggle").click();
+    await section.getByRole("button", { name: "Add implementation record" }).click();
+    await expect(commentsTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByLabel("Paste patch")).toBeFocused();
     await page.locator("#comment-body").fill("Verified after restart");
-    await page.locator("#comment-implementation-fields > summary").click();
+    await recordsTab.click();
+    await commentsTab.click();
+    await expect(page.locator("#comment-body")).toHaveValue("Verified after restart");
     await page.getByLabel("Patch file").setInputFiles({ name: "example.patch", mimeType: "text/plain", buffer: Buffer.from(mailed) });
     await expect(page.getByText("Loaded example.patch")).toBeVisible();
     await page.getByText("Git reference (optional)", { exact: true }).click();
@@ -47,23 +55,55 @@ test("posts a patch file with a comment and reviews the exact saved record after
     await page.getByLabel("Paste patch").press("Control+Enter");
     const recordLink = page.locator("[data-comment-record]");
     await expect(recordLink).toBeVisible();
-    const comment = recordLink.locator("xpath=ancestor::article");
+    await expect(recordLink).toHaveText("");
+    await expect(recordLink.locator("svg use")).toHaveAttribute("href", "/icons.svg#file-diff");
+    await expect(recordLink).toHaveAccessibleName(/Diff for implementation record #/);
+    await expect(recordLink).toHaveAttribute("aria-pressed", "false");
+    await expect(recordLink).toHaveAttribute("title", /Show diff for implementation record #/);
+    const comment = recordLink.locator("xpath=ancestor::article[@data-comment-id]");
     await expect(comment).toContainText("Verified after restart");
+    await expect(comment).toContainText("Update code");
+    await expect(comment).toContainText(oid.slice(0, 12));
     await recordLink.press("Enter");
-    const preview = section.getByLabel("Patch preview");
+    const preview = comment.getByLabel("Patch preview");
     await expect(preview).toContainText("-before");
-    await expect(preview).toBeInViewport({ ratio: 0.5 });
+    await expect(commentsTab).toHaveAttribute("aria-selected", "true");
+    await expect(section).toBeHidden();
+    await expect(recordLink).toHaveAttribute("aria-expanded", "true");
+    await expect(recordLink).toHaveAttribute("aria-pressed", "true");
+    await expect(recordLink).toHaveAccessibleName(/Diff for implementation record #/);
+    await expect(recordLink).toHaveAttribute("title", /Hide diff for implementation record #/);
     await expect(preview).toContainText("+<img src=x onerror=alert(1)>");
     await expect(preview.locator("img")).toHaveCount(0);
-    await section.getByLabel("Changed files").selectOption({ label: "binary.dat" });
-    await expect(section.getByText(/Binary file changed/)).toBeVisible();
-    await section.getByRole("button", { name: "Copy commit ID" }).click();
+    await comment.getByLabel("Changed files").selectOption({ label: "binary.dat" });
+    await expect(comment.getByText(/Binary file changed/)).toBeVisible();
+    await comment.getByRole("button", { name: "Copy commit ID" }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(oid);
+    await page.getByRole("tab", { name: "Activity" }).click();
+    await expect(section).toBeHidden();
+    await expect(comment).toBeHidden();
+    await recordsTab.click();
+    const listToggle = section.locator("[data-open-record]");
+    await expect(listToggle).toHaveAttribute("aria-expanded", "false");
+    await expect(listToggle).toHaveAttribute("aria-pressed", "false");
+    await expect(listToggle).toHaveText("");
+    await expect(listToggle.locator("svg use")).toHaveAttribute("href", "/icons.svg#file-diff");
+    await listToggle.click();
+    await expect(listToggle).toHaveAttribute("aria-pressed", "true");
+    await expect(section.getByLabel("Patch preview")).toContainText("-before");
+    const panelIds = await Promise.all([recordLink.getAttribute("aria-controls"), listToggle.getAttribute("aria-controls")]);
+    expect(new Set(panelIds).size).toBe(2);
     await section.getByRole("button", { name: /Show comment #/ }).click();
+    await expect(commentsTab).toHaveAttribute("aria-selected", "true");
     await expect(comment).toBeFocused();
+    await expect(comment.getByText(/Binary file changed/)).toBeVisible();
     const downloadEvent = page.waitForEvent("download");
-    await section.getByRole("link", { name: "Download patch" }).click();
+    await comment.getByRole("link", { name: "Download patch" }).click();
     expect(await fs.readFile((await (await downloadEvent).path())!, "utf8")).toBe(mailed);
+    await recordLink.press("Space");
+    await expect(preview).toBeHidden();
+    await expect(recordLink).toHaveAttribute("aria-pressed", "false");
+    await expect(recordLink).toBeFocused();
     const newer = await page.request.post(f.recordsApi, {
       data: { patch: plain, summary: "Newer snapshot" }, headers: { "Idempotency-Key": "newer-record-fixture" },
     });
@@ -71,22 +111,27 @@ test("posts a patch file with a comment and reviews the exact saved record after
     await page.reload();
     await expect(page.locator("#ticket-visit-changes-tab")).toHaveAttribute("aria-selected", "true");
     await showCurrentTicket(page);
+    await expect(section).toBeHidden();
+    await recordsTab.click();
     await expect(page.locator("[data-implementation-record]")).toHaveCount(2);
-    const newToggle = section.getByRole("button", { name: "Newer snapshot" });
+    const newToggle = section.locator("[data-implementation-record]").filter({ hasText: "Newer snapshot" }).locator("[data-open-record]");
     await newToggle.press("Enter");
     await expect(newToggle).toHaveAttribute("aria-expanded", "true");
     await newToggle.press("Enter");
     await expect(newToggle).toHaveAttribute("aria-expanded", "false");
+    await commentsTab.click();
     await page.locator("[data-comment-record]").click();
-    await expect(section.getByLabel("Patch preview")).toContainText("-before");
+    await expect(preview).toContainText("-before");
     const { records } = await (await page.request.get(f.recordsApi)).json();
     const original = records.find((record: { commitOid: string | null }) => record.commitOid === oid);
     expect(original.repository).toBe("example/app");
     expect((await (await page.request.get(f.ticketApi + "/comments")).json()).comments[0].id).toBe(original.commentId);
-    await section.getByRole("button", { name: "Delete implementation record", exact: true }).click();
+    await comment.getByRole("button", { name: "Delete implementation record", exact: true }).click();
     await expect(page.locator("#ux-dialog")).toHaveJSProperty("open", true);
     await page.locator("#ux-submit-button").click();
     await expect(page.locator("[data-implementation-record]")).toHaveCount(1);
+    await expect(recordLink).toHaveCount(0);
+    await expect(section).toBeHidden();
     await expect(page.locator("#ticket-comments")).toContainText("Verified after restart");
     expect((await (await page.request.get(f.recordsApi)).json()).records.map((record: { id: number }) => record.id))
       .toEqual([(await newer.json()).record.id]);
@@ -110,6 +155,7 @@ test("preserves the draft and retry key after a committed response is lost", asy
       await route.fulfill({ response });
     });
     await openTicket(page, baseUrl, f.target.id);
+    await page.getByRole("tab", { name: "実装記録" }).click();
     await page.getByRole("button", { name: "実装記録を追加" }).click();
     await page.getByLabel("パッチを貼り付け").fill(plain);
     await page.locator("#comment-body").fill("再起動後も確認");
@@ -139,6 +185,7 @@ test("a failed replacement attachment cannot post the previous file", async ({ p
   try {
     const f = await fixture(page, baseUrl);
     await openTicket(page, baseUrl, f.target.id);
+    await page.getByRole("tab", { name: "Implementation records" }).click();
     await page.getByRole("button", { name: "Add implementation record" }).click();
     await page.locator("#comment-body").fill("Keep this report");
     const file = page.getByLabel("Patch file");
@@ -178,12 +225,46 @@ test("a failed replacement attachment cannot post the previous file", async ({ p
   } finally { await close(); }
 });
 
+test("reports a failed metadata read in Comments and restores the attachment on retry", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const f = await fixture(page, baseUrl);
+    const seeded = await page.request.post(f.recordsApi, {
+      data: { patch: plain, summary: "Saved changes", commentMarkdown: "Verified locally" },
+      headers: { "Idempotency-Key": "list-retry-fixture" },
+    });
+    expect(seeded.status()).toBe(201);
+    let failRead = true;
+    await page.route(f.recordsApi, route => failRead
+      ? route.fulfill({ status: 503, json: { error: "Synthetic unavailable response" } })
+      : route.continue());
+    await openTicket(page, baseUrl, f.target.id);
+    const commentsTab = page.getByRole("tab", { name: "Comments" });
+    const comments = page.getByRole("tabpanel", { name: "Comments" });
+    const notice = comments.getByRole("status").filter({ hasText: "Could not load implementation records." });
+    const toggle = comments.locator("[data-comment-record]");
+    await expect(notice).toBeVisible();
+    await expect(comments.locator(".comment-display").getByText("Verified locally")).toBeVisible();
+    await expect(toggle).toHaveCount(0);
+    failRead = false;
+    await notice.getByRole("button", { name: "Retry" }).click();
+    await expect(toggle).toBeVisible();
+    await expect(notice).toBeHidden();
+    await expect(commentsTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#ticket-implementation-records")).toBeHidden();
+    await toggle.click();
+    await expect(comments.getByLabel("Patch preview")).toContainText("-before");
+    await page.getByRole("tab", { name: "Implementation records" }).click();
+    await expect(page.getByRole("tabpanel", { name: "Implementation records" }).getByText("Saved changes")).toBeVisible();
+  } finally { await close(); }
+});
+
 test("late patch reads cannot render into a different ticket", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {
     const f = await fixture(page, baseUrl);
     const seeded = await page.request.post(f.recordsApi, {
-      data: { patch: plain, summary: "Delayed record" }, headers: { "Idempotency-Key": "slow-read-fixture" },
+      data: { patch: plain, summary: "Delayed record", commentMarkdown: "Delayed report" }, headers: { "Idempotency-Key": "slow-read-fixture" },
     });
     const { record } = await seeded.json();
     let release!: () => void;
@@ -197,14 +278,16 @@ test("late patch reads cannot render into a different ticket", async ({ page }) 
       await route.fulfill({ response });
     });
     await openTicket(page, baseUrl, f.target.id);
-    await page.getByRole("button", { name: "Delayed record" }).click();
+    await page.locator("[data-comment-record]").click();
     await requestStarted;
     await page.keyboard.press("Escape");
     await expect(page.locator("#editor-dialog")).not.toBeVisible();
     await page.locator('.ticket-card[data-ticket-id="' + f.other.id + '"] .ticket-link').click();
     await expect(page.locator("#editor-header-title")).toHaveText("Other ticket");
     release();
-    await expect(page.getByRole("region", { name: "Implementation records" })).toContainText("No implementation records yet.");
+    await expect(page.locator("#ticket-implementation-records")).toBeHidden();
+    await page.getByRole("tab", { name: "Implementation records" }).click();
+    await expect(page.getByRole("tabpanel", { name: "Implementation records" })).toContainText("No implementation records yet.");
     await expect(page.getByLabel("Patch preview")).toHaveCount(0);
     await expect(page.getByText("Delayed record", { exact: true })).toHaveCount(0);
   } finally { await close(); }

@@ -163,6 +163,7 @@ function bindEvents() {
   elements.ticketView.addEventListener("keydown", handleDetailKeydown);
   elements.commentsTabButton.addEventListener("click", () => setDetailTab("comments"));
   elements.activityTabButton.addEventListener("click", () => setDetailTab("activity"));
+  elements.implementationRecordsTabButton.addEventListener("click", () => setDetailTab("implementation-records"));
   elements.ticketEditLocalBodyTabButton.addEventListener("click", () => setEditBodyTab("local"));
   elements.ticketEditRemoteBodyTabButton.addEventListener("click", () => setEditBodyTab("remote"));
   elements.editorHeader.addEventListener("pointerdown", handleEditorHeaderPointerDown);

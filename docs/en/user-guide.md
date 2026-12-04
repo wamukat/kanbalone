@@ -117,9 +117,9 @@ Activity shows changes to the lane, tags, Group and ticket links when those deta
 <a id="implementation-records"></a>
 ### Keep A Record Of A Code Change
 
-An implementation record saves the patch and any Git reference provided at the time of posting. Open **Implementation records** below the ticket's comments, or follow the link from a comment. Choose a file to read its changes. Copy the complete commit ID to find the commit in Git, or download the original patch for an external tool. Binary changes are listed, and the preview labels files or lines it cannot display.
+An implementation record saves the patch and any Git reference provided at the time of posting. Open the **Implementation records** tab next to **Activity** to see all records. If a record is attached to a comment, use the diff icon beside its title to open or close the diff within that comment. The button is highlighted when the diff is open. Choose a file to read its changes. Copy the complete commit ID to find the commit in Git, or download the original patch for an external tool. Binary changes are listed, and the preview labels files or lines it cannot display.
 
-To post a change, open **Add Comment** → **Attach patch** or select **Add implementation record**. Choose a UTF-8 patch file or paste a unified diff. You can add a repository label and commit ID under **Git reference (optional)**. Add an optional comment in the same form and select **Post implementation record**. Its comment can explain the change or record what you checked.
+To post a change, open **Add Comment** → **Attach patch** or select **Add implementation record** in the **Implementation records** tab. Choose a UTF-8 patch file or paste a unified diff. You can add a repository label and commit ID under **Git reference (optional)**. Add an optional comment in the same form and select **Post implementation record**. Its comment can explain the change or record what you checked.
 
 Comment edits and deletion leave the patch available. To correct the patch, post a new record and delete the old one using its trash button. Deleting a record leaves its comment. If you explicitly send the comment to a linked remote issue, that operation sends the comment text without the patch or its local link.
 

@@ -72,10 +72,15 @@ export function createTicketCommentsModule(ctx) {
     const template = document.createElement("template");
     template.innerHTML = renderComments(comments);
     const active = document.activeElement;
-    const activeCommentId = active?.matches(".comment-item[data-comment-id]") ? active.dataset.commentId : null;
+    const activeRecordId = active?.closest("[data-comment-record-entry]")?.dataset.commentRecordEntry;
+    const activeCommentId = activeRecordId
+      ? active.closest(".comment-item")?.dataset.commentId
+      : active?.matches(".comment-item[data-comment-id]") ? active.dataset.commentId : null;
     const restoreCommentFocus = () => {
       if (activeCommentId && !active.isConnected && document.activeElement === document.body) {
-        list.querySelector(`[data-comment-id="${activeCommentId}"]`)?.focus({ preventScroll: true });
+        const comment = list.querySelector(`[data-comment-id="${activeCommentId}"]`);
+        const toggle = activeRecordId && comment?.querySelector(`[data-comment-record="${activeRecordId}"]`);
+        (toggle || comment)?.focus({ preventScroll: true });
       }
     };
     const drafts = new Map();

@@ -27,13 +27,17 @@ export function createTicketDetailModule(ctx) {
   }
 
   function setDetailTab(tab) {
-    const showComments = tab !== "activity";
-    elements.commentsTabButton.classList.toggle("active", showComments);
-    elements.commentsTabButton.setAttribute("aria-selected", String(showComments));
-    elements.activityTabButton.classList.toggle("active", !showComments);
-    elements.activityTabButton.setAttribute("aria-selected", String(!showComments));
-    elements.commentsSection.hidden = !showComments;
-    elements.activitySection.hidden = showComments;
+    const tabs = [
+      ["comments", elements.commentsTabButton, elements.commentsSection],
+      ["activity", elements.activityTabButton, elements.activitySection],
+      ["implementation-records", elements.implementationRecordsTabButton, elements.implementationRecordsSection],
+    ];
+    for (const [name, button, panel] of tabs) {
+      const selected = name === tab;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-selected", String(selected));
+      panel.hidden = !selected;
+    }
   }
 
   function setBodyTab(tab = "local") {

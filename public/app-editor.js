@@ -203,6 +203,7 @@ export function createEditorModule(ctx) {
   const commentsModule = createTicketCommentsModule({
     ...ctx,
     refreshDialogTicket,
+    setDetailTab: detailModule.setDetailTab,
     setSaveState,
     imageAttachments,
     isDialogCurrent,
@@ -286,6 +287,7 @@ export function createEditorModule(ctx) {
     elements.moveTicketButton.hidden = mode !== "edit" || !state.editingTicketId || state.boards.length < 2;
     elements.commentsTabButton.hidden = mode !== "view";
     elements.activityTabButton.hidden = mode !== "view";
+    elements.implementationRecordsTabButton.hidden = mode !== "view";
     if (mode !== "edit") {
       state.editorTagDraftNames = [];
       imageAttachments.reset(elements.ticketBody);
