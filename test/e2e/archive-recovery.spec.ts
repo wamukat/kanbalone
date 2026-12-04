@@ -197,8 +197,8 @@ test('Undo does not rebase a dirty draft over a concurrent external body edit', 
     await page.request.patch(`${baseUrl}/api/tickets/${item.id}`, { data: { bodyMarkdown: 'External newer body' } });
     await notice(page, item.id).getByRole('button', { name: /^Undo:/ }).click();
     await expect(notice(page, item.id)).toContainText('Restored'); await expect(page.locator('#ticket-body')).toHaveValue('Local unsaved draft');
-    const saving = page.waitForResponse(response => response.url().endsWith(`/api/tickets/${item.id}/change-preview`) && response.request().method() === 'POST');
-    await page.locator('#save-ticket-button').click(); expect((await saving).status()).toBe(409);
+    const saving = page.waitForResponse(response => response.url().endsWith(`/api/tickets/${item.id}`) && response.request().method() === 'PATCH');
+    await page.locator('#save-ticket-button').click(); expect((await saving).status()).toBe(412);
     await expect(page.locator('#ticket-body')).toHaveValue('Local unsaved draft');
     const stored = await (await page.request.get(`${baseUrl}/api/tickets/${item.id}`)).json();
     expect(stored.bodyMarkdown).toBe('External newer body'); expect(stored.isArchived).toBe(false);

@@ -60,7 +60,8 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
   }, async (request, reply) => {
     try {
       const query = request.query as { limit?: number; order?: "asc" | "desc" };
-      return { comments: db.listComments(getIdParam(request.params, "ticketId"), query) };
+      const comments = db.listComments(getIdParam(request.params, "ticketId"), query);
+      return { comments: comments.map(comment => ({ ...comment, etag: commentRepresentation(comment).etag })) };
     } catch (error) {
       return sendOperationError(reply, error, true);
     }
@@ -90,7 +91,7 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
       if (ticket) {
         publishBoardEvent(ticket.boardId, undefined, [comment.ticketId]);
       }
-      return reply.code(201).header("Location", `/api/comments/${comment.id}`).send(comment);
+      return reply.code(201).header("Location", `/api/comments/${comment.id}`).header("ETag", commentRepresentation(comment).etag).send(comment);
     } catch (error) {
       return sendOperationError(reply, error, true);
     }
@@ -140,7 +141,7 @@ export function registerTicketCommentRoutes(app: FastifyInstance, ctx: RegisterT
       if (ticket) {
         publishBoardEvent(ticket.boardId, undefined, [comment.ticketId]);
       }
-      return comment;
+      return reply.header("ETag", commentRepresentation(comment).etag).send(comment);
     } catch (error) {
       return sendOperationError(reply, error, true);
     }

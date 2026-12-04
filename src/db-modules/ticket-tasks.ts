@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 
 import { renderMarkdown } from "../markdown.js";
+import { checkIfMatch, requireVersionCondition, type IfMatch } from "../conditional-request.js";
 import type { Id, TicketTask, TicketTaskCounts, TicketTaskRecord, TicketTaskState } from "../types.js";
 import { addActivity } from "./ticket-writes.js";
 
@@ -138,14 +139,19 @@ function requireRevision(task: TicketTaskRecord, expectedRevision: number): void
   if (task.revision !== expectedRevision) throw new TaskError("Task changed; reload before trying again", 409, "STALE_TASK");
 }
 
-export function updateTicketTask(sqlite: Database.Database, ticketId: Id, number: number, expectedRevision: number | undefined, changes: TaskChanges, now: string) {
+export function taskETag(ticketId: Id, task: Pick<TicketTaskRecord, "number" | "revision">): string {
+  return `"task-${ticketId}-${task.number}-${task.revision}"`;
+}
+
+export function updateTicketTask(sqlite: Database.Database, ticketId: Id, number: number, expectedRevision: number | undefined, changes: TaskChanges, now: string, ifMatch?: IfMatch) {
   if (expectedRevision === undefined && (changes.done === undefined || changes.bodyMarkdown !== undefined)) {
-    throw new TaskError("expectedRevision is required", 428, "PRECONDITION_REQUIRED");
+    requireVersionCondition(ifMatch);
   }
   if (changes.bodyMarkdown !== undefined) requireTaskBody(changes.bodyMarkdown);
   return sqlite.transaction(() => {
     const boardId = requireTicket(sqlite, ticketId);
     const current = requireTask(sqlite, ticketId, number);
+    checkIfMatch(ifMatch, taskETag(ticketId, current));
     if (expectedRevision !== undefined) requireRevision(current, expectedRevision);
     const next = { ...current, ...changes };
     if (next.bodyMarkdown === current.bodyMarkdown && next.done === current.done) {
@@ -160,11 +166,13 @@ export function updateTicketTask(sqlite: Database.Database, ticketId: Id, number
   }).immediate();
 }
 
-export function deleteTicketTask(sqlite: Database.Database, ticketId: Id, number: number, expectedRevision: number, now: string) {
+export function deleteTicketTask(sqlite: Database.Database, ticketId: Id, number: number, expectedRevision: number | undefined, now: string, ifMatch?: IfMatch) {
+  if (expectedRevision === undefined) requireVersionCondition(ifMatch);
   return sqlite.transaction(() => {
     const boardId = requireTicket(sqlite, ticketId);
     const task = requireTask(sqlite, ticketId, number);
-    requireRevision(task, expectedRevision);
+    checkIfMatch(ifMatch, taskETag(ticketId, task));
+    if (expectedRevision !== undefined) requireRevision(task, expectedRevision);
     sqlite.prepare("DELETE FROM ticket_tasks WHERE ticket_id = ? AND number = ?").run(ticketId, number);
     taskActivity(sqlite, boardId, ticketId, task, now, "task_deleted");
     return { boardId };

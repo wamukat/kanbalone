@@ -76,7 +76,8 @@ test("implementation record and comment commit together, retain their patch and 
   assert.equal(record.patchBytes, Buffer.byteLength(mailPatch));
   assert.equal(comment.updater, "開発者");
   assert.equal(comment.bodyMarkdown, input.commentMarkdown);
-  assert.deepEqual((await app.inject(f.comments)).json().comments, [comment]);
+  const commentETag = (await app.inject(`/api/comments/${comment.id}`)).headers.etag;
+  assert.deepEqual((await app.inject(f.comments)).json().comments, [{ ...comment, etag: commentETag }]);
   assert.deepEqual((await app.inject(f.records)).json().records, [record]);
   assert.equal("patch" in record, false);
   const download = await app.inject(location + "/patch");

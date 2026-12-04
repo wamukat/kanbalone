@@ -72,11 +72,11 @@ export function createTicketActionsModule(ctx, options) {
       : `/api/boards/${state.activeBoardId}/tickets`;
     const method = state.editingTicketId ? "PATCH" : "POST";
     const editingTicketId = state.editingTicketId;
+    const editorETag = state.editorETag;
     let scope = options.captureDialogScope();
     const creationGroup = state.editorCreateGroup;
     if (editingTicketId) {
       payload.childTicketIds = nextParentTicketId == null ? [...state.editorChildIds] : [];
-      payload.expectedEditToken = state.editorEditToken;
       payload.expectedSelectedParents = payload.childTicketIds.filter(id => !state.editorOriginalChildIds.includes(id)).map(id => ({ ticketId: id, parentTicketId: state.editorSelectedParents?.[id] ?? null }));
     } else if (creationGroup) {
       payload.groupId = creationGroup.id;
@@ -88,16 +88,23 @@ export function createTicketActionsModule(ctx, options) {
     let resumeBoardUpdates;
     try {
       setSaveState("saving", t("Saving..."));
-      if (editingTicketId || nextParentTicketId != null || creationGroup) {
-        const preview = await ctx.sendJson(editingTicketId ? `${endpoint}/change-preview` : `${endpoint}/preview`, { method: "POST", body: payload });
+      const write = () => ctx.api(endpoint, {
+        method,
+        headers: editorETag ? { "If-Match": editorETag } : undefined,
+        body: JSON.stringify(payload),
+      });
+      try {
+        savedTicket = await write();
+      } catch (error) {
+        if (error.code !== "GROUP_CONFLICT") throw error;
         if (!scope()) return null;
-        const resolution = await chooseGroupResolution(ctx, preview);
+        const resolution = await chooseGroupResolution(ctx, error.details);
         if (!scope()) return null;
         if (resolution === null) { clearSaveState(); return null; }
-        if (resolution) payload.groupResolution = resolution;
-        payload.expectedToken = preview.expectedToken;
+        payload.groupResolution = resolution;
+        payload.expectedToken = error.details.expectedToken;
+        savedTicket = await write();
       }
-      savedTicket = await ctx.api(endpoint, { method, body: JSON.stringify(payload) });
       if (editingTicketId) {
         if (!scope()) return savedTicket;
         await options.refreshDialogTicket(editingTicketId, savedTicket);

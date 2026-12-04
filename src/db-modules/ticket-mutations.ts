@@ -1,6 +1,7 @@
 import { planTicketGroupChange, applyTicketGroupPlan, clearGroupForBoardMove, type GroupEditFields } from "./groups.js";
 import type Database from "better-sqlite3";
 import { OperationError } from "./operation-error.js";
+import { checkIfMatch, type IfMatch } from "../conditional-request.js";
 import { laneCompletion } from "./lane-completion.js";
 
 import { sanitizePriority } from "./mappers.js";
@@ -180,14 +181,14 @@ export function createTicket(
     });
     const peers = recordTicketPeerHistory(sqlite, peerBefore, after, new Set(), createdAt);
     touchBoard(sqlite, input.boardId, now());
-    return { ticketId, peers, groupTargets };
+    return { ticketId, peers, groupTargets, ticket: getTicket(sqlite, ticketId)! };
   });
-  const { ticketId, peers, groupTargets } = tx.immediate();
+  const { ticket, peers, groupTargets } = tx.immediate();
   if (affected) {
     for (const peer of peers) affected.push(peer);
     for (const id of groupTargets) affected.push({ boardId: input.boardId, ticketId: id });
   }
-  return getTicket(sqlite, ticketId)!;
+  return ticket;
 }
 
 export function updateTicket(
@@ -196,6 +197,7 @@ export function updateTicket(
   input: UpdateTicketInput,
   now: Now,
   affected?: TicketMutationTarget[],
+  ifMatch?: IfMatch,
 ): TicketView {
   if (input.appendMarkdown !== undefined) {
     if (typeof input.appendMarkdown !== "string" || input.appendMarkdown.length === 0 || input.bodyMarkdown !== undefined) {
@@ -210,7 +212,7 @@ export function updateTicket(
       if (Buffer.byteLength(bodyMarkdown, "utf8") > 64 * 1024 * 1024) {
         throw new OperationError("Resulting body exceeds 64 MiB", 400);
       }
-      return updateTicket(sqlite, ticketId, { ...fields, bodyMarkdown }, now, nestedTargets);
+      return updateTicket(sqlite, ticketId, { ...fields, bodyMarkdown }, now, nestedTargets, ifMatch);
     }).immediate();
     if (affected) for (const target of nestedTargets) affected.push(target);
     return updated;
@@ -220,13 +222,14 @@ export function updateTicket(
     if (!current) {
       throw new OperationError("Ticket not found", 404);
     }
+    checkIfMatch(ifMatch, current.etag!);
     const remoteLink = getTicketRemoteLink(sqlite, ticketId);
     if (remoteLink && typeof input.title === "string" && input.title !== current.title) {
       throw new OperationError("Remote tracked ticket title is read-only", 400);
     }
     const nextLaneId = input.laneId ?? current.laneId;
     const nextBoardId = input.boardId ?? current.boardId;
-    const groupPlan = planTicketGroupChange(sqlite, ticketId, input, true);
+    const groupPlan = planTicketGroupChange(sqlite, ticketId, input, true, ifMatch);
     validateTicketTagSelection(sqlite, nextBoardId, input.tagIds, input.newTagNames?.length ? ticketId : undefined);
     const boardChanged = nextBoardId !== current.boardId;
     const affectedIds = affectedEditTickets(input, groupPlan, current);
@@ -315,14 +318,14 @@ export function updateTicket(
     const peers = recordTicketPeerHistory(sqlite, before, after, new Set([ticketId]), updatedAt);
     touchBoard(sqlite, nextBoardId, now());
     if (boardChanged) touchBoard(sqlite, current.boardId, now());
-    return { peers, groupTargets, sourceBoardId: current.boardId, targetBoardId: nextBoardId };
+    return { peers, groupTargets, sourceBoardId: current.boardId, targetBoardId: nextBoardId, ticket: getTicket(sqlite, ticketId)! };
   });
-  const { peers, groupTargets, sourceBoardId, targetBoardId } = tx.immediate();
+  const { peers, groupTargets, sourceBoardId, targetBoardId, ticket } = tx.immediate();
   if (affected) {
     for (const peer of peers) affected.push(peer);
     for (const id of groupTargets) affected.push({ boardId: id === ticketId ? targetBoardId : sourceBoardId, ticketId: id });
   }
-  return getTicket(sqlite, ticketId)!;
+  return ticket;
 }
 
 export function moveTicket(
@@ -383,10 +386,11 @@ export function moveTicket(
   return getTicket(sqlite, ticketId)!;
 }
 
-export function deleteTicket(sqlite: Database.Database, ticketId: Id, now: Now, affected?: TicketMutationTarget[]): void {
+export function deleteTicket(sqlite: Database.Database, ticketId: Id, now: Now, affected?: TicketMutationTarget[], ifMatch?: IfMatch): Id {
   const tx = sqlite.transaction(() => {
     const ticket = getTicket(sqlite, ticketId);
     if (!ticket) throw new OperationError("Ticket not found", 404);
+    checkIfMatch(ifMatch, ticket.etag!);
     const subject = readTicketHistory(sqlite, [ticketId], { relations: true });
     const peers = ticketHistoryPeerIds(subject.values());
     const before = readTicketHistory(sqlite, peers, { relations: true });
@@ -401,10 +405,11 @@ export function deleteTicket(sqlite: Database.Database, ticketId: Id, now: Now, 
     const affectedPeers = recordTicketPeerHistory(sqlite, before, readTicketHistory(sqlite, peers, { relations: true }), new Set([ticketId]), now());
     normalizeVisibleAndArchivedTicketPositions(sqlite, ticket.laneId);
     touchBoard(sqlite, ticket.boardId, now());
-    return affectedPeers;
+    return { affectedPeers, boardId: ticket.boardId };
   });
-  const affectedPeers = tx.immediate();
+  const { affectedPeers, boardId } = tx.immediate();
   if (affected) for (const target of affectedPeers) affected.push(target);
+  return boardId;
 }
 
 export function transitionTicket(
@@ -412,18 +417,15 @@ export function transitionTicket(
   ticketId: Id,
   laneName: string,
   now: Now,
+  ifMatch?: IfMatch,
 ): TicketView {
-  const current = getTicket(sqlite, ticketId);
-  if (!current) {
-    throw new OperationError("Ticket not found", 404);
-  }
-  const lane = sqlite
-    .prepare("SELECT * FROM lanes WHERE board_id = ? AND name = ?")
-    .get(current.boardId, laneName) as LaneRow | undefined;
-  if (!lane) {
-    throw new OperationError("Lane not found", 400);
-  }
-  return updateTicket(sqlite, ticketId, {
-    laneId: lane.id,
-  }, now);
+  return sqlite.transaction(() => {
+    const current = getTicket(sqlite, ticketId);
+    if (!current) throw new OperationError("Ticket not found", 404);
+    checkIfMatch(ifMatch, current.etag!);
+    const lane = sqlite.prepare("SELECT * FROM lanes WHERE board_id = ? AND name = ?")
+      .get(current.boardId, laneName) as LaneRow | undefined;
+    if (!lane) throw new OperationError("Lane not found", 400);
+    return updateTicket(sqlite, ticketId, { laneId: lane.id }, now);
+  }).immediate();
 }

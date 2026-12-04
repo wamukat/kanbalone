@@ -4,6 +4,7 @@ import { renderMarkdown } from "../markdown.js";
 import { currentOperationUpdater } from "../operation-updater.js";
 import { addActivity } from "./ticket-writes.js";
 import { OperationError } from "./operation-error.js";
+import { checkIfMatch, requireVersionCondition, type IfMatch } from "../conditional-request.js";
 import type { GroupView, TicketRow } from "../types.js";
 
 type Sqlite = Database.Database;
@@ -101,11 +102,16 @@ export function createGroup(db: Sqlite, input: { boardId: number; name: string; 
     logGroup(db, input.boardId, id, "group_created", { name }, now); return getGroup(db, id)!;
   }).immediate();
 }
-export function updateGroup(db: Sqlite, id: number, input: { name?: string; descriptionMarkdown?: string; expectedRevision?: number }, now: string): GroupView {
+export function groupETag(group: Pick<GroupView, "id" | "revision">): string {
+  return `"group-${group.id}-${group.revision}"`;
+}
+
+export function updateGroup(db: Sqlite, id: number, input: { name?: string; descriptionMarkdown?: string; expectedRevision?: number }, now: string, ifMatch?: IfMatch): GroupView {
   return db.transaction(() => {
     const current = getGroup(db, id); if (!current) groupError("Group not found", "GROUP_NOT_FOUND", 404);
-    if (input.expectedRevision == null) groupError("expectedRevision is required", "PRECONDITION_REQUIRED", 428);
-    if (input.expectedRevision !== current.revision) groupError("Group changed; reload before saving", "STALE_GROUP");
+    if (input.expectedRevision == null) requireVersionCondition(ifMatch);
+    checkIfMatch(ifMatch, groupETag(current));
+    if (input.expectedRevision !== undefined && input.expectedRevision !== current.revision) groupError("Group changed; reload before saving", "STALE_GROUP");
     const name = input.name === undefined ? current.name : cleanName(input.name);
     const description = input.descriptionMarkdown === undefined ? current.descriptionMarkdown : cleanDescription(input.descriptionMarkdown);
     if (db.prepare("SELECT id FROM groups WHERE board_id=? AND name=? AND id<>?").get(current.boardId, name, id)) groupError("Group name already exists", "GROUP_NAME_EXISTS");
@@ -114,14 +120,18 @@ export function updateGroup(db: Sqlite, id: number, input: { name?: string; desc
     return getGroup(db, id)!;
   }).immediate();
 }
-export function deleteGroup(db: Sqlite, id: number, expectedRevision: number | undefined, now: string): void {
-  db.transaction(() => {
+export function deleteGroup(db: Sqlite, id: number, expectedRevision: number | undefined, now: string, ifMatch?: IfMatch): number {
+  return db.transaction(() => {
     const group = getGroup(db, id); if (!group) groupError("Group not found", "GROUP_NOT_FOUND", 404);
-    if (expectedRevision == null) groupError("Group revision is required", "PRECONDITION_REQUIRED", 428);
-    if (expectedRevision !== group.revision) groupError("Group changed; reload before deleting", "STALE_GROUP");
+    if (expectedRevision == null) requireVersionCondition(ifMatch);
+    // Older Group clients send the numeric revision as their only entity-tag.
+    const legacyTag = `"${group.revision}"`;
+    checkIfMatch(ifMatch, Array.isArray(ifMatch) && ifMatch.length === 1 && ifMatch[0] === legacyTag ? legacyTag : groupETag(group));
+    if (expectedRevision !== undefined && expectedRevision !== group.revision) groupError("Group changed; reload before deleting", "STALE_GROUP");
     if (group.totalTicketCount) groupError("Only empty groups can be deleted", "GROUP_NOT_EMPTY");
     logGroup(db, group.boardId, id, "group_deleted", { name: group.name }, now);
     db.prepare("DELETE FROM groups WHERE id=?").run(id);
+    return group.boardId;
   }).immediate();
 }
 export function listGroupActivity(db: Sqlite, boardId: number, groupId?: number) {
@@ -205,7 +215,7 @@ export function clearGroupForBoardMove(db:Sqlite,ticketId:number,boardId:number,
   if(row?.group_id!=null)assignGroup(db,ticketId,boardId,row.group_id,null,now);
 }
 export type TicketGroupPlan = {preview:GroupPreview; finalRows:TicketRow[]; componentIds:number[]; targetGroupId:number|null; boardId:number};
-export function planTicketGroupChange(db:Sqlite,ticketId:number|null,input:EditInput,commit=false):TicketGroupPlan {
+export function planTicketGroupChange(db:Sqlite,ticketId:number|null,input:EditInput,commit=false,ifMatch?:IfMatch):TicketGroupPlan {
   const current=ticketId==null?null:db.prepare("SELECT * FROM tickets WHERE id=?").get(ticketId) as TicketRow|undefined;
   if(ticketId!=null&&!current)groupError("Ticket not found","TICKET_NOT_FOUND",404);
   const boardId=input.boardId??current!.board_id;requireBoard(db,boardId);
@@ -224,7 +234,7 @@ export function planTicketGroupChange(db:Sqlite,ticketId:number|null,input:EditI
   if(input.childTicketIds!==undefined) {
     if(created)groupError("Create a ticket before assigning existing children","INVALID_RELATIONS",400);
     validateIds(input.childTicketIds);
-    if(!input.expectedEditToken)groupError("expectedEditToken is required for child edits","PRECONDITION_REQUIRED",428);
+    if(!input.expectedEditToken)requireVersionCondition(ifMatch);
     const original=all.filter(t=>t.parent_ticket_id===id).map(t=>t.id);
     const added=input.childTicketIds.filter(t=>!original.includes(t));
     const expectations=input.expectedSelectedParents??[];

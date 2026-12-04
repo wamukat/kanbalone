@@ -430,30 +430,25 @@ curl -s -X PUT http://127.0.0.1:3000/api/tickets/101/external-references/pr-main
 
 ## Replace The Completion Lane Selection
 
-Use this endpoint for reviewed board configuration; it replaces the full selection atomically, rather than updating lanes one at a time. First read every lane and all tickets, including archived tickets, without other filters:
+Read the current selection and impact counts, then apply the desired settings with the tag you reviewed. This example selects only lane 12.
 
 ```bash
-curl -s http://127.0.0.1:3000/api/boards/4/lanes
-curl -s 'http://127.0.0.1:3000/api/boards/4/tickets?archived=all'
+URL=http://127.0.0.1:3000/api/boards/4/completion-lanes
+REVIEW_DIR=$(mktemp -d)
+curl -sS --fail-with-body -D "$REVIEW_DIR/headers" "$URL" -o "$REVIEW_DIR/settings.json"
+jq . "$REVIEW_DIR/settings.json"
+ETAG=$(awk 'tolower($1) == "etag:" { sub(/\r$/, "", $2); print $2 }' "$REVIEW_DIR/headers")
 ```
 
-The following example assumes board 4 contains exactly lanes 9–12 with the current attributes and counts below. It switches completion from lane 11 to lane 12: the two tickets in lane 11 will reopen; lane 12 is empty. Use the actual IDs and counts from your reads, and review the effect before sending the change.
+Review the counts for the lanes that will resolve or reopen before sending the write.
 
 ```bash
-curl -s -X PUT http://127.0.0.1:3000/api/boards/4/completion-lanes \
-  -H 'content-type: application/json' \
-  --data '{
-    "laneIds": [12],
-    "expectedLanes": [
-      {"id":9,"isCompletionLane":false,"ticketCount":3},
-      {"id":10,"isCompletionLane":false,"ticketCount":1},
-      {"id":11,"isCompletionLane":true,"ticketCount":2},
-      {"id":12,"isCompletionLane":false,"ticketCount":0}
-    ]
-  }'
+curl -sS --fail-with-body -X PUT "$URL" \
+  -H "If-Match: $ETAG" -H 'content-type: application/json' \
+  --data '{"laneIds":[12]}'
 ```
 
-`laneIds` is the entire desired selection; `[]` clears all completion lanes. Include every lane in `expectedLanes`, even empty ones. Counts include archived tickets. Success returns `{ lanes }`; archive flags stay unchanged. Invalid/duplicate selection IDs return 400, a missing board returns 404, and a changed lane set, completion attribute, or ticket count returns 409 with no writes. On 409, re-read the data and review the impact again. Do not bypass it by issuing individual PATCH calls, which have no expectation guard.
+An empty selection clears all completion lanes. Each lane count includes archived tickets. A changed lane set, completion flags or counts returns 412 without writes.
 
 <a id="groups"></a>
 ## Groups
@@ -515,17 +510,18 @@ Include `"newTagNames":["Review notes"]` in a ticket create or update body to re
 
 ### Save Parent/Child Changes Atomically
 
-Keep the original edit token from when editing starts. This example assumes 102 is already a child of 101 and 303 is newly selected. It replaces ticket 101's child set with 102 and 303; it must not be used as an append request when additional children already exist. Supply an `expectedSelectedParents` entry for every newly selected child.
+For a single attach or detach, PATCH the child's `parentTicketId` with the child's `If-Match`. This example replaces the parent's full child set with 102 and 303. Supply the previously observed parent of every newly selected child, here 303.
 
 ```bash
 curl -sS --fail-with-body "$BASE/api/tickets/101" > "$WORK_DIR/ticket.json"
+TICKET_ETAG=$(jq -r '.etag' "$WORK_DIR/ticket.json")
 curl -sS --fail-with-body "$BASE/api/tickets/303" > "$WORK_DIR/selected-child.json"
 jq --slurpfile child "$WORK_DIR/selected-child.json" \
-  '{childTicketIds:[102,303], expectedEditToken:.editToken,
+  '{childTicketIds:[102,303],
     expectedSelectedParents:[{ticketId:$child[0].id,parentTicketId:$child[0].parentTicketId}]}' \
   "$WORK_DIR/ticket.json" > "$WORK_DIR/edit.json"
 curl -sS -X PATCH "$BASE/api/tickets/101" \
-  -H 'content-type: application/json' --data-binary @"$WORK_DIR/edit.json" \
+  -H "If-Match: $TICKET_ETAG" -H 'content-type: application/json' --data-binary @"$WORK_DIR/edit.json" \
   -o "$WORK_DIR/edit-result.json" -w '%{http_code}\n'
 cat "$WORK_DIR/edit-result.json"
 ```
@@ -537,38 +533,30 @@ jq --slurpfile result "$WORK_DIR/edit-result.json" \
   '. + {expectedToken:$result[0].details.expectedToken,groupResolution:{groupId:7}}' \
   "$WORK_DIR/edit.json" > "$WORK_DIR/edit-apply.json"
 curl -sS --fail-with-body -X PATCH "$BASE/api/tickets/101" \
-  -H 'content-type: application/json' --data-binary @"$WORK_DIR/edit-apply.json"
+  -H "If-Match: $TICKET_ETAG" -H 'content-type: application/json' --data-binary @"$WORK_DIR/edit-apply.json"
 ```
 
-The first PATCH saves the entire edit when no Group conflict occurs. Use `POST /api/tickets/101/change-preview` if you need to inspect the impact before trying the PATCH. On a stale response, read and reconcile the current state before retrying the edit.
+The first PATCH saves the entire edit when no Group conflict occurs. To preview a full child-set replacement with `POST /api/tickets/101/change-preview`, include the parent's original `editToken` as `expectedEditToken` in both the preview and the applied edit body. On a stale response, read and reconcile the current state before retrying.
 
 <a id="edit-or-delete-a-group"></a>
 ### Edit Or Delete A Group
 
 ```bash
 curl -sS --fail-with-body "$BASE/api/groups/$GROUP_ID" > "$WORK_DIR/group.json"
-jq '{name:"First-use improvements",expectedRevision:.revision}' "$WORK_DIR/group.json" \
-  > "$WORK_DIR/group-edit.json"
+GROUP_ETAG=$(jq -r '.etag' "$WORK_DIR/group.json")
 curl -sS --fail-with-body -X PATCH "$BASE/api/groups/$GROUP_ID" \
-  -H 'content-type: application/json' --data-binary @"$WORK_DIR/group-edit.json"
+  -H "If-Match: $GROUP_ETAG" -H 'content-type: application/json' \
+  --data '{"name":"First-use improvements"}'
 ```
 
-Delete only after verifying that the Group has zero tickets, including archived tickets, and that deletion is intended. Re-read after edits because the revision changes.
+Delete only after reviewing that the Group has zero members, including archived tickets. After an edit, use the new tag from the response or re-read the Group for the deletion decision.
 
 ```bash
-HELPER="${CODEX_HOME:-$HOME/.codex}/skills/kanbalone-api/scripts/kanbalone_api.py"
-python3 "$HELPER" --base "$BASE" GET "/api/groups/$GROUP_ID" > "$WORK_DIR/group.json"
+curl -sS --fail-with-body "$BASE/api/groups/$GROUP_ID" > "$WORK_DIR/group.json"
+GROUP_ETAG=$(jq -r '.etag' "$WORK_DIR/group.json")
+python3 "${CODEX_HOME:-$HOME/.codex}/skills/kanbalone-api/scripts/kanbalone_api.py" \
+  --base "$BASE" DELETE "/api/groups/$GROUP_ID" --header "If-Match: $GROUP_ETAG"
 ```
-
-After reviewing the fetched Group, send the revision in double quotes to match its `ETag`.
-
-```bash
-REVISION=$(jq -r '.revision' "$WORK_DIR/group.json")
-python3 "$HELPER" --base "$BASE" DELETE "/api/groups/$GROUP_ID" \
-  --header "If-Match: \"$REVISION\""
-```
-
-The server rejects deletion of a nonempty Group or deletion with a stale revision. Group deletion never deletes tickets. After a 409, re-read the Group and review it before retrying.
 
 ## Saved cross-board views
 
@@ -591,7 +579,7 @@ Create a definition with `POST /api/custom-views`:
 }
 ```
 
-`GET /api/custom-views` returns `{views:[{id,name,version}]}`; `GET /api/custom-views/:id` returns the full definition with its `id` and `version`. Replace it using `PUT /api/custom-views/:id` with the full definition and `expectedVersion`. Delete only the definition with `DELETE /api/custom-views/:id?expectedVersion=N`. A stale version returns 409: reload the saved definition, retain the local draft, and resolve the conflict instead of blindly retrying a write.
+`GET /api/custom-views` lists each view's `id`, `name`, `version` and `etag`. Read a single view for its full definition and `ETag`, then PUT the desired definition with `If-Match`. Delete with the reviewed list or detail tag in `If-Match`. On 412, reconcile the saved definition and draft before retrying.
 
 `scope: "all"` considers every current board and future additions. Each board still needs its own rule. Missing rules are unset (zero matches), `mode: "tags"` with an empty `tagIds` array also matches nothing, and only explicit `mode: "all"` disables tag filtering. Tags are OR within their own board. Deleted references are reported in `warnings` and never broaden a query. Same-name new boards or tags have different IDs. `completion` is `open`, `done` or `all`; archived tickets are excluded.
 

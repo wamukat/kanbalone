@@ -1,7 +1,8 @@
 import { listGroupTicketPage, listTicketPage, listTicketReferencePage, listTicketRelationCandidatePage, type PageOptions, type TicketPageOptions } from "./db-modules/ticket-pagination.js";
 import * as groups from "./db-modules/groups.js";
 import { missingResource, OperationError } from "./db-modules/operation-error.js";
-import { setCompletionLanes, type CompletionLaneExpectation } from "./db-modules/lane-completion.js";
+import { readCompletionLanes, setCompletionLanes, type CompletionLaneExpectation } from "./db-modules/lane-completion.js";
+import type { IfMatch } from "./conditional-request.js";
 import { reorderLaneTickets as reorderLaneTicketRecords } from "./db-modules/ticket-positioning.js";
 import { AttachmentStore } from "./attachments.js";
 import Database from "better-sqlite3";
@@ -228,8 +229,15 @@ export class KanbanDb {
   }
 
   setCompletionLanes(boardId: Id, laneIds: Id[], expected: CompletionLaneExpectation[]): LaneView[] {
-    setCompletionLanes(this.sqlite, boardId, laneIds, expected);
-    return this.listLanes(boardId);
+    return setCompletionLanes(this.sqlite, boardId, laneIds, expected).lanes.map(({ ticketCount: _count, ...lane }) => lane);
+  }
+
+  getCompletionLaneSettings(boardId: Id) {
+    return this.sqlite.transaction(() => readCompletionLanes(this.sqlite, boardId))();
+  }
+
+  replaceCompletionLaneSettings(boardId: Id, laneIds: Id[], expected: CompletionLaneExpectation[] | undefined, ifMatch: IfMatch) {
+    return setCompletionLanes(this.sqlite, boardId, laneIds, expected, ifMatch);
   }
 
   updateLane(laneId: Id, input: string | { name?: string; isCompletionLane?: boolean }): LaneView {
@@ -288,8 +296,8 @@ export class KanbanDb {
   listGroups(boardId: Id, options: Parameters<typeof groups.listGroups>[2] = {}) { return groups.listGroups(this.sqlite, boardId, options); }
   getGroup(id: Id) { return groups.getGroup(this.sqlite, id); }
   createGroup(input: Parameters<typeof groups.createGroup>[1]) { return groups.createGroup(this.sqlite, input, this.now()); }
-  updateGroup(id: Id, input: Parameters<typeof groups.updateGroup>[2]) { return groups.updateGroup(this.sqlite, id, input, this.now()); }
-  deleteGroup(id: Id, revision?: number) { return groups.deleteGroup(this.sqlite, id, revision, this.now()); }
+  updateGroup(id: Id, input: Parameters<typeof groups.updateGroup>[2], ifMatch?: IfMatch) { return groups.updateGroup(this.sqlite, id, input, this.now(), ifMatch); }
+  deleteGroup(id: Id, revision?: number, ifMatch?: IfMatch) { return groups.deleteGroup(this.sqlite, id, revision, this.now(), ifMatch); }
   listGroupActivity(boardId: Id, groupId?: Id) { return groups.listGroupActivity(this.sqlite, boardId, groupId); }
   previewGroupMemberships(boardId: Id, input: groups.MembershipInput) { return groups.previewGroupMemberships(this.sqlite, boardId, input); }
   setGroupMemberships(boardId: Id, input: groups.MembershipInput) {
@@ -374,8 +382,8 @@ export class KanbanDb {
     return recordRemoteImportBacklinkActivity(this.sqlite, ticketId, activity, this.now.bind(this));
   }
 
-  updateTicket(ticketId: Id, input: UpdateTicketInput, affected?: TicketMutationTarget[]): TicketView {
-    return updateTicketRecord(this.sqlite, ticketId, input, this.now.bind(this), affected);
+  updateTicket(ticketId: Id, input: UpdateTicketInput, affected?: TicketMutationTarget[], ifMatch?: IfMatch): TicketView {
+    return updateTicketRecord(this.sqlite, ticketId, input, this.now.bind(this), affected, ifMatch);
   }
 
   moveTicket(ticketId: Id, input: MoveTicketInput, affected?: TicketMutationTarget[]): TicketView {
@@ -394,8 +402,8 @@ export class KanbanDb {
     return positionTicketRecord(this.sqlite, ticketId, input, this.now.bind(this));
   }
 
-  deleteTicket(ticketId: Id, affected?: TicketMutationTarget[]): void {
-    deleteTicketRecord(this.sqlite, ticketId, this.now.bind(this), affected);
+  deleteTicket(ticketId: Id, affected?: TicketMutationTarget[], ifMatch?: IfMatch): Id {
+    return deleteTicketRecord(this.sqlite, ticketId, this.now.bind(this), affected, ifMatch);
   }
 
   addComment(input: CreateCommentInput): CommentView {
@@ -574,8 +582,8 @@ export class KanbanDb {
     return getTicketRelationRecords(this.sqlite, ticketId);
   }
 
-  transitionTicket(ticketId: Id, laneName: string): TicketView {
-    return transitionTicketRecord(this.sqlite, ticketId, laneName, this.now.bind(this));
+  transitionTicket(ticketId: Id, laneName: string, ifMatch?: IfMatch): TicketView {
+    return transitionTicketRecord(this.sqlite, ticketId, laneName, this.now.bind(this), ifMatch);
   }
 
   bulkTransitionTickets(input: BulkTransitionTicketsInput): TicketSummaryView[] {

@@ -48,6 +48,7 @@ export function createAppState() {
     editorRelatedIds: [],
     editorChildIds: [],
     editorOriginalChildIds: [],
+    editorETag: null,
     editorVisibleRelationTypes: [],
     tagQuery: "",
     parentQuery: "",

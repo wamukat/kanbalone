@@ -1,5 +1,6 @@
 import { ticketGroupFields } from "./groups.js";
 import { missingResource } from "./operation-error.js";
+import { strongETag } from "../conditional-request.js";
 import type Database from "better-sqlite3";
 
 import { getBoard } from "./board.js";
@@ -36,8 +37,16 @@ export function listTicketSummaries(
   boardId: Id,
   filters: ListTicketsFilters = {},
 ): TicketSummaryView[] {
-  const rows = listTicketRows(sqlite, boardId, filters);
-  return mapTicketSummaries(sqlite, boardId, rows);
+  return sqlite.transaction(() => mapTicketSummaries(sqlite, boardId, listTicketRows(sqlite, boardId, filters)))();
+}
+
+function ticketETag(row: TicketRow, tags: Id[], blockers: Id[], related: Id[], children: Id[]): string {
+  const sorted = (ids: Id[]) => ids.sort((a, b) => a - b);
+  return strongETag(JSON.stringify([
+    "ticket", row.id, row.board_id, row.lane_id, row.archive_version, row.is_archived,
+    row.title, row.body_markdown, row.priority, row.parent_ticket_id, row.group_id ?? null,
+    sorted(tags), sorted(blockers), sorted(related), sorted(children),
+  ]));
 }
 
 export function listTickets(
@@ -78,6 +87,10 @@ export function listTickets(
 }
 
 export function getTicket(sqlite: Database.Database, ticketId: Id): TicketView | null {
+  return sqlite.transaction(() => readTicket(sqlite, ticketId))();
+}
+
+function readTicket(sqlite: Database.Database, ticketId: Id): TicketView | null {
   const row = getTicketRow(sqlite, ticketId);
   if (!row) {
     return null;
@@ -92,7 +105,7 @@ export function getTicket(sqlite: Database.Database, ticketId: Id): TicketView |
   const remoteByTicket = getRemoteLinksForTicketIds(sqlite, [ticketId]);
   const externalReferencesByTicket = getExternalReferencesForTicketIds(sqlite, [ticketId]);
   const board = getBoard(sqlite, row.board_id);
-  return mapTicket(
+  const ticket = mapTicket(
     row,
     board?.name ?? "",
     tagsByTicket.get(ticketId) ?? [],
@@ -107,6 +120,10 @@ export function getTicket(sqlite: Database.Database, ticketId: Id): TicketView |
     ticketGroupFields(sqlite, row, true),
     getTicketTaskCounts(sqlite, [ticketId]).get(ticketId),
   );
+  // Compare stored IDs, including any old dangling relation that cannot be rendered.
+  const blockers = getBlockerIdsForTicketIds(sqlite, [ticketId]).get(ticketId) ?? [];
+  const related = getRelatedIdsForTicketIds(sqlite, [ticketId]).get(ticketId) ?? [];
+  return { ...ticket, etag: ticketETag(row, ticket.tags.map(tag => tag.id), blockers, related, ticket.children.map(child => child.id)) };
 }
 
 export function getTicketRelations(sqlite: Database.Database, ticketId: Id): TicketRelationsView {
@@ -149,7 +166,7 @@ export function mapTicketSummaries(
   const tagsByTicket = getTagsForTicketIds(sqlite, ticketIds);
   const blockerIdsByTicket = getBlockerIdsForTicketIds(sqlite, ticketIds);
   const unresolvedBlockerCounts = getUnresolvedBlockerCounts(sqlite, ticketIds);
-  const childCountsByTicket = getChildCountsForTicketIds(sqlite, ticketIds);
+  const childIdsByTicket = getChildIdsForTicketIds(sqlite, ticketIds);
   const relatedIdsByTicket = getRelatedIdsForTicketIds(sqlite, ticketIds);
   const remoteByTicket = getRemoteLinksForTicketIds(sqlite, ticketIds);
   const externalReferencesByTicket = getExternalReferencesForTicketIds(sqlite, ticketIds);
@@ -164,11 +181,12 @@ export function mapTicketSummaries(
     const fields = groupFieldsById.get(groupId)!;
     return { groupId, group: fields.group ? { ...fields.group } : null };
   };
-  return rows.map((row) =>
-    mapTicketSummary(
+  return rows.map((row) => {
+    const children = childIdsByTicket.get(row.id) ?? [];
+    const ticket = mapTicketSummary(
       row,
       board?.name ?? "",
-      (childCountsByTicket.get(row.id) ?? 0) > 0,
+      children.length > 0,
       tagsByTicket.get(row.id) ?? [],
       blockerIdsByTicket.get(row.id) ?? [],
       relatedIdsByTicket.get(row.id) ?? [],
@@ -183,27 +201,29 @@ export function mapTicketSummaries(
       groupFields(row),
       unresolvedBlockerCounts.get(row.id) ?? 0,
       taskCounts.get(row.id),
-    ),
-  );
+    );
+    return { ...ticket, etag: ticketETag(row, ticket.tags.map(tag => tag.id), [...ticket.blockerIds], [...ticket.relatedIds], children) };
+  });
 }
 
-function getChildCountsForTicketIds(sqlite: Database.Database, ticketIds: Id[]): Map<Id, number> {
-  const childCountsByTicket = new Map<Id, number>();
+function getChildIdsForTicketIds(sqlite: Database.Database, ticketIds: Id[]): Map<Id, Id[]> {
+  const childIdsByTicket = new Map<Id, Id[]>();
   if (ticketIds.length === 0) {
-    return childCountsByTicket;
+    return childIdsByTicket;
   }
   const placeholders = ticketIds.map(() => "?").join(", ");
   const rows = sqlite.prepare(`
-    SELECT parent_ticket_id AS ticket_id, COUNT(*) AS child_count
+    SELECT parent_ticket_id AS ticket_id, id
     FROM tickets
     WHERE parent_ticket_id IN (${placeholders})
-    GROUP BY parent_ticket_id
-  `).all(...ticketIds) as Array<{ ticket_id: Id; child_count: number }>;
+  `).all(...ticketIds) as Array<{ ticket_id: Id; id: Id }>;
 
   rows.forEach((row) => {
-    childCountsByTicket.set(row.ticket_id, row.child_count);
+    const children = childIdsByTicket.get(row.ticket_id) ?? [];
+    children.push(row.id);
+    childIdsByTicket.set(row.ticket_id, children);
   });
-  return childCountsByTicket;
+  return childIdsByTicket;
 }
 
 function getUnresolvedBlockerCounts(sqlite: Database.Database, ticketIds: Id[]): Map<Id, number> {

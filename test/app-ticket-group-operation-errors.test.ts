@@ -106,7 +106,7 @@ test("read faults and untyped errors with domain-looking messages or properties 
     ["previewTicketChange", { method: "POST", url: `${f.ticket}/change-preview`, payload: { title: "Candidate" } }, "Ticket not found"],
     ["transitionTicket", { method: "PATCH", url: `${f.ticket}/transition`, payload: { laneName: "Done" } }, "Ticket not found"],
     ["reorderLaneTickets", { method: "POST", url: `/api/lanes/${f.todo.id}/tickets/reorder`, payload: { ticketIds: [] } }, "Lane not found"],
-    ["getTicket", { method: "DELETE", url: f.ticket }, "Ticket not found"],
+    ["deleteTicket", { method: "DELETE", url: f.ticket }, "Ticket not found"],
     ["listGroups", { method: "GET", url: `${f.board}/groups` }, "Board not found"],
     ["getGroup", { method: "GET", url: f.group }, "Group not found"],
     ["previewGroupMemberships", { method: "POST", url: `${f.board}/group-memberships/preview`, payload: f.membership }, "Board not found"],
@@ -168,7 +168,7 @@ test("ticket and Group domain errors preserve status, message case and conflict 
     [409, "GROUP_CONFIRMATION_REQUIRED", { method: "PUT", url: membershipPath, payload: { ticketIds: [f.a.id], groupId: f.empty.id } }],
     [409, "GROUP_NAME_EXISTS", { method: "POST", url: `${f.board}/groups`, payload: { name: f.empty.name } }],
     [428, "PRECONDITION_REQUIRED", { method: "DELETE", url: f.group }],
-    [409, "STALE_GROUP", { method: "DELETE", url: f.group, headers: { "if-match": `"${f.empty.revision + 1}"` } }],
+    [412, "PRECONDITION_FAILED", { method: "DELETE", url: f.group, headers: { "if-match": `"${f.empty.revision + 1}"` } }],
   ] as const) {
     const reply = await f.request(request);
     assert.equal(reply.statusCode, status, reply.body);

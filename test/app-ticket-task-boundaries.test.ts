@@ -154,7 +154,7 @@ test("Task number and revision limits preserve state and repeated writes have di
   assert.deepEqual(f.snapshot(), beforeRevisionExhaustion);
 
   const unchanged = await f.request("PATCH", item, 200, { expectedRevision: limit, done: false });
-  assert.deepEqual(unchanged.json<TicketTask>(), { ...first, revision: limit });
+  assert.deepEqual(unchanged.json<TicketTask>(), { ...first, revision: limit, etag: unchanged.headers.etag });
   assert.deepEqual(f.snapshot(), beforeRevisionExhaustion);
 
   await f.request("DELETE", item, 204, { expectedRevision: limit });

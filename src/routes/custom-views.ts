@@ -2,9 +2,11 @@ import type Database from "better-sqlite3";
 import type { FastifyInstance, FastifyReply } from "fastify";
 
 import type { BoardEventHub } from "../board-event-hub.js";
+import { parseIfMatch } from "../conditional-request.js";
+import { sendOperationError } from "../route-helpers.js";
 import { getCustomViewCatalog, getCustomViewText, queryCustomView } from "../db-modules/custom-view-query.js";
 import {
-  createCustomView, customViewSorts, deleteCustomView, getCustomView, listCustomViews, updateCustomView, type CustomViewDefinition,
+  createCustomView, customViewETag, customViewSorts, deleteCustomView, getCustomView, listCustomViews, updateCustomView, type CustomViewDefinition,
 } from "../db-modules/custom-views.js";
 
 const base = "/api/custom-views";
@@ -62,7 +64,11 @@ function invalidDefinition(reply: FastifyReply) {
 }
 
 export function registerCustomViewRoutes(app: FastifyInstance, sqlite: Database.Database, events: BoardEventHub): void {
-  app.get(base, async () => ({ views: listCustomViews(sqlite) }));
+  const withETag = <View extends { id: number; version: number }>(view: View) => ({ ...view, etag: customViewETag(view) });
+  const sendView = (reply: FastifyReply, view: NonNullable<ReturnType<typeof getCustomView>>) => {
+    return reply.header("ETag", customViewETag(view)).send(view);
+  };
+  app.get(base, async () => ({ views: listCustomViews(sqlite).map(withETag) }));
 
   app.get(`${base}/catalog`, async () => getCustomViewCatalog(sqlite));
 
@@ -83,7 +89,7 @@ export function registerCustomViewRoutes(app: FastifyInstance, sqlite: Database.
 
   app.get<{ Params: { viewId: number } }>(`${base}/:viewId`, { schema: { params } }, async (request, reply) => {
     const view = getCustomView(sqlite, request.params.viewId);
-    return view ?? writeError(reply, "missing");
+    return view ? sendView(reply, view) : writeError(reply, "missing");
   });
 
   app.post<{ Body: CustomViewDefinition }>(base, { schema: { body: definitionSchema } }, async (request, reply) => {
@@ -92,37 +98,40 @@ export function registerCustomViewRoutes(app: FastifyInstance, sqlite: Database.
     const view = createCustomView(sqlite, definition);
     if (typeof view === "string") return writeError(reply, view);
     events.publishCustomViews();
-    return reply.code(201).send(view);
+    return sendView(reply.code(201), view);
   });
 
-  app.put<{ Params: { viewId: number }; Body: CustomViewDefinition & { expectedVersion: number } }>(`${base}/:viewId`, {
+  app.put<{ Params: { viewId: number }; Body: CustomViewDefinition & { expectedVersion?: number } }>(`${base}/:viewId`, {
     schema: {
       params,
       body: {
         ...definitionSchema,
-        required: [...definitionSchema.required, "expectedVersion"],
         properties: { ...definitionProperties, expectedVersion: id },
       },
     },
   }, async (request, reply) => {
     const definition = normalizeDefinition(request.body);
     if (!definition) return invalidDefinition(reply);
-    const view = updateCustomView(sqlite, request.params.viewId, request.body.expectedVersion, definition);
-    if (typeof view === "string") return writeError(reply, view);
-    events.publishCustomViews();
-    return view;
+    try {
+      const view = updateCustomView(sqlite, request.params.viewId, request.body.expectedVersion, definition, parseIfMatch(request.headers["if-match"]));
+      if (typeof view === "string") return writeError(reply, view);
+      events.publishCustomViews();
+      return sendView(reply, view);
+    } catch (error) { return sendOperationError(reply, error); }
   });
 
-  app.delete<{ Params: { viewId: number }; Querystring: { expectedVersion: number } }>(`${base}/:viewId`, {
+  app.delete<{ Params: { viewId: number }; Querystring: { expectedVersion?: number } }>(`${base}/:viewId`, {
     schema: {
       params,
-      querystring: { type: "object", additionalProperties: false, required: ["expectedVersion"], properties: { expectedVersion: id } },
+      querystring: { type: "object", additionalProperties: false, properties: { expectedVersion: id } },
     },
   }, async (request, reply) => {
-    const deleted = deleteCustomView(sqlite, request.params.viewId, request.query.expectedVersion);
-    if (typeof deleted === "string") return writeError(reply, deleted);
-    events.publishCustomViews();
-    return reply.code(204).send();
+    try {
+      const deleted = deleteCustomView(sqlite, request.params.viewId, request.query.expectedVersion, parseIfMatch(request.headers["if-match"]));
+      if (typeof deleted === "string") return writeError(reply, deleted);
+      events.publishCustomViews();
+      return reply.code(204).send();
+    } catch (error) { return sendOperationError(reply, error); }
   });
 
   app.post<{ Body: { definition: CustomViewDefinition; limit?: number; cursor?: string } }>(`${base}/query`, {

@@ -225,7 +225,7 @@ This API cleanup does not remove old database migration or old board-export impo
 
 - Resolve/reopen by moving tickets. Determine destinations by `isCompletionLane`, not names.
 - Changing a lane's completion attribute affects every ticket in it, including archived tickets. Do not use it as a shortcut to resolve one ticket.
-- Use `PUT /api/boards/:boardId/completion-lanes` for reviewed board-wide configuration. Send the complete selection and expectations; on 409 re-read and review. Do not bypass checks with individual PATCH calls.
+- For reviewed board-wide configuration, read `GET /api/boards/:boardId/completion-lanes`, then PUT the complete `laneIds` selection with the reviewed `ETag` in `If-Match`. On 412 re-read and review the impact.
 - Update the distributed `kanbalone-api` skill, reference and helper together. Updating the repository does not update skills already installed in each AI environment.
 
 ### Rewrite requests

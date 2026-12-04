@@ -2,9 +2,11 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import {
   createTicketTask, deleteTicketTask, getTicketTask, isTaskPositiveInteger,
-  listTicketTasks, requireTaskBody, TaskError, updateTicketTask,
+  listTicketTasks, requireTaskBody, taskETag, TaskError, updateTicketTask,
 } from "../db-modules/ticket-tasks.js";
-import { getBodyRecord, getIdParam } from "../route-helpers.js";
+import { parseIfMatch, requireVersionCondition } from "../conditional-request.js";
+import { OperationError } from "../db-modules/operation-error.js";
+import { getBodyRecord, getIdParam, sendOperationError } from "../route-helpers.js";
 import { taskCountProperties } from "./schemas/ticket.js";
 import { errorSchema } from "./schemas/common.js";
 import type { RegisterTicketRoutesContext } from "./ticket-route-context.js";
@@ -19,15 +21,17 @@ const taskSchema = {
     bodyHtml: { type: "string" },
     done: { type: "boolean" },
     revision: positiveSafeInteger,
+    etag: { type: "string" },
   },
 } as const;
 const listSchema = {
   type: "object", additionalProperties: false, required: ["tasks", "taskCount", "doneTaskCount"],
   properties: { ...taskCountProperties, tasks: { type: "array", items: taskSchema } },
 } as const;
-const errors = { 400: errorSchema, 404: errorSchema, 409: errorSchema, 428: errorSchema } as const;
+const errors = { 400: errorSchema, 404: errorSchema, 409: errorSchema, 412: errorSchema, 428: errorSchema } as const;
 
 function sendTaskError(reply: FastifyReply, error: unknown) {
+  if (error instanceof OperationError) return sendOperationError(reply, error);
   if (!(error instanceof TaskError)) throw error;
   return reply.code(error.statusCode).send({ error: error.message, code: error.code });
 }
@@ -44,10 +48,8 @@ function taskBody(request: FastifyRequest, allowed: string[]) {
   return body;
 }
 
-function revision(body: Record<string, unknown>): number {
-  if (!Object.hasOwn(body, "expectedRevision")) {
-    throw new TaskError("expectedRevision is required", 428, "PRECONDITION_REQUIRED");
-  }
+function revision(body: Record<string, unknown>): number | undefined {
+  if (!Object.hasOwn(body, "expectedRevision")) return undefined;
   if (!isTaskPositiveInteger(body.expectedRevision)) {
     throw new TaskError("expectedRevision must be a positive safe integer", 400, "INVALID_TASK_REVISION");
   }
@@ -72,6 +74,11 @@ export function registerTicketTaskRoutes(app: FastifyInstance, { db, publishBoar
   };
   const ticketId = (request: FastifyRequest) => getIdParam(request.params, "ticketId");
   const taskNumber = (request: FastifyRequest) => getIdParam(request.params, "taskNumber");
+  const withETag = (id: number, task: ReturnType<typeof getTicketTask>) => ({ ...task, etag: taskETag(id, task) });
+  const sendTask = (reply: FastifyReply, id: number, task: ReturnType<typeof getTicketTask>) => {
+    const result = withETag(id, task);
+    return reply.header("ETag", result.etag).send(result);
+  };
 
   app.get(collection, { schema: { params: collectionParams, response: { 200: listSchema, ...errors } } }, async (request, reply) => {
     try {
@@ -82,7 +89,9 @@ export function registerTicketTaskRoutes(app: FastifyInstance, { db, publishBoar
           (done !== undefined && done !== "true" && done !== "false")) {
         throw new TaskError("Expected one q string and a done filter of true or false", 400, "INVALID_TASK_QUERY");
       }
-      return listTicketTasks(db.sqlite, ticketId(request), { q, done: done === undefined ? undefined : done === "true" });
+      const id = ticketId(request);
+      const result = listTicketTasks(db.sqlite, id, { q, done: done === undefined ? undefined : done === "true" });
+      return { ...result, tasks: result.tasks.map(task => withETag(id, task)) };
     } catch (error) {
       return sendTaskError(reply, error);
     }
@@ -90,7 +99,8 @@ export function registerTicketTaskRoutes(app: FastifyInstance, { db, publishBoar
 
   app.get(item, { schema: { params: itemParams, response: { 200: taskSchema, ...errors } } }, async (request, reply) => {
     try {
-      return getTicketTask(db.sqlite, ticketId(request), taskNumber(request));
+      const id = ticketId(request);
+      return sendTask(reply, id, getTicketTask(db.sqlite, id, taskNumber(request)));
     } catch (error) {
       return sendTaskError(reply, error);
     }
@@ -102,7 +112,7 @@ export function registerTicketTaskRoutes(app: FastifyInstance, { db, publishBoar
       const body = taskBody(request, ["bodyMarkdown", "done"]);
       const { boardId, task } = createTicketTask(db.sqlite, ticketId(request), { bodyMarkdown: requireTaskBody(body.bodyMarkdown), done: completion(body) }, db.now());
       publishBoardEvent(boardId, undefined, [ticketId(request)]);
-      return reply.code(201).send(task);
+      return sendTask(reply.code(201), ticketId(request), task);
     } catch (error) {
       return sendTaskError(reply, error);
     }
@@ -113,13 +123,15 @@ export function registerTicketTaskRoutes(app: FastifyInstance, { db, publishBoar
       const body = taskBody(request, ["expectedRevision", "bodyMarkdown", "done"]);
       const done = completion(body);
       const changesBody = Object.hasOwn(body, "bodyMarkdown");
-      const expected = Object.hasOwn(body, "expectedRevision") || changesBody || done === undefined ? revision(body) : undefined;
+      const expected = revision(body);
+      const ifMatch = parseIfMatch(request.headers["if-match"]);
+      if (expected === undefined && (changesBody || done === undefined)) requireVersionCondition(ifMatch);
       const { boardId, changed, task } = updateTicketTask(db.sqlite, ticketId(request), taskNumber(request), expected, {
         ...(done === undefined ? {} : { done }),
         ...(changesBody ? { bodyMarkdown: requireTaskBody(body.bodyMarkdown) } : {}),
-      }, db.now());
+      }, db.now(), ifMatch);
       if (changed) publishBoardEvent(boardId, undefined, [ticketId(request)]);
-      return task;
+      return sendTask(reply, ticketId(request), task);
     } catch (error) {
       return sendTaskError(reply, error);
     }
@@ -128,7 +140,7 @@ export function registerTicketTaskRoutes(app: FastifyInstance, { db, publishBoar
   app.delete(item, { schema: { params: itemParams, response: { 204: { type: "null" }, ...errors } } }, async (request, reply) => {
     try {
       const expected = revision(taskBody(request, ["expectedRevision"]));
-      const { boardId } = deleteTicketTask(db.sqlite, ticketId(request), taskNumber(request), expected, db.now());
+      const { boardId } = deleteTicketTask(db.sqlite, ticketId(request), taskNumber(request), expected, db.now(), parseIfMatch(request.headers["if-match"]));
       publishBoardEvent(boardId, undefined, [ticketId(request)]);
       return reply.code(204).send();
     } catch (error) {

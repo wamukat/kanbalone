@@ -12,7 +12,9 @@ CLI/helper requests normally omit `Origin`. For POST/PUT/PATCH/DELETE, a foreign
 
 Use the optional top-level JSON `updater` field on operations that write ticket or Group activity. This includes ticket creation, edits, transitions, moves, archival changes, deletion and bulk changes. A position change records activity when it moves a ticket to a different lane. The field also applies to comment creation, edits, push and deletion, tag reason changes, external reference changes, board and remote issue imports, remote issue refresh, and Group creation, edit, deletion and membership changes.
 
-On operations that accept an empty body, supply `{ "updater": "Reviewer" }` as an optional JSON body, including on relevant DELETE requests. Keep the `If-Match` revision header when deleting a Group.
+On operations that accept an empty body, supply `{ "updater": "Reviewer" }` as optional JSON, including on relevant DELETE requests.
+
+For conditional writes, copy the quoted `ETag` from the ordinary read or the item `etag` from ticket, Task, Group, Custom View or comment lists. Send it in `If-Match`. Stale tags return `412 PRECONDITION_FAILED` without a write, or `412 COMMENT_PRECONDITION_FAILED` for comments. Missing required versions return 428. A wildcard checks existence and cannot replace a required version. Legacy revision, ticket edit and archive fields and completion expectations remain accepted. If both are sent, the legacy input and `If-Match` are both checked.
 
 Omission records `API`. Supply valid Unicode with 1–80 characters, at least one non-whitespace character, and no control characters. A supplied `null` or invalid value returns 400. Valid values are preserved exactly. This self-reported name is display metadata.
 
@@ -23,8 +25,8 @@ Ticket and Group activity return an `updater` on each entry. Comments return the
 - `GET /api/tickets/:ticketId/tasks` returns `{tasks, taskCount, doneTaskCount}` in ascending Task number. Filter by a literal Markdown substring with `q` and by completion with `done=true` or `done=false`. The counts cover the whole ticket. ASCII letter case is ignored and other characters match literally.
 - `POST /api/tickets/:ticketId/tasks` accepts `{bodyMarkdown, done?, updater?}` and returns the new Task. Use nonblank Markdown of up to 100,000 valid Unicode characters. Omitted `done` starts false. Each successful POST assigns a new number within the ticket. Numbers are retained in numbering history after deletion. After a lost response, list the Tasks before deciding whether to create another. Matching Markdown alone is insufficient to identify the original request.
 - `GET /api/tickets/:ticketId/tasks/:taskNumber` returns `{number, bodyMarkdown, bodyHtml, done, revision}`.
-- `PATCH /api/tickets/:ticketId/tasks/:taskNumber` accepts `{done?, bodyMarkdown?, expectedRevision?, updater?}`. Completion alone needs no revision. A body edit requires the reviewed revision, including when it also sets completion. A missing required revision returns 428. Any supplied stale revision returns `409 STALE_TASK`. Read and reconcile before retrying. A matching no-op leaves the revision and activity unchanged.
-- `DELETE /api/tickets/:ticketId/tasks/:taskNumber` accepts `{expectedRevision, updater?}` and returns 204. A missing revision returns 428 and a stale revision on an existing Task returns `409 STALE_TASK`. Repeating DELETE with the same revision after the Task was removed returns 404.
+- PATCH `/api/tickets/:ticketId/tasks/:taskNumber` with `{done?,bodyMarkdown?,updater?}`. A body edit requires the reviewed Task tag in `If-Match`. Completion alone can omit the header. A matching no-op leaves the revision and activity unchanged.
+- DELETE `/api/tickets/:ticketId/tasks/:taskNumber` with the reviewed Task tag in `If-Match`. Success returns 204. Repeating DELETE after removal returns 404.
 
 Task completion is independent of the ticket's lane. Activity records the number, the change and the updater. Body edits and deletions retain the corresponding Markdown. Ticket detail and summaries include `taskCount` and `doneTaskCount`.
 
@@ -140,7 +142,7 @@ Read/update/delete:
 | --- | --- | --- |
 | `PATCH /api/tickets/:ticketId/transition` | Same-board `laneName` | Ticket. A missing lane returns 400. |
 | `PATCH /api/tickets/:ticketId/position` | `laneId`, optional zero-based `position` or anchors | Ticket. Optional conditions are `expectedSourceLaneId` and `expectedSourcePosition`, with `expectedAnchorOrder` for a guarded request using two anchors. Missing tickets return 409 when guarded and 404 otherwise. |
-| `PATCH /api/tickets/:ticketId/archive` | `isArchived`, reviewed `expectedArchiveVersion` and `expectedBoardId` | Ticket with `previousEditToken`. Stale or same-state requests return 409. |
+| `PATCH /api/tickets/:ticketId/archive` | `{isArchived}` and the reviewed ticket tag in `If-Match` | Ticket with current tag. A matching-tag same-state request succeeds without writing. |
 | `POST /api/tickets/:ticketId/move` | Destination `boardId`, `laneId` | Ticket. A missing destination board returns 404. |
 | `POST /api/boards/:boardId/tickets/bulk-transition` | `ticketIds`, destination `laneName` | `{tickets}` summaries. |
 | `POST /api/boards/:boardId/tickets/bulk-move` | `ticketIds`, destination `boardId`, `laneId` | `{tickets}` summaries. A missing destination board returns 400. |
@@ -220,7 +222,7 @@ Request bodies use strict JSON types. Do not copy read-only fields from a GET re
 - `PATCH /api/comments/:commentId`
   - Body: `{ "bodyMarkdown": "Updated text" }`
 - `DELETE /api/comments/:commentId`
-- To avoid overwriting concurrent comment changes, read the single comment before editing or deleting. The helper prints JSON, so use `curl -i "$BASE/api/comments/$COMMENT_ID"` to obtain the quoted `ETag`. After reviewing the comment, set `COMMENT_ETAG` to that quoted value and send it as `--header "If-Match: $COMMENT_ETAG"` with PATCH or DELETE. A 412 `COMMENT_PRECONDITION_FAILED` requires a fresh read and a review of the change before retrying. Do not remove the condition to bypass a conflict. Calls that omit the header retain the unguarded behavior.
+- Send the reviewed single comment `ETag` or comment list item `etag` as `If-Match` on PATCH or DELETE. A 412 `COMMENT_PRECONDITION_FAILED` requires a fresh read and review. Existing clients can omit the header.
 - `POST /api/comments/:commentId/push-remote` sends a local comment to its linked remote issue. Omit the request body on the first send or provide the optional `updater`. Success returns the comment with `sync.status: "pushed"`.
   - The current provider issue is verified before sending. After an explicit link change has been saved and verified, review the new destination and get a new token before retrying a failed send.
   - A failed attempt may already have posted the comment. Another request without a current token returns 409 `REMOTE_COMMENT_OUTCOME_UNKNOWN` with `details.retryToken` and sends nothing. Check the remote issue before deciding. If the comment is already there, stop. If it is missing and the user chooses to proceed, send `{ "retryToken": "<current token>" }`. A retry can still create a duplicate. If the token changed, check again before resending.
@@ -261,23 +263,7 @@ Read-only ticket `isResolved` reflects the lane. Ticket writes reject `isResolve
 
 - Read-only `resolvedAt` records arrival in the current completion lane. Moving to another completion lane updates it; reopening clears it to `null`. Ordinary edits and same-lane reordering preserve it. It is also `null` when the historical completion time is unknown. Omit it from ticket create/update inputs. Kanban sorts completion lanes by this time descending, with existing position as the fallback for unknown times; the API `position` contract is unchanged.
 
-For a reviewed board-wide selection, use `PUT /api/boards/:boardId/completion-lanes`. `laneIds` replaces the entire selection; an empty array clears all completion lanes. `expectedLanes` must contain every current lane, including zero-ticket lanes, with its current completion attribute and ticket count including archived tickets. Read `GET /api/boards/:boardId/lanes` and `GET /api/boards/:boardId/tickets?archived=all` without other filters to compute these expectations.
-
-Example only: board 4 has exactly lanes 9–12 as shown below. Switching completion from lane 11 to lane 12 reopens the two tickets in lane 11; lane 12 is empty. Resolve the real IDs, attributes and counts before sending a request.
-
-```bash
-python3 ~/.codex/skills/kanbalone-api/scripts/kanbalone_api.py --base "$BASE" PUT /api/boards/4/completion-lanes '{
-  "laneIds": [12],
-  "expectedLanes": [
-    {"id":9,"isCompletionLane":false,"ticketCount":3},
-    {"id":10,"isCompletionLane":false,"ticketCount":1},
-    {"id":11,"isCompletionLane":true,"ticketCount":2},
-    {"id":12,"isCompletionLane":false,"ticketCount":0}
-  ]
-}'
-```
-
-The response is `{ lanes }`. The full selection and ticket state updates are atomic. Invalid/duplicate selection IDs return 400; a missing board returns 404. If the lane set, completion attributes, or any lane's ticket count differ from `expectedLanes`, the API returns 409 without changes. Fetch current data and review the effect again before retrying. Individual lane PATCH requests do not provide this expectation guard. Removing completion reopens all tickets in that lane, including archived tickets, without changing their archive flags.
+Read `GET /api/boards/:boardId/completion-lanes` for selected IDs, lane details and total ticket counts including archived tickets. Review the impact, then PUT the complete `{laneIds}` selection with the reviewed `ETag` in `If-Match`. An empty array clears the selection. Changes to lane IDs, flags or counts return 412. Same-count ticket substitutions preserve the condition. Success returns `{laneIds,lanes}`.
 
 ## Groups
 
@@ -288,24 +274,17 @@ Group support is available starting with v0.11.0; v0.10.0 does not expose these 
 - `GET /api/boards/:boardId/groups` -> `{groups}`. Query `status=active|inactive|all` (default active), `sort=createdAt|name` (default createdAt), `order=asc|desc` (default asc).
 - `POST /api/boards/:boardId/groups` with `{name,descriptionMarkdown?}` -> Group. Names are board-local and unique, including inactive Groups.
 - `GET /api/groups/:groupId` -> Group detail, including `revision`, counts, `descriptionMarkdown`, sanitized `descriptionHtml`; returns an `ETag`.
-- `PATCH /api/groups/:groupId` with `{name?,descriptionMarkdown?,expectedRevision}`. Omitted fields remain unchanged; an empty description clears it.
+- PATCH `/api/groups/:groupId` with `{name?,descriptionMarkdown?}` and the reviewed `If-Match`. An empty description clears it.
 - `DELETE /api/groups/:groupId` with `If-Match` set to the GET `ETag`. Only zero-member Groups can be deleted, and archived members count.
 - `GET /api/boards/:boardId/tickets?groupId=7&archived=all` reads all members. `ungrouped=true` finds ungrouped tickets; it cannot be combined with `groupId`.
 - `POST /api/boards/:boardId/group-memberships/preview` optionally previews a change. It identifies all affected parent/child tickets and supplies `expectedToken`.
 - `PATCH /api/boards/:boardId/group-memberships` with `{ticketIds:[101],groupId:7}` adds membership or moves directly to Group 7. Use `groupId:null` to remove membership. `PUT` is a compatible alias. If an unlisted parent/child ticket would change, `409 GROUP_CONFIRMATION_REQUIRED` returns its impact and `details.expectedToken` without writing. Review and attach that token to the same request. Any supplied stale token returns `409 STALE_GROUP_CONTEXT`. An already matching request adds no history.
 - `POST /api/boards/:boardId/tickets` also accepts `groupId`. With a parent, Group rules apply to the connected set. `POST /api/boards/:boardId/tickets/preview` previews this creation without inserting a ticket.
-- `POST /api/tickets/:ticketId/change-preview` optionally previews the intended PATCH body.
+- `POST /api/tickets/:ticketId/change-preview` optionally previews the intended PATCH body. For full child-set replacement, include the parent's original `editToken` as `expectedEditToken` in both the preview and applied edit body.
 
-For an intended deletion of an empty Group, keep its reviewed `revision` as `REVISION`. Send it in double quotes to match the GET `ETag`.
+For intended deletion of a reviewed empty Group, keep the quoted tag from its list item or detail response. Send it with the helper's `--header "If-Match: $ETAG"` option. Stale tags return 412 and a nonempty Group returns 409.
 
-```bash
-python3 ~/.codex/skills/kanbalone-api/scripts/kanbalone_api.py --base "$BASE" \
-  DELETE "/api/groups/$GROUP_ID" --header "If-Match: \"$REVISION\""
-```
-
-If deletion returns 409, re-read the Group and review its state before retrying.
-
-For atomic child editing, fetch ticket detail and retain `.editToken`. PATCH with `childTicketIds` as the complete desired set, `expectedEditToken` from that original read, and `expectedSelectedParents:[{ticketId,parentTicketId}]` for every newly added child, using the parent value observed when the child was selected. Include the body and title edits in this request. Reconcile an outdated child set against current state before retrying.
+For a single attach or detach, PATCH the child's `parentTicketId` with the child's tag in `If-Match`. For full replacement, send the parent's original tag, the complete `childTicketIds` and `expectedSelectedParents:[{ticketId,parentTicketId}]` for each newly selected child.
 
 If PATCH or creation returns `409 GROUP_CONFLICT`, review its `details.candidates`, which list Groups and the tickets whose membership would change. An optional preview provides the same candidates when `requiresResolution` is true. Apply the same request with `expectedToken` and `groupResolution:{groupId}` for a returned candidate consistent with the user's intent.
 
@@ -315,7 +294,7 @@ Group-aware errors use `{error,code,details?}`. Input errors return 400, missing
 
 Board exports include `groups` and ticket `groupId`, including empty/inactive Groups and archived tickets. Exports without Task data use format 2, or format 3 when they include referenced local images. A board with any allocated Task numbers uses `formatVersion:4`. Format 4 carries active Tasks, the highest number per ticket and referenced images, including images from Task Markdown. Import into a version that supports the export format. Import remaps IDs into a new board and rejects inconsistent Group references or parent/child membership. Legacy exports without version and without Group fields import as ungrouped. Use a full database and image backup for operation history and restore a pre-upgrade backup with the original release for rollback.
 
-Creation previews use `id: 0, clientRef: "new"` for the proposed ticket, including references in parent changes and candidate changed IDs. Never send 0 as an existing ticket ID. Membership apply returns `{changedTickets,affectedGroups}`. Read Group history with `GET /api/boards/:boardId/group-activity?groupId=7`; history remains after deletion. `POST /api/markdown/preview` with `{bodyMarkdown}` returns sanitized `{bodyHtml}` without writing. Schema validation failures can omit `code`: missing Group PATCH `expectedRevision` returns 400, whereas missing runtime tokens or DELETE `If-Match` return 428.
+Creation previews use `id: 0, clientRef: "new"` for the proposed ticket, including references in parent changes and candidate changed IDs. Never send 0 as an existing ticket ID. Membership apply returns `{changedTickets,affectedGroups}`. Read Group history with `GET /api/boards/:boardId/group-activity?groupId=7`; history remains after deletion. `POST /api/markdown/preview` with `{bodyMarkdown}` returns sanitized `{bodyHtml}` without writing. A missing required version condition returns 428.
 
 Machine-readable conflict codes include `GROUP_CONFLICT` for choosing a Group candidate, `GROUP_CONFIRMATION_REQUIRED` for additional affected members, `GROUP_NOT_EMPTY` for a rejected deletion, and `GROUP_NAME_EXISTS` for a name collision. `STALE_GROUP`, `STALE_GROUP_CONTEXT`, `STALE_TICKET_EDIT`, and `STALE_RELATIONS` require re-reading and reviewing changed state. `PRECONDITION_REQUIRED` identifies a missing runtime precondition. Invalid Group, ticket, or relation inputs return 400.
 
@@ -340,7 +319,7 @@ Create a definition with `POST /api/custom-views`:
 }
 ```
 
-`GET /api/custom-views` returns `{views:[{id,name,version}]}`; `GET /api/custom-views/:id` returns the full definition with its `id` and `version`. Replace it using `PUT /api/custom-views/:id` with the full definition and `expectedVersion`. Delete only the definition with `DELETE /api/custom-views/:id?expectedVersion=N`. A stale version returns 409: reload the saved definition, retain the local draft, and resolve the conflict instead of blindly retrying a write.
+`GET /api/custom-views` lists each view's `id`, `name`, `version` and `etag`. Read a single view for its full definition and `ETag`. PUT the desired definition or DELETE with the tag you reviewed in `If-Match`. After 412, reconcile the saved definition against the draft before retrying.
 
 `scope: "all"` considers every current board and future additions. Each board still needs its own rule. Missing rules are unset (zero matches), `mode: "tags"` with an empty `tagIds` array also matches nothing, and only explicit `mode: "all"` disables tag filtering. Tags are OR within their own board. Deleted references are reported in `warnings` and never broaden a query. Same-name new boards or tags have different IDs. `completion` is `open`, `done` or `all`; archived tickets are excluded.
 

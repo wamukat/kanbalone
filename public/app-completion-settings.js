@@ -3,13 +3,25 @@ import { icon } from "./icons.js";
 export function createCompletionSettingsModule(ctx) {
   const { state, elements } = ctx;
   let edit = null;
-  const signature = (lanes) => JSON.stringify(lanes.map((lane) => [lane.id, lane.isCompletionLane]).sort((a, b) => a[0] - b[0]));
-
-  function start() {
+  async function start() {
     if (!state.boardDetail) return;
-    edit = { boardId: state.activeBoardId, baseline: signature(state.boardDetail.lanes), selected: new Set(state.boardDetail.lanes.filter((lane) => lane.isCompletionLane).map((lane) => lane.id)), review: null, busy: false, error: "" };
+    const current = { boardId: state.activeBoardId, snapshot: null, selected: new Set(), review: null, busy: false, loading: true, error: "" };
+    edit = current;
     render();
-    elements.sidebarLaneSettings.querySelector("input")?.focus();
+    try {
+      const snapshot = await ctx.api(`/api/boards/${current.boardId}/completion-lanes`);
+      if (edit !== current || state.activeBoardId !== current.boardId) return;
+      current.snapshot = snapshot;
+      current.selected = new Set(snapshot.laneIds);
+    } catch (error) {
+      current.error = error.message;
+    } finally {
+      current.loading = false;
+      if (edit === current) {
+        render();
+        elements.sidebarLaneSettings.querySelector("input")?.focus();
+      }
+    }
   }
   function cancel() { edit = null; render(); }
   function render() {
@@ -26,10 +38,12 @@ export function createCompletionSettingsModule(ctx) {
       return;
     }
     const current = edit;
-    const changed = lanes.some((lane) => lane.isCompletionLane !== current.selected.has(lane.id));
+    const reviewedLanes = current.snapshot?.lanes ?? [];
+    const changed = reviewedLanes.some((lane) => lane.isCompletionLane !== current.selected.has(lane.id));
     const review = current.review;
     host.innerHTML = `${heading}<p class="completion-help">${tr("Tickets in the selected lanes are treated as resolved.")}</p>
-      <div class="completion-options">${lanes.map((lane) => `<label><input type="checkbox" data-completion-lane="${lane.id}" ${current.selected.has(lane.id) ? "checked" : ""} ${current.busy || review ? "disabled" : ""}><span>${ctx.escapeHtml(lane.name)}</span></label>`).join("")}</div>
+      ${current.loading ? `<p role="status">${tr("Loading lanes...")}</p>` : ""}
+      <div class="completion-options">${reviewedLanes.map((lane) => `<label><input type="checkbox" data-completion-lane="${lane.id}" ${current.selected.has(lane.id) ? "checked" : ""} ${current.busy || review ? "disabled" : ""}><span>${ctx.escapeHtml(lanes.find(({ id }) => id === lane.id)?.name ?? lane.name)}</span></label>`).join("")}</div>
       ${current.error ? `<p class="completion-error" role="alert">${ctx.escapeHtml(current.error)}</p>` : ""}
       ${review ? `<div class="completion-review" role="status"><strong>${tr("Effect on tickets")}</strong>
         ${review.changes.map((lane) => `<p>${ctx.escapeHtml(lane.name)} → ${lane.next ? tr("Completion lane") : tr("Normal lane")}</p>`).join("")}
@@ -39,12 +53,12 @@ export function createCompletionSettingsModule(ctx) {
       <div class="completion-actions">
         ${review ? `<button type="button" class="ghost" data-completion-back>${tr("Back")}</button>` : ""}
         <button type="button" class="ghost" data-completion-cancel>${tr("Cancel")}</button>
-        <button type="button" class="primary-action" data-completion-save ${current.busy || !changed ? "disabled" : ""}>${current.busy ? tr("Saving…") : review ? review.reopened && review.resolved ? tr("Apply both changes") : review.reopened ? tr("Reopen {count} tickets and apply", { count: review.reopened }) : tr("Resolve {count} tickets and apply", { count: review.resolved }) : tr("Save")}</button>
+        <button type="button" class="primary-action" data-completion-save ${current.busy || current.stale || !changed ? "disabled" : ""}>${current.busy ? tr("Saving…") : review ? review.reopened && review.resolved ? tr("Apply both changes") : review.reopened ? tr("Reopen {count} tickets and apply", { count: review.reopened }) : tr("Resolve {count} tickets and apply", { count: review.resolved }) : tr("Save")}</button>
       </div>`;
     host.querySelectorAll("[data-completion-lane]").forEach((input) => input.addEventListener("change", () => {
       const id = Number(input.dataset.completionLane);
       input.checked ? current.selected.add(id) : current.selected.delete(id);
-      current.error = "";
+      if (!current.stale) current.error = "";
       render();
       host.querySelector(`[data-completion-lane="${id}"]`)?.focus();
     }));
@@ -56,28 +70,33 @@ export function createCompletionSettingsModule(ctx) {
   }
 
   async function save(current) {
-    if (current.busy) return;
+    if (current.busy || current.stale || !current.snapshot) return;
     current.busy = true; current.error = ""; render();
     try {
       if (!current.review) {
-        const [board, result] = await Promise.all([
-          ctx.api(`/api/boards/${current.boardId}`),
-          ctx.api(`/api/boards/${current.boardId}/tickets?archived=all`),
-        ]);
-        if (edit !== current) return;
-        if (signature(board.lanes) !== current.baseline) throw new Error(tr("Lane settings changed. Cancel and reopen completion lane settings to review the latest settings."));
-        const expectedLanes = board.lanes.map((lane) => ({ id: lane.id, isCompletionLane: lane.isCompletionLane, ticketCount: result.tickets.filter((ticket) => ticket.laneId === lane.id).length }));
-        const changes = board.lanes.filter((lane) => lane.isCompletionLane !== current.selected.has(lane.id)).map((lane) => ({ ...lane, next: current.selected.has(lane.id), count: expectedLanes.find((item) => item.id === lane.id).ticketCount }));
-        current.review = { expectedLanes, changes, reopened: changes.filter((lane) => !lane.next).reduce((n, lane) => n + lane.count, 0), resolved: changes.filter((lane) => lane.next).reduce((n, lane) => n + lane.count, 0) };
+        const latestNames = new Map((state.boardDetail?.lanes ?? []).map(lane => [lane.id, lane.name]));
+        const changes = current.snapshot.lanes.filter((lane) => lane.isCompletionLane !== current.selected.has(lane.id))
+          .map((lane) => ({ ...lane, name: latestNames.get(lane.id) ?? lane.name, next: current.selected.has(lane.id) }));
+        current.review = { changes, reopened: changes.filter((lane) => !lane.next).reduce((n, lane) => n + lane.ticketCount, 0), resolved: changes.filter((lane) => lane.next).reduce((n, lane) => n + lane.ticketCount, 0) };
         if (current.review.reopened || current.review.resolved) return;
       }
-      await ctx.sendJson(`/api/boards/${current.boardId}/completion-lanes`, { method: "PUT", body: { laneIds: [...current.selected], expectedLanes: current.review.expectedLanes } });
+      await ctx.api(`/api/boards/${current.boardId}/completion-lanes`, {
+        method: "PUT",
+        headers: { "If-Match": current.snapshot.etag },
+        body: JSON.stringify({ laneIds: [...current.selected] }),
+      });
       if (edit !== current) return;
       edit = null;
       await ctx.refreshBoardDetail();
       ctx.showToast(tr("Completion lanes saved"));
     } catch (error) {
-      if (edit === current) { current.error = error.message; current.review = null; }
+      if (edit === current) {
+        current.error = error.code === "PRECONDITION_FAILED"
+          ? tr("Lane settings changed. Cancel and reopen completion lane settings to review the latest settings.")
+          : error.message;
+        if (error.code === "PRECONDITION_FAILED") current.stale = true;
+        current.review = null;
+      }
     } finally {
       current.busy = false;
       render();

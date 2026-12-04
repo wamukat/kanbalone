@@ -58,11 +58,13 @@ async function requestJson(url, init = {}) {
     return null;
   }
   const payload = await response.json();
+  const etag = response.headers.get("ETag");
   const revision = response.headers.get("X-Kanbalone-Ticket-Revision");
   const pageLimit = Number(response.headers.get("X-Kanbalone-Ticket-Page-Limit"));
   const maximum = response.headers.get("X-Kanbalone-Max-Ticket-Id");
   const maxTicketId = Number(maximum);
   if (payload && typeof payload === "object") {
+    if (etag && !Object.hasOwn(payload, "etag")) Object.defineProperty(payload, "etag", { value: etag });
     if (revision) Object.defineProperty(payload, "ticketRevision", { value: revision });
     if (Number.isSafeInteger(pageLimit) && pageLimit > 0) {
       Object.defineProperty(payload, "ticketPageLimit", { value: pageLimit });

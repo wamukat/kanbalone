@@ -61,9 +61,10 @@ test("generic/bulk archive ABA and board round trips invalidate old recovery gen
 test("archive guard requires complete guarded input and never modifies a deleted ticket", async () => {
   const f = await fixture();
   try {
-    for (const payload of [{ isArchived: true }, { isArchived: true, expectedArchiveVersion: -1, expectedBoardId: f.board.board.id }]) {
-      assert.equal((await f.app.inject({ method: "PATCH", url: `/api/tickets/${f.ticket.id}/archive`, payload })).statusCode, 400);
-    }
+    const url = `/api/tickets/${f.ticket.id}/archive`;
+    assert.equal((await f.app.inject({ method: "PATCH", url, payload: { isArchived: true } })).statusCode, 428);
+    const invalid = { isArchived: true, expectedArchiveVersion: -1, expectedBoardId: f.board.board.id };
+    assert.equal((await f.app.inject({ method: "PATCH", url, payload: invalid })).statusCode, 400);
     assert.equal((await f.archive(true, 0, f.board.board.id + 1)).statusCode, 409);
     assert.equal((await f.get()).isArchived, false);
     await f.app.inject({ method: "DELETE", url: `/api/tickets/${f.ticket.id}` });
