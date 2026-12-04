@@ -287,7 +287,7 @@ Bring tickets with a shared purpose together in a Group.
 2. Choose **Add existing tickets** to add tickets, or **Create ticket** to make a new one.
 3. Select a Group on the left to see its tickets.
 
-Click the Group name to rename it, or **Add description** to write a Markdown description. You can also open a Group from its link in ticket details.
+Click the Group name to rename it, or **Add description** to write a Markdown description. Save the description with Ctrl/Cmd+Enter; Enter alone inserts a new line. You can also open a Group from its link in ticket details.
 
 - **Sort Groups**: use the calendar or text icon to sort by creation date or name. Press again to reverse the order.
 - **Remove membership**: use the trash icon on a ticket row. This does not delete the ticket. To move a ticket to another Group, remove it first, then add it there.

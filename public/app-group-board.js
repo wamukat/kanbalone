@@ -2,6 +2,7 @@ import { createGroupDraftSession } from "./app-group-drafts.js";
 // @ts-check
 import { t as tr, getLocale } from "./app-i18n.js";
 import { createInlineTextForm } from "./app-inline-text-form.js";
+import { createSaveShortcutGuard } from "./app-save-shortcut.js";
 import { readTicketPage } from "./app-ticket-pages.js";
 import { loadGroupTicketCollection } from "./app-ticket-collections.js";
 import { captureGroupTicketAnchor, createGroupTicketWindow, groupTicketFocusSelector, findGroupFocusNeighbor, restoreGroupTicketAnchor } from "./app-group-ticket-window.js";
@@ -26,6 +27,7 @@ import {
 export function createGroupBoardModule(ctx) {
   const { state, elements } = ctx;
   const host = elements.groupBoard;
+  const saveShortcut = createSaveShortcutGuard(host);
   const getRowIcon = createGroupRowIconRenderer(host);
   const esc = ctx.escapeHtml;
   /** @type {number | null} */ let boardId = null;
@@ -463,7 +465,9 @@ export function createGroupBoardModule(ctx) {
       description: "edit-description",
       members: "add",
     };
-    const afterSubmitAction = submitActions[submittedForm || ""];
+    const finishedDescription = focusedForm === "description" && !drafts.view.descriptionEditing
+      && renderedViewScope === JSON.stringify([boardId, loadedSelection]);
+    const afterSubmitAction = submitActions[submittedForm || (finishedDescription ? "description" : "")];
     const focusSelector = focused?.dataset.selectGroup
       ? `[data-select-group="${CSS.escape(focused.dataset.selectGroup)}"]`
       : focused?.id
@@ -873,6 +877,8 @@ export function createGroupBoardModule(ctx) {
     form.querySelectorAll('button[type="submit"]').forEach((b) => {
       if (b instanceof HTMLButtonElement) b.disabled = true;
     });
+    const descriptionInput = form.querySelector('textarea[name="description"]');
+    if (descriptionInput instanceof HTMLTextAreaElement) descriptionInput.readOnly = true;
     try {
       if (kind === "create") {
         const group = /** @type {GroupView} */ (
@@ -948,6 +954,13 @@ export function createGroupBoardModule(ctx) {
     }
   });
   host.addEventListener("keydown", (e) => {
+    const form = e.target instanceof Element ? e.target.closest('[data-group-form="description"]') : null;
+    if (form instanceof HTMLFormElement && saveShortcut.matches(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat && !busy) form.requestSubmit();
+      return;
+    }
     if (
       !(e.target instanceof HTMLInputElement) ||
       e.target.id !== "group-ticket-search"

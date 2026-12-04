@@ -217,6 +217,74 @@ test("inactive Group detail links reveal All and duplicate names stay editable",
   } finally { await close(); }
 });
 
+test("Group description save shortcuts preserve newline, IME and failed drafts", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  let release = () => {};
+  try {
+    const { board } = await createBoard(page.request, baseUrl, { name: "Shortcut board", laneNames: ["Todo"] });
+    const group = await (await page.request.post(`${baseUrl}/api/boards/${board.id}/groups`, { data: { name: "Scope" } })).json();
+    const endpoint = `${baseUrl}/api/groups/${group.id}`;
+    let writes = 0;
+    page.on("request", request => { if (request.url() === endpoint && request.method() === "PATCH") writes++; });
+    await page.goto(`${baseUrl}/boards/${board.id}/group`);
+    await page.locator('[data-group-action="edit-description"]').click();
+    const draft = page.locator('[name="description"]');
+    await draft.fill("First line");
+    await draft.press("Enter");
+    await expect(draft).toHaveValue("First line\n");
+    for (const flags of [{ repeat: true }, { isComposing: true }, { keyCode: 229 }, { shiftKey: true }, { altKey: true }]) {
+      await draft.dispatchEvent("keydown", { key: "Enter", metaKey: true, bubbles: true, ...flags });
+    }
+    await draft.dispatchEvent("compositionstart");
+    await draft.press("Meta+Enter");
+    await draft.dispatchEvent("compositionend");
+    await expect(draft).toBeVisible();
+    expect(writes).toBe(0);
+    await draft.fill("Saved with Command");
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.route(endpoint, async route => {
+      await pending;
+      await route.continue();
+    }, { times: 1 });
+    await draft.press("Meta+Enter");
+    await expect(draft).toHaveJSProperty("readOnly", true);
+    await draft.press("x");
+    await draft.press("Meta+Enter");
+    await expect(draft).toHaveValue("Saved with Command");
+    expect(writes).toBe(1);
+    release();
+    await expect(draft).toHaveCount(0);
+    await expect(page.locator('[data-group-action="edit-description"]')).toBeFocused();
+    await page.reload();
+    await expect(page.locator(".group-description")).toContainText("Saved with Command");
+    expect((await (await page.request.get(endpoint)).json()).descriptionMarkdown).toBe("Saved with Command");
+    await page.locator('[data-group-action="edit-description"]').click();
+    await draft.fill("Failed draft");
+    await page.route(endpoint, async route => {
+      if (route.request().method() === "PATCH") await route.fulfill({ status: 500, json: { error: "Injected save failure" } });
+      else await route.continue();
+    });
+    await draft.press("Control+Enter");
+    await expect(page.locator(".group-error")).toContainText("Injected save failure");
+    await expect(draft).toHaveValue("Failed draft");
+    await expect(draft).toBeEditable();
+    expect((await (await page.request.get(endpoint)).json()).descriptionMarkdown).toBe("Saved with Command");
+    await page.unroute(endpoint);
+    await draft.press("Control+Enter");
+    await expect(draft).toHaveCount(0);
+    await expect(page.locator('[data-group-action="edit-description"]')).toBeFocused();
+    expect(writes).toBe(3);
+    await page.reload();
+    await expect(page.locator(".group-description")).toContainText("Failed draft");
+    expect((await (await page.request.get(endpoint)).json()).descriptionMarkdown).toBe("Failed draft");
+    await page.locator('[data-group-action="edit-description"]').click();
+    await draft.fill("Cancel this draft");
+    await page.locator('[data-group-action="cancel-description"]').click();
+    await expect(draft).toHaveCount(0);
+    expect(writes).toBe(3);
+  } finally { release(); await close(); }
+});
+
 test("live Group updates retain draft caret and reject outdated description saves", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {
@@ -238,8 +306,9 @@ test("live Group updates retain draft caret and reject outdated description save
     // Name editing must not replace or upgrade the older description draft.
     await expect(page.locator('[data-group-action="rename-actions"]')).toBeDisabled();
     await expect(page.locator('[data-group-form="rename"]')).toHaveCount(0);
-    await page.locator('[data-group-form="description"]').getByRole("button", { name: "Save", exact: true }).click();
+    await draft.press("Meta+Enter");
     await expect(page.locator(".group-error")).not.toBeEmpty();
+    await expect(draft).toHaveValue("Local draft");
     const saved = await (await page.request.get(`${baseUrl}/api/groups/${group.id}`)).json();
     expect(saved.descriptionMarkdown).toBe("Other user's draft");
   } finally { await close(); }
