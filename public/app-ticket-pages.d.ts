@@ -6,6 +6,7 @@ export type TicketPage = {
 };
 export type FetchPage = (url: string, init?: RequestInit) => Promise<unknown>;
 export function readTicketPage(value: unknown): TicketPage;
+export function ticketReadRevision(ticket: Record<string, unknown>): number;
 export function ticketPageUrl(url: string | URL, limit: number, cursor?: string | null, order?: string): string;
 export function collectTicketPages(fetchPage: FetchPage, url: string | URL, options?: {
   limit?: number;

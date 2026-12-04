@@ -67,7 +67,7 @@ test("new and detail open without collecting candidates; selected relations surv
   } finally { await f.close(); }
 });
 
-test("candidate search restarts a stale collection, includes archived tickets, and reuses the complete collection", async ({ page }) => {
+test("candidate search continues across edits, includes archived tickets, and reuses the collected rows", async ({ page }) => {
   const f = await fixture(page, true);
   try {
     const requests: URL[] = [];
@@ -79,21 +79,22 @@ test("candidate search restarts a stale collection, includes archived tickets, a
     await page.route(candidateRequest, async route => {
       if (!changed && new URL(route.request().url()).searchParams.has("cursor")) {
         changed = true;
-        await updateTicket(page.request, f.baseUrl, f.blocker.id, { title: updatedTitle });
+        await updateTicket(page.request, f.baseUrl, f.candidate.id, { title: `Late archived candidate · ${updatedTitle}` });
       }
       await route.continue();
     });
     await newEditor(page); await showRelated(page);
     await page.locator("#ticket-related-search").fill("Late archived");
     await expect(page.locator(`[data-related-id="${f.candidate.id}"]`)).toBeVisible();
-    expect(requests.map(url => url.searchParams.has("cursor"))).toEqual([false, true, false, true]);
-    expect(statuses).toEqual([200, 409, 200, 200]);
+    await expect(page.locator(`[data-related-id="${f.candidate.id}"]`)).toContainText(updatedTitle);
+    expect(requests.map(url => url.searchParams.has("cursor"))).toEqual([false, true]);
+    expect(statuses).toEqual([200, 200]);
     await page.locator(`[data-related-id="${f.candidate.id}"]`).click();
     await page.locator("#ticket-related-search").fill("Required");
     const updatedOption = page.locator(`[data-related-id="${f.blocker.id}"]`);
     await expect(updatedOption).toHaveCount(1);
-    await expect(updatedOption).toContainText(updatedTitle);
-    expect(requests).toHaveLength(4);
+    await expect(updatedOption).toContainText(f.blocker.title);
+    expect(requests).toHaveLength(2);
     await page.locator("#ticket-title").fill("Saved with archived relation");
     await page.locator('#editor-form button[type="submit"]').click();
     await expect(page.locator("#editor-dialog")).toHaveJSProperty("open", false);

@@ -48,22 +48,25 @@ test("partial prefix requests only the desired count and keeps continuation", as
   const next = new URL(ticketPageUrl("/api/boards/4/tickets?order=completed_desc",50,response.page.nextCursor),"http://localhost");
   assert.equal(next.searchParams.get("limit"),"50"); assert.equal(next.searchParams.get("cursor"),"after-five");
 });
-test("bad page contracts fail instead of silently exposing incomplete data or looping", async () => {
-  for (const value of [{tickets:[]}, {tickets:[],page:{total:2,nextCursor:null}}, {tickets:[],page:{total:2,nextCursor:"next"}}]) {
+test("malformed pages and repeated cursors still fail", async () => {
+  for (const value of [{tickets:[]}, {tickets:[{}],page:{total:1,nextCursor:null}}, {tickets:[],page:{total:2,nextCursor:"next"}}]) {
     await assert.rejects(collectTicketPages(async () => value,"/api/boards/4/tickets"));
   }
   await assert.rejects(collectTicketPages(async () => ({tickets:rows(1),page:{total:50,nextCursor:"same"}}),"/api/boards/4/tickets"),/Repeated/);
 });
 
-test("collection rejects mismatched page revision headers and restarts atomically", async () => {
+test("collection follows live cursors across revisions, deduplicates IDs and accepts an empty tail", async () => {
   let calls = 0;
   const result = await collectTicketPages(async () => {
     calls++;
-    if (calls === 1) return {tickets:rows(200),page:{total:201,nextCursor:"old"},ticketRevision:"1"};
-    if (calls === 2) return {tickets:rows(1,201),page:{total:201,nextCursor:null},ticketRevision:"2"};
-    return {tickets:[{id:700}],page:{total:1,nextCursor:null},ticketRevision:"2"};
+    if (calls === 1) return {tickets:rows(200),page:{total:204,nextCursor:"first"},ticketRevision:"1"};
+    if (calls === 2) return {tickets:[{id:200,title:"Moved"}, {id:203}],page:{total:203,nextCursor:"second"},ticketRevision:"2"};
+    return {tickets:[],page:{total:198,nextCursor:null},ticketRevision:"3"};
   }, "/api/boards/4/tickets");
-  assert.deepEqual(result.tickets,[{id:700}]); assert.equal(result.ticketRevision,"2");
+  assert.equal(calls, 3);
+  assert.deepEqual(result.tickets, [...rows(199), {id:200,title:"Moved"}, {id:203}]);
+  assert.deepEqual(result.page, {total:198,nextCursor:null});
+  assert.equal(result.ticketRevision,"3");
   assert.ok(!Object.keys(result).includes("ticketRevision"));
 });
 

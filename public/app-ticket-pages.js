@@ -5,11 +5,19 @@ import { translateError } from "./app-i18n.js";
 
 const defaultPageSize = 200;
 const maxProjectionPageSize = 800;
+/** @type {WeakMap<Record<string, unknown>, number>} */
+const ticketReadRevisions = new WeakMap();
+
+/** @param {Record<string, unknown>} ticket */
+export function ticketReadRevision(ticket) {
+  return ticketReadRevisions.get(ticket) ?? -1;
+}
 
 /** @param {unknown} value @returns {TicketPage} */
 export function readTicketPage(value) {
   const page = /** @type {TicketPage} */ (value);
   if (!page || !Array.isArray(page.tickets) || !page.page ||
+      page.tickets.some(ticket => !ticket || !Number.isSafeInteger(ticket.id)) ||
       !Number.isSafeInteger(page.page.total) || page.page.total < 0 ||
       !(page.page.nextCursor === null || typeof page.page.nextCursor === "string") ||
       page.page.nextCursor === "") throw new Error(translateError("Invalid ticket page response"));
@@ -27,7 +35,7 @@ export function ticketPageUrl(url, limit, cursor = null, order = "position_asc")
 }
 
 /**
- * Stage a complete collection before exposing it. A 409 discards every staged row.
+ * Follow the live cursor and stage unique rows before exposing the collection.
  * @param {FetchPage} fetchPage
  * @param {string | URL} url
  * @param {{limit?: number, order?: string, init?: RequestInit, isCurrent?: () => boolean, followPageLimit?: boolean}} [options]
@@ -41,7 +49,7 @@ export async function collectTicketPages(fetchPage, url, options = {}) {
   }
   let pageLimitDowngraded = false;
   for (let attempt = 0; ; attempt += 1) {
-    /** @type {Array<Record<string, unknown>>} */ const tickets = [];
+    /** @type {Map<unknown, Record<string, unknown>>} */ const tickets = new Map();
     /** @type {string | null} */ let cursor = null;
     const seen = new Set();
     let total = -1;
@@ -50,7 +58,7 @@ export async function collectTicketPages(fetchPage, url, options = {}) {
     try {
       do {
         checkCurrent();
-        const remaining = wanted - tickets.length;
+        const remaining = wanted - tickets.size;
         let count = Math.min(pageSize, remaining);
         let response;
         try {
@@ -70,22 +78,24 @@ export async function collectTicketPages(fetchPage, url, options = {}) {
           && Number.isSafeInteger(page.ticketPageLimit) && page.ticketPageLimit > defaultPageSize) {
           pageSize = Math.min(maxProjectionPageSize, page.ticketPageLimit);
         }
-        if (total !== -1 && revision !== page.ticketRevision) throw Object.assign(new Error(translateError("ticket list changed; restart pagination")), { status: 409 });
         revision = page.ticketRevision;
-        if (total !== -1 && total !== page.page.total) throw new Error(translateError("Ticket page total changed without invalidation"));
         total = page.page.total;
         if (page.tickets.length > count || (page.page.nextCursor && page.tickets.length === 0)) throw new Error(translateError("Invalid ticket page response"));
-        tickets.push(...page.tickets);
+        const readRevision = Number(revision);
+        for (const ticket of page.tickets) {
+          if (Number.isSafeInteger(readRevision)) ticketReadRevisions.set(ticket, readRevision);
+          tickets.set(ticket.id, ticket);
+        }
         cursor = page.page.nextCursor;
         if (cursor && seen.has(cursor)) throw new Error(translateError("Repeated ticket page cursor"));
         if (cursor) seen.add(cursor);
-      } while (cursor && tickets.length < wanted);
-      if (tickets.length > total || (!cursor && tickets.length !== total)) throw new Error(translateError("Incomplete ticket page response"));
-      const result = { tickets, page: { nextCursor: cursor, total } };
+      } while (cursor && tickets.size < wanted);
+      const result = { tickets: [...tickets.values()], page: { nextCursor: cursor, total } };
       if (revision) Object.defineProperty(result, "ticketRevision", { value: revision });
       return result;
     } catch (error) {
       checkCurrent();
+      // Older servers can still reject a continuation after a write.
       if (/** @type {{status?: number}} */ (error)?.status !== 409 || attempt >= 2) throw error;
     }
   }

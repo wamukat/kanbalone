@@ -314,18 +314,21 @@ async function loadMoreCompletionTickets(laneId) {
   const current = detail?.completionPages?.[laneId];
   const generation = boardRefreshGeneration;
   if (!current || !current.nextCursor) return null;
+  const cursor = current.nextCursor;
   const wanted = current.tickets.length + 50;
   try {
-    const result = readTicketPage(await api(ticketPageUrl(current.url, 50, current.nextCursor)));
-    if (state.boardDetail !== detail || generation !== boardRefreshGeneration || state.viewMode !== "kanban") return null;
-    current.tickets.push(...result.tickets);
+    const result = readTicketPage(await api(ticketPageUrl(current.url, 50, cursor)));
+    if (state.boardDetail !== detail || generation !== boardRefreshGeneration || state.viewMode !== "kanban" || current.nextCursor !== cursor) return null;
+    if (result.page.nextCursor === cursor) throw new Error(t("Repeated ticket page cursor"));
+    const ids = new Set(state.boardTickets.map((ticket) => ticket.id));
+    const tickets = result.tickets.filter((ticket) => !ids.has(ticket.id));
+    current.tickets.push(...tickets);
     current.total = result.page.total;
     current.nextCursor = result.page.nextCursor;
-    detail.tickets.push(...result.tickets);
-    const ids = new Set(state.boardTickets.map((ticket) => ticket.id));
-    state.boardTickets.push(...result.tickets.filter((ticket) => !ids.has(ticket.id)));
-    completionRequested.set(laneId, wanted);
-    return result;
+    detail.tickets.push(...tickets);
+    state.boardTickets.push(...tickets);
+    completionRequested.set(laneId, current.tickets.length);
+    return { ...result, tickets };
   } catch (error) {
     if (state.boardDetail !== detail || generation !== boardRefreshGeneration || state.viewMode !== "kanban") return null;
     if (error.status !== 409) throw error;

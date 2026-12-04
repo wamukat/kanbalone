@@ -9,7 +9,7 @@ export function displayChanged(display, view) {
   return display.showBody !== view.showBody || display.showLatestComment !== view.showLatestComment || display.sort !== (view.sort ?? "position_asc");
 }
 
-export function renderCustomView({ view, display, page, catalog, pageIndex, pageSize, esc }) {
+export function renderCustomView({ view, display, page, catalog, pageIndex, esc }) {
   const dirty = displayChanged(display, view);
   const boards = new Map(catalog.map(board => [board.id, board]));
   const rules = new Map(view.rules.map(rule => [rule.boardId, rule]));
@@ -95,7 +95,7 @@ export function renderCustomView({ view, display, page, catalog, pageIndex, page
     ${page.boardCounts.map(group).join("")}
     ${paging ? `<nav class="cv-paging" aria-label="${t("Result pages")}">
       <button type="button" data-view-action="previous" ${pageIndex ? "" : "disabled"}>${t("Previous")}</button>
-      <span>${esc(t("{first}–{last} of {total}", { first: pageIndex * pageSize + 1, last: pageIndex * pageSize + page.tickets.length, total: page.total }))}</span>
+      <span>${esc(t("Page {page} · {count} shown", { page: pageIndex + 1, count: page.tickets.length }))}</span>
       <button type="button" data-view-action="next" ${page.nextCursor ? "" : "disabled"}>${t("Next")}</button>
     </nav>` : ""}`;
 }

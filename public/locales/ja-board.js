@@ -21,6 +21,7 @@ export default {
   "Could not export board. Please try again.": "ボードをエクスポートできませんでした。もう一度お試しください。",
   "The board exceeds the export size limit with its images. Use a backup of the database and image files.": "画像を含むボードがエクスポートの容量上限を超えています。データベースと画像ファイルのバックアップを使用してください。",
   "Show {count} more ({remaining} remaining)": "さらに{count}件表示（残り{remaining}件）",
+  "Show more tickets": "さらに表示",
   "Show latest 5": "最近の5件に戻す",
   "Completion lanes show the most recently completed tickets first.": "完了レーンは最近完了した順に表示します。",
 

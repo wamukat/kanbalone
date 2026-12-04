@@ -1,7 +1,7 @@
 import { t } from "./app-i18n.js";
 import { createViewSettings, definitionOf, emptyDefinition } from "./app-custom-view-settings.js";
 import { displayChanged, renderCustomView } from "./app-custom-view-list.js";
-import { PAGE_SIZE, readViewPage } from "./app-custom-view-pages.js";
+import { readViewPage } from "./app-custom-view-pages.js";
 
 export function createCustomViews(ctx) {
   const { api, sendJson, escapeHtml: esc, elements, state } = ctx;
@@ -93,7 +93,7 @@ export function createCustomViews(ctx) {
     const expanded = [...panel.querySelectorAll('[data-view-expand][aria-expanded="true"]')].map(button => ({
       field: button.dataset.viewExpand, ticketId: button.dataset.rowId, commentId: button.dataset.commentId,
     }));
-    panel.innerHTML = renderCustomView({ view: saved, display, page, catalog, pageIndex: index, pageSize: PAGE_SIZE, esc });
+    panel.innerHTML = renderCustomView({ view: saved, display, page, catalog, pageIndex: index, esc });
     if (key) (panel.querySelector(key) ?? panel.querySelector("#custom-view-heading")).focus({ preventScroll: true });
     panel.scrollTop = scroll;
     for (const { field, ticketId, commentId } of expanded) {

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createBoard, createTicket, startTestApp, updateTicket, showCurrentTicket } from "./helpers.js";
+import { KanbanDb } from "../../src/db.js";
 
 async function seed(page: Page, baseUrl: string, openCount = 140) {
   const boundaryChildId = openCount + 65;
@@ -112,6 +113,58 @@ test("failed completion append keeps visible rows and permits retry", async ({ p
     await expect(page.locator(".completion-show-more")).toBeEnabled();
     await page.locator(".completion-show-more").click();
     await expect(lane(page, doneId).locator(".ticket-card")).toHaveCount(55);
+  } finally { await close(); }
+});
+
+test("completion continues when the count shrinks and skips a repeated ticket", async ({ page }) => {
+  test.setTimeout(60_000);
+  const { baseUrl, dbFile, close } = await startTestApp(page);
+  try {
+    const fixture = await seed(page, baseUrl);
+    const doneId = fixture.lanes.find((l: { isCompletionLane: boolean }) => l.isCompletionLane).id;
+    const cards = lane(page, doneId).locator(".ticket-card");
+    const more = page.locator(".completion-show-more");
+    const cursorResponse = () => page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname === `/api/boards/${fixture.board.id}/tickets` &&
+        url.searchParams.get("order") === "completed_desc" && url.searchParams.has("cursor");
+    });
+    await page.goto(`${baseUrl}/boards/${fixture.board.id}`);
+    await expect(cards).toHaveCount(5);
+    await more.click();
+    await expect(cards).toHaveCount(55);
+    const [repeat, ...removed] = await cards.evaluateAll(rows => rows.map(row => Number((row as HTMLElement).dataset.ticketId)));
+    // Change the saved fixture directly so SSE does not refresh the reader.
+    const db = new KanbanDb(dbFile);
+    try {
+      db.sqlite.transaction(() => {
+        db.sqlite.prepare("UPDATE tickets SET resolved_at = '1900-01-01T00:00:00.000Z' WHERE id = ?").run(repeat);
+        const deleteRow = db.sqlite.prepare("DELETE FROM tickets WHERE id = ?");
+        for (const id of removed) deleteRow.run(id);
+      })();
+    } finally { db.close(); }
+
+    const pending = cursorResponse();
+    await more.click();
+    const middle = await pending;
+    expect(middle.status()).toBe(200);
+    const middlePage = await middle.json();
+    expect(middlePage.page.total).toBe(66);
+    expect(middlePage.page.nextCursor).toBeTruthy();
+    await expect(cards).toHaveCount(105);
+    await expect(page.locator(`.lane[data-lane-id="${doneId}"] .lane-count`)).toHaveText("66");
+    await expect(more).toBeVisible();
+
+    const finalPending = cursorResponse();
+    await more.click();
+    const last = await finalPending;
+    expect(last.status()).toBe(200);
+    const lastPage = await last.json();
+    expect(lastPage.tickets.some((ticket: { id: number }) => ticket.id === repeat)).toBe(true);
+    expect(lastPage.page.nextCursor).toBe(null);
+    await expect(cards).toHaveCount(120);
+    await expect(lane(page, doneId).locator(`.ticket-card[data-ticket-id="${repeat}"]`)).toHaveCount(1);
+    await expect(more).toBeHidden();
   } finally { await close(); }
 });
 

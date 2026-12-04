@@ -47,7 +47,7 @@ export default {
   "Result pages": "結果のページ",
   "Previous": "前へ",
   "Next": "次へ",
-  "{first}–{last} of {total}": "{total}件中 {first}〜{last}件",
+  "Page {page} · {count} shown": "{page}ページ目 · {count}件表示",
   "1 matching ticket · archived tickets excluded": "該当する課題：1件（アーカイブ済みを除く）",
   "{count} matching tickets · archived tickets excluded": "該当する課題：{count}件（アーカイブ済みを除く）",
   "No tickets match. Edit the view to change its filters.": "条件に一致する課題はありません。「ビューを編集」で条件を変更できます。",

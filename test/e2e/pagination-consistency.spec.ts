@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { createBoard, createTicket, startTestApp, updateTicket } from "./helpers.js";
 
-test("Kanban never renders mixed lane revisions when a ticket moves between requests", async ({ page }) => {
+test("Kanban renders one card without refetching lanes when a ticket moves between requests", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {
     const fixture = await createBoard(page.request, baseUrl, {name:"Revision consistency",laneNames:["todo","doing"]});
-    const boardId = fixture.board.id, from = fixture.lanes[0].id, to = fixture.lanes[1].id;
+    const boardId = fixture.board.id, from = fixture.lanes[1].id, to = fixture.lanes[0].id;
     const ticket = await createTicket(page.request, baseUrl, boardId, {laneId:from,title:"Moving ticket"});
-    // Isolate the paging consistency guard: deliberately suppress SSE's independent refresh.
+    // Isolate the collection load by suppressing SSE's independent refresh.
     await page.route("**/api/boards/*/events", route => route.abort());
     await page.goto(`${baseUrl}/boards/${boardId}`);
     await expect(page.locator(`.ticket-card[data-ticket-id="${ticket.id}"]`)).toHaveCount(1);
@@ -41,8 +41,8 @@ test("Kanban never renders mixed lane revisions when a ticket moves between requ
     await expect(page.locator(`.ticket-list[data-lane-id="${to}"] .ticket-card`)).toHaveCount(1);
     await expect(page.locator(`.ticket-list[data-lane-id="${from}"] .ticket-card`)).toHaveCount(0);
     await expect(page.locator(`.ticket-card[data-ticket-id="${ticket.id}"]`)).toHaveCount(1);
-    expect(requests.filter(id => id === String(from)).length).toBeGreaterThanOrEqual(2);
-    expect(requests.filter(id => id === String(to)).length).toBeGreaterThanOrEqual(2);
+    expect(requests.filter(id => id === String(from))).toHaveLength(1);
+    expect(requests.filter(id => id === String(to))).toHaveLength(1);
     expect(await page.evaluate(() => (window as unknown as {pagingConsistency:{duplicateSeen:boolean}}).pagingConsistency.duplicateSeen)).toBe(false);
     expect((await (await page.request.get(`${baseUrl}/api/tickets/${ticket.id}`)).json()).laneId).toBe(to);
   } finally { await close(); }

@@ -185,7 +185,7 @@ paths:
     post:
       operationId: queryCustomView
       summary: Read one page of matches with exact totals and reference warnings
-      description: Accepts an unsaved or saved definition. Pass its nextCursor with the same definition for the next page. A malformed or incompatible cursor returns 400 with code invalid_cursor. A 409 with code stale_cursor requires restarting from the first page.
+      description: Accepts an unsaved or saved definition. Pass its nextCursor with the same definition to continue after the last sort key against current data. Edits between requests can change counts and cause moved or refiltered tickets to repeat or be skipped. A malformed or mismatched cursor returns 400 with code invalid_cursor. A recognized legacy cursor with an incompatible format returns 409 with code stale_cursor and requires starting from the first page.
       requestBody:
         required: true
         content:
@@ -201,12 +201,16 @@ paths:
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "200":
-          description: A page and counts for the entire result, including boards with zero matches
+          description: Rows and counts from the same read transaction, including boards with zero matches
           content:
             application/json:
               schema: { $ref: '#/components/schemas/CustomViewPage' }
         "400": { $ref: '#/components/responses/Error' }
-        "409": { $ref: '#/components/responses/Error' }
+        "409":
+          description: Recognized legacy cursor with an incompatible format (stale_cursor)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
 
   /api/custom-views/tickets/{ticketId}/text:
     get:
@@ -1034,7 +1038,7 @@ paths:
           maximum: 200
       - name: cursor
         in: query
-        description: Opaque nextCursor from the previous page. Repeat the board, effective filters and order. Equivalent legacy and canonical archive filters can continue the same cursor. Changed list data returns 409 and requires restarting. Requires limit.
+        description: Opaque nextCursor from the previous page. Repeat the board, effective filters and order. Equivalent legacy and canonical archive filters can continue the same cursor. Continuation starts after the cursor's sort key in current data. Tickets that change order or matching status may repeat or be skipped across requests. Requires limit.
         schema:
           type: string
           minLength: 1
@@ -1064,7 +1068,7 @@ paths:
           description: Ticket summary list
           headers:
             X-Kanbalone-Ticket-Revision:
-              description: Present for paged responses. Board ticket-list revision read in the same transaction as this page. Clients combining independent filtered collections can compare revisions and restart when they differ. Not a historical snapshot or a replacement for the opaque cursor.
+              description: Present for paged responses. Board ticket-list revision read in the same transaction as this page. Used as change metadata. Continuation uses nextCursor regardless of revision changes.
               schema:
                 type: integer
                 minimum: 0
@@ -1079,7 +1083,7 @@ paths:
                       $ref: '#/components/schemas/TicketSummary'
                   page:
                     type: object
-                    description: Present only when limit is specified. total counts all matching tickets, including those not in this page. A null nextCursor means there are no further pages.
+                    description: Present only when limit is specified. total counts all matching tickets at the time of this read. Use nextCursor for continuation and stop when it is null.
                     additionalProperties: false
                     required: [nextCursor, total]
                     properties:
@@ -1091,8 +1095,6 @@ paths:
                 required:
                 - tickets
         '400':
-          $ref: '#/components/responses/Error'
-        '409':
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
@@ -1179,8 +1181,6 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
-        '409':
-          $ref: '#/components/responses/Error'
 
   /api/boards/{boardId}/list-ticket-references:
     get:
@@ -1242,8 +1242,6 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
-        '409':
-          $ref: '#/components/responses/Error'
 
   /api/boards/{boardId}/relation-candidates:
     get:
@@ -1262,7 +1260,7 @@ paths:
             maximum: 200
         - name: cursor
           in: query
-          description: Opaque nextCursor from the previous response of this endpoint for the same board. A change in the ticket-list revision returns 409 and requires restarting.
+          description: Opaque nextCursor from the previous response of this endpoint for the same board. Continue after the last ID against current data.
           schema:
             type: string
             minLength: 1
@@ -1304,12 +1302,10 @@ paths:
                       total:
                         type: integer
                         minimum: 0
-                        description: Total number of active and archived tickets on the board.
+                        description: Total number of active and archived tickets on the board at the time of this read.
         '400':
           $ref: '#/components/responses/Error'
         '404':
-          $ref: '#/components/responses/Error'
-        '409':
           $ref: '#/components/responses/Error'
 
   /api/boards/{boardId}/remote-import:
@@ -3294,7 +3290,7 @@ components:
     TicketCollectionCursor:
       name: cursor
       in: query
-      description: Opaque nextCursor for the same projection, board and filters. A changed revision returns 409 and requires restarting.
+      description: Opaque nextCursor for the same projection, board and filters. Continue after the last sort key against current data. Tickets that change order or matching status may repeat or be skipped across requests.
       schema: { type: string, minLength: 1, maxLength: 4096 }
     TicketLaneIds:
       name: lane_ids
@@ -5027,7 +5023,7 @@ components:
         total:
           type: integer
           minimum: 0
-          description: Count across all pages for these filters.
+          description: Count of all matches for these filters at the time of this read. Use nextCursor for continuation.
     ListTicketReference:
       type: object
       additionalProperties: false

@@ -91,14 +91,14 @@ function resolveDefinition(boards: CatalogBoard[], definition: ReturnType<typeof
   return { activeRules, warnings, boardCounts };
 }
 
-function getCursor(secret: string, value: string, query: string, revision: number, keyCount: number): Cursor | "invalid_cursor" | "stale_cursor" {
+function getCursor(secret: string, value: string, query: string, keyCount: number): Cursor | "invalid_cursor" | "stale_cursor" {
   const cursor = decodePaginationToken(secret, value) as (Cursor & { board?: number }) | undefined;
   if (!cursor || typeof cursor.query !== "string" || !Number.isSafeInteger(cursor.revision)
     || !Array.isArray(cursor.keys) || !cursor.keys.every(Number.isSafeInteger)) return "invalid_cursor";
   // The previous release signed six-key view cursors without a board marker.
   if (cursor.v === 1 && cursor.board === undefined && cursor.keys.length === 6) return "stale_cursor";
   if (cursor.v !== 2 || cursor.query !== query || cursor.keys.length !== keyCount) return "invalid_cursor";
-  return cursor.revision === revision ? cursor : "stale_cursor";
+  return cursor;
 }
 
 export function queryCustomView(sqlite: Database.Database, definition: CustomViewDefinition, { limit, cursor }: QueryOptions) {
@@ -108,7 +108,7 @@ export function queryCustomView(sqlite: Database.Database, definition: CustomVie
     const { revision } = sqlite.prepare("SELECT revision FROM custom_view_revision WHERE id = 1").get() as { revision: number };
     const { secret } = sqlite.prepare("SELECT secret FROM ticket_cursor_secret WHERE id = 1").get() as { secret: string };
     const query = createHash("sha256").update(JSON.stringify(["custom-view", configured])).digest("hex");
-    const start = cursor === undefined ? null : getCursor(secret, cursor, query, revision, keys.length);
+    const start = cursor === undefined ? null : getCursor(secret, cursor, query, keys.length);
     if (typeof start === "string") return start;
     const { boards } = getCustomViewCatalog(sqlite);
     const { activeRules, warnings, boardCounts } = resolveDefinition(boards, configured);

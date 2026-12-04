@@ -158,7 +158,7 @@ test("Task history preserves changes and deletion beyond its display excerpt", a
   assert.equal(deleted.updater, "Actor at deletion");
 });
 
-test("Task mutations invalidate ticket cursors and emit SSE only when a write commits", { timeout: 10000 }, async t => {
+test("Task mutations leave ticket cursors usable and emit SSE only when a write commits", { timeout: 10000 }, async t => {
   const { app, request, boardUrl, lanes, taskUrl } = await fixture(t);
   await request("POST", `${boardUrl}/tickets`, 201, { laneId: lanes[0].id, title: "Second" });
   const pageUrl = `${boardUrl}/tickets?limit=1&order=id_asc`;
@@ -172,7 +172,7 @@ test("Task mutations invalidate ticket cursors and emit SSE only when a write co
   let backlog = "";
   try {
     await request("POST", taskUrl, 201, { bodyMarkdown: "New" });
-    await request("GET", pageUrl + "&cursor=" + encodeURIComponent(page.nextCursor), 409);
+    await request("GET", pageUrl + "&cursor=" + encodeURIComponent(page.nextCursor), 200);
     await request("PATCH", `${taskUrl}/1`, 200, { done: false });
     await request("PATCH", `${taskUrl}/1`, 200, { done: true });
     await request("PATCH", `${taskUrl}/1`, 200, { done: true });

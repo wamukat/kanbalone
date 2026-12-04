@@ -202,11 +202,11 @@ curl -fsS --get http://127.0.0.1:3000/api/boards/3/tickets \
 
 `order` accepts `id_asc` (paged default), `position_asc` (legacy lane/archive/position/ID order), and `completed_desc` (completion time descending, position ascending, ID descending; unknown completion times last). Explicit `order` also works without pagination. `priority=1,3` matches low OR high priority; filtering happens before page boundaries and total counting.
 
-Malformed cursors, changed query conditions, invalid arguments or cursor without limit return 400. A change to the board's ticket-list data expires its cursor and returns 409. Changes to referenced tickets on other boards may also expire it. Discard partial results and restart without cursor, with a bounded retry policy. The API does not retain a historical snapshot. A parent and child may be on different pages; an unfetched relation is not an absent relation.
+Malformed cursors, changed query conditions, invalid arguments or cursor without limit return 400. Continue after the last returned sort key using current data, even after edits. Each response reads its rows, count and revision in one transaction. Between requests, inserts and deletes can change the count, and tickets that move or change matching status can repeat or be skipped. Deduplicate by ID when combining pages. A parent and child may appear on different pages, so verify any unfetched relation before acting on it.
 
-Paged responses include `X-Kanbalone-Ticket-Revision`. If combining independent filtered collections on the same board, compare revisions and restart all collections when they differ. Keep cursors opaque.
+Paged responses include `X-Kanbalone-Ticket-Revision` as change metadata for each response. Use `nextCursor` for continuation regardless of changes in the revision or count. Group ticket rows, List references and relation candidates use the same live paging contract.
 
-For automation that modifies tickets, finish collecting the list before writing, or track already-processed IDs and make retries safe. Do not combine rows from before and after a 409, and do not blindly repeat writes.
+For automation that modifies tickets, verify current targets when a decision depends on the entire matching set. Use the write endpoint's preconditions and track already-processed IDs if the operation can be retried.
 
 ## Request Validation
 
@@ -323,7 +323,7 @@ Create a definition with `POST /api/custom-views`:
 
 `scope: "all"` considers every current board and future additions. Each board still needs its own rule. Missing rules are unset (zero matches), `mode: "tags"` with an empty `tagIds` array also matches nothing, and only explicit `mode: "all"` disables tag filtering. Tags are OR within their own board. Deleted references are reported in `warnings` and never broaden a query. Same-name new boards or tags have different IDs. `completion` is `open`, `done` or `all`; archived tickets are excluded.
 
-Read without saving by posting `{definition, limit: 50}` to `POST /api/custom-views/query`. The result contains `total`, `boardCounts`, `warnings`, `tickets`, `nextCursor` and `revision`. Counts cover all matching tickets, not only the current page. Default limit is 50 and maximum is 100. Follow `nextCursor` with the same definition; discard accumulated pages and restart on a stale-cursor 409. A malformed cursor or a cursor for different conditions returns 400. Never treat one page as a complete set for a bulk operation.
+Read without saving by posting `{definition, limit: 50}` to `POST /api/custom-views/query`. The result contains `total`, `boardCounts`, `warnings`, `tickets`, `nextCursor` and `revision`. Counts cover all matches at the time of that read. The default limit is 50 and the maximum is 100. Follow `nextCursor` with the same definition. Edits leave the cursor usable, though tickets that change order or matching status may repeat or be skipped. A malformed cursor or a cursor for different conditions returns 400. A recognized legacy format returns 409 `stale_cursor`; start without a cursor in that case.
 
 By default, rows follow board order, lane order and ticket position, with IDs breaking ties. Body and latest-comment excerpts are returned only when enabled, bounded to 360 Unicode code points. The latest comment is the newest by creation time, then ID. It has a timestamp but no author field. Use `GET /api/custom-views/tickets/:ticketId/text?field=body`, or `field=comment&commentId=N`, to expand exact original Markdown. A comment ID must belong to the ticket.
 

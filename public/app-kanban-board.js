@@ -387,7 +387,7 @@ export function createKanbanBoardModule(ctx, options) {
         useWindow,
         pruneMeasurements: detail.hasDefaultKanbanTickets,
         index: 0,
-        afterRender: lane.isCompletionLane && (page?.total ?? laneTickets.length) > COMPLETION_PREVIEW_COUNT
+        afterRender: lane.isCompletionLane && (page?.nextCursor || laneTickets.length > COMPLETION_PREVIEW_COUNT)
           ? () => list.append(createCompletionSummary(lane, laneTickets, list, visibleTickets.length, page))
           : hiddenInactiveTickets.length > 0
             ? () => list.append(createInactiveTicketsSummary(ctx, hiddenInactiveTickets, inactiveTotal))
@@ -435,15 +435,18 @@ export function createKanbanBoardModule(ctx, options) {
     more.type = "button";
     more.className = "completion-show-more";
     const collapse = document.createElement("button");
+    const laneCount = list.closest(".lane")?.querySelector(".lane-count");
     collapse.type = "button";
     collapse.className = "completion-collapse ghost";
     collapse.textContent = tr("Show latest 5");
     summary.append(more, collapse);
     let shown = initialCount;
     function sync() {
-      const remaining = (page?.total ?? tickets.length) - shown;
-      more.hidden = remaining <= 0;
-      more.textContent = tr("Show {count} more ({remaining} remaining)", {
+      if (page && laneCount) laneCount.textContent = String(page.total);
+      const cached = tickets.length - shown;
+      const remaining = page?.nextCursor ? Math.max(cached, page.total - shown) : cached;
+      more.hidden = !page?.nextCursor && cached <= 0;
+      more.textContent = remaining <= 0 ? tr("Show more tickets") : tr("Show {count} more ({remaining} remaining)", {
         count: formatCount(Math.min(COMPLETION_PAGE_SIZE, remaining)),
         remaining: formatCount(remaining),
       });
