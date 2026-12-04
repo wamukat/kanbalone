@@ -4,8 +4,8 @@ import { t as tr } from "./app-i18n.js";
 /** @typedef {{onCancel(reason?: NameCancelReason): void, onSubmit(input: HTMLInputElement): unknown}} FormCallbacks */
 /** @type {Set<HTMLFormElement>} */
 const savingNames = new Set();
-/** @type {WeakMap<Element, () => void>} */
-const cancelNameEdits = new WeakMap();
+/** @type {WeakMap<Element, {scope: Element, cancel: () => void}>} */
+const nameEdits = new WeakMap();
 let watchingNameClicks = false;
 
 export function hasPendingInlineNameSave() {
@@ -19,17 +19,18 @@ function watchNameClicks() {
     const target = event.target;
     if (!(target instanceof Node) || (target instanceof Element && target.closest("#language-select, #ux-dialog"))) return;
     for (const form of document.querySelectorAll("form[data-inline-name-edit]")) {
-      if (form instanceof HTMLFormElement && !form.contains(target)) {
-        const cancel = cancelNameEdits.get(form);
-        if (cancel && !savingNames.has(form)) window.setTimeout(cancel);
+      if (form instanceof HTMLFormElement) {
+        const edit = nameEdits.get(form);
+        if (edit && !edit.scope.contains(target) && !savingNames.has(form)) window.setTimeout(edit.cancel);
       }
     }
   }, true);
 }
 
 /** @typedef {{validateName?: (value: string) => string, nameSaveErrorMessage?: string}} NameValidation */
-/** @param {HTMLFormElement} form @param {HTMLInputElement} input @param {FormCallbacks & NameValidation & {validate(): boolean}} handlers */
-function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate, validateName, nameSaveErrorMessage }) {
+/** @param {HTMLFormElement} form @param {HTMLInputElement} input @param {FormCallbacks & NameValidation & {validate(): boolean, nameEditScope?: Element | null}} handlers */
+function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate, validateName, nameSaveErrorMessage, nameEditScope }) {
+  const scope = nameEditScope ?? form;
   let composing = false;
   let compositionEnter = false;
   let closed = false;
@@ -48,9 +49,10 @@ function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate, vali
   const cancel = (reason = "outside") => {
     if (closed || !form.isConnected || savingNames.has(form)) return;
     closed = true;
+    scope.removeEventListener("focusout", handleFocusOut);
     onCancel(reason);
   };
-  cancelNameEdits.set(form, cancel);
+  nameEdits.set(form, { scope, cancel });
   watchNameClicks();
   form.addEventListener("compositionstart", () => { composing = true; });
   form.addEventListener("compositionend", () => { composing = false; });
@@ -73,12 +75,15 @@ function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate, vali
   form.addEventListener("keyup", (event) => {
     if (event.key === "Enter") compositionEnter = false;
   });
-  form.addEventListener("focusout", (event) => {
+  /** @param {Event} event */
+  function handleFocusOut(event) {
+    if (!(event instanceof FocusEvent)) return;
     if ((event.relatedTarget instanceof Element && event.relatedTarget.id === "language-select") || savingNames.has(form)) return;
     window.setTimeout(() => {
-      if (!form.contains(document.activeElement)) cancel();
+      if (!scope.contains(document.activeElement)) cancel();
     });
-  });
+  }
+  scope.addEventListener("focusout", handleFocusOut);
   const clearError = () => {
     error.hidden = true;
     error.textContent = "";
@@ -109,11 +114,12 @@ function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate, vali
       input.readOnly = false;
       form.removeAttribute("aria-busy");
       savingNames.delete(form);
+      if (!form.isConnected) scope.removeEventListener("focusout", handleFocusOut);
     }
   };
 }
 
-/** @param {FormCallbacks & NameValidation & {className: string, html: string, inputSelector: string, cancelOnFocusOut?: string, requiredMessage?: string, nameEdit?: boolean}} options */
+/** @param {FormCallbacks & NameValidation & {className: string, html: string, inputSelector: string, cancelOnFocusOut?: string, requiredMessage?: string, nameEdit?: boolean, nameEditScope?: Element | null}} options */
 export function createInlineTextForm({
   className,
   html,
@@ -123,6 +129,7 @@ export function createInlineTextForm({
   cancelOnFocusOut = "empty",
   requiredMessage = "",
   nameEdit = false,
+  nameEditScope,
   validateName,
   nameSaveErrorMessage,
 }) {
@@ -139,7 +146,7 @@ export function createInlineTextForm({
     return true;
   };
   const submitName = nameEdit
-    ? bindInlineNameEditing(form, input, { onCancel, onSubmit, validate, validateName, nameSaveErrorMessage })
+    ? bindInlineNameEditing(form, input, { onCancel, onSubmit, validate, validateName, nameSaveErrorMessage, nameEditScope })
     : null;
   form.addEventListener("submit", async (event) => {
     event.preventDefault();

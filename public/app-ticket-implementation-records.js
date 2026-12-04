@@ -84,14 +84,14 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
 
   function syncSubmitLabel() {
     const patch = t("Post implementation record");
-    const label = isComposing() ? patch : t("Add Comment");
+    const label = isComposing() ? patch : t("Post comment");
     elements.saveCommentButton.classList.toggle("icon-button", isComposing());
     elements.saveCommentButton.setAttribute("aria-label", label);
     if (isComposing()) {
       elements.saveCommentButton.removeAttribute("data-i18n");
       elements.saveCommentButton.innerHTML = icon("send");
     } else {
-      elements.saveCommentButton.setAttribute("data-i18n", "Add Comment");
+      elements.saveCommentButton.setAttribute("data-i18n", "Post comment");
       elements.saveCommentButton.textContent = label;
     }
     elements.saveCommentButton.title = t("{action} (Ctrl/Cmd+Enter)", { action: label });

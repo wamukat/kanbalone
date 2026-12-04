@@ -1,6 +1,7 @@
 import { createSaveShortcutGuard } from "./app-save-shortcut.js";
 import { t } from "./app-i18n.js";
 import { createToastModule } from "./app-toast.js";
+import { setSectionHelpExpanded } from "./app-section-help.js";
 import { icon } from "./icons.js";
 
 export function createUxModule(ctx) {
@@ -77,8 +78,18 @@ export function createUxModule(ctx) {
     resolver(value);
   }
 
+  function setHeadingHelp(headingHelp) {
+    const { uxHelpToggle, uxHelp } = elements;
+    setSectionHelpExpanded(uxHelpToggle, false);
+    uxHelpToggle.hidden = !headingHelp;
+    uxHelpToggle.title = headingHelp?.label ?? "";
+    uxHelpToggle.setAttribute("aria-label", uxHelpToggle.title);
+    uxHelp.textContent = headingHelp?.text ?? "";
+  }
+
   function renderConfirmation({ title, message, details = [], warning = "", help = [], submitLabel, cancelLabel, submitIcon = "trash-2", detailsLabel = t("This will delete:"), fields = "" }) {
     elements.uxTitle.textContent = title;
+    setHeadingHelp();
     elements.uxMessage.hidden = !message && details.length === 0 && !warning && help.length === 0;
     elements.uxMessage.innerHTML = renderConfirmMessage(message, details, warning, help, detailsLabel);
     elements.uxDismissButton.textContent = cancelLabel ?? t(submitLabel ? "Cancel" : "Close");
@@ -107,12 +118,13 @@ export function createUxModule(ctx) {
     });
   }
 
-  function openFormDialog({ title, message = "", fields = "", submitLabel = t("Save"), onSubmit: handler = null }) {
+  function openFormDialog({ title, message = "", fields = "", submitLabel = t("Save"), headingHelp, onSubmit: handler = null }) {
     return new Promise((resolve) => {
       state.uxResolver = resolve;
       onSubmit = handler;
       setSubmitting(false);
       elements.uxTitle.textContent = title;
+      setHeadingHelp(headingHelp);
       elements.uxMessage.hidden = !message;
       elements.uxMessage.textContent = message;
       elements.uxDismissButton.textContent = t("Cancel");

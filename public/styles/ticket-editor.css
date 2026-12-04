@@ -265,17 +265,16 @@
 }
 
 .image-attachment-feedback {
-  display: grid;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
   overflow-wrap: anywhere;
   font-size: var(--font-size-label);
 }
 
 .image-attachment-feedback > span {
-  grid-area: 1 / 1;
-}
-
-.image-attachment-feedback:has([data-image-upload-status]:not(:empty)) > .muted {
-  visibility: hidden;
+  min-width: 0;
 }
 
 .ux-fields label {

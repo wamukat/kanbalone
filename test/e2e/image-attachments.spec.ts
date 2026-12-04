@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { createBoard, createTicket, startTestApp, showCurrentTicket } from "./helpers.js";
+import { createBoard, createTag, createTicket, startTestApp, showCurrentTicket } from "./helpers.js";
 
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aUa8AAAAASUVORK5CYII=";
 const imageUrl = /\/api\/attachments\/[a-f0-9]{64}/;
@@ -243,11 +243,32 @@ test("rejected files preserve the selection, report errors and allow a retry", a
   const { baseUrl, close } = await startTestApp(page);
   try {
     const { board } = await createBoard(page.request, baseUrl, { name: "Image recovery", laneNames: ["Todo"] });
+    await createTag(page.request, baseUrl, board.id, { name: "UI" });
     await page.goto(`${baseUrl}/boards/${board.id}`);
     await page.getByRole("button", { name: "New ticket" }).click();
     const input = page.locator("#ticket-body");
     await input.fill("Keep selected text");
+    const attachments = input.locator("+ .image-attachment-feedback");
+    const help = attachments.getByRole("button", { name: "Image attachment help" });
+    const guidance = attachments.getByText("Drop or paste an image (PNG, JPEG, GIF, WebP, up to 10 MiB)", { exact: true });
+    await expect(guidance).toBeHidden();
+    await help.press("Enter");
+    await expect(guidance).toBeVisible();
+    await expect(help).toHaveAttribute("aria-expanded", "true");
+    const tagSearch = page.locator("#ticket-tag-search");
+    await tagSearch.fill("UI");
+    await expect(page.locator("#ticket-tag-options .tag-picker-item")).toHaveCount(1);
+    await tagSearch.press("Escape");
+    await expect(page.locator("#ticket-tag-options")).toBeHidden();
+    await expect(guidance).toBeVisible();
+    await input.dispatchEvent("keydown", { key: "Escape", keyCode: 229 });
+    await expect(guidance).toBeVisible();
+    await input.press("Escape");
+    await expect(help).toBeFocused();
+    await expect(guidance).toBeHidden();
+    await expect(input).toHaveValue("Keep selected text");
     await transfer(input, "drop", [{ name: "vector.svg", type: "image/svg+xml" }, { name: "large.png", size: 10 * 1024 * 1024 + 1 }], 0, 4);
+    await expect(guidance).toBeHidden();
     await expect(uploadStatus(input)).toContainText("Unsupported image type: vector.svg");
     await expect(uploadStatus(input)).toContainText("Image exceeds 10 MiB: large.png");
     await expect(input).toHaveValue("Keep selected text");
@@ -298,7 +319,7 @@ test("a discarded upload cannot change the next board's comment draft", async ({
     upload.release();
     await upload.finished;
     await expect(composer).toHaveValue("Second draft");
-    await expect(uploadStatus(composer)).toHaveText("");
+    await expect(uploadStatus(composer.locator(".."))).toHaveText("");
     await page.locator("#save-comment-button").click();
     await expect(page.locator("#ticket-comments")).toContainText("Second draft");
     const original = await (await page.request.get(`${baseUrl}/api/tickets/${ticket.id}`)).json();

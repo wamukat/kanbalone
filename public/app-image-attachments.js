@@ -1,4 +1,6 @@
 import { t } from "./app-i18n.js";
+import { setSectionHelpExpanded } from "./app-section-help.js";
+import { icon } from "./icons.js";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const IMAGE_TYPES = {
@@ -58,17 +60,28 @@ export function createImageAttachments(api, showToast) {
   function bind(input, isCurrent) {
     if (editors.has(input)) return;
     const description = document.createElement("span");
+    const button = document.createElement("button");
     const hint = document.createElement("span");
     const status = document.createElement("span");
     description.className = "image-attachment-feedback";
     hint.className = "muted";
     hint.id = `image-attachment-hint-${++nextDescriptionId}`;
     hint.textContent = t("Drop or paste an image (PNG, JPEG, GIF, WebP, up to 10 MiB)");
+    hint.hidden = true;
+    button.type = "button";
+    button.className = "ghost icon-button";
+    button.dataset.sectionHelp = "";
+    button.title = t("Image attachment help");
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-controls", hint.id);
+    button.setAttribute("aria-expanded", "false");
+    button.innerHTML = icon("info");
     status.className = "editor-save-state";
     status.dataset.imageUploadStatus = "";
     status.setAttribute("role", "status");
-    description.append(hint, status);
-    input.after(description);
+    description.append(button, hint, status);
+    (input.closest("label") ?? input).after(description);
+    input.setAttribute("data-section-help-target", hint.id);
     const describedBy = input.getAttribute("aria-describedby");
     input.setAttribute("aria-describedby", [describedBy, hint.id].filter(Boolean).join(" "));
 
@@ -92,6 +105,7 @@ export function createImageAttachments(api, showToast) {
       selectionBeforeInput = null;
       errorMessage = "";
       composing = false;
+      setSectionHelpExpanded(button, false);
       syncStatus();
     }
 

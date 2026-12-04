@@ -481,29 +481,8 @@ a.ticket-external-reference-ref:hover {
 }
 
 .ticket-detail-inline-edit-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
   justify-self: start;
   margin-top: var(--space-2);
-  padding: 0.22rem 0.5rem;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-muted);
-  font-size: var(--font-size-label);
-  font-weight: var(--font-weight-semibold);
-  cursor: pointer;
-}
-
-.ticket-detail-inline-edit-button:hover {
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-  color: var(--accent);
-}
-
-.ticket-detail-inline-edit-button .icon {
-  width: var(--icon-size-small);
-  height: var(--icon-size-small);
 }
 
 .ticket-detail-body-input {
@@ -518,7 +497,7 @@ a.ticket-external-reference-ref:hover {
   align-items: center;
   gap: var(--space-3);
   flex-wrap: wrap;
-  justify-content: space-between;
+  justify-content: flex-end;
 }
 
 .status-pill {
@@ -659,6 +638,14 @@ a.ticket-external-reference-ref:hover {
 
 .ticket-visit-range {
   justify-content: space-between;
+  align-items: center;
+}
+
+.ticket-visit-range-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .ticket-visit-range time {

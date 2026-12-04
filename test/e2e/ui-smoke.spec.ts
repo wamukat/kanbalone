@@ -202,7 +202,8 @@ test("board renders and ticket dialog actions are wired", async ({ page }) => {
     await expect(page.locator("#list-board")).toBeVisible();
     await expect(page.locator(".list-header")).toContainText("Lane");
     await expect(page.locator(".list-header")).toContainText("Status");
-    await expect(page.locator(".list-actions").first()).toContainText("Select tickets to edit in bulk");
+    await expect(page.locator(".list-actions").first().getByRole("status")).toContainText(/\d+ tickets/);
+    await expect(page.getByText("Select tickets to edit in bulk", { exact: true })).toHaveCount(0);
     await expect(page.locator(".list-action-button")).toHaveCount(0);
     const smokeTicketPriorityCell = page.locator(".list-row", { hasText: "Smoke ticket" }).locator(".list-priority-cell");
     await expect(smokeTicketPriorityCell.locator(".list-compact-label[aria-hidden='true']")).toHaveText("Priority");
@@ -257,7 +258,7 @@ test("board renders and ticket dialog actions are wired", async ({ page }) => {
     await expect(resolvedCardStatus).toHaveAttribute("aria-label", "Resolved");
     await expect(resolvedCardStatus.locator(".kanban-card-icon")).toHaveCSS("mask-image", /\/group-row-icons\/check\.svg/);
     await expect(page.locator("#export-board-button use[href='/icons.svg#download']")).toHaveCount(1);
-    await expect(page.locator(".import-button use[href='/icons.svg#upload']")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Import board" }).locator("use[href='/icons.svg#upload']")).toHaveCount(1);
     await expect(page.locator("#board-rename-inline-host")).toContainText("UI Smoke");
     await expect(page.locator("[data-board-rename-start] use[href='/icons.svg#pencil']")).toHaveCount(1);
     await expect(page.locator("#delete-board-button use[href='/icons.svg#trash-2']")).toHaveCount(1);

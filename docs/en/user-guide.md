@@ -309,7 +309,7 @@ Open the sidebar gear to rename the board, set completion lanes, export or impor
 
 **Rename the board**: click the pencil beside its name, edit it, and press **Enter** to save. Press **Esc** to cancel.
 
-**Set completion lanes**: under **Completion lanes**, click **Set up** (or **Change**), select lanes, and click **Save**. If ticket completion states will change, review the counts before confirming.
+**Set completion lanes**: under **Completion lanes**, click the pencil (**Edit completion lanes**), select lanes, and click **Save**. If ticket completion states will change, review the counts before confirming.
 
 Under **This browser**, **Updater** and **Language** apply to this browser rather than a single board.
 

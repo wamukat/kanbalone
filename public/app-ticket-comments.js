@@ -120,10 +120,11 @@ export function createTicketCommentsModule(ctx) {
       return;
     }
     elements.commentForm.hidden = !isCommentComposerOpen;
-    elements.commentComposeToggle.setAttribute("aria-expanded", String(isCommentComposerOpen));
-    elements.commentComposeToggle.innerHTML = isCommentComposerOpen
-      ? `${icon("x")}<span>${t("Hide Comment Form")}</span>`
-      : `${icon("plus")}<span>${t("Add Comment")}</span>`;
+    const toggle = elements.commentComposeToggle;
+    toggle.setAttribute("aria-expanded", String(isCommentComposerOpen));
+    toggle.title = t(isCommentComposerOpen ? "Hide Comment Form" : "Add Comment");
+    toggle.setAttribute("aria-label", toggle.title);
+    toggle.innerHTML = icon(isCommentComposerOpen ? "x" : "plus");
     ctx.syncDialogScrollLock?.();
   }
 

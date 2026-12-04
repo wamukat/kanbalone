@@ -20,10 +20,14 @@ export function renderTicketVisit(result, escape, registerText = () => "", repor
   const notice = (title, text, warning = false) => '<div class="ticket-visit-notice' + (warning ? ' ticket-visit-warning' : '') +
     '"><strong>' + label(title) + '</strong><p>' + label(text) + '</p></div>';
   if (kind === "loading") return '<p class="ticket-visit-loading muted">' + label("Loading changes…") + '</p>';
-  const range = '<div class="ticket-visit-range"><div><span class="muted">' + label("Previous view") + '</span> ' + time(before?.seenAt) +
+  const showGuidance = current && !saveError;
+  const helpLabel = label("Comparison help");
+  const help = showGuidance ? '<button type="button" class="ghost icon-button" data-section-help aria-controls="ticket-visit-guidance" aria-expanded="false" aria-label="' +
+    helpLabel + '" title="' + helpLabel + '">' + icon("info") + '</button>' : "";
+  const range = '<div class="ticket-visit-range"><div class="ticket-visit-range-info"><div><span class="muted">' + label("Previous view") + '</span> ' + time(before?.seenAt) +
     ' <span class="muted" aria-hidden="true">→</span> <span class="muted">' + label("This view") + '</span> ' + time(current?.seenAt) +
-    '</div><button type="button" class="ghost icon-button" data-visit-history aria-label="' + label("Open activity") + '" title="' + label("Open activity") + '">' + icon("history") + '</button></div>';
-  const guidance = current && !saveError ? '<p class="muted ticket-visit-guidance">' +
+    '</div>' + help + '</div><button type="button" class="ghost icon-button" data-visit-history aria-label="' + label("Open activity") + '" title="' + label("Open activity") + '">' + icon("history") + '</button></div>';
+  const guidance = showGuidance ? '<p id="ticket-visit-guidance" class="muted ticket-visit-guidance" hidden>' +
     label("Opening this ticket saves the displayed state for next time in this browser.") + '</p>' : "";
   if (kind === "error") return range + notice("Could not load changes", "Your previous comparison point is unchanged. Reopen this ticket to try again.", true);
   const storageWarning = saveError ? notice("Could not save the comparison point",

@@ -48,7 +48,6 @@
               </button>
             </div>
           </div>
-          <p id="sidebar-tag-manage-hint" class="sidebar-tag-manage-hint muted" data-i18n="Choose a tag to edit." role="status" hidden>Choose a tag to edit.</p>
           <div id="sidebar-tag-list" class="sidebar-tag-list"></div>
         </section>
 
@@ -64,27 +63,30 @@
             <div data-board-setting class="sidebar-board-actions sidebar-setting-group">
               <h3 class="sidebar-setting-label" data-i18n="Data operations">Data operations</h3>
               <div class="sidebar-board-transfer">
-                <button id="export-board-button" type="button" class="action-with-icon">
+                <button id="export-board-button" type="button" class="icon-button" title="Export board" data-i18n-title="Export board" aria-label="Export board" data-i18n-aria-label="Export board">
                   <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#download"></use></svg>
-                  <span data-i18n="Export">Export</span>
                 </button>
-                <label class="import-button action-with-icon" title="Import board" data-i18n-title="Import board">
+                <button id="import-board-button" type="button" class="icon-button" title="Import board" data-i18n-title="Import board" aria-label="Import board" data-i18n-aria-label="Import board">
                   <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#upload"></use></svg>
-                  <span data-i18n="Import">Import</span>
-                  <input id="import-board-input" type="file" accept="application/json" hidden />
-                </label>
+                </button>
+                <input id="import-board-input" type="file" accept="application/json" hidden />
               </div>
             </div>
             <div data-board-setting class="sidebar-board-delete">
-              <button id="delete-board-button" type="button" class="danger action-with-icon">
+              <button id="delete-board-button" type="button" class="danger icon-button" title="Delete Board" data-i18n-title="Delete Board" aria-label="Delete Board" data-i18n-aria-label="Delete Board">
                 <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#trash-2"></use></svg>
-                <span data-i18n="Delete">Delete</span>
               </button>
             </div>
             <section class="sidebar-browser-settings" aria-labelledby="browser-settings-heading">
               <h3 id="browser-settings-heading" class="sidebar-browser-settings-title" data-i18n="This browser">This browser</h3>
-              <section class="sidebar-setting-group">
-                <h4 class="sidebar-setting-label" data-i18n="Updater">Updater</h4>
+              <section class="sidebar-setting-group" data-section-help-scope>
+                <div class="sidebar-setting-heading">
+                  <h4 class="sidebar-setting-label" data-i18n="Updater">Updater</h4>
+                  <button type="button" class="ghost icon-button" data-section-help aria-controls="operation-updater-help" aria-expanded="false" title="Updater help" data-i18n-title="Updater help" aria-label="Updater help" data-i18n-aria-label="Updater help">
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#info"></use></svg>
+                  </button>
+                </div>
+                <p id="operation-updater-help" class="operation-updater-help" data-i18n="Used for future changes in this browser." hidden>Used for future changes in this browser.</p>
                 <div id="operation-updater-host" class="sidebar-board-name">
                   <div class="sidebar-board-name-row">
                     <span id="operation-updater-value" class="sidebar-board-name-text"></span>
@@ -93,7 +95,6 @@
                     </button>
                   </div>
                 </div>
-                <p id="operation-updater-help" class="operation-updater-help" data-i18n="Used for future changes in this browser.">Used for future changes in this browser.</p>
               </section>
               <section id="language-settings" class="sidebar-setting-group">
                 <label for="language-select" class="sidebar-setting-label" data-i18n="Language">Language</label>
@@ -265,7 +266,7 @@
           <button type="button" id="ticket-visit-changes-tab" class="detail-tab active" data-visit-tab="changes" role="tab" aria-controls="ticket-visit-changes" aria-selected="true" data-i18n="Changes since last view">Changes since last view</button>
         </div>
         <div class="editor-scroll" tabindex="0" role="region" aria-label="Ticket details" data-i18n-aria-label="Ticket details">
-        <section id="ticket-visit-changes" class="ticket-visit-changes" role="tabpanel" aria-labelledby="ticket-visit-changes-tab" hidden>
+        <section id="ticket-visit-changes" class="ticket-visit-changes" role="tabpanel" aria-labelledby="ticket-visit-changes-tab" data-section-help-scope hidden>
           <div id="ticket-visit-update" class="ticket-visit-notice" role="status" hidden>
             <strong data-i18n="Updated while open">Updated while open</strong>
             <p data-i18n="This comparison stays fixed. Reopen the ticket to see the update.">This comparison stays fixed. Reopen the ticket to see the update.</p>
@@ -299,14 +300,13 @@
           </section>
 
           <section id="comments-section" class="comments-section" role="tabpanel" aria-labelledby="comments-tab-button">
-            <button id="comment-compose-toggle" type="button" class="ghost action-with-icon comment-compose-toggle" aria-expanded="false" aria-controls="comment-form">
+            <button id="comment-compose-toggle" type="button" class="ghost icon-button comment-compose-toggle" aria-expanded="false" aria-controls="comment-form" aria-label="Add Comment" data-i18n-aria-label="Add Comment" title="Add Comment" data-i18n-title="Add Comment">
               <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#plus"></use></svg>
-              <span data-i18n="Add Comment">Add Comment</span>
             </button>
             <form id="comment-form" class="comment-form" hidden>
               <label>
-                <span data-i18n="Add Comment">Add Comment</span>
-                <textarea id="comment-body" rows="5" aria-label="Add Comment" data-i18n-aria-label="Add Comment"></textarea>
+                <span data-i18n="Comment">Comment</span>
+                <textarea id="comment-body" rows="5"></textarea>
               </label>
               <details id="comment-implementation-fields" class="implementation-composer">
                 <summary class="ghost icon-button implementation-attach-toggle" aria-label="Attach patch" title="Attach patch" data-i18n-aria-label="Attach patch" data-i18n-title="Attach patch"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#paperclip"></use></svg></summary>
@@ -335,7 +335,7 @@
               <div class="editor-actions">
                 <div id="comment-save-state" class="editor-save-state comment-save-state" role="status" hidden></div>
                 <div class="editor-actions-right">
-                  <button id="save-comment-button" type="submit" class="primary-action" aria-keyshortcuts="Control+Enter Meta+Enter" title="Add Comment (Ctrl/Cmd+Enter)" data-i18n-title="Add Comment (Ctrl/Cmd+Enter)" data-i18n="Add Comment">Add Comment</button>
+                  <button id="save-comment-button" type="submit" class="primary-action" aria-keyshortcuts="Control+Enter Meta+Enter" title="Post comment (Ctrl/Cmd+Enter)" data-i18n-title="Post comment (Ctrl/Cmd+Enter)" data-i18n="Post comment">Post comment</button>
                 </div>
               </div>
             </form>
@@ -578,14 +578,20 @@
       <details><summary data-i18n="Input controls">Input controls</summary><p data-i18n="In tag and relation pickers, use ↑ ↓ to choose, Enter to select, Esc to close, and Backspace in an empty field to remove the last selection. Detail tabs use ← → and Home / End. Enter confirms inline titles; new tickets use Ctrl / ⌘ + Enter.">In tag and relation pickers, use ↑ ↓ to choose, Enter to select, Esc to close, and Backspace in an empty field to remove the last selection. Detail tabs use ← → and Home / End. Enter confirms inline titles; new tickets use Ctrl / ⌘ + Enter.</p></details>
     </dialog>
     <dialog id="ux-dialog" class="ux-dialog" aria-labelledby="ux-title" aria-describedby="ux-message">
-      <form id="ux-form" class="ux-form" method="dialog">
+      <form id="ux-form" class="ux-form" method="dialog" data-section-help-scope>
         <div class="editor-header">
-          <h3 id="ux-title" data-i18n="Action">Action</h3>
+          <div class="ux-heading">
+            <h3 id="ux-title" data-i18n="Action">Action</h3>
+            <button id="ux-help-toggle" type="button" class="ghost icon-button" data-section-help aria-controls="ux-help" aria-expanded="false" hidden>
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#info"></use></svg>
+            </button>
+          </div>
           <button id="ux-cancel-button" type="button" class="ghost icon-button dialog-close-button" aria-label="Close dialog" data-i18n-aria-label="Close dialog" title="Close" data-i18n-title="Close">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#x"></use></svg>
           </button>
         </div>
         <p id="ux-message" class="muted" hidden></p>
+        <p id="ux-help" class="muted ux-help" hidden></p>
         <div id="ux-fields" class="ux-fields"></div>
         <div id="ux-error" class="danger" hidden></div>
         <div class="editor-actions">

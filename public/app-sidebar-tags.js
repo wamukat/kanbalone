@@ -12,7 +12,7 @@ import { icon } from "./icons.js";
 
 export function createSidebarTagsModule(ctx) {
   const { state, elements } = ctx;
-  const { sidebarTagSection, sidebarTagList, manageSidebarTagsButton, sidebarTagManageHint } = elements;
+  const { sidebarTagSection, sidebarTagList, manageSidebarTagsButton } = elements;
   let renderedBoardId = null;
   let managing = false;
 
@@ -22,7 +22,6 @@ export function createSidebarTagsModule(ctx) {
 
   function syncControls() {
     manageSidebarTagsButton.setAttribute("aria-pressed", String(managing));
-    sidebarTagManageHint.hidden = !managing;
 
     for (const button of sidebarTagList.querySelectorAll("button[data-sidebar-tag-id]")) {
       const label = tr(editingMode() ? "Edit tag: {name}" : "Filter by tag: {name}", {

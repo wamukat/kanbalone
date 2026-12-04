@@ -195,7 +195,6 @@
   margin-top: var(--space-1);
 }
 .group-description-actions .group-text-action,
-.group-description-add,
 .group-archive-toggle {
   padding-left: 0;
   padding-right: 0;
@@ -319,7 +318,6 @@
   padding: var(--space-4) 0;
 }
 .group-delete {
-  display: block;
   margin-top: var(--space-5);
 }
 .group-edit-form {

@@ -1,4 +1,5 @@
 import { t as tr } from "./app-i18n.js";
+import { icon } from "./icons.js";
 export function createCompletionSettingsModule(ctx) {
   const { state, elements } = ctx;
   let edit = null;
@@ -19,7 +20,8 @@ export function createCompletionSettingsModule(ctx) {
     const heading = `<h3 class="sidebar-setting-label">${tr("Completion lanes")}</h3>`;
     if (!edit) {
       const names = lanes.filter((lane) => lane.isCompletionLane).map((lane) => lane.name);
-      host.innerHTML = `${heading}<div class="completion-summary"><span>${ctx.escapeHtml(names.join(", ") || tr("Not configured"))}</span><button type="button" class="ghost" data-completion-edit>${names.length ? tr("Change") : tr("Set up")}</button></div>`;
+      const label = ctx.escapeHtml(tr("Edit completion lanes"));
+      host.innerHTML = `${heading}<div class="completion-summary"><span>${ctx.escapeHtml(names.join(", ") || tr("Not configured"))}</span><button type="button" class="ghost icon-button" data-completion-edit aria-label="${label}" title="${label}">${icon("pencil")}</button></div>`;
       host.querySelector("[data-completion-edit]").addEventListener("click", start);
       return;
     }
@@ -63,7 +65,7 @@ export function createCompletionSettingsModule(ctx) {
           ctx.api(`/api/boards/${current.boardId}/tickets?archived=all`),
         ]);
         if (edit !== current) return;
-        if (signature(board.lanes) !== current.baseline) throw new Error(tr("Lane settings changed. Cancel and open Change again to review the latest settings."));
+        if (signature(board.lanes) !== current.baseline) throw new Error(tr("Lane settings changed. Cancel and reopen completion lane settings to review the latest settings."));
         const expectedLanes = board.lanes.map((lane) => ({ id: lane.id, isCompletionLane: lane.isCompletionLane, ticketCount: result.tickets.filter((ticket) => ticket.laneId === lane.id).length }));
         const changes = board.lanes.filter((lane) => lane.isCompletionLane !== current.selected.has(lane.id)).map((lane) => ({ ...lane, next: current.selected.has(lane.id), count: expectedLanes.find((item) => item.id === lane.id).ticketCount }));
         current.review = { expectedLanes, changes, reopened: changes.filter((lane) => !lane.next).reduce((n, lane) => n + lane.count, 0), resolved: changes.filter((lane) => lane.next).reduce((n, lane) => n + lane.count, 0) };

@@ -142,7 +142,11 @@ test("sidebar board settings actions are wired", async ({ page }) => {
         response.url().endsWith("/api/boards/import") &&
         response.request().method() === "POST",
     );
-    await page.locator("#import-board-input").setInputFiles({
+    const settings = page.locator("#board-settings-toggle-button");
+    if (await settings.getAttribute("aria-expanded") !== "true") await settings.click();
+    const fileChooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Import board" }).press("Enter");
+    await (await fileChooser).setFiles({
       name: "operations-renamed.json",
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(exportedPayload)),

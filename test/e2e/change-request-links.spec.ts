@@ -22,14 +22,22 @@ for(const locale of ['ja','en'])test(`${locale}: link and unlink PR/MR without i
       await page.reload();await showCurrentTicket(page);await expect(page.locator('.ticket-external-reference-row')).toHaveCount(2);await capture('multiple');return;
     }
     const add=page.locator('#link-change-request-button'),input=page.locator('[data-change-request-url]'),submit=page.locator('#ux-submit-button'),cancel=page.locator('#ux-dismiss-button');
+    const help=page.getByRole('button',{name:locale==='ja'?'MR/PRの紐づけの説明':'MR/PR link help',exact:true});
     await add.click();await input.fill('https://github.com/acme/app/issues/42');await submit.click();await expect(page.locator('#ux-error')).toBeVisible();await expect(input).toHaveValue('https://github.com/acme/app/issues/42');
     await input.fill('https://github.com/Acme/App/pull/42/?tab=files#diff');await expect(page.locator('#ux-error')).not.toBeVisible();await capture('add');
+    await expect(page.locator('#ux-help')).toBeHidden();
+    await help.press('Enter');
+    await expect(page.locator('#ux-help')).toBeVisible();
+    await input.press('Escape');
+    await expect(help).toBeFocused();
+    await expect(page.locator('#ux-help')).toBeHidden();
+    await expect(input).toHaveValue('https://github.com/Acme/App/pull/42/?tab=files#diff');
     await input.press('Tab');await expect(cancel).toBeFocused();await page.keyboard.press('Tab');await expect(submit).toBeFocused();await input.focus();await input.press('Control+Enter');
     await expect(page.locator('#ux-dialog')).not.toBeVisible();await expect(page.locator('.ticket-external-reference-row')).toHaveCount(1);
     await add.click();await input.fill('https://gitlab.com/team/long-project-name/-/merge_requests/7');await submit.click();await expect(page.locator('.ticket-external-reference-row')).toHaveCount(2);await capture('multiple');
     await add.click();await input.fill('https://github.com/ACME/APP/pull/42/');await submit.click();await expect(page.locator('#ux-error')).toBeVisible();expect((await read()).externalReferences).toHaveLength(2);await cancel.click();
     const pr=(await read()).externalReferences.find((r:{provider:string})=>r.provider==='github');const unlink=page.locator(`[data-unlink-change-request="${pr.id}"]`);
-    await unlink.click();await expect(cancel).toBeFocused();await expect(page.locator('#ux-message')).toContainText(locale==='ja'?'解除する紐づけ':'Link to unlink');await expect(page.locator('#ux-message')).not.toContainText(locale==='ja'?'削除される内容':'This will delete:');await capture('unlink');await cancel.click();expect((await read()).externalReferences).toHaveLength(2);
+    await unlink.click();await expect(cancel).toBeFocused();await expect(help).toBeHidden();await expect(page.locator('#ux-message')).toContainText(locale==='ja'?'解除する紐づけ':'Link to unlink');await expect(page.locator('#ux-message')).not.toContainText(locale==='ja'?'削除される内容':'This will delete:');await capture('unlink');await cancel.click();expect((await read()).externalReferences).toHaveLength(2);
     await page.route(`**/change-request-links/${pr.id}`,route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Temporary failure'})}));
     await unlink.click();await submit.click();await expect(page.locator('#ux-error')).toHaveText('Temporary failure');expect((await read()).externalReferences).toHaveLength(2);await page.unroute(`**/change-request-links/${pr.id}`);await cancel.press('Meta+Enter');
     await expect(page.locator('#ux-dialog')).not.toBeVisible();await expect(page.locator('.ticket-external-reference-row')).toHaveCount(1);
