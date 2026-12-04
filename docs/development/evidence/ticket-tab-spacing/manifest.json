@@ -1,0 +1,15 @@
+{
+  "baseline": "61224a5719f25be0a7c8d19336cd8d0317e7c0ed",
+  "captureDate": "2026-12-04",
+  "sources": {
+    "public/styles/ticket-detail.css": "7bfc5ba491f41179797e9b88f1227fe5293919c1b70752757e79dd31863cb7a0"
+  },
+  "images": {
+    "after-en-current.png": "032d3ef2448b5485a329559cd13fed90d1fee4be21fc4e29f5fd100dcd32c6d8",
+    "after-ja-changes.png": "a23d5a18692ed0f89b7e4e04061b2e2e7bffe3f4bfa792008754e0ae5f21f45a",
+    "after-ja-current.png": "0ce429f6a8c326eeef8d7d6e83a56f2f37f4e3c460931fb1fff428d23a6407ea",
+    "before-en-current.png": "cfe3767a19438ad9ba21b0a4cd089508a4306fff305ed161630191cb408d8987",
+    "before-ja-changes.png": "6dfbdc956a080c96083c6926a45ddb9ba12e493a70cec1d68ae7f28a222755a2",
+    "before-ja-current.png": "37de125b27627eee12fd875dd2e59f6cc7f51330e1b7d9433dfebd31428ae958"
+  }
+}
