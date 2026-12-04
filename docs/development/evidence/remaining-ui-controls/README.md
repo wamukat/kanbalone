@@ -34,6 +34,8 @@ The updater test confirms that moving between its textbox and help keeps the dra
 
 Independent review found that a form-wide attachment help boundary intercepted tag-picker Escape. The final fix associates help only with its textarea and i button, leaving other pickers' Escape behavior intact. The regression checks tag options close while help stays open, then textarea Escape closes only help and keeps the draft/dialog. IME keyCode 229 is ignored like existing editor handlers. This event-scope fix does not change the pictured states; the manifest contains the final source hashes. The independent reviewer inspected all 52 images, directly verified the fix and keyboard Space/IME behavior, and passed all 13 existing board/lane/Group name-editor scenarios.
 
+The first full Chromium CI run passed 427 of 428 scenarios. The comment-edit keyboard test still expected Tab to skip directly from the textarea to Cancel. It now explicitly checks the added attachment-help tab stop, Enter/Escape and restored focus, followed by Cancel then Save; its saved-comment API and deletion assertions remain. This follow-up changes only the test and this record, with no product or image changes.
+
 ## Retained text inventory
 
 | Area | Text retained and reason |
