@@ -398,7 +398,7 @@ Completion filters now also apply to archived tickets. For example, old “Open 
 
 Existing API callers require no changes. Lists without `limit` and `cursor` retain their full count, order and response shape. See [pagination examples](./api-examples.md#paged-ticket-lists).
 
-Startup adds ticket-list revision and cursor-signing tables, triggers and indexes. Existing tickets and lane meanings are unchanged. Back up the database and any attachments and verify preservation with the candidate as for other upgrades. Cursors survive a restart alone, but continuation is not guaranteed after list changes, switching databases or restoring a backup. Discard stored cursors and restart on an invalid-cursor 400 or a changed-list 409. Correct the arguments for other 400 errors.
+Startup adds ticket-list revision and cursor-signing tables, triggers and indexes. Back up the database and any attachments and verify preservation with the candidate as for other upgrades. In current versions, ordinary list cursors continue after restarts and edits on the same database. When switching databases or restoring a backup, start a fresh read. Use the documentation for the running version when migrating between releases.
 
 ## Portable board exports with images (v1.1.0-rc.1)
 

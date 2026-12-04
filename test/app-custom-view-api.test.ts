@@ -171,11 +171,18 @@ test("custom view excerpts preserve Unicode and expose only the fixed original t
   assert.deepEqual(page.tickets[1].body, { excerpt: "", truncated: false });
   assert.equal(page.tickets[1].latestComment, null);
 
+  const other = board("Outside the view");
+  const unrelated = db.createTicket({ boardId: other.board.id, laneId: other.lanes[0].id, title: "Unrelated" });
   const firstPage = (await query(view, { limit: 1 })).json();
   db.addComment({ ticketId: first.id, bodyMarkdown: "New post" });
-  const stale = await query(view, { cursor: firstPage.nextCursor });
-  assert.equal(stale.statusCode, 409);
-  assert.equal(stale.json().code, "stale_cursor");
+  db.updateTicket(unrelated.id, { bodyMarkdown: "Unrelated change" });
+  db.updateTicket(second.id, { bodyMarkdown: "Updated after the first page" });
+  const continued = await query(view, { cursor: firstPage.nextCursor });
+  assert.equal(continued.statusCode, 200);
+  assert.equal(continued.json().total, 2);
+  assert.deepEqual(continued.json().boardCounts, firstPage.boardCounts);
+  assert.equal(continued.json().tickets[0].id, second.id);
+  assert.equal(continued.json().tickets[0].body.excerpt, "Updated after the first page");
   const refreshed = (await query(view)).json();
   assert.equal(refreshed.tickets[0].latestComment.excerpt, "New post");
   assert.deepEqual(refreshed.tickets.map((row: { id: number }) => row.id), [first.id, second.id]);
@@ -272,7 +279,7 @@ test("one custom view event stream receives view edits, board reorders and norma
     const reordered = await app.inject({ method: "POST", url: "/api/boards/reorder", payload: { boardIds: [b.board.id, a.board.id] } });
     assert.equal(reordered.statusCode, 200);
     assert.deepEqual(await nextEvent(), { event: "board_updated" });
-    assert.equal((await query(view, { cursor: old.nextCursor })).statusCode, 409);
+    assert.equal((await query(view, { cursor: old.nextCursor })).statusCode, 200);
     const comment = await app.inject({ method: "POST", url: `/api/tickets/${ticket.id}/comments`, payload: { bodyMarkdown: "Published to view" } });
     assert.equal(comment.statusCode, 201, comment.body);
     assert.deepEqual(await nextEvent(), { event: "board_updated", boardId: a.board.id });
@@ -432,7 +439,10 @@ test("sort activity advances for actual body or comment changes and survives del
   setTime(9);
   const previousPage = (await query(view, { limit: 1 })).json();
   db.updateComment({ commentId: earlier.id, bodyMarkdown: "Edited older post" });
-  assert.equal((await query(view, { cursor: previousPage.nextCursor })).statusCode, 409);
+  const continued = await query(view, { cursor: previousPage.nextCursor });
+  assert.equal(continued.statusCode, 200);
+  assert.equal(continued.json().nextCursor, null);
+  assert.deepEqual(continued.json().tickets, []);
   assert.deepEqual(await order(), [first.id, second.id]);
   setTime(10);
   db.deleteComment(latest.id);

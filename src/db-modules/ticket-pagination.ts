@@ -65,10 +65,9 @@ function readTicketPage<Row, View>(
     if (options.cursor !== undefined) {
       const cursor = decode(secret, options.cursor);
       if (cursor.board !== boardId || cursor.query !== query || cursor.keys.length !== keys.length) fail("cursor does not match board, filters or order");
-      if (cursor.revision !== revision) fail("ticket list changed; restart pagination", 409);
       if (options.reuseTotal && cursor.total !== undefined) {
         if (!Number.isSafeInteger(cursor.total) || cursor.total < 0) fail("invalid pagination cursor");
-        total = cursor.total;
+        if (cursor.revision === revision) total = cursor.total;
       }
       if (order === "position_asc") {
         // Filtered lane and archive fields are constant within this query.

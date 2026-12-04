@@ -1,14 +1,23 @@
-// A cursor belongs to one query and database revision. Rebuild only the path
-// to the reader's current page when a change invalidates its cursor.
-export const PAGE_SIZE = 50;
+// A live cursor belongs to one query. Rebuild the path to the reader's current
+// page if the definition changes or a server rejects an older cursor.
+const PAGE_SIZE = 50;
 
 export async function readViewPage(query, definition, cursors, index, isCurrent) {
   const request = cursor => query({ definition, limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) });
+  async function showPage(page, position, used) {
+    if (!isCurrent()) return null;
+    if (position > 0 && page.tickets.length === 0) {
+      page = await request(null);
+      position = 0;
+      used = [null];
+    }
+    return isCurrent() ? { page, index: position, cursors: [...used, page.nextCursor] } : null;
+  }
   const known = cursors.slice(0, index + 1);
   if (index === 0 || known[index]) {
     try {
       const page = await request(known[index]);
-      return { page, index, cursors: [...known, page.nextCursor] };
+      return showPage(page, index, known);
     } catch (error) {
       if (error.status !== 409 || !index) throw error;
     }
@@ -20,12 +29,12 @@ export async function readViewPage(query, definition, cursors, index, isCurrent)
       page = await request(fresh[position]);
     } catch (error) {
       if (!position || error.status !== 409 || !isCurrent()) throw error;
-      // Under continuous changes always provide a consistent first page.
+      // A server running an older version may also reject the rebuilt cursor.
       page = await request(null);
-      return { page, index: 0, cursors: [null, page.nextCursor] };
+      return showPage(page, 0, [null]);
     }
+    if (!page.nextCursor || position === index) return showPage(page, position, fresh);
     fresh.push(page.nextCursor);
-    if (!page.nextCursor || position === index) return { page, index: position, cursors: fresh };
   }
   return null;
 }

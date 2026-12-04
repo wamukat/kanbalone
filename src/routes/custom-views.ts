@@ -146,7 +146,7 @@ export function registerCustomViewRoutes(app: FastifyInstance, sqlite: Database.
     if (!definition) return invalidDefinition(reply);
     const result = queryCustomView(sqlite, definition, { limit: request.body.limit ?? 50, cursor: request.body.cursor });
     if (result === "invalid_cursor") return reply.code(400).send({ code: result, error: "invalid custom view cursor" });
-    if (result === "stale_cursor") return reply.code(409).send({ code: result, error: "custom view results changed; restart pagination" });
+    if (result === "stale_cursor") return reply.code(409).send({ code: result, error: "custom view cursor format changed; restart pagination" });
     return result;
   });
 

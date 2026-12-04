@@ -28,6 +28,44 @@ function setup() {
   return { file, db, board, other, ids, app, url };
 }
 
+test("a lane cursor survives an excluded lane body edit, deletion and insertion while stale writes fail", async () => {
+  const f = setup();
+  try {
+    const laneId = f.board.lanes[0]!.id;
+    const url = `${f.url}?lane_id=${laneId}&order=id_asc&limit=1`;
+    const first = await f.app.inject(url);
+    assert.equal(first.statusCode, 200, first.body);
+    assert.equal(first.json().tickets[0].id, f.ids[0]);
+    assert.equal(first.json().page.total, 32);
+    const cursor = first.json().page.nextCursor;
+    const excluded = `/api/tickets/${f.ids[1]}`;
+    const original = await f.app.inject(excluded);
+    const headers = { "If-Match": String(original.headers.etag) };
+    const edit = await f.app.inject({ method: "PATCH", url: excluded, headers, payload: { bodyMarkdown: "First edit" } });
+    assert.equal(edit.statusCode, 200, edit.body);
+    const stale = await f.app.inject({ method: "PATCH", url: excluded, headers, payload: { bodyMarkdown: "Stale edit" } });
+    assert.equal(stale.statusCode, 412, stale.body);
+    assert.equal((await f.app.inject(excluded)).json().bodyMarkdown, "First edit");
+
+    const continuation = `${url}&cursor=${cursor}`;
+    const afterEdit = await f.app.inject(continuation);
+    assert.equal(afterEdit.statusCode, 200, afterEdit.body);
+    assert.equal(afterEdit.json().tickets[0].id, f.ids[2]);
+    assert.notEqual(afterEdit.headers["x-kanbalone-ticket-revision"], first.headers["x-kanbalone-ticket-revision"]);
+
+    f.db.sqlite.prepare("DELETE FROM tickets WHERE id = ?").run(f.ids[2]);
+    const afterDelete = await f.app.inject(continuation);
+    assert.equal(afterDelete.statusCode, 200, afterDelete.body);
+    assert.equal(afterDelete.json().tickets[0].id, f.ids[4]);
+    assert.equal(afterDelete.json().page.total, 31);
+    const added = f.db.createTicket({ boardId: f.board.board.id, laneId, title: "Inserted after first page" });
+    const afterInsert = await f.app.inject(continuation.replace("limit=1", "limit=200"));
+    assert.equal(afterInsert.statusCode, 200, afterInsert.body);
+    assert.deepEqual(afterInsert.json().page, { total: 32, nextCursor: null });
+    assert.equal(afterInsert.json().tickets.at(-1).id, added.id);
+  } finally { await f.app.close(); f.db.close(); }
+});
+
 test("ticket paging preserves legacy response and traverses every deterministic order with changing sizes", async () => {
   const f = setup();
   try {
@@ -180,7 +218,9 @@ test("Group pages keep archived context, child, tag and Task metadata while isol
     assert.equal((await f.app.inject(`${url}&archived=false`)).statusCode, 400);
 
     f.db.sqlite.prepare("UPDATE tags SET name = ? WHERE id = ?").run("Changed", first.id);
-    assert.equal((await f.app.inject(`${url}&cursor=${cursor}`)).statusCode, 409);
+    const changed = await f.app.inject(`${url}&cursor=${cursor}`);
+    assert.equal(changed.statusCode, 200);
+    assert.notEqual(changed.headers["x-kanbalone-ticket-revision"], revision);
   } finally { await f.app.close(); f.db.close(); }
 });
 
@@ -297,7 +337,9 @@ test("optional blocker references follow paged tickets independently of display 
     assert.equal((await f.app.inject(`${url}&include_blocker_references=invalid`)).statusCode, 400);
 
     f.db.updateTicket(open.id, { laneId: done!.id, title: "Completed dependency" });
-    assert.equal((await f.app.inject(continuation)).statusCode, 409);
+    const continued = await f.app.inject(continuation);
+    assert.equal(continued.statusCode, 200);
+    assert.equal(continued.json().tickets[0].blockerReferences[0].title, "Completed dependency");
     const refreshed = (await f.app.inject(optIn)).json().tickets[0];
     assert.deepEqual(refreshed.blockerReferences[0], {
       id: open.id, title: "Completed dependency", isResolved: true, isArchived: false,
@@ -403,7 +445,11 @@ test("lane and tag selections filter summaries and List references before counti
     assert.deepEqual(ids(legacyReferences.json().tickets), [first, both]);
 
     f.db.updateTicket(both, { tagIds: [] });
-    for (const continuation of continuations) assert.equal((await f.app.inject(continuation)).statusCode, 409);
+    for (const continuation of continuations) {
+      const continued = await f.app.inject(continuation);
+      assert.equal(continued.statusCode, 200);
+      assert.ok(continued.json().tickets.every((ticket: { id: number }) => ticket.id !== both));
+    }
   } finally { await f.app.close(); f.db.close(); }
 });
 
@@ -455,17 +501,17 @@ test("only Group and List-reference endpoints advertise and accept a larger page
   } finally { await f.app.close(); f.db.close(); }
 });
 
-test("cursor revisions cover joins, moves, cascades, completion, and referenced boards", async () => {
+test("ticket page revisions track changes while cursors continue across joins, moves and cascades", async () => {
   const f = setup();
   try {
     const external = f.db.createTicket({boardId:f.other.board.id,laneId:f.other.lanes[0]!.id,title:"Dependency"});
     const tag = f.db.createTag({boardId:f.board.board.id,name:"tag",color:"#112233"});
     const group = f.db.createGroup({boardId:f.board.board.id,name:"group"});
     async function cursor() { return (await f.app.inject(`${f.url}?limit=1`)).json().page.nextCursor as string; }
-    async function status(c:string) { return (await f.app.inject(`${f.url}?limit=1&cursor=${c}`)).statusCode; }
+    function continueFrom(c: string) { return f.app.inject(`${f.url}?limit=1&cursor=${c}`); }
     let c = await cursor();
     f.db.updateTicket(external.id, {title:"Unrelated board change"});
-    assert.equal(await status(c),200);
+    assert.equal((await continueFrom(c)).statusCode, 200);
     const changes = [
       () => f.db.updateTicket(f.ids[0]!,{title:"Changed"}),
       () => f.db.sqlite.prepare("UPDATE tickets SET position=position+1 WHERE id=?").run(f.ids[0]!),
@@ -487,7 +533,14 @@ test("cursor revisions cover joins, moves, cascades, completion, and referenced 
       () => { f.db.sqlite.prepare("UPDATE tickets SET group_id=NULL WHERE group_id=?").run(group.id); f.db.sqlite.prepare("DELETE FROM groups WHERE id=?").run(group.id); },
       () => f.db.createTicket({boardId:f.board.board.id,laneId:f.board.lanes[0]!.id,title:"New"}),
     ];
-    for (const change of changes) { c=await cursor();change();assert.equal(await status(c),409,change.toString()); }
+    for (const change of changes) {
+      c = await cursor();
+      const before = await continueFrom(c);
+      change();
+      const after = await continueFrom(c);
+      assert.equal(after.statusCode, 200, after.body);
+      assert.notEqual(after.headers["x-kanbalone-ticket-revision"], before.headers["x-kanbalone-ticket-revision"]);
+    }
     const sourceCursor=await cursor();
     const otherCursor=(await f.app.inject(`/api/boards/${f.other.board.id}/tickets?limit=1`)).json().page.nextCursor;
     // Ensure the destination has enough records to exercise an existing cursor.
@@ -495,8 +548,8 @@ test("cursor revisions cover joins, moves, cascades, completion, and referenced 
     const destinationCursor=(await f.app.inject(`/api/boards/${f.other.board.id}/tickets?limit=1`)).json().page.nextCursor;
     assert.equal(otherCursor,null);
     f.db.moveTicket(f.ids[2]!,{boardId:f.other.board.id,laneId:f.other.lanes[0]!.id});
-    assert.equal(await status(sourceCursor),409);
-    assert.equal((await f.app.inject(`/api/boards/${f.other.board.id}/tickets?limit=1&cursor=${destinationCursor}`)).statusCode,409);
+    assert.equal((await continueFrom(sourceCursor)).statusCode, 200);
+    assert.equal((await f.app.inject(`/api/boards/${f.other.board.id}/tickets?limit=1&cursor=${destinationCursor}`)).statusCode, 200);
   } finally { await f.app.close(); f.db.close(); }
 });
 
@@ -537,7 +590,9 @@ test("startup replaces an older ticket revision trigger once and keeps issued cu
       reopened.sqlite.transaction(() => migrateTicketPagination(reopened.sqlite)).immediate();
       assert.equal(reopened.sqlite.pragma("schema_version", { simple: true }), schemaVersion);
       reopened.updateTicket(f.ids[0]!, { title: "Changed after restart" });
-      assert.equal((await f.app.inject(continuation)).statusCode, 409);
+      const changed = await f.app.inject(continuation);
+      assert.equal(changed.statusCode, 200);
+      assert.notEqual(changed.headers["x-kanbalone-ticket-revision"], expected.headers["x-kanbalone-ticket-revision"]);
     } finally { reopened.close(); }
   } finally { await f.app.close(); f.db.close(); }
 });
@@ -610,7 +665,7 @@ test("relation candidates page over the board in ID order with only the picker f
 });
 
 for (const collection of ["relation candidates", "ungrouped tickets", "List references"] as const)
-test(`${collection} reuse their signed total and recalculate for a previous-format cursor`, async (t) => {
+test(`${collection} reuse signed totals only at the same revision and accept previous-format cursors`, async (t) => {
   const f = setup();
   try {
     const boardId = f.board.board.id;
@@ -675,10 +730,15 @@ test(`${collection} reuse their signed total and recalculate for a previous-form
       }), { message: "invalid pagination cursor", statusCode: 400 });
     }
     assert.equal(countCalls, 2);
+    f.db.sqlite.prepare("DELETE FROM tickets WHERE id = ?").run(expectedIds.at(-1));
+    const changed = readPage({ limit: 200, cursor });
+    assert.equal(countCalls, 3);
+    assert.deepEqual(changed.page, { nextCursor: null, total: 64 });
+    assert.deepEqual(changed.tickets.map(ticket => ticket.id), expectedIds.slice(5, -1));
   } finally { await f.app.close(); f.db.close(); }
 });
 
-test("relation candidate cursors are endpoint specific and invalidated by ticket or blocker changes", async () => {
+test("relation candidate cursors are endpoint specific and continue after ticket or blocker changes", async () => {
   const f = setup();
   try {
     const url = `/api/boards/${f.board.board.id}/relation-candidates`;
@@ -720,16 +780,11 @@ test("relation candidate cursors are endpoint specific and invalidated by ticket
     assert.equal((await f.app.inject(legacyUrl)).body, legacyFirst.body);
 
     f.db.updateTicket(f.ids[1]!, { title: "Changed" });
-    const stale = await f.app.inject(`${url}?limit=1&cursor=${candidateCursor}`);
-    assert.equal(stale.statusCode, 409);
-    assert.deepEqual(stale.json(), { error: "ticket list changed; restart pagination" });
-    const freshCursor = await firstCandidateCursor();
     f.db.sqlite.prepare("INSERT INTO ticket_blockers VALUES(?,?)").run(f.ids[1], f.ids[2]);
-    assert.equal((await f.app.inject(`${url}?limit=1&cursor=${freshCursor}`)).statusCode, 409);
-    const restarted = await f.app.inject(`${url}?limit=200`);
-    assert.equal(restarted.statusCode, 200);
-    assert.equal(restarted.json().tickets[1].title, "Changed");
-    assert.deepEqual(restarted.json().tickets[1].blockerIds, [f.ids[2]]);
+    const continued = await f.app.inject(`${url}?limit=1&cursor=${candidateCursor}`);
+    assert.equal(continued.statusCode, 200);
+    assert.equal(continued.json().tickets[0].title, "Changed");
+    assert.deepEqual(continued.json().tickets[0].blockerIds, [f.ids[2]]);
   } finally { await f.app.close(); f.db.close(); }
 });
 

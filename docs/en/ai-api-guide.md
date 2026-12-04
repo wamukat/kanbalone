@@ -22,7 +22,7 @@ Pagination is available starting with v1.1.0-rc.1. Existing requests without `li
 
 Use `limit=1..200` and repeat the returned `page.nextCursor` to get the next page. Keep the same board, effective filters, and `order`. You can change the page size. `page.total` is the number of all matching tickets; `nextCursor: null` marks the end. There is no page number or `hasMore` field.
 
-See [pagination examples and retry rules](./api-examples.md#paged-ticket-lists). Collect all pages before full-set decisions or mutations; discard partial results on 409 and retry at most twice. Pages are flat ticket collections, not whole parent/child trees.
+Data changes between pages can alter counts, move tickets past the cursor or cause a ticket to appear again. Deduplicate by ID when combining pages and verify current matches before decisions or mutations that require a complete set. Parents and children may appear on different pages. See the [pagination examples](./api-examples.md#paged-ticket-lists).
 
 ## Remote request deadlines
 
@@ -408,7 +408,7 @@ Group error codes (schema validation and generic errors may omit `code`):
 | 409 | `STALE_GROUP / STALE_GROUP_CONTEXT / STALE_TICKET_EDIT / STALE_RELATIONS` | Reload and review the changed state before retrying. |
 | 428 | `PRECONDITION_REQUIRED` | Supply the required runtime edit/preview token or If-Match. |
 
-Saved cross-board views have separate definition and query APIs. They do not change ticket membership or workflow. See [the custom-view contract](./api-examples.md#saved-cross-board-views) for explicit empty filters, stale-page handling and optimistic saves.
+Saved cross-board views have separate definition and query APIs. The [custom-view contract](./api-examples.md#saved-cross-board-views) describes explicit empty filters, live pagination and optimistic saves.
 
 ### Add and safely unlink MR/PR URLs
 

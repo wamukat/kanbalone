@@ -18,26 +18,16 @@ test("Group width metadata is optional and does not change the JSON page contrac
 });
 
 const page = <T extends {id:number}>(tickets: T[], revision:string) => ({tickets,page:{total:tickets.length,nextCursor:null},ticketRevision:revision});
-test("moving a ticket between separately queried lanes retries all lanes before exposing duplicates", async () => {
+test("moving a ticket between separately queried lanes yields one row without refetching lanes", async () => {
   let calls = 0;
   const result = await loadKanbanTicketCollections(async url => {
     const lane = new URL(url,"http://localhost").searchParams.get("lane_id");
     calls++;
-    if (calls <= 2) return page([{id:7}], lane === "1" ? "1" : "2");
-    return page(lane === "1" ? [] : [{id:7}], "2");
+    return page([{id:7, laneId:Number(lane)}], lane === "1" ? "1" : "2");
   },[{id:1},{id:2,isCompletionLane:true}],"/api/boards/1/tickets",{limits:new Map(),isCurrent:()=>true});
-  assert.equal(calls,4);
-  assert.deepEqual(result.tickets,[{id:7}]);
+  assert.equal(calls,2);
+  assert.deepEqual(result.tickets,[{id:7,laneId:2}]);
   assert.equal(result.completionPages[2].total,1);
-});
-test("continual mixed lane revisions are bounded instead of rendering incoherent data", async () => {
-  let calls = 0;
-  await assert.rejects(loadKanbanTicketCollections(async url => {
-    calls++;
-    const lane = new URL(url,"http://localhost").searchParams.get("lane_id")!;
-    return page([],lane);
-  },[{id:1},{id:2}],"/api/boards/1/tickets",{limits:new Map(),isCurrent:()=>true}),{status:409});
-  assert.equal(calls,6);
 });
 test("completion lanes request the current expansion while other lanes use bounded full collection", async () => {
   const seen = new Map<string,string>();
@@ -48,6 +38,20 @@ test("completion lanes request the current expansion while other lanes use bound
   },[{id:1},{id:2,isCompletionLane:true}],"/api/boards/1/tickets?priority=4",{limits:new Map([[2,55]]),isCurrent:()=>true});
   assert.equal(seen.get("1"),"200:position_asc:4");
   assert.equal(seen.get("2"),"55:completed_desc:4");
+});
+test("a reverse lane move keeps the newest individual read and drops the stale completion row", async () => {
+  const result = await loadKanbanTicketCollections(async url => {
+    const query = new URL(url, "http://localhost").searchParams;
+    if (query.get("lane_id") === "1") return page([{ id: 7, laneId: 1 }], "2");
+    if (query.has("cursor")) return page([{ id: 8, laneId: 2 }], "3");
+    return {
+      tickets: [{ id: 7, laneId: 2 }],
+      page: { total: 2, nextCursor: "second-completion-page" },
+      ticketRevision: "1",
+    };
+  }, [{ id: 1 }, { id: 2, isCompletionLane: true }], "/api/boards/1/tickets", { limits: new Map(), isCurrent: () => true });
+  assert.deepEqual(result.tickets, [{ id: 7, laneId: 1 }, { id: 8, laneId: 2 }]);
+  assert.deepEqual(result.completionPages[2].tickets, [{ id: 8, laneId: 2 }]);
 });
 test("List keeps reference parents separate from exact archived, search and priority matches", async () => {
   const result = await loadListTicketCollection(async url => {
@@ -72,36 +76,36 @@ test("List keeps reference parents separate from exact archived, search and prio
   assert.deepEqual(result.referenceTickets.map(ticket => ticket.id), [1, 2, 3]);
 });
 
-test("List discards matched and reference pages when the parent snapshot changes", async () => {
+test("List loads matched rows, references and parents across revisions without refetching", async () => {
   let calls = 0;
   const result = await loadListTicketCollection(async url => {
     const { pathname, searchParams } = new URL(url, "http://localhost");
     calls++;
-    if (pathname.endsWith("/list-ticket-references")) return page([{id:1}, {id:2}], calls <= 3 ? "1" : "2");
-    if (searchParams.has("parent")) return page([{id:1}], "2");
-    return page([{id:2, parentTicketId:1}], calls <= 3 ? "1" : "2");
+    if (pathname.endsWith("/list-ticket-references")) return page([{id:1}, {id:2}], "1");
+    if (searchParams.has("parent")) return page([{id:1}], "3");
+    return page([{id:2, parentTicketId:1}], "2");
   }, "/api/boards/1/tickets?priority=4", {isCurrent:()=>true});
-  assert.equal(calls, 6);
+  assert.equal(calls, 3);
   assert.deepEqual(result.contextTickets, [{id:1}]);
   assert.deepEqual(result.tickets, [{id:2, parentTicketId:1}]);
 });
 
-test("Group same-revision projections preserve the full family and collect exact scoped search IDs", async () => {
+test("Group preserves family and scoped matches across projection revisions without refetching", async () => {
   let calls = 0;
   const result = await loadGroupTicketCollection(async url => {
     const { pathname, searchParams } = new URL(url, "http://localhost");
-    const attempt = Math.floor(calls++ / 2);
+    calls++;
     assert.equal(pathname.endsWith("/list-ticket-references"), false);
     assert.equal(searchParams.get("groupId"), "5");
     if (pathname.endsWith("/group-tickets")) {
       assert.equal(searchParams.has("q"), false);
-      return { ...page([{id:1, isArchived:true}, {id:2, parentTicketId:1}], attempt ? "2" : "1"), maxTicketId: 400 };
+      return { ...page([{id:1, isArchived:true}, {id:2, parentTicketId:1}], "1"), maxTicketId: 400 };
     }
     assert.equal(searchParams.get("q"), "body term");
     assert.equal(searchParams.get("resolved"), "false");
     return page([{id:2}], "2");
   }, "/api/boards/1/tickets?groupId=5&q=body+term&resolved=false", {isCurrent:()=>true});
-  assert.equal(calls, 4);
+  assert.equal(calls, 2);
   assert.deepEqual(result.scope.tickets.map(ticket => ticket.id), [1, 2]);
   assert.deepEqual(result.matchingIds, [2]);
   assert.equal(result.boardIdDigits, 3);

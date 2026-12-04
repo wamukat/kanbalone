@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { KanbanDb } from "../../src/db.js";
 
 import { createBoard, createCompletionLane, createTag, createTicket, startTestApp, updateTicket, showCurrentTicket } from "./helpers.js";
 
@@ -179,6 +180,61 @@ test("sorts before pagination, keeps board order and stable ties, and persists o
   }
 });
 
+test("live view pages show current counts and return to the first page when a tail disappears", async ({ page }) => {
+  test.setTimeout(60_000);
+  const { baseUrl, dbFile, close } = await startTestApp(page);
+  try {
+    const board = await createBoard(page.request, baseUrl, { name: "Live View", laneNames: ["Review"] });
+    const db = new KanbanDb(dbFile);
+    try {
+      const ids = Array.from({ length: 51 }, (_, index) =>
+        db.createTicket({ boardId: board.board.id, laneId: board.lanes[0].id, title: `Review ${index + 1}` }).id);
+      const created = await page.request.post(baseUrl + views, {
+        data: { ...openDefinition, rules: [{ boardId: board.board.id, mode: "all", tagIds: [] }] },
+      });
+      expect(created.status()).toBe(201);
+      const { id } = await created.json();
+      const events = page.waitForResponse(response => response.url() === baseUrl + views + "/events");
+      await page.goto(`${baseUrl}/views/${id}`);
+      await events;
+      await expectOrder(page, ids.slice(0, 50));
+      const queryUrl = baseUrl + views + "/query";
+      const remove = db.sqlite.prepare("DELETE FROM tickets WHERE id = ?");
+      let edited = false;
+      // Delete rows after Next has selected its cursor, before the server reads the page.
+      await page.route(queryUrl, async route => {
+        if (!edited && route.request().postDataJSON().cursor) {
+          edited = true;
+          db.sqlite.transaction(() => {
+            for (const ticket of ids.slice(0, 10)) remove.run(ticket);
+          })();
+        }
+        await route.continue();
+      });
+      await page.locator(action("next")).click();
+      await expectOrder(page, ids.slice(-1));
+      await expect(page.locator("#custom-view-total")).toHaveText("41 tickets");
+      await expect(page.locator(".cv-paging span")).toHaveText("Page 2 · 1 shown");
+      expect(edited).toBe(true);
+
+      // Delete the last row via HTTP so SSE refreshes the current page.
+      const requests: boolean[] = [];
+      page.on("request", request => {
+        if (request.url() === queryUrl) requests.push(Boolean(request.postDataJSON().cursor));
+      });
+      const tail = `${baseUrl}/api/tickets/${ids.at(-1)}`;
+      const detail = await page.request.get(tail);
+      const removed = await page.request.delete(tail, { headers: { "If-Match": detail.headers().etag } });
+      expect(removed.status()).toBe(204);
+      await expectOrder(page, ids.slice(10, -1));
+      await expect(page.locator("#custom-view-total")).toHaveText("40 tickets");
+      await expect(page.locator(".cv-paging")).toHaveCount(0);
+      expect(requests[0]).toBe(true);
+      expect(requests).toContain(false);
+    } finally { db.close(); }
+  } finally { await close(); }
+});
+
 test("moves live rows across the activity-order page boundary only for real content activity", async ({ page, browser }) => {
   const { baseUrl, close } = await startTestApp(page);
   const writer = await browser.newPage();
@@ -222,11 +278,11 @@ test("moves live rows across the activity-order page boundary only for real cont
     await updateTicket(request, baseUrl, target, { bodyMarkdown: "Revised body" });
     await expect(first).toHaveAttribute("data-view-ticket", String(target));
     await expect(row(page, initialPage.tickets[49].id)).toHaveCount(0);
-    const stale = await request.post(baseUrl + views + "/query", {
+    const continued = await request.post(baseUrl + views + "/query", {
       data: { definition, limit: 50, cursor: initialPage.nextCursor },
     });
-    expect(stale.status()).toBe(409);
-    expect((await stale.json()).code).toBe("stale_cursor");
+    expect(continued.status()).toBe(200);
+    expect((await continued.json()).tickets).toEqual([]);
 
     async function postComment(ticket: number, body: string) {
       await writer.goto(`${baseUrl}/tickets/${ticket}`);

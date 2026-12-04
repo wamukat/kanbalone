@@ -2,7 +2,7 @@
 
 [実装 PR](https://github.com/wamukat/kanbalone/pull/31)
 
-2026-11-22。ユーザ合意: GUI全般を対象、並び順はparameter指定。既存互換、limit/cursor、途中更新時再取得、nextCursor＋total、条件適用後の平坦なページ、閲覧状態維持。
+GUI全般を対象とし、並び順はパラメータで指定する。既存APIとの互換性を保ち、条件を適用したチケット単位のページ、nextCursorとtotalを返す。データ更新後もカーソルの続きから閲覧できるようにする。
 
 ## 1. 対象と互換性
 
@@ -16,7 +16,7 @@ GUIのチケット一覧取得全般（Kanban、List、Group、詳細の候補�
 - `cursor`: サーバが返した不透明な文字列。初回は省略。条件を変更したらcursorを外して再取得。公開offset/page番号は提供しない。
 - `order`: `id_asc`、`position_asc`、`completed_desc`。ページング時の既定は`id_asc`。`position_asc`は従来順（lane_id ASC, is_archived ASC, position ASC, id ASC）、`completed_desc`は現行完了レーン順（完了日時 DESC, position ASC, id DESC）。完了日時NULL/不正値は現行UI同様に最古扱い。limitなしのorder指定は全件を指定順で返す（レスポンスにpageを付けない）。
 - 不正なlimit/order/cursor、limitなしのcursor、別ボード・条件・順序へのcursor流用は400。limitはcursorの条件に含めない。条件の正規化でパラメータ順・省略時の既定値差を吸収する。
-- ページング時だけ従来のticketsに`page: { nextCursor: string | null, total: number }`を追加。hasMoreは追加しない。最後はnextCursor=null、空結果はtickets=[]/total=0/nextCursor=null。totalはフィルタ後の全体件数である。
+- ページング時はticketsに`page: { nextCursor: string | null, total: number }`を追加する。最後はnextCursor=null。totalは読み取り時点でのフィルタ後の全体件数で、カーソルより後ろの行がゼロの場合も返す。
 - `priority`: 任意の優先度集合（例`priority=1,3`、1〜4のカンマ区切りOR）。重複・順序を正規化し、省略は全優先度。不正値は400。既存GUIの優先度条件をLIMIT前に適用し、表示件数/totalの食い違いを防ぐ。
 - ticket要素の既存フィールド・意味は変更しない。
 
@@ -29,13 +29,13 @@ GET /api/boards/4/tickets?lane_id=45&order=completed_desc&limit=50&cursor=<nextC
 
 永続的なボード単位の一覧revisionをDBで管理する。ticketの追加・変更・削除・移動、レーン/完了設定、タグ/Group情報、親子/依存/関連、remote/external参照など、一覧の内容・条件・順序に影響する変更で更新する。移動は元と先の両ボード。見落としを避けるため同じボードの表示用データ変更を保守的に無効化してよい。無関係な別ボードの更新では無効化しない。ボードをまたぐ依存/関連で返却情報が変わる場合は、参照する側のボードも無効化する。
 
-cursorはboard/filter/order/revision/最後のソートキーに紐付ける。古いrevisionは409 `{error: "ticket list changed; restart pagination"}`。同じ応答のtotal、rows、revisionは同一read transactionで取得する。ページング応答の`X-Kanbalone-Ticket-Revision`ヘッダで同じrevisionを返し、GUIが並列取得したレーン別集合の版を比較できるようにする。JSONのpage構造は増やさない。版が異なる集合は混ぜず、ボード単位で最大2回取り直す。カーソルで変更前のsnapshotを保持しない。サーバ再起動後も変化がなければ継続できる設計を優先する。cursorを改変して任意SQLや任意キーを実行できないよう検証する。
+署名付きcursorはボード・実効フィルタ・並び順・最後のソートキーに紐付ける。続きを要求された時点のデータを、最後のソートキーより後ろから取得する。同じ応答のtotal、行、revisionは同一の読み取りトランザクションで取得し、`X-Kanbalone-Ticket-Revision`はその版を示す。件数や版が変わってもnextCursorで継続する。Groupのチケット行、Listの参照一覧、関連チケット候補にも同じ規則を適用する。Custom Viewは同じ定義とnextCursorを使い、total・boardCounts・行・revisionは各ページの読み取り時点に対応する。旧形式と識別できるCustom Viewカーソルのみ、互換性のため409 `stale_cursor`を返す。署名・クエリ・キー構造が不正なカーソルは400とする。
 
-複数ページを集める利用者は409で部分結果を破棄し最初から取得し直す。書き込みを伴うAI処理は、一覧を収集し終えてから変更するか、処理済みIDを管理して再実行を安全にする。永遠に自動再試行しない。
+ページ間の追加・削除・並び順・フィルタへの一致状況の変化により、総数が変動し、行の重複や読み飛ばしが起きうる。ページをまとめるときはIDで重複を除く。全件を前提とした判断や書き込みには、現在の対象と書き込み操作ごとの事前条件を使う。
 
 ## 4. GUI全般への適用
 
-共通のページ取得/集約ローダーを使い、limitなしのチケット一覧呼び出しをGUIに残さない。ボード切替・条件変更・古い非同期応答で別の画面へ結果を混ぜない。409時は部分結果を破棄して最大2回再試行し、続く場合は既存のエラー表示で再操作可能にする。
+共通のページ取得・集約ローダーを使う。ボードや条件を切り替えた場合は、古い非同期応答を破棄する。並行取得したレーンや投影のrevisionとtotalが異なっていても表示を続ける。旧サーバーの409に対する互換再試行には上限を設ける。
 
 - List、Groupの親子一覧、選択候補、設定の全体判定は、ページを集めて完全な集合から現行の並び順・親子表示・件数・一括操作を計算する。通常のチケット一覧と選択候補は200件ずつ取得する。部分集合を全件と偽らない。初版でList/Groupに新しい「もっと見る」や親子分断を導入しない。
 - Group行の `/group-tickets` とList参照の `/list-ticket-references` は、初回を200件で取得し、応答の `X-Kanbalone-Ticket-Page-Limit` を読める場合は後続を最大800件ずつ取得する。ヘッダがない版では200件を使う。ロールバックなどで200件超の要求が400を返した場合は同じカーソルを200件で一度だけ再試行し、その収集中は200件を使う。この互換処理は両APIを備える版が対象。
@@ -51,6 +51,6 @@ cursorはboard/filter/order/revision/最後のソートキーに紐付ける。�
 
 SQLでlimit＋1件とキー継続条件を適用し、そのページの関連情報だけ組み立てる。全件をJSへ読み込んでsliceする実装にはしない。totalはCOUNTで求め、軽量取得APIの後続ページでは同じrevisionの署名付きcursorに記録した値を再利用する。必要なindexを検討する。配布物に依存を増やさず既存SQLite/Nodeを利用する。
 
-互換API、limit境界、不正cursor、全order同順位、全フィルタ、空/終端、5→50、再起動、削除/移動/完了/関連変更による409、別ボードの非干渉、応答内整合をテスト。GUIでは全画面と候補取得、200件境界の親子/タグ/検索、一括操作、完了5→55→更新、失敗再試行、古い応答、詳細復帰、日英を確認。1,000/10,000件の再計測で効果と回帰を分けて記録する。
+互換API、limit境界、不正cursor、各並び順での同順位、フィルタ、空・終端、5→50、再起動、削除・移動・完了・関連変更後の継続、別ボードの変更、応答内整合をテストする。GUIでは200件境界の親子・タグ・検索、候補取得、一括操作、完了レーンの追加表示・更新、旧サーバー互換、古い応答、詳細からの復帰を確認する。
 
 OpenAPI、日英APIガイド/例、AIガイド、配布kanbalone-api skillを更新する。UI変更の前後画像、操作シーケンス、保存結果、制限を実装の検証記録にまとめ、サブエージェントの実装/画像レビュー後にAcceptanceへ移す。

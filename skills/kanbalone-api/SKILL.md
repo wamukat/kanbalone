@@ -122,7 +122,7 @@ For board-wide completion configuration, use the atomic `PUT /api/boards/:boardI
 
 On versions supporting pagination, use `GET /api/boards/:boardId/tickets?limit=200&order=id_asc` for bounded requests. Follow `page.nextCursor` until null, repeating the same filters/order and providing limit on every request (1..200; may change between pages). `page.total` is the full matching count, not the page length. Existing calls without limit/cursor retain full-list behavior.
 
-`order` accepts `id_asc`, `position_asc`, `completed_desc`; `priority=1,3` is an optional OR filter applied before paging. Invalid arguments or mismatched cursor conditions return 400. On a ticket-list 409, discard partial results and restart without cursor; retry at most twice, then report the conflict. Do not interpret an unfetched parent/child as absent. Finish collecting a complete list before whole-set decisions or writes, or track processed IDs and make mutation retries safe. Never blindly replay writes after a read retry. See [API reference](references/api.md#paged-ticket-lists).
+`order` accepts `id_asc`, `position_asc`, `completed_desc`. The optional `priority=1,3` OR filter applies before paging. Invalid arguments or mismatched cursor conditions return 400. Each page describes current data. Edits can change totals and cause moved or refiltered tickets to repeat or be skipped. Deduplicate IDs when combining pages and verify current targets before operations that depend on the full matching set. Follow the write endpoint's preconditions. See the [API reference](references/api.md#paged-ticket-lists).
 
 ## Operating Workflow
 

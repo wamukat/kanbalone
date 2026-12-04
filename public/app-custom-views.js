@@ -1,7 +1,7 @@
 import { t } from "./app-i18n.js";
 import { createViewSettings, definitionOf, emptyDefinition } from "./app-custom-view-settings.js";
 import { displayChanged, renderCustomView } from "./app-custom-view-list.js";
-import { PAGE_SIZE, readViewPage } from "./app-custom-view-pages.js";
+import { readViewPage } from "./app-custom-view-pages.js";
 
 export function createCustomViews(ctx) {
   const { api, sendJson, escapeHtml: esc, elements, state } = ctx;
@@ -43,6 +43,8 @@ export function createCustomViews(ctx) {
   let timer;
   let refreshing = false;
   let restoring = null;
+  let reconcilingPage = null;
+  let pageNavigation = null;
   let refreshAgain = false;
   let sidebarVersion = 0;
   let summaries = [];
@@ -93,7 +95,7 @@ export function createCustomViews(ctx) {
     const expanded = [...panel.querySelectorAll('[data-view-expand][aria-expanded="true"]')].map(button => ({
       field: button.dataset.viewExpand, ticketId: button.dataset.rowId, commentId: button.dataset.commentId,
     }));
-    panel.innerHTML = renderCustomView({ view: saved, display, page, catalog, pageIndex: index, pageSize: PAGE_SIZE, esc });
+    panel.innerHTML = renderCustomView({ view: saved, display, page, catalog, pageIndex: index, esc });
     if (key) (panel.querySelector(key) ?? panel.querySelector("#custom-view-heading")).focus({ preventScroll: true });
     panel.scrollTop = scroll;
     for (const { field, ticketId, commentId } of expanded) {
@@ -133,6 +135,7 @@ export function createCustomViews(ctx) {
     pageSort = nextDisplay.sort;
     if (orderChanged) panel.scrollTop = 0;
     if (changed || force) paint();
+    return true;
   }
 
   async function reconcile() {
@@ -142,12 +145,19 @@ export function createCustomViews(ctx) {
     try {
       await loadLinks();
       if (active && scope === session && !settings && !elements.editorDialog.open && !saving && !restoring) {
-        await refresh({ metadata: true });
+        if (pageNavigation) pageNavigation.reconcile = true;
+        else {
+          const loading = refresh({ metadata: true });
+          reconcilingPage = { scope, request };
+          await loading;
+        }
       }
     } catch (error) {
-      if (scope === session && error.status === 404 && active && !settings) unavailable();
-      else if (scope === session) report(error);
+      if (scope !== session || (reconcilingPage && reconcilingPage.request !== request)) return;
+      if (error.status === 404 && active && !settings) unavailable();
+      else report(error);
     } finally {
+      reconcilingPage = null;
       refreshing = false;
       if (refreshAgain) { refreshAgain = false; schedule(); }
     }
@@ -156,6 +166,24 @@ export function createCustomViews(ctx) {
   function schedule() {
     if (timer) return;
     timer = setTimeout(() => { timer = null; void reconcile(); }, 100);
+  }
+
+  async function navigatePage(delta) {
+    const navigation = { reconcile: reconcilingPage?.scope === session || pageNavigation?.reconcile === true };
+    pageNavigation = navigation;
+    try {
+      const applied = await refresh({ targetIndex: index + delta, force: true });
+      if (!applied || pageNavigation !== navigation) return;
+      panel.scrollTop = 0;
+      panel.querySelector("[data-view-ticket]")?.focus({ preventScroll: true });
+    } catch (error) {
+      if (pageNavigation === navigation) throw error;
+    } finally {
+      if (pageNavigation === navigation) {
+        pageNavigation = null;
+        if (navigation.reconcile) schedule();
+      }
+    }
   }
 
   function connect() {
@@ -177,6 +205,7 @@ export function createCustomViews(ctx) {
     settings = null;
     origin = null;
     restoring = null;
+    pageNavigation = null;
     saved = null;
     page = null;
     displayVersion = null;
@@ -454,9 +483,7 @@ export function createCustomViews(ctx) {
           panel.querySelector("[data-view-appearance]")?.focus();
           break;
         case "next": case "previous":
-          await refresh({ targetIndex: index + (button.dataset.viewAction === "next" ? 1 : -1), force: true });
-          panel.scrollTop = 0;
-          panel.querySelector("[data-view-ticket]")?.focus({ preventScroll: true });
+          await navigatePage(button.dataset.viewAction === "next" ? 1 : -1);
           break;
       }
     } catch (error) { report(error); }
