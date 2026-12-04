@@ -1,0 +1,16 @@
+{
+  "baseline": "e0d30ef68dd305234de0f6da5c51ca2f0996d94b",
+  "capturedAt": "2026-12-04",
+  "source": {
+    "public/app-group-board.js": "0a292baa7abc641de9ce13af6e832b44a82c7ae7d6ec5743e41d4169a7bc8ef5",
+    "public/app-group-view.js": "e4ebbc2092b5400f9d5bf1fcd5072a25b874fa21f9657f74b953b9e456fe4b3b",
+    "public/app-save-shortcut.js": "e9923dab68a40d2373cbe682df4a8e6e773725bfa8842f16a7b1991a078d2d9d"
+  },
+  "images": {
+    "after-command-enter.png": "d5505c873eb216a571f77fc0e81c064b817342d8a591577c6e61e7ed7da86e03",
+    "after-input.png": "5c6d73c0453844123fe2a9caa26a3db347f3889d05ad6ecdc968c36f03b7c08f",
+    "before-command-enter.png": "5c6d73c0453844123fe2a9caa26a3db347f3889d05ad6ecdc968c36f03b7c08f",
+    "before-input.png": "5c6d73c0453844123fe2a9caa26a3db347f3889d05ad6ecdc968c36f03b7c08f"
+  },
+  "finalVerification": "After capture, shared guard gained JSDoc types and its unchanged matches expression moved to a named const. No visual or runtime policy change. Public type check and post-edit tests passed."
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "phase": "before",
+    "writes": 0,
+    "descriptionMarkdown": "Original description",
+    "revision": 1,
+    "reloadVerified": true,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "writes": 1,
+    "descriptionMarkdown": "## Updated scope\n\nSaved with Cmd+Enter.",
+    "revision": 4,
+    "reloadVerified": true,
+    "errors": []
+  }
+]
