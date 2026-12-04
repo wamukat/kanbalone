@@ -48,7 +48,10 @@ test("posts a patch file with a comment and reviews the exact saved record after
     await recordsTab.click();
     await commentsTab.click();
     await expect(page.locator("#comment-body")).toHaveValue("Verified after restart");
-    await page.getByLabel("Patch file").setInputFiles({ name: "example.patch", mimeType: "text/plain", buffer: Buffer.from(mailed) });
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Choose patch file" }).press("Enter");
+    await (await chooser).setFiles({ name: "example.patch", mimeType: "text/plain", buffer: Buffer.from(mailed) });
+    await expect(page.getByRole("button", { name: "Post implementation record" })).toHaveText("");
     await expect(page.getByText("Loaded example.patch")).toBeVisible();
     await page.getByText("Git reference (optional)", { exact: true }).click();
     await page.getByLabel("Repository", { exact: true }).fill("example/app");
@@ -62,6 +65,11 @@ test("posts a patch file with a comment and reviews the exact saved record after
     await expect(recordLink).toHaveAttribute("title", /Show diff for implementation record #/);
     const comment = recordLink.locator("xpath=ancestor::article[@data-comment-id]");
     await expect(comment).toContainText("Verified after restart");
+    const copy = comment.getByRole("button", { name: "Copy commit ID" });
+    await expect(copy).toHaveText("");
+    await expect(copy.locator("..").locator("code")).toHaveText(oid.slice(0, 12));
+    await copy.press("Enter");
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(oid);
     await expect(comment).toContainText("Update code");
     await expect(comment).toContainText(oid.slice(0, 12));
     await recordLink.press("Enter");
@@ -74,12 +82,14 @@ test("posts a patch file with a comment and reviews the exact saved record after
     await expect(recordLink).toHaveAccessibleName(/Diff for implementation record #/);
     await expect(recordLink).toHaveAttribute("title", /Hide diff for implementation record #/);
     await expect(preview).toContainText("+<img src=x onerror=alert(1)>");
+    await expect(comment).not.toContainText(oid);
+    await expect(comment.getByRole("link", { name: "Download patch" })).toHaveText("");
     await expect(preview.locator("img")).toHaveCount(0);
     await comment.getByLabel("Changed files").selectOption({ label: "binary.dat" });
     await expect(comment.getByText(/Binary file changed/)).toBeVisible();
     await comment.getByRole("button", { name: "Copy commit ID" }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(oid);
-    await page.getByRole("tab", { name: "Activity" }).click();
+    await page.getByRole("tab", { name: "All history" }).click();
     await expect(section).toBeHidden();
     await expect(comment).toBeHidden();
     await recordsTab.click();
@@ -105,7 +115,7 @@ test("posts a patch file with a comment and reviews the exact saved record after
     await expect(recordLink).toHaveAttribute("aria-pressed", "false");
     await expect(recordLink).toBeFocused();
     const newer = await page.request.post(f.recordsApi, {
-      data: { patch: plain, summary: "Newer snapshot" }, headers: { "Idempotency-Key": "newer-record-fixture" },
+      data: { patch: plain, summary: "Newer snapshot", commitOid: "b".repeat(40) }, headers: { "Idempotency-Key": "newer-record-fixture" },
     });
     expect(newer.status()).toBe(201);
     await page.reload();
@@ -117,6 +127,11 @@ test("posts a patch file with a comment and reviews the exact saved record after
     const newToggle = section.locator("[data-implementation-record]").filter({ hasText: "Newer snapshot" }).locator("[data-open-record]");
     await newToggle.press("Enter");
     await expect(newToggle).toHaveAttribute("aria-expanded", "true");
+    const originalEntry = section.locator("[data-implementation-record]").filter({ has: page.locator("code", { hasText: oid.slice(0, 12) }) });
+    await originalEntry.getByRole("button", { name: "Copy commit ID" }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(oid);
+    await section.locator("[data-implementation-record]").filter({ hasText: "Newer snapshot" }).getByRole("button", { name: "Copy commit ID" }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("b".repeat(40));
     await newToggle.press("Enter");
     await expect(newToggle).toHaveAttribute("aria-expanded", "false");
     await commentsTab.click();
@@ -137,6 +152,35 @@ test("posts a patch file with a comment and reviews the exact saved record after
       .toEqual([(await newer.json()).record.id]);
   } finally { await close(); }
 });
+
+for (const clipboardState of ["unavailable", "rejected"]) {
+  test(`offers a selected full commit ID when clipboard is ${clipboardState}`, async ({ page }) => {
+    const { baseUrl, close } = await startTestApp(page);
+    try {
+      const f = await fixture(page, baseUrl);
+      const posted = await page.request.post(f.recordsApi, { data: { patch: plain, commitOid: oid, commentMarkdown: "Completed" }, headers: { "Idempotency-Key": "clipboard-fallback" } });
+      expect(posted.status()).toBe(201);
+      await openTicket(page, baseUrl, f.target.id);
+      await page.evaluate(mode => {
+        Object.defineProperty(navigator, "clipboard", { configurable: true, value: mode === "unavailable" ? undefined : {
+          writeText: async () => { throw new DOMException("Denied", "NotAllowedError"); },
+        } });
+      }, clipboardState);
+      const copy = page.locator("#ticket-comments").getByRole("button", { name: "Copy commit ID" });
+      await copy.press("Enter");
+      const manual = page.locator("#ux-dialog").getByLabel("Commit ID", { exact: true });
+      await expect(manual).toHaveValue(oid);
+      await expect(manual).toBeFocused();
+      await expect(manual).toHaveJSProperty("readOnly", true);
+      await expect(manual).toHaveJSProperty("selectionStart", 0);
+      await expect(manual).toHaveJSProperty("selectionEnd", oid.length);
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#ux-dialog")).not.toBeVisible();
+      await expect(copy).toBeFocused();
+      await expect(page.locator("#ticket-comments")).not.toContainText(oid);
+    } finally { await close(); }
+  });
+}
 
 test("preserves the draft and retry key after a committed response is lost", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
@@ -188,7 +232,7 @@ test("a failed replacement attachment cannot post the previous file", async ({ p
     await page.getByRole("tab", { name: "Implementation records" }).click();
     await page.getByRole("button", { name: "Add implementation record" }).click();
     await page.locator("#comment-body").fill("Keep this report");
-    const file = page.getByLabel("Patch file");
+    const file = page.getByLabel("Patch file", { exact: true });
     const previous = { name: "previous.patch", mimeType: "text/plain", buffer: Buffer.from(plain) };
     const files = [
       { name: "too-large.patch", buffer: Buffer.alloc(1024 * 1024 + 1), expected: /up to 1 MiB/ },

@@ -79,10 +79,17 @@ test("the displayed comparison stays fixed while the current ticket updates", as
     await expect.poll(() => savedBody(page, ticket.id)).toBe("Revision B");
 
     await page.getByRole("button", { name: "Open activity" }).click();
-    await expect(page.getByRole("tab", { name: "Activity" })).toBeFocused();
+    await expect(page.getByRole("tab", { name: "All history" })).toBeFocused();
     await expect(page.locator("#ticket-activity")).toContainText("Activity between these views");
     await expect(page.locator("#ticket-activity")).not.toContainText("The attachment checks out");
     await page.getByRole("button", { name: "Show all activity" }).click();
+    await expect(page.locator("#ticket-activity")).toContainText("Comment added");
+    await page.getByRole("tab", { name: "Changes since last view" }).click();
+    await page.getByRole("button", { name: "Open activity" }).click();
+    await expect(page.locator("#ticket-activity")).toContainText("Activity between these views");
+    await page.getByRole("tab", { name: "Comments", exact: true }).click();
+    await page.getByRole("tab", { name: "All history" }).click();
+    await expect(page.locator("#ticket-activity")).not.toContainText("Activity between these views");
     await expect(page.locator("#ticket-activity")).toContainText("Comment added");
 
     await page.keyboard.press("Escape");

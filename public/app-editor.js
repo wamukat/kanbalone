@@ -795,7 +795,10 @@ export function createEditorModule(ctx) {
     submitRemoteImport,
     setRemoteProviderAvailability,
     setEditBodyTab,
-    setDetailTab: detailModule.setDetailTab,
+    setDetailTab(tab) {
+      if (tab === "activity") detailModule.clearActivityInterval();
+      detailModule.setDetailTab(tab);
+    },
     setDialogMode,
     openRemoteImportSheet,
     closeRemoteImportSheet,

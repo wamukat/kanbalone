@@ -101,7 +101,7 @@ test("long ticket details scroll below the title while the list stays in place",
     await page.mouse.wheel(0, 550);
     await expect.poll(() => scroll.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     await dialog.locator("[data-task-done]").focus();
-    for (const selector of ["[data-task-edit]", "[data-task-delete]", "#comments-tab-button", "#activity-tab-button", "#implementation-records-tab-button", "#comment-compose-toggle"]) {
+    for (const selector of ["[data-task-edit]", "[data-task-delete]", "#comments-tab-button", "#implementation-records-tab-button", "#activity-tab-button", "#comment-compose-toggle"]) {
       await page.keyboard.press("Tab");
       await expect(dialog.locator(selector)).toBeFocused();
       expect((await headerTitle.boundingBox())!.y).toBe(top);

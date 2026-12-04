@@ -73,15 +73,50 @@
   padding-block-start: var(--space-2);
 }
 
-.implementation-full-oid {
-  font-size: var(--font-size-meta);
-  overflow-wrap: anywhere;
+.implementation-commit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
-.implementation-text-action {
-  padding-inline: 0;
-  color: var(--accent);
-  text-decoration: underline;
+.implementation-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+}
+
+.implementation-record-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-soft);
+}
+
+.implementation-download,
+.implementation-attach-toggle {
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  text-decoration: none;
+}
+
+.implementation-download:hover,
+.implementation-attach-toggle:hover {
+  border-color: var(--accent);
+}
+
+.implementation-attach-toggle {
+  list-style: none;
+}
+
+.implementation-attach-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.implementation-file-picker {
+  justify-content: flex-start;
 }
 
 .implementation-composer summary,

@@ -319,7 +319,7 @@ test("ticket activity uses the dark theme foreground and keeps timestamps muted"
 
     await page.goto(`${baseUrl}/tickets/${ticket.id}`);
     await showCurrentTicket(page);
-    await page.getByRole("tab", { name: "Activity" }).click();
+    await page.getByRole("tab", { name: "All history" }).click();
     const activity = page.locator("#ticket-activity .activity-item").first();
     await expect(activity.locator(".activity-message")).toBeVisible();
     const foreground = await page.locator("body").evaluate(body => getComputedStyle(body).color);
