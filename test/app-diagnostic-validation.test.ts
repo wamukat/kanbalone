@@ -13,8 +13,12 @@ test("diagnostic validation returns serializable 400 errors without calling a pr
   for (const payload of ["{", "", "null", "[]", "{}", '{"provider":[]}', '{"provider":{}}', '{"provider":null}', '{"provider":123}', '{"provider":true}', '{"provider":"github","unknown":true}']) {
     const response = await app.inject({ method: "POST", url, headers: { "content-type": "application/json" }, payload });
     assert.equal(response.statusCode, 400, response.body);
-    assert.deepEqual(Object.keys(response.json()), ["error"]);
-    assert.equal(typeof response.json().error, "string");
+    const problem = response.json();
+    assert.deepEqual(Object.keys(problem).sort(), ["code", "details", "error"]);
+    assert.equal(typeof problem.error, "string");
+    assert.equal(problem.code, payload === "{" || payload === "" ? "INVALID_JSON" : "VALIDATION_ERROR");
+    assert.equal(problem.details.location, "body");
+    assert.ok(problem.details.issues.length > 0);
     assert.doesNotMatch(response.body, /FST_ERR_FAILED_ERROR_SERIALIZATION/);
   }
   for (const [provider, status] of [["unknown", "unsupported_provider"], ["github", "missing_credential"]]) {

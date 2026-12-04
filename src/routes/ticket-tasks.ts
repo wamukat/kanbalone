@@ -6,6 +6,7 @@ import {
 } from "../db-modules/ticket-tasks.js";
 import { getBodyRecord, getIdParam } from "../route-helpers.js";
 import { taskCountProperties } from "./schemas/ticket.js";
+import { errorSchema } from "./schemas/common.js";
 import type { RegisterTicketRoutesContext } from "./ticket-route-context.js";
 
 const positiveSafeInteger = { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER } as const;
@@ -24,11 +25,7 @@ const listSchema = {
   type: "object", additionalProperties: false, required: ["tasks", "taskCount", "doneTaskCount"],
   properties: { ...taskCountProperties, tasks: { type: "array", items: taskSchema } },
 } as const;
-const problem = {
-  type: "object", required: ["error"],
-  properties: { error: { type: "string" }, code: { type: "string" } },
-} as const;
-const errors = { 400: problem, 404: problem, 409: problem, 428: problem } as const;
+const errors = { 400: errorSchema, 404: errorSchema, 409: errorSchema, 428: errorSchema } as const;
 
 function sendTaskError(reply: FastifyReply, error: unknown) {
   if (!(error instanceof TaskError)) throw error;

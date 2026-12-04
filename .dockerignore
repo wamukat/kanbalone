@@ -9,7 +9,8 @@ coverage
 test-results
 .env
 .env.*
-docs
+docs/*
+!docs/openapi.yaml
 scripts/*
 !scripts/kanbalone-backup.mjs
 !scripts/build-web.mjs

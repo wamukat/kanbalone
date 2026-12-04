@@ -12,7 +12,7 @@ const sha = "a".repeat(40);
 const imageId = `sha256:${"b".repeat(64)}`;
 const options = { image: "kanbalone:release-check", version: "1.0.0-rc.1", sha };
 
-function fixture({ loseData = false, failRun = false, wrongRevision = false, missingAssets = false, legacyAssets = false } = {}) {
+function fixture({ loseData = false, failRun = false, wrongRevision = false, missingAssets = false, legacyAssets = false, missingOpenApi = false } = {}) {
   const commands: string[][] = [];
   const js = legacyAssets ? "/app.js" : "/generated/app-ABCD1234.js";
   const css = legacyAssets ? "/styles.css" : "/generated/styles-ABCD1234.css";
@@ -34,7 +34,11 @@ function fixture({ loseData = false, failRun = false, wrongRevision = false, mis
     assert.equal(new URL(url).origin, `http://127.0.0.1:${restarted ? "45679" : "45678"}`, "use the current port after restart");
     const endpoint = new URL(url).pathname;
     if (endpoint === "/api/health") return Response.json({ ok: true });
-    if (endpoint === "/api/meta") return Response.json({ name: "Kanbalone", version: options.version });
+    if (endpoint === "/api/meta") return Response.json({ name: "Kanbalone", version: options.version, api: { openapi: "/openapi.json", docs: "/api/docs" } });
+    if (endpoint === "/api/docs") return Response.json({ version: options.version, links: { openapi: "/openapi.json" } });
+    if (endpoint === "/openapi.json") return missingOpenApi
+      ? new Response(null, { status: 404 })
+      : Response.json({ info: { version: options.version }, paths: { "/api/boards/{boardId}/tickets": { get: {} } } });
     if (endpoint === "/api/boards") return Response.json({ board: { id: 1 }, lanes: [{ id: 2 }] });
     if (endpoint === "/api/boards/1/tickets") return Response.json({ id: 3 });
     if (endpoint === "/tickets/3") return new Response(
@@ -77,6 +81,10 @@ test("lost persistence fails the smoke while cleaning only its own container and
 test("missing bundled browser assets fail the deployed image smoke", async () => {
   const fake = fixture({ missingAssets: true });
   await assert.rejects(smokeImage(options, fake), /Missing browser asset \/generated\/app-ABCD1234.js/);
+});
+
+test("a missing OpenAPI bundle fails the deployed image smoke", async () => {
+  await assert.rejects(smokeImage(options, fixture({ missingOpenApi: true })), /GET \/openapi\.json returned 404/);
 });
 
 test("smoke can verify a runtime that still references source asset URLs", async () => {

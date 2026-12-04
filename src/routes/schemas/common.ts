@@ -18,6 +18,7 @@ export const errorSchema = {
   properties: {
     error: { type: "string" },
     code: { type: "string" },
+    details: { type: "object", additionalProperties: true },
   },
 } as const;
 

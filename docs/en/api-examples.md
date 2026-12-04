@@ -17,6 +17,14 @@ For reviewed board configuration, prefer the [atomic selection endpoint](#replac
 
 All examples assume `http://127.0.0.1:3000`.
 
+## Discover the running API
+
+Read `GET /api/docs` for a JSON index with links and pagination guidance. Import `GET /openapi.json` into OpenAPI tools for the running server's operations and schemas. Its version matches `GET /api/meta`, which also exposes both URLs under `api`. On older instances without these endpoints, use the OpenAPI file from the matching release tag.
+
+For a board ticket list, include a `limit` between 1 and 200 on every page. Pass `page.nextCursor` as `cursor` to continue with the same board, filters and order. The limit may change between pages. For comment lists, a `limit` between 1 and 100 caps the results.
+
+Schema validation returns HTTP 400 with `code: "VALIDATION_ERROR"`. Read `details.location` for the request part and `details.issues` for JSON Pointer paths and failed rules. For example, a board ticket list with `limit=500` returns a query issue with `path: "/limit"`, `keyword: "maximum"` and `expected: { "maximum": 200 }`. Correct the input before retrying. JSON parsing errors use `INVALID_JSON`. Existing operation errors can still contain only `error` or use a different code.
+
 ## Record the updater
 
 Include an optional `updater` in the JSON of an operation that writes ticket or Group activity. Omission records `API`. Supply 1–80 valid Unicode characters with at least one non-whitespace character and no control characters. Valid names are recorded as supplied. `null`, an empty string, or any other invalid value returns HTTP 400.

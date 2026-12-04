@@ -190,7 +190,7 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 - `GET /api/remote-diagnostics` は provider ごとの credential 設定有無を返します。
 - `POST /api/remote-diagnostics` は provider と remote issue lookup を受け取り、設定済み credential でその issue を読めるか確認します。
 - 診断結果は token を含まず、`reachable`、`auth_failed`、`permission_failed`、`not_found`、`missing_credential` などの status を返します。
-- HTTP 400には2種類の形式があります。JSON解析またはスキーマ検証で拒否された入力は、プロバイダーへ通信する前に `{error}` を返します。診断ルートが処理する失敗は、既存の `{provider,hasCredential,status,message?}` 形式を維持します。JSON本文の項目を別の型へ自動変換しません。
+- JSON解析またはスキーマ検証で拒否された入力は、プロバイダーへ通信する前にHTTP 400と `{error,code,details}` を返します。診断ルートが処理する失敗は `{provider,hasCredential,status,message?}` 形式です。JSON本文の項目には宣言された型を指定します。
 - 診断実行では target instance に対する exact scope の credential が必要です。user が指定した diagnostic URL に wildcard credential は使いません。
 - credential scope は provider ごとに正規化します。GitHub/GitLab は URL origin 単位、Redmine は path を保持するため、`https://redmine.example.test/redmine` のような subpath instance に別 credential を割り当てられます。
 - GitHub/GitLab では wildcard credential を使いません。GitHub Enterprise や self-hosted GitLab は instance ごとに explicit origin credential を設定します。
@@ -198,6 +198,8 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 ## よくある操作パターン
 
 ### 要求の検証と互換性
+
+`GET /api/docs` はJSONの案内を返し、`GET /openapi.json` で稼働中のサーバーのスキーマを取得できます。スキーマの入力検証やJSON解析の失敗は、従来の `error` メッセージと `VALIDATION_ERROR` または `INVALID_JSON` を返します。該当箇所と制約は `details.issues` を確認してください。[APIの利用例](./api-examples.md#discover-the-running-api)を参照してください。
 
 チケット更新と変更previewには、少なくとも1つの書込み項目が必要です。updaterや競合確認・解決用の情報だけでは変更要求になりません。Custom Viewのqueryには定義項目だけを送り、保存済み応答の `id` と `version` は含めないでください。
 

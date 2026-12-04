@@ -1,5 +1,4 @@
-import fs from "node:fs";
-import path from "node:path";
+import packageJson from "../package.json" with { type: "json" };
 
 export type AppMeta = {
   name: string;
@@ -7,15 +6,5 @@ export type AppMeta = {
 };
 
 export function readPackageMeta(): AppMeta {
-  const fallback = { name: "Kanbalone", version: "0.0.0" };
-  try {
-    const raw = fs.readFileSync(path.join(process.cwd(), "package.json"), "utf8");
-    const parsed = JSON.parse(raw) as { name?: string; version?: string };
-    return {
-      name: "Kanbalone",
-      version: typeof parsed.version === "string" ? parsed.version : fallback.version,
-    };
-  } catch {
-    return fallback;
-  }
+  return { name: "Kanbalone", version: packageJson.version };
 }

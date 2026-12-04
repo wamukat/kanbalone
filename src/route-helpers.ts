@@ -1,16 +1,53 @@
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyError, FastifyInstance, FastifyReply, FastifySchemaValidationError } from "fastify";
 import { OperationError } from "./db-modules/operation-error.js";
 
 import type { TicketMutationBody } from "./routes/ticket-route-context.js";
 import type { Id } from "./types.js";
+import { apiDocumentationLinks } from "./routes/api-discovery.js";
+
+const validationBounds = new Set([
+  "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
+  "minLength", "maxLength", "minItems", "maxItems", "minProperties", "maxProperties",
+]);
+
+function validationIssue({ instancePath, keyword, params }: FastifySchemaValidationError) {
+  const field = keyword === "required" ? params.missingProperty
+    : keyword === "additionalProperties" ? params.additionalProperty : undefined;
+  const path = typeof field === "string"
+    ? instancePath + "/" + field.replaceAll("~", "~0").replaceAll("/", "~1")
+    : instancePath;
+  // Report only the field name and schema constraints, never the submitted value.
+  const expected = validationBounds.has(keyword) && typeof params.limit === "number" ? { [keyword]: params.limit }
+    : keyword === "type" && typeof params.type === "string" ? { type: params.type }
+    : keyword === "enum" && Array.isArray(params.allowedValues) ? { values: params.allowedValues }
+    : undefined;
+  return { path, keyword, ...(expected === undefined ? {} : { expected }) };
+}
 
 export function setErrorHandler(app: FastifyInstance): void {
-  app.setErrorHandler((error, _request, reply) => {
+  app.setErrorHandler<FastifyError>((error, _request, reply) => {
     if (reply.sent) {
       return;
     }
-    if (error instanceof Error && typeof error === "object" && "validation" in error) {
-      reply.code(400).send({ error: error.message });
+    if (error instanceof Error && error.validation && error.validationContext) {
+      const location = { querystring: "query", params: "path", headers: "header", body: "body" }[error.validationContext];
+      reply.code(400).send({
+        error: error.message,
+        code: "VALIDATION_ERROR",
+        details: { location, issues: error.validation.map(validationIssue), openapi: apiDocumentationLinks.openapi },
+      });
+      return;
+    }
+    if (error instanceof Error && (error.code === "FST_ERR_CTP_INVALID_JSON_BODY" || error.code === "FST_ERR_CTP_EMPTY_JSON_BODY")) {
+      reply.code(400).send({
+        error: error.message,
+        code: "INVALID_JSON",
+        details: {
+          location: "body",
+          issues: [{ path: "", keyword: error.code === "FST_ERR_CTP_EMPTY_JSON_BODY" ? "required" : "invalidJson" }],
+          openapi: apiDocumentationLinks.openapi,
+        },
+      });
       return;
     }
     const message = error instanceof Error ? error.message : "internal server error";

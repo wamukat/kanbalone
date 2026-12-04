@@ -27,6 +27,7 @@ WORKDIR /app
 
 COPY src ./src
 COPY public ./public
+COPY docs/openapi.yaml ./docs/openapi.yaml
 COPY scripts/build-web.mjs ./scripts/build-web.mjs
 COPY tsconfig.json ./
 

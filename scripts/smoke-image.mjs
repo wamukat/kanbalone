@@ -75,6 +75,16 @@ export async function smokeImage(options, dependencies = {}) {
     async function verifyVersion() {
       const meta = await api("/api/meta");
       if (meta.name !== "Kanbalone" || meta.version !== options.version) throw new Error("Runtime metadata does not match release version");
+      return meta;
+    }
+    async function verifyApiDiscovery(meta) {
+      if (meta.api?.docs !== "/api/docs" || meta.api?.openapi !== "/openapi.json") throw new Error("Missing API documentation links");
+      const index = await api(meta.api.docs);
+      if (index.version !== options.version || index.links?.openapi !== meta.api.openapi) throw new Error("API documentation index does not match runtime metadata");
+      const document = await api(index.links.openapi);
+      if (document.info?.version !== options.version || !document.paths?.["/api/boards/{boardId}/tickets"]?.get) {
+        throw new Error("Bundled OpenAPI does not describe the running API");
+      }
     }
     async function verifyAssets(endpoint) {
       const shell = await fetcher(`${origin}${endpoint}`, { signal: AbortSignal.timeout(3000) });
@@ -105,7 +115,7 @@ export async function smokeImage(options, dependencies = {}) {
     // Docker can allocate a different ephemeral host port on restart.
     origin = await containerOrigin();
     await ready();
-    await verifyVersion();
+    await verifyApiDiscovery(await verifyVersion());
     await verifyAssets(`/tickets/${ticket.id}`);
     const stored = await api(`/api/tickets/${ticket.id}`);
     if (stored.title !== "CI persistence" || stored.bodyMarkdown !== persistedBody || stored.boardId !== board.board.id || stored.laneId !== board.lanes[0].id) {

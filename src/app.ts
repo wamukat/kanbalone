@@ -11,6 +11,7 @@ import { boardTransferByteLimit } from "./db-modules/attachment-transfer.js";
 import { KanbanDb } from "./db.js";
 import { registerOperationUpdater } from "./operation-updater.js";
 import type { RemoteAdapterRegistry } from "./remote/adapters.js";
+import { registerApiDiscoveryRoutes } from "./routes/api-discovery.js";
 import { getConfiguredCredentialProviders, getConfiguredCredentialScopes, type ConfiguredRemoteCredentialScope } from "./remote/credentials.js";
 import { GithubIssueAdapter } from "./remote/github-adapter.js";
 import { GitlabIssueAdapter } from "./remote/gitlab-adapter.js";
@@ -43,6 +44,7 @@ import { registerWebRoutes } from "./routes/web.js";
 type BuildAppOptions = {
   dbFile: string;
   staticDir?: string;
+  openApiFile?: string;
   publicOrigin?: string;
   remoteAdapters?: RemoteAdapterRegistry;
   remoteCredentialProviders?: string[];
@@ -109,6 +111,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     },
   });
 
+  registerApiDiscoveryRoutes(app, appMeta, options.openApiFile);
   registerSystemRoutes(app, {
     ...appMeta,
     remoteProviders: remoteProviderMeta,
