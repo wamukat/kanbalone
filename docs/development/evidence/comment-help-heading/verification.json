@@ -1,0 +1,80 @@
+[
+  {
+    "phase": "before",
+    "lang": "ja",
+    "feedbackVisible": true,
+    "input": {
+      "x": 373,
+      "y": 545.609375,
+      "width": 683,
+      "height": 121.671875
+    },
+    "help": {
+      "x": 373,
+      "y": 679.28125,
+      "width": 32,
+      "height": 32
+    },
+    "errors": []
+  },
+  {
+    "phase": "before",
+    "lang": "en",
+    "feedbackVisible": true,
+    "input": {
+      "x": 373,
+      "y": 545.609375,
+      "width": 683,
+      "height": 121.671875
+    },
+    "help": {
+      "x": 373,
+      "y": 679.28125,
+      "width": 32,
+      "height": 32
+    },
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "lang": "ja",
+    "feedbackVisible": true,
+    "input": {
+      "x": 373,
+      "y": 557.3125,
+      "width": 683,
+      "height": 121.671875
+    },
+    "help": {
+      "x": 437,
+      "y": 521.125,
+      "width": 32,
+      "height": 32
+    },
+    "emptyFeedbackOutOfFlow": true,
+    "aligned": true,
+    "errorVisible": true,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "lang": "en",
+    "feedbackVisible": true,
+    "input": {
+      "x": 373,
+      "y": 557.3125,
+      "width": 683,
+      "height": 121.671875
+    },
+    "help": {
+      "x": 443.859375,
+      "y": 521.125,
+      "width": 32,
+      "height": 32
+    },
+    "emptyFeedbackOutOfFlow": true,
+    "aligned": true,
+    "errorVisible": true,
+    "errors": []
+  }
+]
