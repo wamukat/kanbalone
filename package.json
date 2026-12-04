@@ -5,8 +5,9 @@
   "type": "module",
   "main": "dist/src/server.js",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "build": "tsc -p tsconfig.json && node scripts/build-web.mjs",
+    "dev": "pnpm openapi:bundle && tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json && pnpm openapi:bundle && node scripts/build-web.mjs",
+    "openapi:bundle": "redocly bundle docs/openapi.yaml --output dist/openapi.json",
     "lint": "pnpm lint:openapi && pnpm lint:css-tokens",
     "lint:css-tokens": "node scripts/check-css-tokens.mjs",
     "lint:openapi": "redocly lint docs/openapi.yaml",

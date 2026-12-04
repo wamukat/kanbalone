@@ -3,7 +3,7 @@ info:
   title: Kanbalone API
   version: 1.9.2
   summary: Ultra-light local personal kanban API for human and AI collaboration
-  description: JSON request bodies use their declared types without scalar or array coercion. Closed request schemas reject unknown fields instead of discarding them. URL parameters retain text conversion. Portable board import uses its separate versioned parser.
+  description: JSON request bodies use their declared types without scalar or array coercion. Closed request schemas reject unknown fields. URL parameters retain text conversion. Portable board import uses its separate versioned parser. Schema validation and JSON parsing failures include a code and structured details alongside the error message.
   license:
     name: MIT
     identifier: MIT
@@ -11,6 +11,57 @@ servers:
   - url: http://127.0.0.1:3000
 security: []
 paths:
+  /openapi.json:
+    get:
+      operationId: getOpenApiDocument
+      summary: Get the running server's OpenAPI document
+      responses:
+        "200":
+          description: OpenAPI 3.1 JSON for this version. Its relative server URL uses the origin that served the document.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [openapi, info, paths, servers]
+                additionalProperties: true
+                properties:
+                  openapi: { type: string }
+                  info: { type: object, additionalProperties: true }
+                  paths: { type: object, additionalProperties: true }
+                  servers: { type: array, items: { type: object, additionalProperties: true } }
+        "500": { $ref: '#/components/responses/Error' }
+
+  /api/docs:
+    get:
+      operationId: getApiDocumentationIndex
+      summary: Find API documentation and starting points
+      responses:
+        "200":
+          description: API documentation links and how to paginate ticket lists.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, version, links, pagination]
+                properties:
+                  name: { type: string }
+                  version: { type: string }
+                  links:
+                    allOf:
+                      - $ref: '#/components/schemas/ApiDocumentationLinks'
+                      - type: object
+                        required: [health, meta, boards]
+                        properties:
+                          health: { type: string, const: /api/health }
+                          meta: { type: string, const: /api/meta }
+                          boards: { type: string, const: /api/boards }
+                  pagination:
+                    type: object
+                    required: [boardTickets, ticketComments]
+                    properties:
+                      boardTickets: { type: string }
+                      ticketComments: { type: string }
+
   /api/custom-views:
     get:
       operationId: listCustomViews
@@ -286,6 +337,8 @@ paths:
                     type: string
                   version:
                     type: string
+                  api:
+                    $ref: '#/components/schemas/ApiDocumentationLinks'
                   remoteProviders:
                     type: array
                     items:
@@ -296,7 +349,7 @@ paths:
                         hasCredential:
                           type: boolean
                       required: [id, hasCredential]
-                required: [name, version, remoteProviders]
+                required: [name, version, remoteProviders, api]
         "400":
           $ref: "#/components/responses/Error"
         "500":
@@ -352,18 +405,14 @@ paths:
               schema:
                 $ref: "#/components/schemas/RemoteDiagnosticResult"
         "400":
-          description: JSON parsing or schema validation rejection returns error; failures handled by the diagnostic route return the diagnostic result with provider/status
+          description: JSON parsing or schema validation failures return an error with a code and details. Failures handled by the diagnostic route return the result with provider and status.
           content:
             application/json:
               schema:
                 oneOf:
                 - $ref: "#/components/schemas/RemoteDiagnosticResult"
-                - type: object
-                  required: [error]
-                  additionalProperties: false
-                  properties:
-                    error:
-                      type: string
+                - $ref: "#/components/schemas/ErrorBody"
+                  unevaluatedProperties: false
         "500":
           $ref: "#/components/responses/Error"
 
@@ -3310,17 +3359,11 @@ components:
               - $ref: '#/components/schemas/CustomViewDefinition'
               - $ref: '#/components/schemas/CustomViewSummary'
     Error:
-      description: Error response. A code is supplied for classified domain failures; validation and unexpected failures may contain only error.
+      description: Error response. Clients can use the code and details when available.
       content:
         application/json:
           schema:
-            type: object
-            properties:
-              error:
-                type: string
-              code:
-                type: string
-            required: [error]
+            $ref: '#/components/schemas/ErrorBody'
     GroupError:
       description: Group or edit error
       content:
@@ -3333,6 +3376,8 @@ components:
         application/json:
           schema:
             type: object
+            allOf:
+              - $ref: '#/components/schemas/ErrorBody'
             required: [error]
             properties:
               error: { type: string }
@@ -3340,6 +3385,50 @@ components:
                 type: string
                 description: PRECONDITION_REQUIRED for an omitted revision or STALE_TASK for a conflicting revision. Reload and review the change before retrying a conflict.
   schemas:
+    ApiDocumentationLinks:
+      type: object
+      required: [openapi, docs]
+      properties:
+        openapi: { type: string, const: /openapi.json }
+        docs: { type: string, const: /api/docs }
+    ErrorBody:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        code: { type: string }
+        details: { type: object, additionalProperties: true }
+      if:
+        required: [code]
+        properties:
+          code: { enum: [VALIDATION_ERROR, INVALID_JSON] }
+      then:
+        required: [details]
+        properties:
+          details: { $ref: '#/components/schemas/RequestValidationDetails' }
+    RequestValidationDetails:
+      type: object
+      required: [location, issues, openapi]
+      properties:
+        location: { type: string, enum: [query, path, header, body] }
+        issues:
+          type: array
+          items:
+            type: object
+            required: [path, keyword]
+            properties:
+              path:
+                type: string
+                description: JSON Pointer within the invalid request location. The empty string points to that location as a whole.
+              keyword:
+                type: string
+                description: Failed schema keyword or invalidJson for malformed JSON.
+              expected:
+                type: object
+                additionalProperties: true
+                description: Schema constraints when available. Does not contain the submitted value.
+                example: { maximum: 200 }
+        openapi: { type: string, const: /openapi.json }
     OperationUpdater:
       type: string
       minLength: 1
@@ -3883,6 +3972,8 @@ components:
         - title
     GroupErrorBody:
       type: object
+      allOf:
+        - $ref: '#/components/schemas/ErrorBody'
       properties:
         error:
           type: string
@@ -3892,7 +3983,7 @@ components:
         details:
           type: object
           additionalProperties: true
-          description: Current preview or conflict context, when available.
+          description: Current preview, conflict context or request validation details, when available.
       required:
       - error
     GroupExport:

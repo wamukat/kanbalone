@@ -17,6 +17,15 @@ curl -s -X PATCH http://127.0.0.1:3000/api/lanes/11 \
 
 すべて `http://127.0.0.1:3000` を前提にしています。
 
+<a id="discover-the-running-api"></a>
+## 稼働中のAPIの仕様を確認する
+
+`GET /api/docs` は仕様へのリンクとページング方法をJSONで返します。`GET /openapi.json` は稼働中のサーバーの操作とスキーマを収めたOpenAPI JSONです。`GET /api/meta` のバージョンと一致し、同エンドポイントの `api` にも両方のURLが含まれます。これらのエンドポイントがない旧版は、対応するリリースタグのOpenAPIを参照してください。
+
+ボードのチケット一覧では、各ページのリクエストに1〜200の `limit` を指定します。次のページには `page.nextCursor` を `cursor` として渡し、ボード・絞り込み・順序を維持します。`limit` はページごとに変更できます。コメント一覧の `limit` には1〜100件を指定できます。
+
+スキーマの入力検証に失敗するとHTTP 400と `code: "VALIDATION_ERROR"` が返ります。`details.location` はリクエストのどの部分かを示し、`details.issues` にはJSON Pointer形式のパスと違反したルールが入ります。例えばチケット一覧で `limit=500` を指定すると、クエリの `path: "/limit"` に対し `keyword: "maximum"` と `expected: { "maximum": 200 }` が返ります。入力を修正してから再試行してください。JSON解析の失敗は `INVALID_JSON` です。操作固有のエラーには引き続き `error` のみ、または別のコードを返すものがあります。
+
 ## 更新者を記録する
 
 チケットやグループの履歴を残す操作では、JSONのトップレベルに任意の `updater` を指定できます。省略時は `API` が記録されます。1〜80文字の有効なUnicode文字列を指定してください。入力した表記のまま保存されます。`null`、空文字、空白のみ、制御文字を含む値などはHTTP 400になります。

@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { classifyRemoteError, humanizeRemoteDiagnosticError } from "../remote/errors.js";
 import type { ConfiguredRemoteCredentialScope } from "../remote/credentials.js";
 import type { RemoteAdapterRegistry } from "../remote/adapters.js";
+import { apiDocumentationLinks } from "./api-discovery.js";
 import { errorSchema } from "./schemas/common.js";
 
 type AppMeta = {
@@ -27,11 +28,17 @@ const healthResponseSchema = {
 
 const metaResponseSchema = {
   type: "object",
-  required: ["name", "version", "remoteProviders"],
+  required: ["name", "version", "remoteProviders", "api"],
   additionalProperties: false,
   properties: {
     name: { type: "string" },
     version: { type: "string" },
+    api: {
+      type: "object",
+      required: ["openapi", "docs"],
+      additionalProperties: false,
+      properties: { openapi: { type: "string" }, docs: { type: "string" } },
+    },
     remoteProviders: {
       type: "array",
       items: {
@@ -116,6 +123,7 @@ export function registerSystemRoutes(app: FastifyInstance, appMeta: AppMeta): vo
   }, async () => ({
     name: appMeta.name,
     version: appMeta.version,
+    api: apiDocumentationLinks,
     remoteProviders: appMeta.remoteProviders,
   }));
 

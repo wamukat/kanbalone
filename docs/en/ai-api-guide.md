@@ -189,7 +189,7 @@ See [working examples](./api-examples.md#ticket-tasks) and [backup and transfer 
 - `GET /api/remote-diagnostics` returns configured/missing credential status per provider.
 - `POST /api/remote-diagnostics` accepts a provider plus remote issue lookup fields and checks whether the configured credential can read that issue.
 - Diagnostic results are token-safe and return statuses such as `reachable`, `auth_failed`, `permission_failed`, `not_found`, or `missing_credential`.
-- HTTP 400 has two forms: input rejected by JSON parsing or schema validation returns `{error}` before contacting a provider; failures handled by the diagnostic route retain `{provider,hasCredential,status,message?}`. JSON body fields are not coerced to another type.
+- JSON parsing or schema validation can return HTTP 400 with `{error,code,details}` before contacting a provider. Failures handled by the diagnostic route use `{provider,hasCredential,status,message?}`. JSON body fields use their declared types.
 - Diagnostic checks require an exact credential scope for the target instance; wildcard credentials are not used for user-supplied diagnostic URLs.
 - Credential scopes are normalized per provider: GitHub and GitLab use the URL origin, while Redmine keeps the path so subpath instances such as `https://redmine.example.test/redmine` can use separate credentials.
 - Wildcard credentials are not used for GitHub or GitLab. Configure an explicit origin credential for each GitHub Enterprise or self-hosted GitLab instance.
@@ -197,6 +197,8 @@ See [working examples](./api-examples.md#ticket-tasks) and [backup and transfer 
 ## Common Patterns
 
 ### Request validation and compatibility
+
+Start with `GET /api/docs` for a JSON index. Use `GET /openapi.json` for the running server's schemas. Schema validation and JSON parsing failures include `VALIDATION_ERROR` or `INVALID_JSON` alongside the existing `error` message. Read `details.issues` for the affected path and constraint. See the [API examples](./api-examples.md#discover-the-running-api).
 
 Ticket updates and change previews require at least one writable mutation field; updater or concurrency/resolution metadata alone is not a mutation. For Custom View queries, send definition fields without the saved response's `id` and `version` metadata.
 

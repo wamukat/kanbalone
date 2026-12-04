@@ -2,6 +2,54 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildApp } from "../src/app.js";
 
+test("validation identifies the rejected field and constraint without echoing its value", async t => {
+  const app = buildApp({ dbFile: ":memory:", remoteAdapters: {}, remoteCredentialProviders: [], remoteCredentialScopes: [] });
+  t.after(() => app.close());
+  for (const [endpoint, maximum] of [
+    ["/api/boards/1/tickets?limit=500", 200],
+    ["/api/tickets/1/comments?limit=500", 100],
+  ] as const) {
+    const reply = await app.inject(endpoint);
+    assert.equal(reply.statusCode, 400);
+    assert.deepEqual(reply.json(), {
+      error: "querystring/limit must be <= " + maximum,
+      code: "VALIDATION_ERROR",
+      details: {
+        location: "query",
+        issues: [{ path: "/limit", keyword: "maximum", expected: { maximum } }],
+        openapi: "/openapi.json",
+      },
+    });
+  }
+
+  const pathError = await app.inject("/api/tickets/invalid/tasks");
+  assert.equal(pathError.statusCode, 400);
+  assert.equal(pathError.json().details.location, "path");
+  assert.deepEqual(pathError.json().details.issues, [{ path: "/ticketId", keyword: "type", expected: { type: "integer" } }]);
+
+  const secret = "example-secret-value";
+  const unknown = await app.inject({ method: "POST", url: "/api/boards", payload: { name: "Fixture", "unexpected/~": secret } });
+  assert.equal(unknown.statusCode, 400);
+  assert.equal(unknown.json().details.location, "body");
+  assert.deepEqual(unknown.json().details.issues, [{ path: "/unexpected~1~0", keyword: "additionalProperties" }]);
+  assert.ok(!unknown.body.includes(secret));
+
+  const missing = await app.inject({ method: "POST", url: "/api/boards", payload: {} });
+  assert.equal(missing.statusCode, 400);
+  assert.deepEqual(missing.json().details.issues, [{ path: "/name", keyword: "required" }]);
+
+  const malformed = await app.inject({
+    method: "POST", url: "/api/remote-diagnostics",
+    headers: { "content-type": "application/json" },
+    payload: JSON.stringify({ provider: secret }).slice(0, -1),
+  });
+  assert.equal(malformed.statusCode, 400);
+  assert.equal(malformed.json().code, "INVALID_JSON");
+  assert.equal(malformed.json().details.location, "body");
+  assert.deepEqual(malformed.json().details.issues, [{ path: "", keyword: "invalidJson" }]);
+  assert.ok(!malformed.body.includes(secret));
+});
+
 test("bodyless JSON GET and DELETE work while invalid mutations remain client errors", async () => {
   const app = buildApp({ dbFile: ":memory:" });
   try {

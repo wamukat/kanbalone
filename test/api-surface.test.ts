@@ -13,8 +13,8 @@ test("registered public API methods and paths match OpenAPI", async () => {
     fastify.addHook("onRoute", route => {
       for (const method of [route.method].flat()) {
         // All HEAD routes are outside this guard, including Fastify's automatic GET companions.
-        // Web shells and static files are not JSON API operations.
-        if (route.url.startsWith("/api/") && method !== "HEAD") {
+        // The OpenAPI document has a well-known URL outside the API prefix.
+        if ((route.url.startsWith("/api/") || route.url === "/openapi.json") && method !== "HEAD") {
           registered.add(`${method} ${route.url.replace(/:([\w]+)/g, "{$1}")}`);
         }
       }

@@ -31,7 +31,9 @@ Task completion is independent of the ticket's lane. Activity records the number
 ## System
 
 - `GET /api/health` -> `{ "ok": true }`
-- `GET /api/meta` -> `{ "name": "Kanbalone", "version": "X.Y.Z" }`
+- `GET /api/meta` reports the running version and, where supported, documentation URLs under `api`.
+- `GET /api/docs` provides a JSON index with request guidance. `GET /openapi.json` provides the running version's OpenAPI document. For older servers, use the OpenAPI file from the matching release tag.
+- For HTTP 400 with `VALIDATION_ERROR`, read `details.location` and `details.issues` to identify the field and rule. Correct the request before retrying. `INVALID_JSON` means the JSON body could not be parsed. For example, a ticket list limit must be from 1 to 200 and a comment limit from 1 to 100.
 
 ## Boards
 

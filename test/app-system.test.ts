@@ -75,6 +75,7 @@ test("meta endpoint exposes app name and package version", async () => {
     assert.deepEqual(response.json(), {
       name: "Kanbalone",
       version: packageJson.version,
+      api: { openapi: "/openapi.json", docs: "/api/docs" },
       remoteProviders: [
         { id: "github", hasCredential: true },
         { id: "gitlab", hasCredential: true },
