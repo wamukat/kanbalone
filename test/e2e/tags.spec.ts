@@ -43,6 +43,9 @@ test("sidebar tag create and edit stay inline", async ({ page }) => {
     const boardPayload = await boardResponse.json();
 
     await page.goto(`${baseUrl}/boards/${boardPayload.board.id}`);
+    const manage = page.locator("#manage-sidebar-tags-button");
+    await expect(manage).toBeDisabled();
+    await expect(manage).toHaveAttribute("aria-pressed", "false");
     await page.locator("#new-sidebar-tag-button").click();
     await expect(page.locator("[data-sidebar-tag-create-form]")).toBeVisible();
     await expect(page.locator("[data-sidebar-tag-create-form]")).not.toContainText("New tag");
@@ -63,6 +66,7 @@ test("sidebar tag create and edit stay inline", async ({ page }) => {
     );
     await page.locator("[data-sidebar-tag-name]").press("Enter");
     expect((await createResponse).status()).toBe(201);
+    await expect(manage).toBeEnabled();
     await expect(page.locator("[data-sidebar-tag-create-form]")).toHaveCount(0);
     const badge = page.locator("#sidebar-tag-list .sidebar-tag-badge", { hasText: "inline-tag" });
     await expect(badge).toBeVisible();
@@ -154,6 +158,17 @@ test("sidebar tag create and edit stay inline", async ({ page }) => {
     await page.locator("[data-sidebar-tag-delete-confirm]").click();
     expect((await deleteResponse).status()).toBe(204);
     await expect(page.locator("#sidebar-tag-list")).toContainText("No tags yet.");
+    await expect(manage).toBeDisabled();
+    await expect(manage).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#new-sidebar-tag-button")).toBeFocused();
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.reload();
+    await expect(manage).toBeDisabled();
+    await page.locator("#new-sidebar-tag-button").click();
+    await page.locator("[data-sidebar-tag-name]").fill("replacement-tag");
+    await page.locator("[data-sidebar-tag-name]").press("Enter");
+    await expect(manage).toBeEnabled();
+    await expect(manage).toHaveAttribute("aria-pressed", "false");
   } finally {
     await page.close();
     await closeTestApp(app);
