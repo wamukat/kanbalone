@@ -226,6 +226,7 @@ export type TicketTask = TicketTaskRecord & { bodyHtml: string };
 export type TicketTaskState = { lastNumber: number; tasks: TicketTaskRecord[] };
 
 export type TicketView = TicketTaskCounts & {
+  etag?: string;
   groupId?: Id | null;
   group?: { id: Id; name: string } | null;
   editToken?: string;
@@ -268,6 +269,7 @@ export type TicketBlockerReferenceView = {
 };
 
 export type TicketSummaryView = TicketTaskCounts & {
+  etag?: string;
   groupId?: Id | null;
   group?: { id: Id; name: string } | null;
   id: Id;
@@ -428,7 +430,7 @@ export type BoardExport = {
   lanes: LaneView[];
   tags: TagView[];
   tickets: Array<
-    Omit<TicketView, keyof TicketTaskCounts | "bodyHtml" | "blockers" | "blockedBy" | "related" | "parent" | "children" | "ref" | "shortRef" | "remote" | "externalReferences" | "comments" | "group" | "editToken" | "archiveVersion" | "resolvedAt"> & {
+    Omit<TicketView, keyof TicketTaskCounts | "bodyHtml" | "blockers" | "blockedBy" | "related" | "parent" | "children" | "ref" | "shortRef" | "remote" | "externalReferences" | "comments" | "group" | "editToken" | "etag" | "archiveVersion" | "resolvedAt"> & {
       resolvedAt?: string | null;
       taskState?: TicketTaskState;
       implementationRecords?: import("./db-modules/implementation-records.js").PortableImplementationRecord[];

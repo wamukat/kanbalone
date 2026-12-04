@@ -153,6 +153,7 @@ export const ticketSchema = {
     groupId: nullableGroupIdSchema,
     group: groupReferenceSchema,
     editToken: { type: "string" },
+    etag: { type: "string" },
     archiveVersion: { type: "integer", minimum: 0 },
     id: positiveIntegerSchema,
     boardId: positiveIntegerSchema,
@@ -244,6 +245,7 @@ export const ticketSummarySchema = {
   ],
   properties: {
     ...taskCountProperties,
+    etag: { type: "string" },
     groupId: nullableGroupIdSchema,
     group: groupReferenceSchema,
     id: positiveIntegerSchema,

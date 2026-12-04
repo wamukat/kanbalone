@@ -27,6 +27,7 @@ export const commentViewSchema = {
     createdAt: { type: "string" },
     updater: { anyOf: [{ type: "string" }, { type: "null" }] },
     sync: commentSyncSchema,
+    etag: { type: "string" },
   },
 } as const;
 

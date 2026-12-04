@@ -1,5 +1,8 @@
 import type Database from "better-sqlite3";
 import { OperationError } from "./operation-error.js";
+import { checkIfMatch, requireVersionCondition, strongETag, type IfMatch } from "../conditional-request.js";
+import { mapLane } from "./mappers.js";
+import type { LaneRow } from "../types.js";
 import { nextLanePosition, normalizeVisibleAndArchivedTicketPositions } from "./ordering.js";
 import { addActivity } from "./ticket-writes.js";
 
@@ -71,24 +74,44 @@ export function migrateLaneCompletion(sqlite: Database.Database): void {
 
 export type CompletionLaneExpectation = { id: number; isCompletionLane: boolean; ticketCount: number };
 
+export function readCompletionLanes(sqlite: Database.Database, boardId: number) {
+  if (!sqlite.prepare("SELECT 1 FROM boards WHERE id = ?").get(boardId)) throw new OperationError("board not found", 404);
+  const rows = sqlite.prepare(`SELECT l.*, COUNT(t.id) AS ticket_count FROM lanes l
+    LEFT JOIN tickets t ON t.lane_id = l.id WHERE l.board_id = ? GROUP BY l.id ORDER BY l.position, l.id`)
+    .all(boardId) as Array<LaneRow & { ticket_count: number }>;
+  const lanes = rows.map(row => ({ ...mapLane(row), ticketCount: row.ticket_count }));
+  const laneIds = lanes.filter(lane => lane.isCompletionLane).map(lane => lane.id);
+  // The reviewed impact is per-lane counts. Substituting tickets at the same count preserves the condition.
+  const counts = [...lanes].sort((a, b) => a.id - b.id)
+    .map(({ id, isCompletionLane, ticketCount }) => [id, isCompletionLane, ticketCount]);
+  return { laneIds, lanes, etag: strongETag(JSON.stringify(["completion-lanes", boardId, counts])) };
+}
+
 /** Replace the selection atomically, only against the state the caller reviewed. */
-export function setCompletionLanes(sqlite: Database.Database, boardId: number, laneIds: number[], expected: CompletionLaneExpectation[]): void {
-  sqlite.transaction(() => {
-    const rows = sqlite.prepare(`SELECT l.id, l.is_completion_lane, COUNT(t.id) AS ticket_count
-      FROM lanes l LEFT JOIN tickets t ON t.lane_id = l.id WHERE l.board_id = ? GROUP BY l.id`).all(boardId) as { id: number; is_completion_lane: number; ticket_count: number }[];
-    if (expected.length !== rows.length || new Set(expected.map((item) => item.id)).size !== rows.length || rows.some((row) => {
-      const item = expected.find((entry) => entry.id === row.id);
-      return !item || item.isCompletionLane !== Boolean(row.is_completion_lane) || item.ticketCount !== row.ticket_count;
-    })) throw Object.assign(new Error("Lanes or ticket counts changed. Review the selection again."), { statusCode: 409 });
-    if (new Set(laneIds).size !== laneIds.length || laneIds.some((id) => !rows.some((row) => row.id === id))) {
-      throw Object.assign(new Error("Invalid completion lane selection"), { statusCode: 400 });
+export function setCompletionLanes(sqlite: Database.Database, boardId: number, laneIds: number[], expected?: CompletionLaneExpectation[], ifMatch?: IfMatch) {
+  return sqlite.transaction(() => {
+    const current = readCompletionLanes(sqlite, boardId);
+    if (expected === undefined) requireVersionCondition(ifMatch);
+    checkIfMatch(ifMatch, current.etag);
+    if (expected !== undefined) {
+      const byId = new Map(expected.map(item => [item.id, item]));
+      if (expected.length !== current.lanes.length || byId.size !== current.lanes.length || current.lanes.some(lane => {
+        const item = byId.get(lane.id);
+        return !item || item.isCompletionLane !== lane.isCompletionLane || item.ticketCount !== lane.ticketCount;
+      })) throw new OperationError("Lanes or ticket counts changed. Review the selection again.", 409);
+    }
+    const selection = new Set(laneIds);
+    const validIds = new Set(current.lanes.map(lane => lane.id));
+    if (selection.size !== laneIds.length || laneIds.some(id => !validIds.has(id))) {
+      throw new OperationError("Invalid completion lane selection", 400);
     }
     const update = sqlite.prepare("UPDATE lanes SET is_completion_lane = ? WHERE id = ?");
-    for (const row of rows) {
-      const next = Number(laneIds.includes(row.id));
-      if (next !== row.is_completion_lane) update.run(next, row.id);
+    for (const lane of current.lanes) {
+      const next = selection.has(lane.id);
+      if (next !== lane.isCompletionLane) update.run(Number(next), lane.id);
     }
     sqlite.prepare("UPDATE boards SET updated_at = ? WHERE id = ?").run(new Date().toISOString(), boardId);
+    return readCompletionLanes(sqlite, boardId);
   }).immediate();
 }
 

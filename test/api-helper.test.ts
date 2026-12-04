@@ -131,7 +131,7 @@ test("API helper uses If-Match for the real Group delete precondition", async (t
 
   await assert.rejects(runHelper(base, ["DELETE", url]), { code: 1, stderr: /HTTP 428/ });
   await assert.rejects(runHelper(base, ["DELETE", url, "--header", `If-Match: ${before.headers.etag}`]), {
-    code: 1, stderr: /HTTP 409.*\n.*STALE_GROUP/,
+    code: 1, stderr: /HTTP 412.*\n.*PRECONDITION_FAILED/,
   });
   const current = await app.inject(url);
   assert.equal(current.statusCode, 200, current.body);

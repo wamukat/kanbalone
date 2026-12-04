@@ -2,6 +2,8 @@ import { renderMarkdown } from "../markdown.js";
 import type { FastifyInstance } from "fastify";
 import type { PublishBoardEvent } from "../board-event-hub.js";
 import type { KanbanDb } from "../db.js";
+import { parseIfMatch } from "../conditional-request.js";
+import { groupETag } from "../db-modules/groups.js";
 import { getIdParam, sendOperationError } from "../route-helpers.js";
 import { errorSchema, idParamsSchema } from "./schemas/common.js";
 import { groupCreateSchema, groupErrorSchema, groupListQuerySchema, groupMembershipSchema, groupPreviewSchema, groupSchema, groupSummarySchema, groupUpdateSchema } from "./schemas/group.js";
@@ -12,12 +14,15 @@ export function registerGroupRoutes(app: FastifyInstance, { db, publishBoardEven
     body: { type: "object", additionalProperties: false, required: ["bodyMarkdown"], properties: { bodyMarkdown: { type: "string", maxLength: 100_000 } } },
     response: { 200: { type: "object", required: ["bodyHtml"], properties: { bodyHtml: { type: "string" } } } },
   } }, async request => ({ bodyHtml: renderMarkdown((request.body as {bodyMarkdown: string}).bodyMarkdown) }));
-  const errors = { 400: groupErrorSchema, 404: groupErrorSchema, 409: groupErrorSchema, 428: groupErrorSchema, 500: errorSchema };
+  const errors = { 400: groupErrorSchema, 404: groupErrorSchema, 409: groupErrorSchema, 412: groupErrorSchema, 428: groupErrorSchema, 500: errorSchema };
   app.get("/api/boards/:boardId/groups", { schema: {
     params: idParamsSchema("boardId"), querystring: groupListQuerySchema,
     response: { 200: { type: "object", required: ["groups"], properties: { groups: { type: "array", items: groupSummarySchema } } }, ...errors },
   } }, async (request, reply) => {
-    try { return { groups: db.listGroups(getIdParam(request.params, "boardId"), request.query as {status?: "active"|"inactive"|"all"; sort?: "createdAt"|"name"; order?: "asc"|"desc"}) }; }
+    try {
+      const groups = db.listGroups(getIdParam(request.params, "boardId"), request.query as {status?: "active"|"inactive"|"all"; sort?: "createdAt"|"name"; order?: "asc"|"desc"});
+      return { groups: groups.map(group => ({ ...group, etag: groupETag(group) })) };
+    }
     catch (error) { return sendOperationError(reply, error); }
   });
   app.post("/api/boards/:boardId/groups", { schema: { params: idParamsSchema("boardId"), body: groupCreateSchema, response: { 201: groupSchema, ...errors } } }, async (request, reply) => {
@@ -25,35 +30,27 @@ export function registerGroupRoutes(app: FastifyInstance, { db, publishBoardEven
       const boardId = getIdParam(request.params, "boardId");
       const group = db.createGroup({ boardId, ...request.body as {name: string; descriptionMarkdown?: string} });
       publishBoardEvent(boardId);
-      return reply.code(201).header("ETag", `"${group.revision}"`).send(group);
+      return reply.code(201).header("ETag", groupETag(group)).send({ ...group, etag: groupETag(group) });
     } catch (error) { return sendOperationError(reply, error); }
   });
   app.get("/api/groups/:groupId", { schema: { params: idParamsSchema("groupId"), response: { 200: groupSchema, ...errors } } }, async (request, reply) => {
     try {
       const group = db.getGroup(getIdParam(request.params, "groupId"));
       if (!group) return reply.code(404).send({ error: "Group not found" });
-      return reply.header("ETag", `"${group.revision}"`).send(group);
+      return reply.header("ETag", groupETag(group)).send({ ...group, etag: groupETag(group) });
     } catch (error) { return sendOperationError(reply, error); }
   });
   app.patch("/api/groups/:groupId", { schema: { params: idParamsSchema("groupId"), body: groupUpdateSchema, response: { 200: groupSchema, ...errors } } }, async (request, reply) => {
     try {
-      const group = db.updateGroup(getIdParam(request.params, "groupId"), request.body as {name?: string; descriptionMarkdown?: string; expectedRevision: number});
+      const group = db.updateGroup(getIdParam(request.params, "groupId"), request.body as {name?: string; descriptionMarkdown?: string; expectedRevision?: number}, parseIfMatch(request.headers["if-match"]));
       publishBoardEvent(group.boardId);
-      return reply.header("ETag", `"${group.revision}"`).send(group);
+      return reply.header("ETag", groupETag(group)).send({ ...group, etag: groupETag(group) });
     } catch (error) { return sendOperationError(reply, error); }
   });
   app.delete("/api/groups/:groupId", { schema: { params: idParamsSchema("groupId"), response: { 204: { type: "null" }, ...errors } } }, async (request, reply) => {
     try {
-      const id = getIdParam(request.params, "groupId");
-      const group = db.getGroup(id);
-      if (!group) return reply.code(404).send({ error: "Group not found" });
-      const header = request.headers["if-match"];
-      if (!header) return reply.code(428).send({ error: "If-Match is required", code: "PRECONDITION_REQUIRED" });
-      if (typeof header !== "string" || !/^"[1-9][0-9]*"$/.test(header)) return reply.code(400).send({ error: "If-Match must be a quoted revision" });
-      const revision = Number(header.slice(1, -1));
-      if (!Number.isSafeInteger(revision)) return reply.code(400).send({ error: "Invalid revision" });
-      db.deleteGroup(id, revision);
-      publishBoardEvent(group.boardId);
+      const boardId = db.deleteGroup(getIdParam(request.params, "groupId"), undefined, parseIfMatch(request.headers["if-match"]));
+      publishBoardEvent(boardId);
       return reply.code(204).send();
     } catch (error) { return sendOperationError(reply, error); }
   });

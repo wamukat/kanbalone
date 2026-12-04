@@ -17,6 +17,7 @@ export const groupProperties = {
   openTicketCount: { type: "integer", minimum: 0 }, resolvedTicketCount: { type: "integer", minimum: 0 },
   archivedTicketCount: { type: "integer", minimum: 0 },
   revision: positiveIntegerSchema, createdAt: { type: "string" }, updatedAt: { type: "string" },
+  etag: { type: "string" },
 } as const;
 export const groupSummarySchema = { type: "object", additionalProperties: false, required: Object.keys(groupProperties), properties: groupProperties } as const;
 export const groupSchema = {
@@ -37,7 +38,7 @@ export const groupCreateSchema = {
   properties: { name: { type: "string", minLength: 1, maxLength: 100 }, descriptionMarkdown: { type: "string", maxLength: 100_000 } },
 } as const;
 export const groupUpdateSchema = {
-  type: "object", additionalProperties: false, required: ["expectedRevision"], minProperties: 2,
+  type: "object", additionalProperties: false, anyOf: [{ required: ["name"] }, { required: ["descriptionMarkdown"] }],
   properties: { ...groupCreateSchema.properties, expectedRevision: positiveIntegerSchema },
 } as const;
 export const groupMembershipSchema = {

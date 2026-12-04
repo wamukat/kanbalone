@@ -59,48 +59,25 @@ test("the editor preserves legacy tag reasons until an explicit repair saves", a
     expect(await reasons()).toEqual(initial);
     await page.getByRole("button", { name: "Remove unsaved tag: Draft needing repair" }).click();
     await body.fill("Revised body");
-    const previewResponse = page.waitForResponse(response => response.url() === `${url}/change-preview`);
+    const requests: string[] = [];
+    const record = (request: import("@playwright/test").Request) => {
+      if (request.url() === url || request.url() === `${url}/change-preview`) requests.push(request.method());
+    };
+    page.on("request", record);
     const bodySaved = saved();
     await save.click();
-    expect((await previewResponse).request().postDataJSON()).not.toHaveProperty("tagIds");
-    expect((await bodySaved).request().postDataJSON()).not.toHaveProperty("tagIds");
+    const savedRequest = (await bodySaved).request();
+    expect(savedRequest.postDataJSON()).not.toHaveProperty("tagIds");
+    expect(savedRequest.headers()["if-match"]).toBeTruthy();
     await expect(page.locator("#ticket-view-meta")).toContainText(foreign.name);
     await expect(page.locator("#header-edit-button")).toBeFocused();
     expect(await reasons()).toEqual(initial);
 
-    await edit();
-    let markPreviewStarted!: () => void;
-    let releasePreview!: () => void;
-    const previewStarted = new Promise<void>(resolve => { markPreviewStarted = resolve; });
-    const previewReleased = new Promise<void>(resolve => { releasePreview = resolve; });
-    let staleWrites = 0;
-    const pausePreview = async (route: import("@playwright/test").Route) => {
-      const response = await route.fetch();
-      markPreviewStarted();
-      await previewReleased;
-      await route.fulfill({ response });
-    };
-    const trackStaleWrites = async (route: import("@playwright/test").Route) => {
-      if (route.request().method() === "PATCH") staleWrites++;
-      await route.continue();
-    };
-    await page.route(`${url}/change-preview`, pausePreview);
-    await page.route(url, trackStaleWrites);
-    await body.fill("Abandoned body");
-    await save.click();
-    await previewStarted;
-    try {
-      // Invalidate the dialog directly while normal navigation is locked by the pending save.
-      await editor.evaluate((dialog: HTMLDialogElement) => dialog.close());
-      await expect(editor).not.toHaveJSProperty("open", true);
-    } finally {
-      releasePreview();
-    }
-    await expect(page.locator("#editor-form")).not.toHaveJSProperty("inert", true);
-    expect(staleWrites).toBe(0);
+    page.off("request", record);
+    expect(requests.filter(method => method !== "GET")).toEqual(["PATCH"]);
     expect((await (await page.request.get(url)).json()).bodyMarkdown).toBe("Revised body");
-    await page.unroute(`${url}/change-preview`, pausePreview);
-    await page.unroute(url, trackStaleWrites);
+    await page.keyboard.press("Escape");
+    await expect(editor).toBeHidden();
     await page.getByText(second.title, { exact: true }).click();
     await edit();
     await expect(stage).toBeHidden();

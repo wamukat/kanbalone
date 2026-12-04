@@ -85,7 +85,7 @@ test("OpenAPI closes registered JSON request objects without closing shared resp
       ["PATCH", "/api/tickets/{ticketId}", { childTicketIds: [], expectedEditToken: "token", expectedSelectedParents: [] }, { title: "Fixture", expectedSelectedParents: [{ ticketId: 1, parentTicketId: null, unknown: true }] }],
       ["POST", "/api/boards/{boardId}/group-memberships/preview", { ticketIds: [1], groupId: null, expectedToken: "optional" }, { ticketIds: [1], groupId: null, updater: "Not supported on preview" }],
       ["PATCH", "/api/boards/{boardId}/group-memberships", { ticketIds: [1], groupId: null, updater: "Client" }, { ticketIds: [1], groupId: null, expectedToken: "token", unknown: true }],
-      ["PATCH", "/api/tickets/{ticketId}/tasks/{taskNumber}", { done: true }, { bodyMarkdown: "Needs revision", done: true }],
+      ["PATCH", "/api/tickets/{ticketId}/tasks/{taskNumber}", { bodyMarkdown: "Reviewed body", done: true }, { bodyMarkdown: "Reviewed body", done: true, expectedRevision: 0 }],
     ];
     for (const [method, url, valid, invalid] of cases) {
       const validate = request(method, url);
@@ -145,9 +145,12 @@ test("OpenAPI closes registered JSON request objects without closing shared resp
       }
     }
     const taskInput = request("POST", "/api/tickets/{ticketId}/tasks");
+    const taskUpdateInput = request("PATCH", "/api/tickets/{ticketId}/tasks/{taskNumber}");
     const updateInput = request("PATCH", "/api/tickets/{ticketId}");
     assert.equal(taskInput({ bodyMarkdown: "😀" }), true);
     assert.equal(taskInput({ bodyMarkdown: "\uD800" }), false);
+    assert.equal(taskUpdateInput({ done: true }), true);
+    assert.equal(taskUpdateInput({ done: true, expectedRevision: "1" }), false);
     assert.equal(updateInput({ title: "A", updater: "😀" }), true);
     assert.equal(updateInput({ title: "A", updater: "\uD800" }), false);
     const response = compile(document.components.responses.CustomView.content["application/json"].schema);

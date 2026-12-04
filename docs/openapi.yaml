@@ -107,7 +107,9 @@ paths:
     put:
       operationId: replaceCustomView
       summary: Replace a saved view at the expected version
-      description: A missing board, tag or lane reference may be retained from the previous version. New references must be valid. Omitted sort retains its previous value. Omitting both lane fields in a rule retains that board's stored lane selection. Use laneMode all with an empty laneIds list to clear the selection. A stale expectedVersion returns 409 with code version_conflict.
+      description: A missing board, tag or lane reference may be retained from the previous version. New references must be valid. Omitted sort retains its previous value. Omitting both lane fields in a rule retains that board's stored lane selection. Use laneMode all with an empty laneIds list to clear the selection. Send the reviewed ETag in If-Match. Legacy expectedVersion remains accepted and returns 409 version_conflict when stale.
+      parameters:
+        - $ref: '#/components/parameters/WriteIfMatch'
       requestBody:
         required: true
         content:
@@ -117,10 +119,11 @@ paths:
               allOf:
                 - $ref: '#/components/schemas/CustomViewRequest'
                 - type: object
-                  required: [expectedVersion]
                   properties:
                     expectedVersion: { $ref: '#/components/schemas/SafePositiveInteger' }
       responses:
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "200": { $ref: '#/components/responses/CustomView' }
         "400": { $ref: '#/components/responses/Error' }
@@ -130,11 +133,14 @@ paths:
       operationId: deleteCustomView
       summary: Delete a view definition at the expected version
       parameters:
+        - $ref: '#/components/parameters/WriteIfMatch'
         - name: expectedVersion
           in: query
-          required: true
+          description: Legacy alternative to If-Match. A stale value returns 409 version_conflict.
           schema: { $ref: '#/components/schemas/SafePositiveInteger' }
       responses:
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "204": { description: View deleted }
         "400": { $ref: '#/components/responses/Error' }
@@ -718,11 +724,20 @@ paths:
           $ref: "#/components/responses/Error"
 
   /api/boards/{boardId}/completion-lanes:
+    get:
+      operationId: getCompletionLanes
+      summary: Read completion lane selection and impact counts
+      parameters:
+        - $ref: "#/components/parameters/BoardId"
+      responses:
+        "200": { $ref: '#/components/responses/CompletionLaneSettings' }
+        "404": { $ref: "#/components/responses/Error" }
     put:
       summary: Atomically replace the completion lane selection
-      description: All lane attributes and affected ticket states change together. expectedLanes must contain every current lane, its completion attribute and its total ticket count including archived tickets. Stale expectations return 409 without changes.
+      description: Send the reviewed ETag and the full selection in laneIds. All flags and affected ticket states change atomically. The condition compares the lane IDs, flags and archived-inclusive counts. Substituting tickets while keeping the same counts preserves it. Legacy expectedLanes remains accepted and returns 409 when stale.
       operationId: setCompletionLanes
       parameters:
+        - $ref: '#/components/parameters/WriteIfMatch'
         - $ref: "#/components/parameters/BoardId"
       requestBody:
         required: true
@@ -731,7 +746,7 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [laneIds, expectedLanes]
+              required: [laneIds]
               properties:
                 laneIds:
                   type: array
@@ -755,19 +770,10 @@ paths:
                         type: integer
                         minimum: 0
       responses:
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
         "403": { $ref: "#/components/responses/OriginForbidden" }
-        "200":
-          description: Updated lanes
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [lanes]
-                properties:
-                  lanes:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/Lane"
+        "200": { $ref: '#/components/responses/CompletionLaneSettings' }
         "400":
           $ref: "#/components/responses/Error"
         "404":
@@ -1110,6 +1116,8 @@ paths:
         "403": { $ref: "#/components/responses/OriginForbidden" }
         '201':
           description: Created ticket
+          headers:
+            ETag: { $ref: '#/components/headers/WriteETag' }
           content:
             application/json:
               schema:
@@ -1596,11 +1604,14 @@ paths:
     get:
       summary: Get ticket detail
       operationId: getTicket
+      description: The write validator covers editable ticket fields and relationships, board and archive generation. Comments, Tasks, activity and rendered projections do not participate.
       parameters:
       - $ref: '#/components/parameters/TicketId'
       responses:
         '200':
           description: Ticket detail
+          headers:
+            ETag: { $ref: '#/components/headers/WriteETag' }
           content:
             application/json:
               schema:
@@ -1611,6 +1622,7 @@ paths:
       summary: Update ticket
       operationId: updateTicket
       parameters:
+      - $ref: '#/components/parameters/WriteIfMatch'
       - $ref: '#/components/parameters/TicketId'
       requestBody:
         required: true
@@ -1628,9 +1640,12 @@ paths:
                 required: [updater]
                 maxProperties: 1
       responses:
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         '200':
           description: Updated ticket
+          headers:
+            ETag: { $ref: '#/components/headers/WriteETag' }
           content:
             application/json:
               schema:
@@ -1644,16 +1659,18 @@ paths:
         '428':
           $ref: '#/components/responses/GroupError'
         "500": { $ref: "#/components/responses/Error" }
-      description: Atomically updates the ticket body and parent/child set. Different Groups require an allowed groupResolution and preview token.
+      description: Atomically updates the ticket. Set parentTicketId on the child for a single attach or detach. Replacing the entire child set requires If-Match or legacy expectedEditToken and expectedSelectedParents entries for newly selected children. For a Group conflict, confirm the candidates from the 409 details and send groupResolution and expectedToken with the original condition.
         Existing-ticket groupId is not writable here; use membership endpoints.
     delete:
       summary: Delete ticket
       operationId: deleteTicket
       parameters:
+      - $ref: '#/components/parameters/WriteIfMatch'
       - $ref: '#/components/parameters/TicketId'
       requestBody:
         $ref: '#/components/requestBodies/OptionalOperationUpdater'
       responses:
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         '204':
           description: Deleted
@@ -1668,16 +1685,14 @@ paths:
       operationId: setTicketArchiveState
       summary: Conditionally archive or restore one ticket
       description: >-
-        Requires the detail response's archiveVersion and boardId. The generation
-        changes when archive state or board changes, including bulk changes and
-        restore-archive or board round trips. Unrelated edits do not invalidate
-        it. A same-state request, stale generation or different board returns 409.
-        Restoring follows normal archive ordering; it never restores an old ticket
-        snapshot. This generation is local concurrency metadata, not export data.
-        Use this guarded operation for new archive clients. General ticket PATCH
-        accepts isArchived for compatibility.
+        Send the ticket's ETag in If-Match. The validator covers archive and board
+        round trips. A matching tag with an already-matching state succeeds
+        without a write. Legacy clients can send both expectedArchiveVersion and
+        expectedBoardId. Stale or same-state legacy requests return 409. Restoring
+        follows normal archive ordering.
       tags: [Tickets]
       parameters:
+        - $ref: '#/components/parameters/WriteIfMatch'
         - $ref: '#/components/parameters/TicketId'
       requestBody:
         required: true
@@ -1686,7 +1701,10 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [isArchived, expectedArchiveVersion, expectedBoardId]
+              required: [isArchived]
+              dependentRequired:
+                expectedArchiveVersion: [expectedBoardId]
+                expectedBoardId: [expectedArchiveVersion]
               properties:
                 updater:
                   $ref: '#/components/schemas/OperationUpdater'
@@ -1701,10 +1719,14 @@ paths:
                   minimum: 1
                   maximum: 9007199254740991
       responses:
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
         "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         '200':
           description: Updated ticket
+          headers:
+            ETag: { $ref: '#/components/headers/WriteETag' }
           content:
             application/json:
               schema:
@@ -1712,6 +1734,9 @@ paths:
                   - $ref: '#/components/schemas/Ticket'
                   - type: object
                     properties:
+                      previousETag:
+                        type: string
+                        description: Atomic pre-mutation tag. A draft with this baseline may adopt the new tag without reloading after archive or undo.
                       previousEditToken:
                         type: string
                         description: Atomic pre-mutation editor token. Only an equal draft baseline may adopt the returned editToken without reloading.
@@ -1727,6 +1752,7 @@ paths:
       description: Selects a lane on the ticket's board by name after trimming surrounding space. A missing ticket returns 404 and a missing lane returns 400. Repeating a request for the same lane can update timestamps and add activity.
       operationId: transitionTicket
       parameters:
+        - $ref: '#/components/parameters/WriteIfMatch'
         - $ref: "#/components/parameters/TicketId"
       requestBody:
         required: true
@@ -1750,9 +1776,12 @@ paths:
                 laneName: { type: string, minLength: 1 }
               required: [laneName]
       responses:
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "200":
           description: Transitioned ticket
+          headers:
+            ETag: { $ref: '#/components/headers/WriteETag' }
           content:
             application/json:
               schema:
@@ -2119,6 +2148,7 @@ paths:
         "201":
           description: Created comment
           headers:
+            ETag: { $ref: '#/components/headers/WriteETag' }
             Location:
               description: Relative canonical URI of the created comment.
               required: true
@@ -2315,6 +2345,8 @@ paths:
         "403": { $ref: "#/components/responses/OriginForbidden" }
         '201':
           description: Created Task with its assigned number and revision
+          headers:
+            ETag: { $ref: '#/components/headers/WriteETag' }
           content:
             application/json:
               schema:
@@ -2341,6 +2373,8 @@ paths:
         "500": { $ref: "#/components/responses/Error" }
         '200':
           description: Current Task
+          headers:
+            ETag: { $ref: '#/components/headers/WriteETag' }
           content:
             application/json:
               schema:
@@ -2352,7 +2386,9 @@ paths:
     patch:
       summary: Edit Task Markdown or set its completion
       operationId: updateTicketTask
-      description: Set only done to true or false without an expectedRevision. Editing bodyMarkdown requires the revision from the Task you reviewed, including when done is also set. Any supplied revision must match, or the response is 409 STALE_TASK. An already matching update leaves revision and activity unchanged.
+      description: If-Match is required for body edits unless a legacy expectedRevision is supplied. Setting only done can omit the condition. A stale expectedRevision returns 409 STALE_TASK. A matching no-op leaves revision and activity unchanged.
+      parameters:
+        - $ref: '#/components/parameters/WriteIfMatch'
       requestBody:
         required: true
         content:
@@ -2360,10 +2396,13 @@ paths:
             schema:
               $ref: '#/components/schemas/UpdateTicketTask'
       responses:
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
         "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         '200':
           description: Current Task after the request
+          headers:
+            ETag: { $ref: '#/components/headers/WriteETag' }
           content:
             application/json:
               schema:
@@ -2379,14 +2418,17 @@ paths:
     delete:
       summary: Delete a Task and retain its activity and allocated number
       operationId: deleteTicketTask
-      description: Repeating DELETE with the same revision after the Task was removed returns 404.
+      description: Send the reviewed ETag in If-Match or supply legacy expectedRevision in the body. Repeating DELETE after the Task was removed returns 404.
+      parameters:
+        - $ref: '#/components/parameters/WriteIfMatch'
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/DeleteTicketTask'
       responses:
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
         "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         '204':
@@ -2456,6 +2498,8 @@ paths:
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "200":
           description: Updated comment
+          headers:
+            ETag: { $ref: '#/components/headers/WriteETag' }
           content:
             application/json:
               schema:
@@ -2906,6 +2950,8 @@ paths:
         "403": { $ref: "#/components/responses/OriginForbidden" }
         '201':
           description: Created Group
+          headers:
+            ETag: { $ref: '#/components/headers/WriteETag' }
           content:
             application/json:
               schema:
@@ -2929,10 +2975,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Group'
           headers:
-            ETag:
-              description: Quoted Group revision, for example "1".
-              schema:
-                type: string
+            ETag: { $ref: '#/components/headers/WriteETag' }
         '400': *id001x1
         '404': *id002x1
         '409': *id003x1
@@ -2941,7 +2984,9 @@ paths:
     patch:
       summary: Edit Group with revision check
       operationId: updateGroup
+      description: Send the reviewed ETag in If-Match or the legacy expectedRevision in the body.
       parameters:
+      - $ref: '#/components/parameters/WriteIfMatch'
       - $ref: '#/components/parameters/GroupId'
       requestBody:
         required: true
@@ -2950,9 +2995,12 @@ paths:
             schema:
               $ref: '#/components/schemas/GroupUpdate'
       responses:
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         '200':
           description: Updated Group
+          headers:
+            ETag: { $ref: '#/components/headers/WriteETag' }
           content:
             application/json:
               schema:
@@ -2968,15 +3016,11 @@ paths:
       operationId: deleteGroup
       parameters:
       - $ref: '#/components/parameters/GroupId'
-      - name: If-Match
-        in: header
-        required: true
-        schema:
-          type: string
-        description: ETag from the Group GET response.
+      - $ref: '#/components/parameters/WriteIfMatch'
       requestBody:
         $ref: '#/components/requestBodies/OptionalOperationUpdater'
       responses:
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
         "403": { $ref: "#/components/responses/OriginForbidden" }
         '204':
           description: Deleted
@@ -3094,8 +3138,7 @@ paths:
   /api/tickets/{ticketId}/change-preview:
     post:
       summary: Preview atomic ticket and parent/child edits
-      description: Keep the original editToken; do not replace it with a fresh token to replay an obsolete child set. Conflicting Groups return
-        candidate choices without writing.
+      description: A full child-set preview requires the parent's original editToken as expectedEditToken in both the preview and applied edit body. Conflicting Groups return candidate choices without writing.
       operationId: previewTicketChange
       parameters:
       - $ref: '#/components/parameters/TicketId'
@@ -3210,6 +3253,10 @@ paths:
           $ref: '#/components/responses/GroupError'
         "500": { $ref: "#/components/responses/Error" }
 components:
+  headers:
+    WriteETag:
+      description: Opaque quoted strong write validator. Preserve the quotes when sending If-Match.
+      schema: { type: string }
   requestBodies:
     OptionalOperationUpdater:
       description: Optional metadata for this operation. An omitted body or field defaults to API.
@@ -3221,6 +3268,11 @@ components:
               updater:
                 $ref: '#/components/schemas/OperationUpdater'
   parameters:
+    WriteIfMatch:
+      name: If-Match
+      in: header
+      description: Send the quoted strong ETag from the resource you reviewed, or a comma-separated list of entity tags. Weak tags never match. Wildcard checks existence only and cannot replace a required version. Malformed headers return 400 INVALID_IF_MATCH. If the operation accepts a legacy condition, both are checked when both are sent.
+      schema: { type: string }
     CommentIfMatch:
       name: If-Match
       in: header
@@ -3304,6 +3356,48 @@ components:
         type: string
         pattern: "^[A-Za-z][A-Za-z0-9_-]{0,63}$"
   responses:
+    PreconditionFailed:
+      description: No strong tag in If-Match matches the current editable resource state. Re-read and review before retrying.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, code]
+            properties:
+              error: { type: string }
+              code: { type: string, const: PRECONDITION_FAILED }
+    PreconditionRequired:
+      description: Supply a reviewed ETag in If-Match or the operation's accepted legacy condition.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, code]
+            properties:
+              error: { type: string }
+              code: { type: string, const: PRECONDITION_REQUIRED }
+    CompletionLaneSettings:
+      description: The selected IDs and all lanes with ticket counts including archived tickets.
+      headers:
+        ETag: { $ref: '#/components/headers/WriteETag' }
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [laneIds, lanes]
+            properties:
+              laneIds:
+                type: array
+                items: { $ref: '#/components/schemas/SafePositiveInteger' }
+              lanes:
+                type: array
+                items:
+                  allOf:
+                    - $ref: '#/components/schemas/Lane'
+                    - type: object
+                      required: [ticketCount]
+                      properties:
+                        ticketCount: { type: integer, minimum: 0 }
     RemoteIssueIdentityConflict:
       description: A duplicate issue, a changed candidate set, or existing links that could not be uniquely verified.
       content:
@@ -3348,6 +3442,8 @@ components:
               code: { type: string, const: ORIGIN_NOT_ALLOWED }
     CustomView:
       description: Saved definition with its ID, current version, sort and each rule's lane fields
+      headers:
+        ETag: { $ref: '#/components/headers/WriteETag' }
       content:
         application/json:
           schema:
@@ -3480,8 +3576,9 @@ components:
       allOf:
         - $ref: '#/components/schemas/TicketTaskRecord'
         - type: object
-          required: [bodyHtml]
+          required: [bodyHtml, etag]
           properties:
+            etag: { type: string, readOnly: true }
             bodyHtml: { type: string, description: Sanitized rendering of the Task Markdown }
     TicketTasks:
       type: object
@@ -3508,14 +3605,6 @@ components:
     UpdateTicketTask:
       type: object
       additionalProperties: false
-      if:
-        required: [bodyMarkdown]
-      then:
-        required: [expectedRevision]
-      else:
-        anyOf:
-          - required: [done]
-          - required: [expectedRevision]
       properties:
         expectedRevision:
           $ref: '#/components/schemas/TaskPositiveInteger'
@@ -3527,7 +3616,6 @@ components:
     DeleteTicketTask:
       type: object
       additionalProperties: false
-      required: [expectedRevision]
       properties:
         expectedRevision:
           $ref: '#/components/schemas/TaskPositiveInteger'
@@ -3549,6 +3637,7 @@ components:
       type: object
       required: [id, name, version]
       properties:
+        etag: { type: string, readOnly: true, description: Write validator present in the collection. }
         id: { type: integer, minimum: 1 }
         name: { type: string }
         version: { type: integer, minimum: 1 }
@@ -3691,6 +3780,7 @@ components:
     GroupSummary:
       type: object
       properties:
+        etag: { type: string, readOnly: true }
         id: &schemaid001x1
           type: integer
           minimum: 1
@@ -3785,8 +3875,6 @@ components:
         expectedRevision:
           type: integer
           minimum: 1
-      required:
-      - expectedRevision
       anyOf:
       - required: [name]
       - required: [descriptionMarkdown]
@@ -4134,6 +4222,7 @@ components:
     Comment:
       type: object
       properties:
+        etag: { type: string, readOnly: true, description: Single-comment validator present on comment list items. }
         id: { type: integer }
         ticketId: { type: integer }
         bodyMarkdown: { type: string }
@@ -4650,10 +4739,11 @@ components:
     Ticket:
       type: object
       properties:
+        etag: { type: string, readOnly: true }
         archiveVersion:
           type: integer
           minimum: 0
-          description: Local archive/board operation generation; read from detail for conditional archive changes. Not exported.
+          description: Local archive and board generation used by the legacy archive condition.
         taskCount:
           $ref: '#/components/schemas/TaskTotalCount'
         doneTaskCount:
@@ -4799,6 +4889,7 @@ components:
     TicketSummary:
       type: object
       properties:
+        etag: { type: string, readOnly: true, description: Same write validator as ticket detail. }
         taskCount:
           $ref: '#/components/schemas/TaskTotalCount'
         doneTaskCount:
@@ -5036,7 +5127,7 @@ components:
         isResolved:
           type: boolean
     TicketUpdate:
-      description: Supply at least one writable mutation field; updater and concurrency/resolution metadata alone are not a mutation. groupId is creation-only. Its presence in an update or change-preview, including null, returns 400 GROUP_MEMBERSHIP_API_REQUIRED with no writes. Use membership preview/apply for existing tickets. Reviewed parent/child groupResolution remains supported.
+      description: Supply at least one writable mutation field; updater and concurrency/resolution metadata alone are not a mutation. groupId is creation-only. Its presence in an update or change-preview, including null, returns 400 GROUP_MEMBERSHIP_API_REQUIRED with no writes. Use the Group membership endpoint for existing tickets. Reviewed parent/child groupResolution remains supported.
       anyOf:
       - required: [laneId]
       - required: [parentTicketId]
@@ -5068,7 +5159,7 @@ components:
               type: integer
               minimum: 1
             uniqueItems: true
-            description: Complete desired child set, not an append. Requires expectedEditToken and expectations for newly selected children.
+            description: Complete desired child set. Requires If-Match or legacy expectedEditToken, plus expectations for newly selected children.
           expectedEditToken:
             type: string
             minLength: 1

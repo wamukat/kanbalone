@@ -207,7 +207,7 @@ test("named views reject stale saves and deletes, persist through restart and ba
   assert.equal(created.name, "Persisted view");
   assert.equal(created.version, 1);
   const url = `${base}/${created.id}`;
-  assert.deepEqual((await app.inject(base)).json(), { views: [{ id: created.id, name: created.name, version: 1 }] });
+  assert.deepEqual((await app.inject(base)).json(), { views: [{ id: created.id, name: created.name, version: 1, etag: response.headers.etag }] });
   const saves = await Promise.all(["First writer", "Second writer"].map(name =>
     app.inject({ method: "PUT", url, payload: { ...view, name, expectedVersion: 1 } })));
   assert.deepEqual(saves.map(result => result.statusCode).sort(), [200, 409]);
@@ -215,7 +215,7 @@ test("named views reject stale saves and deletes, persist through restart and ba
   assert.equal(updated.version, 2);
   assert.equal(saves.find(result => result.statusCode === 409)!.json().code, "version_conflict");
   assert.equal((await app.inject({ method: "DELETE", url: `${url}?expectedVersion=1` })).statusCode, 409);
-  assert.equal((await app.inject({ method: "DELETE", url })).statusCode, 400);
+  assert.equal((await app.inject({ method: "DELETE", url })).statusCode, 428);
 
   const backupFile = createDbFile();
   t.after(() => fs.rmSync(path.dirname(backupFile), { recursive: true, force: true }));

@@ -20,7 +20,7 @@ test("comment Location supports create/read/edit/reopen/delete with the collecti
     assert.equal(location, `/api/comments/${created.json().id}`);
     const history = (await app.inject(`/api/tickets/${ticket.id}/activity`)).body;
     assert.deepEqual((await app.inject(location)).json(), created.json());
-    assert.deepEqual((await app.inject(collection)).json().comments, [created.json()]);
+    assert.deepEqual((await app.inject(collection)).json().comments, [{ ...created.json(), etag: created.headers.etag }]);
     assert.equal((await app.inject(`/api/tickets/${ticket.id}/activity`)).body, history);
     const edited = await app.inject({ method: "PATCH", url: location, payload: { bodyMarkdown: "**Edited**", updater: "Editor" } });
     assert.equal(edited.statusCode, 200);
@@ -66,6 +66,6 @@ test("single comment reads retain remote sync state and never bypass pushed-comm
   assert.equal(guarded.statusCode, 400);
   assert.equal(guarded.json().code, "COMMENT_READ_ONLY");
   assert.deepEqual((await app.inject(url)).json(), pushed);
-  assert.deepEqual((await app.inject(`/api/tickets/${ticket.id}/comments`)).json().comments, [pushed]);
+  assert.deepEqual((await app.inject(`/api/tickets/${ticket.id}/comments`)).json().comments, [{ ...pushed, etag: current.headers.etag }]);
   assert.equal(posts, 1);
 });

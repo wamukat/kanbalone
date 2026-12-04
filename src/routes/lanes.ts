@@ -1,10 +1,24 @@
 import type { FastifyInstance } from "fastify";
+import { parseIfMatch } from "../conditional-request.js";
+import type { CompletionLaneExpectation } from "../db-modules/lane-completion.js";
 
 import { LaneNotEmptyError } from "../db-modules/board.js";
 import type { KanbanDb } from "../db.js";
 import { getBodyBoolean, getBodyNumberArray, getBodyString, sendOperationError } from "../route-helpers.js";
 import type { Id } from "../types.js";
 import type { RouteJsonSchema } from "./route-schema.js";
+import { laneViewSchema } from "./schemas/lane.js";
+
+const completionLaneSettingsSchema = {
+  type: "object", required: ["laneIds", "lanes"], additionalProperties: false,
+  properties: {
+    laneIds: { type: "array", items: { type: "integer", minimum: 1 } },
+    lanes: { type: "array", items: {
+      ...laneViewSchema, required: [...laneViewSchema.required, "ticketCount"],
+      properties: { ...laneViewSchema.properties, ticketCount: { type: "integer", minimum: 0 } },
+    } },
+  },
+} as const;
 
 const laneTicketCountsSchema = {
   type: "object",
@@ -75,11 +89,22 @@ export function registerLaneRoutes(app: FastifyInstance, ctx: RegisterLaneRoutes
     return reply.code(201).send(lane);
   });
 
-  app.put<{ Body: { laneIds: number[]; expectedLanes: { id: number; isCompletionLane: boolean; ticketCount: number }[] } }>("/api/boards/:boardId/completion-lanes", {
+  const completionPath = "/api/boards/:boardId/completion-lanes";
+  app.get(completionPath, { schema: {
+    params: schemas.idParamsSchema("boardId"),
+    response: { 200: completionLaneSettingsSchema, 404: schemas.errorSchema },
+  } }, async (request, reply) => {
+    try {
+      const { etag, ...settings } = db.getCompletionLaneSettings(getIdParam(request.params, "boardId"));
+      return reply.header("ETag", etag).send(settings);
+    } catch (error) { return sendOperationError(reply, error); }
+  });
+
+  app.put<{ Body: { laneIds: number[]; expectedLanes?: CompletionLaneExpectation[] } }>(completionPath, {
     schema: {
       params: schemas.idParamsSchema("boardId"),
       body: {
-        type: "object", required: ["laneIds", "expectedLanes"], additionalProperties: false,
+        type: "object", required: ["laneIds"], additionalProperties: false,
         properties: {
           laneIds: { type: "array", uniqueItems: true, items: { type: "integer", minimum: 1 } },
           expectedLanes: { type: "array", items: {
@@ -88,19 +113,16 @@ export function registerLaneRoutes(app: FastifyInstance, ctx: RegisterLaneRoutes
           } },
         },
       },
-      response: { 200: schemas.lanesResponseSchema, 400: schemas.errorSchema, 404: schemas.errorSchema, 409: schemas.errorSchema },
+      response: { 200: completionLaneSettingsSchema, 400: schemas.errorSchema, 404: schemas.errorSchema, 409: schemas.errorSchema, 412: schemas.errorSchema, 428: schemas.errorSchema },
     },
   }, async (request, reply) => {
     const boardId = getIdParam(request.params, "boardId");
-    if (!db.getBoard(boardId)) return reply.code(404).send({ error: "board not found" });
     try {
-      const lanes = db.setCompletionLanes(boardId, request.body.laneIds, request.body.expectedLanes);
+      const { etag, ...settings } = db.replaceCompletionLaneSettings(boardId, request.body.laneIds, request.body.expectedLanes, parseIfMatch(request.headers["if-match"]));
       publishBoardEvent(boardId);
-      return { lanes };
+      return reply.header("ETag", etag).send(settings);
     } catch (error) {
-      const code = (error as { statusCode?: number }).statusCode;
-      if (code !== 400 && code !== 409) throw error;
-      return reply.code(code).send({ error: (error as Error).message });
+      return sendOperationError(reply, error);
     }
   });
 

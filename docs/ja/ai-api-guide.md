@@ -87,9 +87,9 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 - 受け入れ確認の運用では、そのボードの確認用レーンへ引き継ぎ、確認後に完了レーンへ移動します。固定の英語名を仮定せず、実際のレーン名・IDを取得して使ってください。
 - `PATCH /api/lanes/:laneId` に `{ "isCompletionLane": true }` を指定すると、アーカイブ済みを含む全所属チケットの完了状態が変わります。アーカイブ状態は変えません。
 
-ボード全体の設定には `PUT /api/boards/:boardId/completion-lanes` に `{ laneIds, expectedLanes }` を渡します。`laneIds` は追加分ではなく設定後の全選択で、`[]` は全レーンを通常扱いにします。全レーンと、絞り込みなしの `archived=all` のチケット一覧を取得し、全レーンを `{ id, isCompletionLane, ticketCount }` として `expectedLanes` に含めます。アーカイブ済みを含む件数と0件のレーンも必要です。許可された設定変更を適用する前に、完了／未完了になる件数を確認します。
+`GET /api/boards/:boardId/completion-lanes` で現在の `laneIds` とレーンごとの `ticketCount` を取得します。件数にはアーカイブ済みを含みます。変更による影響を確認し、取得時の `ETag` を `If-Match` に、変更後の全選択 `{laneIds}` を本文に指定して同じURLにPUTします。空配列は全解除です。各レーンの件数を保ったチケットの入れ替わりでは条件が変わりません。
 
-全選択とチケット状態は1トランザクションで変更します。不正・重複した選択IDは400、ボード不存在は404、レーン集合・完了属性・件数の変化は無変更で409です。409時は再取得して影響を再確認し、機械的な再試行や個別PATCHへの切り替えで検査を回避しないでください。単一レーンのPATCHにはこの期待値検査はありません。[API例](./api-examples.md#完了レーンの選択を一括設定)も参照してください。
+設定と影響を受けるチケットの状態は1トランザクションで変更します。不正な選択IDは400、ボード不存在は404です。レーン集合・完了属性・件数が変わった場合は無変更で412です。412の場合は設定を再取得し、影響を確認してから再試行します。[API例](./api-examples.md#完了レーンの選択を一括設定)も参照してください。
 
 ### 2. Blocker は「このチケットが依存している相手」
 
@@ -127,7 +127,7 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 - 外部本文の変更やローカル状態の競合があれば、コメントを読み直してから再照合してください。重複判定では、関連付け時に確認した課題IDを使い、GitLabのパスと数値IDのような別表記も照合します。課題IDを記録していない旧関連付けがあると、同じprovider・instance・resource typeで同じコメントIDの再利用が拒否されることがあります。確定の応答が届かなければ、次の操作の前にコメントを読み直し、保存済みの関連付けを確認してください。取得失敗時はローカル状態を保持します。確認トークンは変更を検出するもので、権限は付与しません。再起動後も照合できます。この操作では外部送信や再送可能な状態へのリセットは行いません。
 - 送信時の宛先が記録されている試行は、その宛先でのみ照合できます。リンクが変わった場合は元のリンクを復元し、宛先を確認してから照合してください。宛先の記録がない旧試行では、現在の課題で明示的に選んだコメントを関連付けられます。その一致だけでは過去の送信先や結果は確定できません。
 
-編集や削除の前にコメントを単件取得し、引用符を含む `ETag` を保持してください。その値を `If-Match` に指定すると、現在の表現と一致する場合だけ変更できます。不一致は412 `COMMENT_PRECONDITION_FAILED` で、保存されません。再試行前に最新のコメントを取得し、変更内容を確認してください。参照でロックは取得せず、外部送信済みなどの編集・削除制約も維持します。現在のブラウザ編集を含む `If-Match` なしの呼び出しは従来どおりです。
+コメントの編集・削除では、単件取得の `ETag` または一覧の項目にある `etag` を引用符ごと `If-Match` に指定します。不一致は412 `COMMENT_PRECONDITION_FAILED` です。タグは同期状態を含む現在のJSONを表し、同一のJSONなら値を保持します。外部送信済みコメントなどの編集・削除制約も適用されます。
 
 ### チケット内のTask
 
@@ -136,7 +136,7 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 - `/api/tickets/:ticketId/tasks` で一覧取得・作成します。応答の `{tasks, taskCount, doneTaskCount}` の件数は絞り込み前の合計です。`q` はMarkdownの部分一致、`done=true` または `done=false` は完了状態での絞り込みです。検索ではASCII英字の大文字と小文字を区別せず、その他の文字と空白はそのまま照合します。
 - `/api/tickets/:ticketId/tasks/:taskNumber` で個別取得・編集・削除します。作成時に `bodyMarkdown` と任意の `done`（省略するとfalse）を送ります。本文には空白以外の文字が必要で、有効なUnicode文字10万文字までです。応答にサニタイズ済みの `bodyHtml` と `revision` が含まれます。
 - POSTが成功するたびに、新しい番号のTaskが作成されます。応答を受け取れなかった場合は、一覧で保存状態を確認してから再作成するか判断してください。本文の一致だけでは、元の要求で作成されたTaskか判断できません。
-- 完了状態だけを変える場合は、`{done:true}` または `{done:false}` をPATCHで送ります。本文を編集する場合（完了状態も同時に変更する場合を含む）とDELETEでは、確認時の `expectedRevision` が必須です。省略すると428、指定したrevisionが古いと `409 STALE_TASK` です。再試行前に現在のTaskと変更内容を照合してください。削除済みTaskへのDELETEは404を返します。
+- 完了状態だけを変える場合は、`{done:true}` または `{done:false}` のPATCHを1回送ります。本文の編集とDELETEでは、確認したTaskのタグを `If-Match` に指定します。完了状態だけのPATCHでは条件を省略できます。削除済みTaskへのDELETEは404です。
 - チケット履歴の `task_created`、`task_updated`、`task_deleted` で番号・抜粋・完了状態・更新者を確認できます。本文変更では前後のMarkdown、削除時は削除されたMarkdownも記録します。値が変わらないPATCHでは、履歴・revision・ボード通知を更新しません。
 
 チケット詳細と一覧のサマリーは `taskCount`、`doneTaskCount` を返します。Taskを変更してもチケットの更新日時や本文・コメントの最終活動順は変わりません。Taskはチケットと一緒に移動し、アーカイブ後も参照できます。チケットを削除するとTaskも削除されます。移動前の履歴の保存期間は、他の操作と同じく記録元ボードの扱いに従います。
@@ -236,7 +236,7 @@ JSON本文は文書で定義した型で送信してください。数値・真�
 | --- | --- | --- | --- |
 | 単件遷移 | `PATCH /api/tickets/:ticketId/transition` | 同じボードの `laneName` | 更新済みチケット。チケット不在は404、レーン不在は400。 |
 | 単件の位置変更 | `PATCH /api/tickets/:ticketId/position` | `laneId`、任意の位置・アンカーと事前条件 | 更新済みチケット。チケット不在は移動元の事前条件ありで409、省略時は404。 |
-| 単件アーカイブ・復元 | `PATCH /api/tickets/:ticketId/archive` | `isArchived`、`expectedArchiveVersion`、`expectedBoardId` | 更新済みチケットと `previousEditToken`。古い版、異なるボード、現在と同じ状態は409。 |
+| 単件アーカイブ・復元 | `PATCH /api/tickets/:ticketId/archive` | `{isArchived}` とチケットのタグを指定した `If-Match` | 更新済みチケット。現在のタグで同じ状態を指定すると無変更で成功します。 |
 | 単件移動 | `POST /api/tickets/:ticketId/move` | 移動先の `boardId`、`laneId` | 更新済みチケット。移動先ボード不在は404。 |
 | 一括遷移 | `POST /api/boards/:boardId/tickets/bulk-transition` | `ticketIds`、元ボードの `laneName` | `{tickets}` のサマリー。元ボード不在は404、レーン不在は400。 |
 | 一括移動 | `POST /api/boards/:boardId/tickets/bulk-move` | `ticketIds`、移動先の `boardId`、`laneId` | 移動先の `{tickets}` サマリー。元ボード不在は404、移動先ボード不在は400。 |
@@ -370,7 +370,7 @@ Groupは1つのボードに属し、チケットの所属は最大1つです。�
 | inactiveも含める | `GET /api/boards/:boardId/groups?status=all` |
 | 一覧・並び順 | `status=active\|inactive\|all`、`sort=createdAt\|name`、`order=asc\|desc` |
 | Group作成 | `POST /api/boards/:boardId/groups` に `{name,descriptionMarkdown?}` |
-| Group取得・編集 | `GET` / `PATCH /api/groups/:groupId`。PATCHには `expectedRevision` を含める |
+| Group取得・編集 | `GET` / `PATCH /api/groups/:groupId`。確認時の `ETag` を `If-Match` に指定します。 |
 | 空のGroupを削除 | `DELETE /api/groups/:groupId`。GETで受け取った `ETag` を `If-Match` に指定 |
 | 所属チケット取得 | `GET /api/boards/:boardId/tickets?groupId=7&archived=all` |
 | 未所属チケット検索 | `GET /api/boards/:boardId/tickets?ungrouped=true&q=guide` |
@@ -385,7 +385,7 @@ Groupは空、または未完了かつ未アーカイブのチケットが1件�
 
 **所属変更。** `{ticketIds:[...],groupId:7}` を所属変更用のPATCHに送ります。子を選ぶと、アーカイブ済みも含め親・兄弟に変更が及ぶ場合があります。指定していないチケットの所属が変わる場合は、書込みなしで `409 GROUP_CONFIRMATION_REQUIRED` と対象一覧、`details.expectedToken` が返ります。対象を確認し、同じbodyにtokenを加えて再送します。事前のpreviewも使えます。tokenを指定した場合は常に照合し、古いtokenでは書込みなしで `409 STALE_GROUP_CONTEXT` を返します。
 
-**親子関係の編集。** 編集開始時のチケット詳細から `editToken` を保持します。`childTicketIds` は子の最終集合、`expectedEditToken` は取得時のtoken、`expectedSelectedParents` は新たに選択した各子の `{ticketId,parentTicketId}` です。本文と親子関係の変更を1回のPATCHで送ります。`409 GROUP_CONFLICT` の場合は `details` の候補を確認し、同じ編集bodyに `groupResolution:{groupId}` と `expectedToken` を加えて再送します。事前のpreviewも使えます。候補が3つ以上になる場合もあります。
+**親子関係の編集。** 子1件の追加・解除は、子の `If-Match` とともにその子の `parentTicketId` をPATCHします。解除は `null` です。子集合の全置換は親の取得時のタグ、最終集合 `childTicketIds`、新たに選択する各子の `{ticketId,parentTicketId}` を持つ `expectedSelectedParents` を指定します。本文と親子関係は1回のPATCHで送ります。`409 GROUP_CONFLICT` では `details.candidates` を確認し、元の編集とタグに `groupResolution:{groupId}` と `expectedToken` を加えます。全置換を任意の `change-preview` で事前確認する場合は、親の取得時の `editToken` を `expectedEditToken` としてpreviewと適用時の両方の本文に含めます。
 
 変更後の親子の非null Groupが1種類なら、未所属側をそこへ自動で揃えます。異なるGroupが混在する場合、候補を選ぶまで書き込みません。子を分離しても所属は保持し、別の親に付ける場合、元の親・兄弟のGroupは変えません。`groupId` と `parentTicketId` を指定した新規作成も、同じ競合と解決の手順を使います。
 
@@ -393,7 +393,7 @@ Group対応のエラーには人向けの `error` と機械判定用の `code` �
 
 新規作成のpreviewでは作成予定チケットを `id: 0, clientRef: "new"` で表します。親変更や候補の変更IDも0を参照する場合があります。preview専用の値であり、既存チケットIDとして送信しません。所属変更の成功レスポンスは `{changedTickets, affectedGroups}` です。`GET /api/boards/:boardId/group-activity?groupId=7` で削除後も保持されるGroup履歴を新しい順に取得できます。`POST /api/markdown/preview` に `{bodyMarkdown}` を送ると、保存せずサニタイズ済みの `{bodyHtml}` を返します。
 
-スキーマ検証エラーは `VALIDATION_ERROR` を返します。Group PATCHの `expectedRevision` 不足は400、DELETEの `If-Match` など必須の事前条件が不足すると428です。
+スキーマ検証エラーは `VALIDATION_ERROR`、必須の書込み条件がない場合は428です。
 
 Groupのエラーコード（スキーマ検証や汎用エラーでは `code` が付かない場合があります）:
 
@@ -428,20 +428,16 @@ URLから既存参照を上書きせず追加するには `POST /api/tickets/:ti
 
 ### 同時変更
 
-新しいHTTPの条件付き操作では、条件不一致に412、必須条件の不足に428を使います。既存操作は従来のステータスと比較範囲を維持します。
+編集するデータを取得し、受け取った `ETag` を引用符ごと `If-Match` に指定して書き込みます。チケット、Task、Group、Custom View、コメントの一覧では項目の `etag` を使えます。チケットのタグは編集可能項目、関係ID、所属ボードとアーカイブの世代を保護します。コメント、Task、履歴の変更ではチケットのタグは変わりません。
 
-| 操作 | 確認した値を指定 | 省略・不一致 |
-| --- | --- | --- |
-| コメントの編集・削除 | 単件取得の `ETag` を任意の `If-Match` に指定 | 省略時は従来どおり。有効なタグの不一致は412。 |
-| Group編集 | JSON本文の `expectedRevision` | 省略400、不一致409。 |
-| Group削除 | 引用符付きリビジョンを必須の `If-Match` に指定 | 省略428、不一致は従来の409。 |
-| Group所属変更 | 確認応答または任意のpreviewにある `expectedToken` | 指定外の所属が変わる場合のみ必須。要確認・不一致は409。 |
-| Custom Viewの置換・削除 | `expectedVersion` を置換の本文または削除のクエリに指定 | 省略400、不一致409。 |
-| Taskの本文編集・削除 | JSON本文の `expectedRevision`。完了状態のみの指定では任意。 | 必須時の省略は428、不一致は409。 |
-| チケット編集・親子関係の変更 | 詳細取得の `expectedEditToken`。子の変更では必須で、新しい子の現在の親を `expectedSelectedParents` に指定します。Group競合の解消には該当previewの `expectedToken` を使います。 | 編集・親子関係・previewの不一致は409。子の編集でtokenを省略すると428。 |
-| チケットのアーカイブ状態 | 詳細取得の `expectedArchiveVersion` と `expectedBoardId` | 省略400、アーカイブ状態やボードの不一致は409。 |
+| 条件 | 操作 |
+| --- | --- |
+| 必須 | チケットのアーカイブ・復元と子集合の置換、Taskの本文編集・削除、Groupの編集・削除、Custom Viewの置換・削除、完了レーンの設定 |
+| 互換性のため任意 | その他のチケットPATCH・transition・削除、完了状態だけのTask PATCH、コメントのPATCH・削除 |
 
-コメントのETagは、描画済みMarkdownと同期状態を含めた現在のJSONを表します。同じ内容への保存や、途中の編集を経て同じ内容に戻した場合も同じ値になり、操作の重複を防ぐ仕組みではありません。`If-Match: *` は存在だけを確認します。409や412の後は、古い変更要求に新しい値を付けてそのまま再送せず、対象の最新状態を確認して判断してください。
+条件の比較と書込みは同じトランザクションで行います。不一致は無変更で `412 PRECONDITION_FAILED` を返します。コメントでは同じ412で `COMMENT_PRECONDITION_FAILED` です。必須の版が不足すると `428 PRECONDITION_REQUIRED`、ヘッダの形式が不正なら `400 INVALID_IF_MATCH` です。タグのリストは強い比較を行うため、弱いタグは一致しません。`If-Match: *` は存在だけを確認します。必須の版には使えません。409や412の後は、最新状態と元の編集内容を照合してから次の書込みを判断してください。
+
+互換入力として、`expectedEditToken`、`expectedArchiveVersion` と `expectedBoardId` の組、TaskやGroup編集の `expectedRevision`、Custom Viewの `expectedVersion`、完了レーンの `expectedLanes` を引き続き使えます。ヘッダと同時に送った場合は両方が照合され、互換入力が古い場合は従来の競合応答を返します。Group削除は旧形式の引用符付きリビジョンも受け付け、不一致は412になります。Group所属・親子関係の影響確認に使う `expectedToken` は引き続き使えます。
 
 ### 関係とタグの所属
 

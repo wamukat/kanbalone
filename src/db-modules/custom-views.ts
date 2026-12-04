@@ -1,4 +1,5 @@
 import type Database from "better-sqlite3";
+import { checkIfMatch, requireVersionCondition, type IfMatch } from "../conditional-request.js";
 
 export const customViewSorts = ["position_asc", "priority_desc", "content_activity_desc"] as const;
 export type CustomViewSort = typeof customViewSorts[number];
@@ -97,29 +98,36 @@ export function createCustomView(sqlite: Database.Database, definition: CustomVi
   }).immediate();
 }
 
-export function updateCustomView(sqlite: Database.Database, id: number, expectedVersion: number, definition: CustomViewDefinition) {
+export function customViewETag(view: Pick<CustomView, "id" | "version">): string {
+  return `"custom-view-${view.id}-${view.version}"`;
+}
+
+export function updateCustomView(sqlite: Database.Database, id: number, expectedVersion: number | undefined, definition: CustomViewDefinition, ifMatch?: IfMatch) {
+  if (expectedVersion === undefined) requireVersionCondition(ifMatch);
   return sqlite.transaction(() => {
     const current = getCustomView(sqlite, id);
     if (!current) return "missing" as const;
-    if (current.version !== expectedVersion) return "conflict" as const;
+    checkIfMatch(ifMatch, customViewETag(current));
+    if (expectedVersion !== undefined && current.version !== expectedVersion) return "conflict" as const;
     const configured = withCustomViewDefaults(definition, current);
     if (!validReferences(sqlite, configured, current)) return "invalid_reference" as const;
     const row = sqlite.prepare(`UPDATE custom_views SET definition = ?, version = version + 1
       WHERE id = ? AND version = ? RETURNING id, version, definition`)
-      .get(JSON.stringify(configured), id, expectedVersion) as CustomViewRow;
+      .get(JSON.stringify(configured), id, current.version) as CustomViewRow;
     return mapView(row);
   }).immediate();
 }
 
-export function deleteCustomView(sqlite: Database.Database, id: number, expectedVersion: number) {
+export function deleteCustomView(sqlite: Database.Database, id: number, expectedVersion: number | undefined, ifMatch?: IfMatch) {
+  if (expectedVersion === undefined) requireVersionCondition(ifMatch);
   return sqlite.transaction(() => {
-    const { changes } = sqlite.prepare("DELETE FROM custom_views WHERE id = ? AND version = ?").run(id, expectedVersion);
-    return changes ? true : failedWrite(sqlite, id);
+    const current = getCustomView(sqlite, id);
+    if (!current) return "missing" as const;
+    checkIfMatch(ifMatch, customViewETag(current));
+    if (expectedVersion !== undefined && current.version !== expectedVersion) return "conflict" as const;
+    sqlite.prepare("DELETE FROM custom_views WHERE id = ?").run(id);
+    return true;
   }).immediate();
-}
-
-function failedWrite(sqlite: Database.Database, id: number): "missing" | "conflict" {
-  return sqlite.prepare("SELECT 1 FROM custom_views WHERE id = ?").get(id) ? "conflict" : "missing";
 }
 
 function validReferences(sqlite: Database.Database, definition: ConfiguredDefinition, current?: ConfiguredDefinition): boolean {

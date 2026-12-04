@@ -176,9 +176,10 @@ export function createEditorModule(ctx) {
       if (state.dialogTicket.archiveVersion > ticket.archiveVersion) return;
       // Rebase only when the exact pre-mutation editor fields still match.
       // Concurrent changes retain the old token and normal conflict protection.
-      if (ticket.previousEditToken && state.editorEditToken === ticket.previousEditToken) state.editorEditToken = ticket.editToken;
+      if (ticket.previousETag && state.editorETag === ticket.previousETag) state.editorETag = ticket.etag;
       state.dialogTicket = { ...state.dialogTicket, isArchived: ticket.isArchived, archiveVersion: ticket.archiveVersion,
         ...(ticket.previousEditToken && state.dialogTicket.editToken === ticket.previousEditToken ? { editToken: ticket.editToken } : {}),
+        ...(ticket.previousETag && state.dialogTicket.etag === ticket.previousETag ? { etag: ticket.etag } : {}),
       };
       detailModule.syncArchiveState(state.dialogTicket);
     },
@@ -335,7 +336,7 @@ export function createEditorModule(ctx) {
     state.editorRelatedIds = [];
     state.editorChildIds = [];
     state.editorOriginalChildIds = [];
-    state.editorEditToken = null;
+    state.editorETag = null;
     state.editorSelectedParents = {};
     state.editorCreateGroup = null;
     state.editorVisibleRelationTypes = [];
@@ -418,7 +419,7 @@ export function createEditorModule(ctx) {
     state.editorRelatedIds = [...ticket.relatedIds];
     state.editorChildIds = ticket.children.map((child) => child.id);
     state.editorOriginalChildIds = [...state.editorChildIds];
-    state.editorEditToken = ticket?.editToken;
+    state.editorETag = ticket.etag;
     state.editorSelectedParents = {};
     state.editorVisibleRelationTypes = relationsModule.getActiveRelationTypes();
     state.tagQuery = "";
@@ -612,7 +613,7 @@ export function createEditorModule(ctx) {
     state.editorRelatedIds = ticket?.relatedIds ?? [];
     state.editorChildIds = ticket?.children.map((entry) => entry.id) ?? [];
     state.editorOriginalChildIds = [...state.editorChildIds];
-    state.editorEditToken = ticket?.editToken;
+    state.editorETag = ticket?.etag ?? null;
     state.editorSelectedParents = {};
     state.editorVisibleRelationTypes = relationsModule.getActiveRelationTypes(ticket);
     state.tagQuery = "";

@@ -21,6 +21,7 @@ import { sanitizeRemoteRefreshError } from "../remote/errors.js";
 import { verifyLinkedRemoteIssue } from "../remote/verify-issue.js";
 import { remoteLinkGeneration } from "../db-modules/remote-tracking.js";
 import { OperationError } from "../db-modules/operation-error.js";
+import { parseIfMatch } from "../conditional-request.js";
 import type {
   RegisterTicketRoutesContext,
   TicketMoveBody,
@@ -140,7 +141,7 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
       const ticket = db.createTicket(ticketCreateInput(boardId, body), affected);
       affected.push({ boardId, ticketId: ticket.id });
       publishTicketMutation(publishBoardEvent, [boardId], affected);
-      return reply.code(201).send(serializeTicket(ticket));
+      return reply.code(201).header("ETag", ticket.etag!).send(serializeTicket(ticket));
     } catch (error) {
       return sendOperationError(reply, error);
     }
@@ -179,7 +180,7 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
     if (!ticket) {
       return reply.code(404).send({ error: "ticket not found" });
     }
-    return serializeTicket(ticket);
+    return reply.header("ETag", ticket.etag!).send(serializeTicket(ticket));
   });
 
   app.post("/api/tickets/:ticketId/remote-refresh", {
@@ -273,6 +274,7 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
       params: schemas.idParamsSchema("ticketId"),
       body: schemas.ticketUpdateBodySchema,
       response: {
+        412: groupErrorSchema,
         428: groupErrorSchema,
         200: {
           type: "object",
@@ -288,10 +290,10 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
     const body = parseTicketMutationBody(request.body);
     try {
       const affected: TicketMutationTarget[] = [];
-      const ticket = db.updateTicket(getIdParam(request.params, "ticketId"), ticketUpdateInput(body), affected);
+      const ticket = db.updateTicket(getIdParam(request.params, "ticketId"), ticketUpdateInput(body), affected, parseIfMatch(request.headers["if-match"]));
       affected.push({ boardId: ticket.boardId, ticketId: ticket.id });
       publishTicketMutation(publishBoardEvent, [ticket.boardId], affected);
-      return serializeTicket(ticket);
+      return reply.header("ETag", ticket.etag!).send(serializeTicket(ticket));
     } catch (error) {
       return sendOperationError(reply, error, true);
     }
@@ -309,6 +311,7 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
         },
         400: schemas.errorSchema,
         409: schemas.errorSchema,
+        412: schemas.errorSchema,
         404: schemas.errorSchema,
         500: schemas.errorSchema,
       },
@@ -323,9 +326,10 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
       const ticket = db.transitionTicket(
         getIdParam(request.params, "ticketId"),
         laneName,
+        parseIfMatch(request.headers["if-match"]),
       );
       publishBoardEvent(ticket.boardId, undefined, [ticket.id]);
-      return serializeTicket(ticket);
+      return reply.header("ETag", ticket.etag!).send(serializeTicket(ticket));
     } catch (error) {
       return sendOperationError(reply, error, true);
     }
@@ -409,20 +413,18 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
       params: schemas.idParamsSchema("ticketId"),
       response: {
         204: { type: "null" },
+        400: schemas.errorSchema,
         404: schemas.errorSchema,
+        412: schemas.errorSchema,
         500: schemas.errorSchema,
       },
     },
   }, async (request, reply) => {
     const ticketId = getIdParam(request.params, "ticketId");
     try {
-      const ticket = db.getTicket(ticketId);
-      if (!ticket) {
-        return reply.code(404).send({ error: "ticket not found" });
-      }
       const affected: TicketMutationTarget[] = [];
-      db.deleteTicket(ticketId, affected);
-      publishTicketMutation(publishBoardEvent, [ticket.boardId], affected);
+      const boardId = db.deleteTicket(ticketId, affected, parseIfMatch(request.headers["if-match"]));
+      publishTicketMutation(publishBoardEvent, [boardId], affected);
       return reply.code(204).send();
     } catch (error) {
       return sendOperationError(reply, error, true);

@@ -431,30 +431,25 @@ curl -s -X PUT http://127.0.0.1:3000/api/tickets/101/external-references/pr-main
 
 ## 完了レーンの選択を一括設定
 
-確認済みのボード設定を、レーンごとの更新に分けず一括で置き換えます。まず全レーンと、アーカイブ済みを含む全チケットを、ほかの絞り込みなしで取得します。
+現在の選択と影響件数を取得し、確認したタグで変更を適用します。以下はレーン12のみを完了にする例です。
 
 ```bash
-curl -s http://127.0.0.1:3000/api/boards/4/lanes
-curl -s 'http://127.0.0.1:3000/api/boards/4/tickets?archived=all'
+URL=http://127.0.0.1:3000/api/boards/4/completion-lanes
+REVIEW_DIR=$(mktemp -d)
+curl -sS --fail-with-body -D "$REVIEW_DIR/headers" "$URL" -o "$REVIEW_DIR/settings.json"
+jq . "$REVIEW_DIR/settings.json"
+ETAG=$(awk 'tolower($1) == "etag:" { sub(/\r$/, "", $2); print $2 }' "$REVIEW_DIR/headers")
 ```
 
-以下はボード4にレーン9〜12だけが存在し、現在の属性・件数が記載どおりである例です。完了扱いを11から12へ切り替えるため、レーン11の2件が未完了に戻ります。レーン12は空です。実際に取得したID・件数を使い、影響を確認してから実行してください。
+完了・未完了に変わる件数を確認してから実行します。
 
 ```bash
-curl -s -X PUT http://127.0.0.1:3000/api/boards/4/completion-lanes \
-  -H 'content-type: application/json' \
-  --data '{
-    "laneIds": [12],
-    "expectedLanes": [
-      {"id":9,"isCompletionLane":false,"ticketCount":3},
-      {"id":10,"isCompletionLane":false,"ticketCount":1},
-      {"id":11,"isCompletionLane":true,"ticketCount":2},
-      {"id":12,"isCompletionLane":false,"ticketCount":0}
-    ]
-  }'
+curl -sS --fail-with-body -X PUT "$URL" \
+  -H "If-Match: $ETAG" -H 'content-type: application/json' \
+  --data '{"laneIds":[12]}'
 ```
 
-`laneIds` は設定後の全選択で、`[]` は全レーンを通常扱いにします。`expectedLanes` には0件のレーンも含めて全レーンを指定し、件数にはアーカイブ済みを含めます。成功時は `{ lanes }` を返し、アーカイブ状態は変えません。不正・重複した選択IDは400、ボード不存在は404、レーン集合・完了属性・件数が変わっていた場合は無変更で409です。409時は再取得して影響を再確認します。期待値検査のない個別PATCHに切り替えて回避しないでください。
+空配列は完了レーンをすべて解除します。各レーンの件数にはアーカイブ済みを含みます。レーン集合、完了属性、件数の不一致は無変更で412です。
 
 <a id="groups"></a>
 ## Group
@@ -516,17 +511,18 @@ curl -sS --fail-with-body -X POST "$BASE/api/boards/$BOARD_ID/tickets" \
 
 ### 親子関係の変更を一括保存
 
-編集開始時のeditTokenを保持します。以下は102がすでに101の子であり、303を新たに選択した場合に、101の子の集合を102と303で置き換える例です。新しく選択した子はすべて `expectedSelectedParents` に指定します。他の子がいる場合に、追加だけの要求としてそのまま使わないでください。
+子1件の追加・解除は子の `parentTicketId` を子のタグとともにPATCHします。以下は親101の子集合を102と303で置き換える例です。新たに選んだ子303の親を `expectedSelectedParents` に指定します。
 
 ```bash
 curl -sS --fail-with-body "$BASE/api/tickets/101" > "$WORK_DIR/ticket.json"
+TICKET_ETAG=$(jq -r '.etag' "$WORK_DIR/ticket.json")
 curl -sS --fail-with-body "$BASE/api/tickets/303" > "$WORK_DIR/selected-child.json"
 jq --slurpfile child "$WORK_DIR/selected-child.json" \
-  '{childTicketIds:[102,303], expectedEditToken:.editToken,
+  '{childTicketIds:[102,303],
     expectedSelectedParents:[{ticketId:$child[0].id,parentTicketId:$child[0].parentTicketId}]}' \
   "$WORK_DIR/ticket.json" > "$WORK_DIR/edit.json"
 curl -sS -X PATCH "$BASE/api/tickets/101" \
-  -H 'content-type: application/json' --data-binary @"$WORK_DIR/edit.json" \
+  -H "If-Match: $TICKET_ETAG" -H 'content-type: application/json' --data-binary @"$WORK_DIR/edit.json" \
   -o "$WORK_DIR/edit-result.json" -w '%{http_code}\n'
 cat "$WORK_DIR/edit-result.json"
 ```
@@ -538,38 +534,30 @@ jq --slurpfile result "$WORK_DIR/edit-result.json" \
   '. + {expectedToken:$result[0].details.expectedToken,groupResolution:{groupId:7}}' \
   "$WORK_DIR/edit.json" > "$WORK_DIR/edit-apply.json"
 curl -sS --fail-with-body -X PATCH "$BASE/api/tickets/101" \
-  -H 'content-type: application/json' --data-binary @"$WORK_DIR/edit-apply.json"
+  -H "If-Match: $TICKET_ETAG" -H 'content-type: application/json' --data-binary @"$WORK_DIR/edit-apply.json"
 ```
 
-Groupが競合しなければ最初のPATCHで編集全体が保存されます。影響を事前に確認したい場合は `POST /api/tickets/101/change-preview` を使います。古い状態を指すエラーの場合は、現在の内容を読み直し、編集内容と照合してから再試行します。
+Groupが競合しなければ最初のPATCHで編集全体が保存されます。子集合の全置換を `POST /api/tickets/101/change-preview` で事前確認する場合は、親の取得時の `editToken` を `expectedEditToken` としてpreviewと適用時の両方の本文に含めます。古い状態を指すエラーの場合は、現在の内容と編集内容を照合してから再試行します。
 
 <a id="groupの編集削除"></a>
 ### Groupの編集・削除
 
 ```bash
 curl -sS --fail-with-body "$BASE/api/groups/$GROUP_ID" > "$WORK_DIR/group.json"
-jq '{name:"First-use improvements",expectedRevision:.revision}' "$WORK_DIR/group.json" \
-  > "$WORK_DIR/group-edit.json"
+GROUP_ETAG=$(jq -r '.etag' "$WORK_DIR/group.json")
 curl -sS --fail-with-body -X PATCH "$BASE/api/groups/$GROUP_ID" \
-  -H 'content-type: application/json' --data-binary @"$WORK_DIR/group-edit.json"
+  -H "If-Match: $GROUP_ETAG" -H 'content-type: application/json' \
+  --data '{"name":"First-use improvements"}'
 ```
 
-アーカイブ済みを含む所属が0件で、削除が意図した操作であることを確認してから削除します。編集するとrevisionが変わるため再取得します。
+削除はアーカイブ済みを含む所属が0件の場合に実行できます。編集後は新しい応答のタグを使うか、Groupを読み直して削除を判断します。
 
 ```bash
-HELPER="${CODEX_HOME:-$HOME/.codex}/skills/kanbalone-api/scripts/kanbalone_api.py"
-python3 "$HELPER" --base "$BASE" GET "/api/groups/$GROUP_ID" > "$WORK_DIR/group.json"
+curl -sS --fail-with-body "$BASE/api/groups/$GROUP_ID" > "$WORK_DIR/group.json"
+GROUP_ETAG=$(jq -r '.etag' "$WORK_DIR/group.json")
+python3 "${CODEX_HOME:-$HOME/.codex}/skills/kanbalone-api/scripts/kanbalone_api.py" \
+  --base "$BASE" DELETE "/api/groups/$GROUP_ID" --header "If-Match: $GROUP_ETAG"
 ```
-
-取得したGroupを確認してから、revisionを二重引用符で囲んで `ETag` と同じ値を送ります。
-
-```bash
-REVISION=$(jq -r '.revision' "$WORK_DIR/group.json")
-python3 "$HELPER" --base "$BASE" DELETE "/api/groups/$GROUP_ID" \
-  --header "If-Match: \"$REVISION\""
-```
-
-サーバーは、所属チケットがあるGroupや古いrevisionでの削除を拒否します。Groupの削除でチケットを連鎖削除しません。409の場合はGroupを再取得し、内容を確認してから再試行します。
 
 ## 保存した横断ビュー
 
@@ -592,7 +580,7 @@ python3 "$HELPER" --base "$BASE" DELETE "/api/groups/$GROUP_ID" \
 }
 ```
 
-`GET /api/custom-views` は `{views:[{id,name,version}]}`、`GET /api/custom-views/:id` は `id`・`version` 付きの全定義を返します。更新は `PUT /api/custom-views/:id` に全定義と `expectedVersion`、削除は `DELETE /api/custom-views/:id?expectedVersion=N` を指定します。古い版での更新・削除は409です。下書きを保持して保存済み定義を再取得し、競合を解消してください。書込みを無条件に再試行しません。
+`GET /api/custom-views` は `id`、`name`、`version`、`etag` を含む一覧を返します。単件GETで全定義と `ETag` を取得し、置換は `If-Match` と変更後の全定義をPUTします。削除は確認した一覧または単件のタグを `If-Match` に指定してDELETEします。412の場合は保存済み定義と下書きを照合します。
 
 `scope: "all"` は現在と将来追加される全ボードを対象としますが、タグ条件はボードごとに必要です。ルールなしは未設定で0件、`mode: "tags"` かつ `tagIds: []` も0件です。明示的な `mode: "all"` だけがタグで絞りません。タグは所属ボード内のOR条件です。削除された参照は `warnings` に示し、条件を広げません。同名のボード・タグを作り直してもIDは別です。`completion` は `open`・`done`・`all`、アーカイブ済みは対象外です。
 
