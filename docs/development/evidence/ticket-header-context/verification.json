@@ -1,0 +1,18 @@
+[
+  {
+    "phase": "before",
+    "boardId": 1,
+    "ticketId": 1,
+    "unchangedDataAfterViewing": true,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "boardId": 1,
+    "ticketId": 1,
+    "unchangedDataAfterViewing": true,
+    "overflow": false,
+    "errors": []
+  }
+]

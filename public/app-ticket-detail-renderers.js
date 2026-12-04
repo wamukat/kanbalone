@@ -18,9 +18,9 @@ export function createTicketDetailRenderers(ctx) {
       .join("");
     const lane = ctx.state.boardDetail?.lanes?.find((item) => item.id === ticket.laneId);
     return `
-      <div class="ticket-meta-row ticket-lane-meta"><span class="muted">${t("Lane:")}</span> <span>${ctx.escapeHtml(lane?.name ?? t("Unknown lane"))}</span></div>
-      <div class="ticket-meta-row">${tags}</div>
-      <div class="ticket-meta-row ticket-group-meta"><span class="muted">${t("Group:")}</span> ${ticket.group ? `<a href="/boards/${ticket.boardId}/group" data-ticket-group="${ticket.group.id}">${ctx.escapeHtml(ticket.group.name)}</a>` : `<span class="muted">${t("Unassigned")}</span>`}</div>
+      <div class="ticket-meta-row ticket-lane-meta">${icon("columns-3")}<span class="visually-hidden">${t("Lane:")}</span> <span>${ctx.escapeHtml(lane?.name ?? t("Unknown lane"))}</span></div>
+      <div class="ticket-meta-row ticket-group-meta">${icon("folder-tree")}<span class="visually-hidden">${t("Group:")}</span> ${ticket.group ? `<a href="/boards/${ticket.boardId}/group" data-ticket-group="${ticket.group.id}">${ctx.escapeHtml(ticket.group.name)}</a>` : `<span class="muted">${t("Unassigned")}</span>`}</div>
+      ${tags ? `<div class="ticket-meta-row ticket-tags-meta">${tags}</div>` : ""}
     `;
   }
 
