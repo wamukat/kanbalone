@@ -177,6 +177,12 @@ test("many tags leave ticket content reachable in a resized desktop dialog", asy
     expect(scroller.y + scroller.height).toBeLessThanOrEqual(dialog.y + dialog.height);
     const meta = page.locator(".editor-dialog-heading-top");
     expect(await meta.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+    const metaBounds = (await meta.boundingBox())!;
+    await page.mouse.move(metaBounds.x + metaBounds.width - 2, metaBounds.y + 2);
+    await page.mouse.down();
+    await page.mouse.move(metaBounds.x + metaBounds.width - 2, metaBounds.y + 22);
+    await page.mouse.up();
+    expect(await page.locator("#editor-dialog").boundingBox()).toEqual(dialog);
     await meta.hover();
     await page.mouse.wheel(0, 500);
     await expect.poll(() => meta.evaluate(el => el.scrollTop)).toBeGreaterThan(0);

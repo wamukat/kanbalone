@@ -2,7 +2,7 @@
   "baseline": "379e08344417328e68003f01bf4dae6bf391de01",
   "captureDate": "2026-12-04",
   "sources": {
-    "public/app-dialogs.js": "f731739461fe5a4a59a0ffeb8aaf2f20f50a7cd6dd1030f5f4282e48343355c6",
+    "public/app-dialogs.js": "f10a0366b3263b21e7ca918b031db01f7b71c30abd0ccedcec34dd32fc94e234",
     "public/app-editor.js": "a292014212d97038eaa30aa0aead66e5c53035b765eda13972a5d63500e98725",
     "public/app-ticket-detail-renderers.js": "e3b4467cc5c256dec7a084f08e6dacb228db80a7b6ab6990385e3c9b60ef966a",
     "public/app-ticket-detail.js": "76bdee8ce77992532323a097ff1858265147dd886be78fa8d44a88a781b3a41b",
