@@ -309,13 +309,15 @@
                 <textarea id="comment-body" rows="5"></textarea>
               </label>
               <details id="comment-implementation-fields" class="implementation-composer">
-                <summary class="ghost icon-button implementation-attach-toggle" aria-label="Attach patch" title="Attach patch" data-i18n-aria-label="Attach patch" data-i18n-title="Attach patch"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#paperclip"></use></svg></summary>
-                <div class="implementation-fields">
-                  <div class="action-with-icon implementation-file-picker"><span data-i18n="Patch file">Patch file</span>
-                    <button type="button" class="ghost icon-button" data-implementation-choose aria-label="Choose patch file" title="Choose patch file" data-i18n-aria-label="Choose patch file" data-i18n-title="Choose patch file"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#upload"></use></svg></button>
-                    <input type="file" hidden accept=".patch,.diff,text/plain" data-implementation-file aria-label="Patch file" data-i18n-aria-label="Patch file">
+                <summary class="ghost icon-button implementation-attach-toggle" aria-controls="comment-patch-fields" aria-label="Attach patch" title="Attach patch" data-i18n-aria-label="Attach patch" data-i18n-title="Attach patch"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#paperclip"></use></svg></summary>
+                <div id="comment-patch-fields" class="implementation-fields">
+                  <div class="implementation-patch-header">
+                    <div class="action-with-icon implementation-file-picker"><span data-i18n="Patch file">Patch file</span>
+                      <button type="button" class="ghost icon-button" data-implementation-choose aria-label="Choose patch file" title="Choose patch file" data-i18n-aria-label="Choose patch file" data-i18n-title="Choose patch file"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#upload"></use></svg></button>
+                      <input type="file" hidden accept=".patch,.diff,text/plain" data-implementation-file aria-label="Patch file" data-i18n-aria-label="Patch file">
+                    </div>
+                    <button type="button" class="ghost icon-button" data-implementation-close aria-label="Close patch input" title="Close patch input" data-i18n-aria-label="Close patch input" data-i18n-title="Close patch input"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#x"></use></svg></button>
                   </div>
-                  <p class="muted" data-implementation-file-status role="status"></p>
                   <label><span data-i18n="Paste patch">Paste patch</span>
                     <textarea rows="5" spellcheck="false" data-implementation-paste></textarea>
                   </label>
@@ -329,13 +331,14 @@
                     </label>
                   </details>
                   <button type="button" class="ghost icon-button" data-implementation-restore hidden aria-label="Restore pending submission" title="Restore pending submission" data-i18n-aria-label="Restore pending submission" data-i18n-title="Restore pending submission"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#rotate-ccw"></use></svg></button>
-                  <button type="button" class="ghost icon-button" data-implementation-remove hidden aria-label="Remove patch" title="Remove patch" data-i18n-aria-label="Remove patch" data-i18n-title="Remove patch"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#x"></use></svg></button>
+                  <button type="button" class="ghost danger icon-button" data-implementation-remove hidden aria-label="Remove patch" title="Remove patch" data-i18n-aria-label="Remove patch" data-i18n-title="Remove patch"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#trash-2"></use></svg></button>
                 </div>
               </details>
+              <p class="muted" data-implementation-file-status role="status" hidden></p>
               <div class="editor-actions">
                 <div id="comment-save-state" class="editor-save-state comment-save-state" role="status" hidden></div>
                 <div class="editor-actions-right">
-                  <button id="save-comment-button" type="submit" class="primary-action" aria-keyshortcuts="Control+Enter Meta+Enter" title="Post comment (Ctrl/Cmd+Enter)" data-i18n-title="Post comment (Ctrl/Cmd+Enter)" data-i18n="Post comment">Post comment</button>
+                  <button id="save-comment-button" type="submit" class="primary-action icon-button" aria-keyshortcuts="Control+Enter Meta+Enter" aria-label="Post comment" data-i18n-aria-label="Post comment" title="Post comment (Ctrl/Cmd+Enter)" data-i18n-title="Post comment (Ctrl/Cmd+Enter)"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#send"></use></svg></button>
                 </div>
               </div>
             </form>

@@ -1,0 +1,31 @@
+{
+  "baseline": "7d0f77a13df857f421f5b50b561f11e4f015bbed",
+  "capturedAt": "2026-12-04",
+  "source": {
+    "public/app-ticket-comments.js": "072bf2afe3dddc5065ad39afb46fe42dc5aee9da0686a26e782a4d7c9114a7c0",
+    "public/app-ticket-implementation-records.js": "d09ff276db187858fc26711ced729bfd6448dc10da1dfc949e9687465d82a74c",
+    "public/index.html": "f726a1285a222820ffc14587cfb2cfd434c1e3547f6de39e1579e78c601bde5c",
+    "public/locales/ja-editor.js": "7fac44dbd0cf02a4c5e307191902bb0e272170c3af6745c9c0820134b4dfc2d1",
+    "public/styles/comments-activity.css": "40966bac50d178ab733084fdb2253a750584d9684247d35a0629d7618148725c"
+  },
+  "images": {
+    "after-en-closed-patch.png": "67f6eb0de8acf34c21e88ac0ac93b96176820ae540496c7d7a41a1929389d7e9",
+    "after-en-comment.png": "757073cff70ecdf2cddbd7a6212ff65edfa2868a9a827744fc73c434c866deb9",
+    "after-en-file-error.png": "f5fbb8afe07f95f5caed6737e5447bce0c5da18f5ca7240de939527fd1f03003",
+    "after-en-patch.png": "cafd2818f47c9f216e0929197e5c1ad77e2c82b9236c63ddccf83166e2d4ce28",
+    "after-ja-closed-patch.png": "14d212d476dc545f8015c21f7747ecfaed6f490698add1e30fb2ddda9f0c19ea",
+    "after-ja-comment.png": "afd128de2d92dd780946d8a790b9dc6ae14ce51f447bdc107c0a154b2c15c171",
+    "after-ja-file-error.png": "b136fe4aa193e27c9226cac9791e0cc876b0574865d6069f10e2c6c53ee0590f",
+    "after-ja-patch.png": "42bb407d091caff4821aee7bf09d84b1b9ee84cd8badad0e705b81be44eedfee",
+    "before-en-closed-patch.png": "01937c8341dc07c3026ec289423b8c17e2b230ed6943dab47d5da6435717b17a",
+    "before-en-comment.png": "0ccabc47d3ab81db722b67deee8045c8b8db9b582d61f5d0a0d2b8705d895add",
+    "before-en-file-error.png": "206caaf713886c94afd4d15a01fd46863b3dee0df8e865f5a647e32217070b53",
+    "before-en-patch.png": "4954956f62bd3c84e34c42f53e4db7ecef90462adefa148a586eb7196a9e929c",
+    "before-ja-closed-patch.png": "4c20ad40466c573dc1a74c37b782d00ed7906f18096d8ed315ddac09f1df2871",
+    "before-ja-comment.png": "f1c1ca05674155de3a6d973fbb17f302a1e5d444ccc8dfba2be06eedb2887031",
+    "before-ja-file-error.png": "e8342ccc5040fedef584d6b511a92a70c37e0fcd617878e34b696db0dbeef7c2",
+    "before-ja-patch.png": "d64bbfea8006f4a1d069b6b19a142c8b464a73c4200b9930593715b03e40d967",
+    "interaction-failure.png": "6e8c58fc5935e31f0d0f88e519960d867f3561f33add820f3cafa90101cc95a9",
+    "interaction-saved.png": "ddf1d8de19e0bcbb71d2c48fb52404884c71290895bfcf610b41f16c50a765c7"
+  }
+}

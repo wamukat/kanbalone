@@ -1,6 +1,6 @@
 # Routine action icons and section help
 
-Baseline: `494c41a3c3ea2530ce60ef80e674ece84a073541`. Candidate source hashes are in `manifest.json`; this PR contains the captured source. Chromium, 1440 × 1000, light theme, Japanese and English. A supplementary dark capture checks the expanded help treatment. All boards, tickets, Groups, tags and comments are synthetic and separate from normal user data.
+Baseline: `494c41a3c3ea2530ce60ef80e674ece84a073541`. The source hashes in `manifest.json` describe the initial candidate product at `d99a5b4`. The later comment composer comparison supersedes the comment-editor states in this set. Chromium, 1440 × 1000, light theme, Japanese and English. A supplementary dark capture checks the expanded help treatment. All boards, tickets, Groups, tags and comments are synthetic and separate from normal user data.
 
 ## Comparable captures
 
@@ -8,7 +8,7 @@ Each entry has `before-ja-`, `after-ja-`, `before-en-` and `after-en-` PNGs with
 
 | Area | Suffixes | Reproduction and expected result |
 | --- | --- | --- |
-| Detail and input | `detail`, `body-editor`, `comment-editor` | Open the fixture ticket's Current ticket tab; open body editing, cancel, then open comments. Pencil and +/× replace entry labels. Input remains inline; Save/Cancel/Post comment remain explicit. Attachment guidance is initially collapsed. |
+| Detail and input | `detail`, `body-editor`, `comment-editor` | Open the fixture ticket's Current ticket tab; open body editing, cancel, then open comments. Pencil and +/× replace entry labels. Input remains inline; body Save/Cancel remain explicit. Attachment guidance is initially collapsed. The comment editor images capture the first pass before the follow-up below. |
 | Group | `group`, `group-empty` | Select populated Desktop improvements or Empty group; wait for the selected heading. Distinct list-plus/file-plus-2 actions and a pencil; empty Group delete stays separated. |
 | List | `list-empty`, `list-selected` | Open List, then select Review ticket. Repeated guidance is removed; selection counts and move/archive/delete icons remain. No new tag action. |
 | Settings/tags | `settings`, `tags` | Open settings and wait for opacity 1; separately enable sidebar tag editing. Data actions and completion edit are icons; updater help is collapsed. Tag active state and per-tag pencil remain. |
@@ -34,13 +34,15 @@ The updater test confirms that moving between its textbox and help keeps the dra
 
 Independent review found that a form-wide attachment help boundary intercepted tag-picker Escape. The final fix associates help only with its textarea and i button, leaving other pickers' Escape behavior intact. The regression checks tag options close while help stays open, then textarea Escape closes only help and keeps the draft/dialog. IME keyCode 229 is ignored like existing editor handlers. This event-scope fix does not change the pictured states; the manifest contains the final source hashes. The independent reviewer inspected all 52 images, directly verified the fix and keyboard Space/IME behavior, and passed all 13 existing board/lane/Group name-editor scenarios.
 
-The first full Chromium CI run passed 427 of 428 scenarios. The comment-edit keyboard test still expected Tab to skip directly from the textarea to Cancel. It now explicitly checks the added attachment-help tab stop, Enter/Escape and restored focus, followed by Cancel then Save; its saved-comment API and deletion assertions remain. This follow-up changes only the test and this record, with no product or image changes.
+The first full Chromium CI run passed 427 of 428 scenarios. The comment-edit keyboard test still expected Tab to skip directly from the textarea to Cancel. It now explicitly checks the added attachment-help tab stop, Enter/Escape and restored focus, followed by Cancel then Save; its saved-comment API and deletion assertions remain.
+
+The comment composer follow-up uses the same send icon for a comment and a comment with a patch. The composer × moves beside Send while the form is open. A separate patch × collapses its fields and preserves the draft; the trash icon removes it. The paperclip stays highlighted while a patch draft is present. New comment and patch comparisons supersede the initial comment-editor images.
 
 ## Retained text inventory
 
 | Area | Text retained and reason |
 | --- | --- |
-| Detail/input | Body tabs, current/remote context, no-description and empty-comment state; Comment and patch field labels; Post comment, Save/Cancel and comment menu choices; upload status/errors and external-send confirmations. These identify content, state and the commit decision. Save shortcut hints move to tooltips. |
+| Detail/input | Body tabs, current/remote context, no-description and empty-comment state; Comment and patch field labels; Save/Cancel and comment menu choices; upload status/errors and external-send confirmations. These identify content, state and the commit decision. Save shortcut hints move to tooltips. |
 | Group | Active/All, counts/status, empty messages, Read more/Show less, Markdown/Preview, fields, search/selection count and Add/Create/Save/Cancel confirmations. These distinguish filters, disclosure, input and commits; the toolbar entries use icons. |
 | List | Column labels, total/selected counts, filtered-empty state, move destination, destructive targets and confirmation actions. These identify scope and consequences. No tag-management or bulk-tag feature was introduced. |
 | Settings/tags | Section headings/current values, completion-lane names/Not configured, completion consequences and Apply/Cancel, delete target/confirmation, tag empty state/edit fields. Inline board name/updater and the sidebar tag location are preserved. |

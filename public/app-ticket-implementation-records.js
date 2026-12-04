@@ -13,6 +13,8 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
   const status = host.querySelector("[data-implementation-status]");
   const commentStatus = elements.commentsSection.querySelector("[data-comment-implementation-status]");
   const fields = document.querySelector("#comment-implementation-fields");
+  const attachToggle = fields.querySelector("summary");
+  const closeFields = fields.querySelector("[data-implementation-close]");
   const fileInput = fields.querySelector("[data-implementation-file]");
   const chooseFile = fields.querySelector("[data-implementation-choose]");
   const patchInput = fields.querySelector("[data-implementation-paste]");
@@ -20,18 +22,29 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
   const commitOid = fields.querySelector("[data-implementation-oid]");
   const restore = fields.querySelector("[data-implementation-restore]");
   const remove = fields.querySelector("[data-implementation-remove]");
-  const fileStatus = fields.querySelector("[data-implementation-file-status]");
+  const fileStatus = elements.commentForm.querySelector("[data-implementation-file-status]");
   let ticketId = null;
   let listRevision = 0;
   let reading = 0;
   let readingFile = false;
   let fileText = null;
+  let fileError = "";
   let pending = null;
   let records = [];
   const expanded = { list: null, comment: null };
   const commentMarkup = new WeakMap();
   const views = { list, comment: elements.ticketComments };
   let deleting = false;
+
+  function clearFileError() {
+    const saveState = elements.commentSaveState;
+    if (fileError && saveState?.dataset.kind === "error" && saveState.textContent === fileError) {
+      saveState.hidden = true;
+      saveState.textContent = "";
+      saveState.dataset.kind = "";
+    }
+    fileError = "";
+  }
 
   function resetDraft() {
     reading++;
@@ -43,10 +56,11 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     commitOid.value = "";
     fileStatus.textContent = "";
     fileText = null;
+    clearFileError();
     pending = null;
     restore.hidden = true;
     setBusy(false);
-    syncSubmitLabel();
+    syncComposerControls();
   }
 
   function setBusy(busy) {
@@ -75,27 +89,25 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
   }
 
   function hasDraft() {
-    return Boolean(fileInput.value || patchInput.value || repository.value || commitOid.value || pending);
+    return Boolean(fileInput.value || patchInput.value || repository.value || commitOid.value || pending || fileError);
   }
 
   function isComposing() {
     return fields.open || hasDraft();
   }
 
-  function syncSubmitLabel() {
-    const patch = t("Post implementation record");
-    const label = isComposing() ? patch : t("Post comment");
-    elements.saveCommentButton.classList.toggle("icon-button", isComposing());
+  function syncComposerControls() {
+    const draft = hasDraft();
+    const label = t(isComposing() ? "Post implementation record" : "Post comment");
     elements.saveCommentButton.setAttribute("aria-label", label);
-    if (isComposing()) {
-      elements.saveCommentButton.removeAttribute("data-i18n");
-      elements.saveCommentButton.innerHTML = icon("send");
-    } else {
-      elements.saveCommentButton.setAttribute("data-i18n", "Post comment");
-      elements.saveCommentButton.textContent = label;
-    }
     elements.saveCommentButton.title = t("{action} (Ctrl/Cmd+Enter)", { action: label });
-    remove.hidden = Boolean(pending) || !hasDraft();
+    const attachment = Boolean(fileInput.value || patchInput.value.trim());
+    attachToggle.title = t(fields.open ? "Hide patch input" : fileError ? "Review patch input"
+      : attachment ? "Show attached patch" : draft ? "Show patch input" : "Attach patch");
+    attachToggle.setAttribute("aria-label", attachToggle.title);
+    fileStatus.hidden = !fileStatus.textContent;
+    fields.classList.toggle("has-patch-draft", draft);
+    remove.hidden = Boolean(pending) || !draft;
   }
 
   function syncCommentLinks() {
@@ -401,7 +413,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
       ctx.setDetailTab("comments");
       openComposer();
       fields.open = true;
-      syncSubmitLabel();
+      syncComposerControls();
       patchInput.focus();
       return;
     }
@@ -441,21 +453,27 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
       renderSelectedFile(event.target.closest(".implementation-panel"), selection);
     });
   }
-  fields.addEventListener("toggle", syncSubmitLabel);
+  fields.addEventListener("toggle", syncComposerControls);
   chooseFile.addEventListener("click", () => fileInput.click());
-  fields.addEventListener("input", syncSubmitLabel);
+  fields.addEventListener("input", syncComposerControls);
+  closeFields.addEventListener("click", () => {
+    fields.open = false;
+    syncComposerControls();
+    attachToggle.focus();
+  });
   remove.addEventListener("click", () => {
     if (!isCurrent() || pending) return;
     resetDraft();
-    fields.querySelector("summary").focus();
+    attachToggle.focus();
   });
   patchInput.addEventListener("input", () => {
     reading++;
     readingFile = false;
     fileText = null;
+    if (patchInput.value.trim()) clearFileError();
     fileInput.value = "";
-    fileStatus.textContent = "";
-    syncSubmitLabel();
+    fileStatus.textContent = fileError;
+    syncComposerControls();
   });
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files?.[0];
@@ -464,10 +482,12 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     const request = ++reading;
     const current = () => scope() && reading === request;
     fileText = null;
+    clearFileError();
     patchInput.value = "";
     fileStatus.textContent = "";
     if (pending) restore.hidden = false;
     readingFile = true;
+    syncComposerControls();
     try {
       if (file.size > maxPatchBytes) throw new Error(t("Choose a patch of up to 1 MiB."));
       const contents = await file.arrayBuffer();
@@ -479,16 +499,18 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     } catch (error) {
       if (!current()) return;
       fileInput.value = "";
-      fileStatus.textContent = error instanceof TypeError ? t("Choose a UTF-8 patch file.") : error.message;
+      fileError = error instanceof TypeError ? t("Choose a UTF-8 patch file.") : error.message;
+      fileStatus.textContent = fileError;
     } finally {
       if (current()) readingFile = false;
     }
-    syncSubmitLabel();
+    syncComposerControls();
   });
   restore.addEventListener("click", () => {
     if (!pending || !isCurrent()) return;
     const payload = pending.payload;
     fileText = payload.patch;
+    clearFileError();
     patchInput.value = payload.patch;
     fileInput.value = "";
     fileStatus.textContent = "";
@@ -496,12 +518,13 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     commitOid.value = payload.commitOid ?? "";
     elements.commentBody.value = payload.commentMarkdown ?? "";
     fields.open = true;
-    syncSubmitLabel();
+    syncComposerControls();
     elements.saveCommentButton.focus();
   });
 
   function prepare(commentMarkdown) {
     if (readingFile) throw new Error(t("Wait for the patch file to finish loading."));
+    if (fileError) throw new Error(fileError);
     const patch = fileText ?? patchInput.value;
     if (!patch.trim()) throw new Error(t("Attach a patch file or paste a diff."));
     if (new TextEncoder().encode(patch).length > maxPatchBytes) throw new Error(t("Choose a patch of up to 1 MiB."));
@@ -533,7 +556,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
       if (scope() && (!error.status || error.status >= 500 || error.status === 408)) {
         pending = attempt;
         restore.hidden = false;
-        syncSubmitLabel();
+        syncComposerControls();
         throw new Error(t("The submission result is unknown. Retry to check it without posting twice."));
       }
       if (scope() && error.status === 409) {

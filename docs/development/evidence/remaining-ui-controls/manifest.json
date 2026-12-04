@@ -1,5 +1,6 @@
 {
   "baseline": "494c41a3c3ea2530ce60ef80e674ece84a073541",
+  "candidateCommit": "d99a5b4cde03f7fbb6f8f49a319ddf5e07862596",
   "source": {
     "public/app-board-list-actions.js": "08cc321428470e4a55643ab017c5ffae6999c03046dd72ff6e190f1b18316966",
     "public/app-change-request-links.js": "b3ff8e04b9ad717ed8240017e477815245d328b9778c382045e748c8f6812f06",

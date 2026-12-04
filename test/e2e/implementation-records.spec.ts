@@ -27,6 +27,8 @@ async function openTicket(page: Page, baseUrl: string, id: number) {
 
 test("posts a patch file with a comment and reviews the exact saved record after reload", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
+  let finishRead!: () => void;
+  const readGate = new Promise<void>(resolve => { finishRead = resolve; });
   try {
     const f = await fixture(page, baseUrl);
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: baseUrl });
@@ -48,14 +50,39 @@ test("posts a patch file with a comment and reviews the exact saved record after
     await recordsTab.click();
     await commentsTab.click();
     await expect(page.locator("#comment-body")).toHaveValue("Verified after restart");
+    await page.exposeFunction("waitForExamplePatch", () => readGate);
+    await page.evaluate(() => {
+      const read = File.prototype.arrayBuffer;
+      File.prototype.arrayBuffer = async function () {
+        if (this.name === "example.patch") await Reflect.get(window, "waitForExamplePatch")();
+        return read.call(this);
+      };
+    });
     const chooser = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "Choose patch file" }).press("Enter");
     await (await chooser).setFiles({ name: "example.patch", mimeType: "text/plain", buffer: Buffer.from(mailed) });
-    await expect(page.getByRole("button", { name: "Post implementation record" })).toHaveText("");
+    const post = page.getByRole("button", { name: "Post implementation record" });
+    await expect(post).toHaveText("");
+    const closePatch = page.getByRole("button", { name: "Close patch input", exact: true });
+    const paperclip = page.locator(".implementation-attach-toggle");
+    await closePatch.press("Enter");
+    await expect(paperclip).toBeFocused();
+    await expect(paperclip).toHaveAccessibleName("Show attached patch");
+    await post.click();
+    await expect(page.locator("#comment-save-state")).toHaveText("Wait for the patch file to finish loading.");
+    expect((await (await page.request.get(f.recordsApi)).json()).records).toEqual([]);
+    finishRead();
+    await paperclip.press("Space");
     await expect(page.getByText("Loaded example.patch")).toBeVisible();
     await page.getByText("Git reference (optional)", { exact: true }).click();
     await page.getByLabel("Repository", { exact: true }).fill("example/app");
-    await page.getByLabel("Paste patch").press("Control+Enter");
+    await closePatch.click();
+    await expect(page.getByLabel("Paste patch")).toBeHidden();
+    await page.getByRole("button", { name: "Hide Comment Form" }).click();
+    await page.getByRole("button", { name: "Add Comment" }).click();
+    await expect(page.getByLabel("Paste patch")).toBeHidden();
+    await expect(page.locator("#comment-body")).toHaveValue("Verified after restart");
+    await page.locator("#comment-body").press("Control+Enter");
     const recordLink = page.locator("[data-comment-record]");
     await expect(recordLink).toBeVisible();
     await expect(recordLink).toHaveText("");
@@ -152,7 +179,7 @@ test("posts a patch file with a comment and reviews the exact saved record after
     await expect(page.locator("#ticket-comments")).toContainText("Verified after restart");
     expect((await (await page.request.get(f.recordsApi)).json()).records.map((record: { id: number }) => record.id))
       .toEqual([(await newer.json()).record.id]);
-  } finally { await close(); }
+  } finally { finishRead(); await close(); }
 });
 
 for (const clipboardState of ["unavailable", "rejected"]) {
@@ -214,6 +241,9 @@ test("preserves the draft and retry key after a committed response is lost", asy
     await expect(page.locator("#ux-dialog")).toHaveJSProperty("open", true);
     await page.getByRole("button", { name: "編集を続ける" }).click();
     await expect(page.getByLabel("パッチを貼り付け")).toHaveValue(plain);
+    await page.getByRole("button", { name: "パッチ入力を閉じる", exact: true }).press("Enter");
+    await expect(page.locator(".implementation-attach-toggle")).toHaveAccessibleName("添付したパッチを表示");
+    await expect(page.getByLabel("パッチを貼り付け")).toBeHidden();
     await page.evaluate(() => localStorage.setItem("kanbalone:operation-updater", "Updated browser name"));
     await post.click();
     await expect(page.locator("[data-comment-record]")).toHaveCount(1);
@@ -247,7 +277,7 @@ test("a failed replacement attachment cannot post the previous file", async ({ p
       await expect(page.locator("[data-implementation-file-status]")).toHaveText(expected);
       await expect(page.getByLabel("Paste patch")).toHaveValue("");
       await page.getByRole("button", { name: "Post implementation record" }).click();
-      await expect(page.locator("#comment-save-state")).toHaveText("Attach a patch file or paste a diff.");
+      await expect(page.locator("#comment-save-state")).toHaveText(expected);
       await expect(page.locator("#comment-body")).toHaveValue("Keep this report");
       expect((await (await page.request.get(f.recordsApi)).json()).records).toEqual([]);
     }
@@ -268,7 +298,60 @@ test("a failed replacement attachment cannot post the previous file", async ({ p
     await expect(remove).toBeEnabled();
     await expect(page.getByLabel("Paste patch")).toHaveValue(plain);
     await expect(page.locator("#comment-body")).toHaveValue("Keep this report");
+    await expect(remove.locator("use")).toHaveAttribute("href", "/icons.svg#trash-2");
+    await remove.click();
+    await expect(page.getByLabel("Paste patch")).toBeHidden();
+    await expect(page.locator("#comment-body")).toHaveValue("Keep this report");
+    await expect(page.getByRole("button", { name: "Post comment" })).toBeVisible();
   } finally { await close(); }
+});
+
+test("a collapsed failed file read stays visible and cannot silently post a plain comment", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  let finishRead!: () => void;
+  const readGate = new Promise<void>(resolve => { finishRead = resolve; });
+  try {
+    const f = await fixture(page, baseUrl);
+    await openTicket(page, baseUrl, f.target.id);
+    await page.getByRole("button", { name: "Add Comment", exact: true }).click();
+    await page.locator("#comment-body").fill("Keep this intended patch report");
+    const clip = page.locator(".implementation-attach-toggle");
+    await clip.click();
+    await page.exposeFunction("waitForFailedPatch", () => readGate);
+    await page.evaluate(() => {
+      const read = File.prototype.arrayBuffer;
+      File.prototype.arrayBuffer = async function () {
+        if (this.name === "failed.patch") await Reflect.get(window, "waitForFailedPatch")();
+        return read.call(this);
+      };
+    });
+    let posts = 0;
+    page.on("request", request => {
+      if (request.method() === "POST" && [f.recordsApi, f.ticketApi + "/comments"].includes(request.url())) posts++;
+    });
+    await page.getByLabel("Patch file", { exact: true }).setInputFiles({ name: "failed.patch", mimeType: "text/plain", buffer: Buffer.from([0xff]) });
+    await page.getByRole("button", { name: "Close patch input", exact: true }).click();
+    finishRead();
+    const fileStatus = page.locator("[data-implementation-file-status]");
+    await expect(fileStatus).toHaveText("Choose a UTF-8 patch file.");
+    await expect(fileStatus).toBeVisible();
+    await expect(page.getByLabel("Paste patch")).toBeHidden();
+    await expect(clip).toHaveAccessibleName("Review patch input");
+    await page.getByRole("button", { name: "Post implementation record", exact: true }).click();
+    await expect(page.locator("#comment-save-state")).toHaveText("Choose a UTF-8 patch file.");
+    expect(posts).toBe(0);
+    expect((await (await page.request.get(f.ticketApi + "/comments")).json()).comments).toEqual([]);
+    expect((await (await page.request.get(f.recordsApi)).json()).records).toEqual([]);
+    await clip.click();
+    await page.getByRole("button", { name: "Remove patch", exact: true }).click();
+    await expect(fileStatus).toBeHidden();
+    await expect(page.locator("#comment-save-state")).toBeHidden();
+    await expect(page.locator("#comment-body")).toHaveValue("Keep this intended patch report");
+    await page.getByRole("button", { name: "Post comment", exact: true }).click();
+    await expect(page.locator(".comment-display")).toContainText("Keep this intended patch report");
+    expect(posts).toBe(1);
+    expect((await (await page.request.get(f.recordsApi)).json()).records).toEqual([]);
+  } finally { finishRead(); await close(); }
 });
 
 test("reports a failed metadata read in Comments and restores the attachment on retry", async ({ page }) => {

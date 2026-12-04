@@ -317,7 +317,27 @@ test("board renders and ticket dialog actions are wired", async ({ page }) => {
     await page.locator("#comment-compose-toggle").click();
     await expect(page.locator("#comment-form")).toBeVisible();
     await expect(page.locator("#comment-compose-toggle")).toHaveAttribute("aria-expanded", "true");
-    await expect(page.locator("#save-comment-button")).toHaveClass(/primary-action/);
+    const commentSubmit = page.locator("#save-comment-button");
+    const commentClose = page.locator("#comment-form #comment-compose-toggle + #save-comment-button");
+    await expect(commentClose).toHaveCount(1);
+    await expect(commentSubmit).toHaveAccessibleName("Post comment");
+    await expect(commentSubmit).toHaveText("");
+    await expect(commentSubmit.locator("use")).toHaveAttribute("href", "/icons.svg#send");
+    const submitSize = () => commentSubmit.evaluate(button => {
+      const { width, height } = button.getBoundingClientRect();
+      return { width, height };
+    });
+    const plainSubmitSize = await submitSize();
+    const paperclip = page.locator(".implementation-attach-toggle");
+    await paperclip.press("Space");
+    await expect(commentSubmit).toHaveAccessibleName("Post implementation record");
+    await expect(commentSubmit.locator("use")).toHaveAttribute("href", "/icons.svg#send");
+    expect(await submitSize()).toEqual(plainSubmitSize);
+    await page.getByRole("button", { name: "Close patch input", exact: true }).press("Enter");
+    await expect(paperclip).toBeFocused();
+    await expect(page.locator("#comment-patch-fields")).toBeHidden();
+    await expect(commentSubmit).toHaveAccessibleName("Post comment");
+    expect(await submitSize()).toEqual(plainSubmitSize);
     const commentFormBeforeList = await page.locator("#comment-form").evaluate((form) => {
       const list = document.querySelector("#ticket-comments");
       return Boolean(list && form.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -325,7 +345,16 @@ test("board renders and ticket dialog actions are wired", async ({ page }) => {
     expect(commentFormBeforeList).toBe(true);
 
     await page.locator("#comment-body").fill("E2E comment **saved**");
-    await page.locator("#save-comment-button").click();
+    await page.getByRole("button", { name: "Hide Comment Form" }).press("Enter");
+    await expect(page.locator("#comment-form")).toBeHidden();
+    const commentEntry = page.locator("#comment-compose-toggle");
+    await expect(page.locator("#comment-compose-toggle + #comment-form")).toHaveCount(1);
+    await expect(commentEntry).toHaveAccessibleName("Add Comment");
+    await expect(commentEntry).toBeFocused();
+    await commentEntry.press("Enter");
+    await expect(page.locator("#comment-body")).toHaveValue("E2E comment **saved**");
+    await expect(page.locator("#comment-body")).toBeFocused();
+    await commentSubmit.click();
     await expect(page.locator("#ticket-comments .comment-item")).toContainText("E2E comment saved");
     await expect(page.locator("#comment-save-state")).toHaveText("Comment saved");
     await expect(page.locator("#comment-save-state")).toBeVisible();

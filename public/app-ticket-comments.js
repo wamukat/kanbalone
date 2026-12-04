@@ -121,6 +121,8 @@ export function createTicketCommentsModule(ctx) {
     }
     elements.commentForm.hidden = !isCommentComposerOpen;
     const toggle = elements.commentComposeToggle;
+    const next = isCommentComposerOpen ? elements.saveCommentButton : elements.commentForm;
+    if (toggle.nextElementSibling !== next) next.before(toggle);
     toggle.setAttribute("aria-expanded", String(isCommentComposerOpen));
     toggle.title = t(isCommentComposerOpen ? "Hide Comment Form" : "Add Comment");
     toggle.setAttribute("aria-label", toggle.title);
@@ -136,6 +138,8 @@ export function createTicketCommentsModule(ctx) {
     syncCommentComposer();
     if (isCommentComposerOpen) {
       queueMicrotask(() => elements.commentBody?.focus());
+    } else {
+      elements.commentComposeToggle.focus();
     }
   }
 

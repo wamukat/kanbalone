@@ -106,7 +106,7 @@ Click a Task's text to edit it in place. With the keyboard, focus the Task text 
 
 ## 7. Use Comments And Activity
 
-Add comments in ticket details to record progress and notes. Press **Ctrl+Enter** (**⌘+Enter** on Mac) to post a new comment or save edits to an existing comment. The tabs are ordered **Comments**, **Implementation records**, **All history**, each with an icon. **All history** shows changes to tickets and comments.
+Use the plus icon in **Comments** to write a note, then select the send icon to post it. The × beside Send closes the form and keeps the draft as long as the ticket stays open. Press **Ctrl+Enter** (**⌘+Enter** on Mac) to post a new comment or save edits to an existing comment. The tabs are ordered **Comments**, **Implementation records**, **All history**, each with an icon. **All history** shows changes to tickets and comments.
 
 Comments show the updater used at posting time. Check **All history** for the updater of a later edit. Past operations that have no updater show **Unrecorded**.
 
@@ -119,7 +119,7 @@ Activity shows changes to the lane, tags, Group and ticket links when those deta
 
 An implementation record saves the patch and any Git reference provided at the time of posting. Open the **Implementation records** tab next to **All history** to see all records. If a record is attached to a comment, use the diff icon beside its title to open or close the diff within that comment. The button is highlighted when the diff is open. Choose a file to read its changes. The ID is abbreviated; its adjacent copy icon copies the complete ID. If automatic copying is unavailable, a dialog selects the full ID for manual copying. Use the download icon in the record header to get the original patch. Binary changes are listed, and the preview labels files or lines it cannot display.
 
-To post a change, open **Add Comment** and use the paperclip icon, or use the plus icon in the **Implementation records** tab. Use the upload icon to choose a UTF-8 patch file, or paste a unified diff. You can add a repository label and commit ID under **Git reference (optional)**. Add an optional comment in the same form and select the send icon to post the implementation record. Icons have descriptive tooltips and accessible names. Its comment can explain the change or record what you checked.
+To post a change, open **Add Comment** and use the paperclip icon, or use the plus icon in the **Implementation records** tab. Use the upload icon to choose a UTF-8 patch file, or paste a unified diff. You can add a repository label and commit ID under **Git reference (optional)**. The × by the patch fields collapses them and keeps the attachment. The paperclip remains highlighted when a draft patch is attached. Use the trash icon in the patch panel to remove the draft attachment. Add an optional comment in the same form and select the send icon to post the implementation record. Its comment can explain the change or record what you checked.
 
 Comment edits and deletion leave the patch available. To correct the patch, post a new record and delete the old one using the trash icon at the bottom of the expanded diff, separated from the header actions. Deleting a record leaves its comment. If you explicitly send the comment to a linked remote issue, that operation sends the comment text without the patch or its local link.
 
