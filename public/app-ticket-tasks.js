@@ -50,8 +50,8 @@ export function createTicketTasks(host, ctx) {
       <label for="ticket-task-body">${esc(t("Task text (Markdown)"))}</label>
       <textarea id="ticket-task-body" class="ticket-detail-body-input" rows="4" required></textarea>
       <div class="editor-actions-right">
-        <button id="ticket-task-cancel" type="button" class="ghost">${esc(t("Cancel"))}</button>
-        <button id="ticket-task-save" type="submit" class="primary-action" aria-keyshortcuts="Control+Enter Meta+Enter">${esc(t("Add"))}</button>
+        <button id="ticket-task-cancel" type="button" class="ghost icon-button" aria-label="${esc(t("Cancel"))}" title="${esc(t("Cancel"))}">${icon("x")}</button>
+        <button id="ticket-task-save" type="submit" class="primary-action icon-button" aria-label="${esc(t("Add"))}" title="${esc(t("{action} (Ctrl/Cmd+Enter)", { action: t("Add") }))}" aria-keyshortcuts="Control+Enter Meta+Enter">${icon("send")}</button>
       </div>
     </form>
     <div class="ticket-task-notice">
@@ -107,7 +107,9 @@ export function createTicketTasks(host, ctx) {
     body.readOnly = busy;
     save.disabled = busy || !draft || draft.removed || session.reloadNeeded;
     cancel.disabled = busy;
-    save.textContent = t(draft?.number === null ? "Add" : "Save");
+    const saveLabel = t(draft?.number === null ? "Add" : "Save");
+    save.setAttribute("aria-label", saveLabel);
+    save.title = t("{action} (Ctrl/Cmd+Enter)", { action: saveLabel });
     reload.hidden = !session.reloadNeeded;
     reload.disabled = session.loading;
     error.textContent = session.error;

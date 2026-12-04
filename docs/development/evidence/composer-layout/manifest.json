@@ -1,0 +1,43 @@
+{
+  "baseline": "483e6fcec07b07145d111cd569f801d7137d627c",
+  "capturedAt": "2026-12-04",
+  "source": {
+    "public/app-image-attachments.js": "a4f92e869e017d31cd135b6f1f31db1daea37665503dbacc277bcf0abf2b8928",
+    "public/app-ticket-comments.js": "072bf2afe3dddc5065ad39afb46fe42dc5aee9da0686a26e782a4d7c9114a7c0",
+    "public/app-ticket-implementation-records.js": "768ce6e25050dbb9960ba134428bd1dbbec40f21229a0623d00574a536821718",
+    "public/index.html": "689735a2d7dde44bdfb52664921bc47ef4f69e15b5778c12f587a83b0058fc9d",
+    "public/styles/comments-activity.css": "ed21d656d92fb9e60c07c6eb733436521f8ee87167e18c05dad3fee03c2f7341",
+    "public/styles/ticket-editor.css": "493bbcc1c129c9271fa7d4a790690add6ec8d87307de854435b47e5b79f75cee",
+    "public/app-ticket-tasks.js": "02fcc90ca127cbcd1e34a5deef4f04f5c6bfd5b70d76606ede3349aeb59b64ed",
+    "public/styles/ticket-tasks.css": "429e9670a3ec3b641a553d93a17b8c207aa8dd4c6586741217d5bbc5b05989cf"
+  },
+  "images": {
+    "after-en-light-body.png": "c38f06e7bc94c61d352cf79a312cd56e6b883e0f016b16dcbe66c9adb4186f47",
+    "after-en-light-comment-edit.png": "18a9129183b81661b7e986ecac112202dad8aa817f79c4f5ce1fe822a304598d",
+    "after-en-light-comment.png": "c645ffe031152bc381e12fed88a280a28d87d4c7c5a073f3810b675a5d4504b2",
+    "after-en-light-new-ticket.png": "c7e4ecac39fbb62886d99426b0b848fe691ae28c617ff773004efd2e3645a581",
+    "after-en-light-patch.png": "80bd7b1e1c5c2e8d4ea26e92334b40a0096c09a4fae2d161a0b499f59f4bb0fc",
+    "after-en-light-task.png": "fbc658438d170de3dd800d960489f50ac29f6b6f0f6aaf03cfd8ec3d2f276c04",
+    "after-ja-dark-comment.png": "cafa8e758a4c9ed4f6d1f756a70364d2047765031952428840c2cd713300f142",
+    "after-ja-light-body.png": "e18e6f15d7b666fe43eab3e0e394314865e21feafa6aaec9e88ffe4a81d1b966",
+    "after-ja-light-comment-edit.png": "d1bfcc8671fdb21075db198cb8b50df3ef81d297666af89f289909eebb46d493",
+    "after-ja-light-comment.png": "a4664901abc6d419a7aad148365746b26d085e50f9198da9c1e2ae98222df407",
+    "after-ja-light-new-ticket.png": "d5c640fd4fa512b3424d72808a8eaa3dd6b10cc6ac37f7a67c797d65c50a89fb",
+    "after-ja-light-patch.png": "bfa6d7d5923a321ccd745ff64d3dabff288e8503cdd8b574a795dd734463c84d",
+    "after-ja-light-task.png": "ae88763c219773a64c99e5b4321346c0eb36d1f225e086608f3a1831fc5a81a7",
+    "before-en-light-body.png": "e570ca44797ed65e8d4c09bb165dbf7a1b323bf7c1dcca191d6b073a31813620",
+    "before-en-light-comment-edit.png": "0a29a088fbfc3235015628f12226e1f06722d3245e8121d663cd2e59c43eca5e",
+    "before-en-light-comment.png": "6d974d5933afaabd36cb77202ee976e6127d974ff179b5458f818382edb6134b",
+    "before-en-light-new-ticket.png": "ce8b3ca4641d221fc65c262d5123ae872b8bfcd6dcec68324da7279245a88070",
+    "before-en-light-patch.png": "633c72a3343658920c573eec527384821f176227f1dc3fc9d50e350b5bd40e12",
+    "before-en-light-task.png": "a969719c72b3a70284d9934dd9343c5c1b8cd0789e71bac448b15d77c81f3e7b",
+    "before-ja-dark-comment.png": "a1bab0881075034792ee5a024d73febcb1d513765140aae0e2b75b14d251936a",
+    "before-ja-light-body.png": "c0f50a3497371efbed2bdaaa8a9b63ad3a393f88f8ec1075b15e13093accab74",
+    "before-ja-light-comment-edit.png": "ede87dcfa8a8c1228d9b7a69d2c0863f27731de1fbb8db3e22dc4cf723248764",
+    "before-ja-light-comment.png": "8cec63e2a0aaa70bb164241143be8005382b73e905b83296281a165cb2143a6c",
+    "before-ja-light-new-ticket.png": "1249fc39605fdc64c80b29f7bbfee66dc1aa58c048076946f12b130becff66ab",
+    "before-ja-light-patch.png": "26fe73bafe17c3611d32afa55c6e7d2f7370da1d769f0d4b4037b86c86db14b2",
+    "before-ja-light-task.png": "5ba6ec0e00c5318ee8b49b055592f8fd193cdf6ddb8595c9a8183586078f9fd4",
+    "interaction-long-resized.png": "b84f96ab824bb3c4a459ecd17bcce528b6a57fcb04ef70873adc45c072b4d3de"
+  }
+}

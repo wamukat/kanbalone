@@ -13,7 +13,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
   const status = host.querySelector("[data-implementation-status]");
   const commentStatus = elements.commentsSection.querySelector("[data-comment-implementation-status]");
   const fields = document.querySelector("#comment-implementation-fields");
-  const attachToggle = fields.querySelector("summary");
+  const attachToggle = elements.commentForm.querySelector(".implementation-attach-toggle");
   const closeFields = fields.querySelector("[data-implementation-close]");
   const fileInput = fields.querySelector("[data-implementation-file]");
   const chooseFile = fields.querySelector("[data-implementation-choose]");
@@ -49,7 +49,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
   function resetDraft() {
     reading++;
     readingFile = false;
-    fields.open = false;
+    fields.hidden = true;
     fileInput.value = "";
     patchInput.value = "";
     repository.value = "";
@@ -93,7 +93,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
   }
 
   function isComposing() {
-    return fields.open || hasDraft();
+    return !fields.hidden || hasDraft();
   }
 
   function syncComposerControls() {
@@ -102,11 +102,12 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     elements.saveCommentButton.setAttribute("aria-label", label);
     elements.saveCommentButton.title = t("{action} (Ctrl/Cmd+Enter)", { action: label });
     const attachment = Boolean(fileInput.value || patchInput.value.trim());
-    attachToggle.title = t(fields.open ? "Hide patch input" : fileError ? "Review patch input"
+    attachToggle.title = t(!fields.hidden ? "Hide patch input" : fileError ? "Review patch input"
       : attachment ? "Show attached patch" : draft ? "Show patch input" : "Attach patch");
     attachToggle.setAttribute("aria-label", attachToggle.title);
+    attachToggle.setAttribute("aria-expanded", String(!fields.hidden));
     fileStatus.hidden = !fileStatus.textContent;
-    fields.classList.toggle("has-patch-draft", draft);
+    attachToggle.classList.toggle("has-patch-draft", draft);
     remove.hidden = Boolean(pending) || !draft;
   }
 
@@ -412,7 +413,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     if (button.matches("[data-add-implementation-record]")) {
       ctx.setDetailTab("comments");
       openComposer();
-      fields.open = true;
+      fields.hidden = false;
       syncComposerControls();
       patchInput.focus();
       return;
@@ -453,11 +454,15 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
       renderSelectedFile(event.target.closest(".implementation-panel"), selection);
     });
   }
-  fields.addEventListener("toggle", syncComposerControls);
+  attachToggle.addEventListener("click", () => {
+    fields.hidden = !fields.hidden;
+    syncComposerControls();
+    if (!fields.hidden) patchInput.focus();
+  });
   chooseFile.addEventListener("click", () => fileInput.click());
   fields.addEventListener("input", syncComposerControls);
   closeFields.addEventListener("click", () => {
-    fields.open = false;
+    fields.hidden = true;
     syncComposerControls();
     attachToggle.focus();
   });
@@ -517,7 +522,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     repository.value = payload.repository ?? "";
     commitOid.value = payload.commitOid ?? "";
     elements.commentBody.value = payload.commentMarkdown ?? "";
-    fields.open = true;
+    fields.hidden = false;
     syncComposerControls();
     elements.saveCommentButton.focus();
   });

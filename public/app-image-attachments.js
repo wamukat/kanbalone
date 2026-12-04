@@ -57,8 +57,10 @@ export function createImageAttachments(api, showToast) {
   const editors = new WeakMap();
   const pendingInputs = new Set();
 
-  function bind(input, isCurrent, helpHost = null) {
+  function bind(input, isCurrent) {
     if (editors.has(input)) return;
+    const editor = document.createElement("div");
+    editor.className = "image-attachment-editor";
     const description = document.createElement("span");
     const button = document.createElement("button");
     const hint = document.createElement("span");
@@ -79,10 +81,10 @@ export function createImageAttachments(api, showToast) {
     status.className = "editor-save-state";
     status.dataset.imageUploadStatus = "";
     status.setAttribute("role", "status");
-    if (helpHost) helpHost.append(button);
-    else description.append(button);
+    input.before(editor);
+    editor.append(input, button);
     description.append(hint, status);
-    (input.closest("label") ?? input).after(description);
+    editor.after(description);
     input.setAttribute("data-section-help-target", hint.id);
     const describedBy = input.getAttribute("aria-describedby");
     input.setAttribute("aria-describedby", [describedBy, hint.id].filter(Boolean).join(" "));
@@ -245,7 +247,7 @@ export function createImageAttachments(api, showToast) {
       if (acceptsInput()) begin(files);
     });
 
-    editors.set(input, { reset, pending: () => batches.length > 0, description });
+    editors.set(input, { reset, pending: () => batches.length > 0, description, editor, button });
   }
 
   function isPending(input) {
@@ -266,7 +268,11 @@ export function createImageAttachments(api, showToast) {
     reset: (input) => editors.get(input)?.reset(),
     setHidden: (input, hidden) => {
       const editor = editors.get(input);
-      if (editor) editor.description.hidden = hidden;
+      if (editor) {
+        editor.description.hidden = hidden;
+        editor.editor.hidden = hidden;
+        if (hidden) setSectionHelpExpanded(editor.button, false);
+      }
     },
   };
 }
