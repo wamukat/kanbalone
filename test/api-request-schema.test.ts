@@ -84,7 +84,8 @@ test("OpenAPI closes registered JSON request objects without closing shared resp
       ["POST", "/api/boards/{boardId}/tickets", { title: "Fixture", laneId: 1, updater: "Client" }, { title: "Fixture", laneId: 1, groupResolution: { groupId: 1, unknown: true } }],
       ["PATCH", "/api/tickets/{ticketId}", { childTicketIds: [], expectedEditToken: "token", expectedSelectedParents: [] }, { title: "Fixture", expectedSelectedParents: [{ ticketId: 1, parentTicketId: null, unknown: true }] }],
       ["POST", "/api/boards/{boardId}/group-memberships/preview", { ticketIds: [1], groupId: null, expectedToken: "optional" }, { ticketIds: [1], groupId: null, updater: "Not supported on preview" }],
-      ["PATCH", "/api/boards/{boardId}/group-memberships", { ticketIds: [1], groupId: null, expectedToken: "token", updater: "Client" }, { ticketIds: [1], groupId: null, expectedToken: "token", unknown: true }],
+      ["PATCH", "/api/boards/{boardId}/group-memberships", { ticketIds: [1], groupId: null, updater: "Client" }, { ticketIds: [1], groupId: null, expectedToken: "token", unknown: true }],
+      ["PATCH", "/api/tickets/{ticketId}/tasks/{taskNumber}", { done: true }, { bodyMarkdown: "Needs revision", done: true }],
     ];
     for (const [method, url, valid, invalid] of cases) {
       const validate = request(method, url);

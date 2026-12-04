@@ -905,11 +905,12 @@ export function createGroupBoardModule(ctx) {
         );
         if (!isCurrent()) return;
         if (
+          preview.tickets.some(ticket => ticket.groupId !== null && ticket.groupId !== targetGroupId) ||
           JSON.stringify([...new Set(expectedIds)]) !==
           JSON.stringify(preview.tickets.map((t) => t.id).sort((a, b) => a - b))
         )
           throw new Error(
-            tr("Parent/child tickets changed. Cancel and search again before adding."),
+            tr("Ticket relationships or Group membership changed. Cancel and search again before adding."),
           );
         await ctx.sendJson(`/api/boards/${targetBoardId}/group-memberships`, {
           method: "PATCH",

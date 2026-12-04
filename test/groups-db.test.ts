@@ -26,8 +26,12 @@ test("groups: child membership expands archived parent and siblings and rejects 
  const input={ticketIds:[child.id],groupId:group.id};const preview=db.previewGroupMemberships(board.board.id,input);assert.deepEqual(preview.changedTicketIds,[parent.id,child.id]);
  db.createTicket({boardId:board.board.id,laneId,title:"sibling",parentTicketId:parent.id});assert.throws(()=>db.setGroupMemberships(board.board.id,{...input,expectedToken:preview.expectedToken}),code("STALE_GROUP_CONTEXT"));
  const fresh=db.previewGroupMemberships(board.board.id,input);db.setGroupMemberships(board.board.id,{...input,expectedToken:fresh.expectedToken});assert.equal(db.getGroup(group.id)?.totalTicketCount,3);
- const other=db.createGroup({boardId:board.board.id,name:"B"});assert.throws(()=>db.previewGroupMemberships(board.board.id,{...input,groupId:other.id}),code("GROUP_ALREADY_ASSIGNED"));
- const remove={ticketIds:[child.id],groupId:null};db.setGroupMemberships(board.board.id,{...remove,expectedToken:db.previewGroupMemberships(board.board.id,remove).expectedToken});assert.equal(db.getGroup(group.id)?.totalTicketCount,0);
+ const other=db.createGroup({boardId:board.board.id,name:"B"});const move={...input,groupId:other.id};
+ const movePreview=db.previewGroupMemberships(board.board.id,move);
+ assert.throws(()=>db.setGroupMemberships(board.board.id,move),code("GROUP_CONFIRMATION_REQUIRED"));
+ db.setGroupMemberships(board.board.id,{...move,expectedToken:movePreview.expectedToken});
+ assert.equal(db.getGroup(group.id)?.totalTicketCount,0);assert.equal(db.getGroup(other.id)?.totalTicketCount,3);
+ const remove={ticketIds:[child.id],groupId:null};db.setGroupMemberships(board.board.id,{...remove,expectedToken:db.previewGroupMemberships(board.board.id,remove).expectedToken});assert.equal(db.getGroup(other.id)?.totalTicketCount,0);
  }finally{db.close();}
 });
 
@@ -51,6 +55,21 @@ test("groups: edit baseline prevents silently detaching concurrently added child
  const child=db.createTicket({boardId:board.board.id,laneId,title:"child",parentTicketId:parent.id});
  assert.throws(()=>db.previewTicketChange(parent.id,{childTicketIds:[],expectedEditToken:baseline,expectedSelectedParents:[]}),code("STALE_TICKET_EDIT"));
  assert.equal(db.getTicket(child.id)?.parentTicketId,parent.id);
+ }finally{db.close();}
+});
+
+test("groups: ticket change preview still protects reviewed fields without an edit token",()=>{
+ const {db,board,laneId}=setup();try{
+ const first=db.createGroup({boardId:board.board.id,name:"A"});
+ const second=db.createGroup({boardId:board.board.id,name:"B"});
+ const parent=db.createTicket({boardId:board.board.id,laneId,title:"parent",groupId:first.id});
+ const ticket=db.createTicket({boardId:board.board.id,laneId,title:"before",groupId:second.id});
+ const edit={title:"reviewed edit",parentTicketId:parent.id};
+ const preview=db.previewTicketChange(ticket.id,edit);
+ db.updateTicket(ticket.id,{title:"concurrent title"});
+ assert.throws(()=>db.updateTicket(ticket.id,{...edit,expectedToken:preview.expectedToken,groupResolution:{groupId:first.id}}),code("STALE_GROUP_CONTEXT"));
+ const saved=db.getTicket(ticket.id)!;
+ assert.deepEqual([saved.title,saved.parentTicketId,saved.groupId],["concurrent title",null,second.id]);
  }finally{db.close();}
 });
 
@@ -102,7 +121,13 @@ test("groups: reparenting changes only the newly connected component",()=>{
  const newParent=db.createTicket({boardId:board.board.id,laneId,title:"new",groupId:b.id});const input={parentTicketId:newParent.id};const preview=db.previewTicketChange(moved.id,input);
  db.updateTicket(moved.id,{...input,expectedToken:preview.expectedToken,groupResolution:{groupId:b.id}});
  assert.equal(db.getTicket(moved.id)?.groupId,b.id);assert.equal(db.getTicket(oldParent.id)?.groupId,a.id);assert.equal(db.getTicket(stays.id)?.groupId,a.id);
- const detach={ticketIds:[moved.id],groupId:null};const before=db.previewGroupMemberships(board.board.id,detach);db.updateGroup(b.id,{name:"renamed",expectedRevision:b.revision});assert.throws(()=>db.setGroupMemberships(board.board.id,{...detach,expectedToken:before.expectedToken}),code("STALE_GROUP_CONTEXT"));
+ const detach={ticketIds:[moved.id],groupId:null};const before=db.previewGroupMemberships(board.board.id,detach);
+ db.updateGroup(b.id,{name:"renamed",expectedRevision:b.revision});
+ db.updateTicket(newParent.id,{bodyMarkdown:"Unrelated edit",priority:4});
+ db.setGroupMemberships(board.board.id,{...detach,expectedToken:before.expectedToken});
+ assert.equal(db.getTicket(moved.id)?.groupId,null);
+ assert.equal(db.getTicket(newParent.id)?.groupId,null);
+ assert.equal(db.getTicket(newParent.id)?.bodyMarkdown,"Unrelated edit");
  }finally{db.close();}
 });
 

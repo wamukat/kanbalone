@@ -2352,7 +2352,7 @@ paths:
     patch:
       summary: Edit Task Markdown or set its completion
       operationId: updateTicketTask
-      description: Use the revision from the Task you reviewed. Repeating a PATCH that changed an existing Task with the old revision returns 409 STALE_TASK. A request that matches the current revision and changes no fields leaves the revision and activity unchanged.
+      description: Set only done to true or false without an expectedRevision. Editing bodyMarkdown requires the revision from the Task you reviewed, including when done is also set. Any supplied revision must match, or the response is 409 STALE_TASK. An already matching update leaves revision and activity unchanged.
       requestBody:
         required: true
         content:
@@ -2988,8 +2988,7 @@ paths:
   /api/boards/{boardId}/group-memberships/preview:
     post:
       summary: Preview parent/child Group membership change
-      description: Read-only. Expands selected tickets to the connected parent/child set, including archived members. Direct changes between non-null
-        Groups are rejected.
+      description: Optional read-only preview. Expands selected tickets to the connected parent/child set, including archived members.
       operationId: previewGroupMemberships
       parameters:
       - $ref: '#/components/parameters/BoardId'
@@ -3016,7 +3015,7 @@ paths:
   /api/boards/{boardId}/group-memberships:
     patch:
       summary: Apply a partial Group membership change atomically
-      description: Changes the selected tickets and their connected parent/child tickets; unrelated memberships are preserved. Use the preview body plus expectedToken. Reusing a token after a change returns 409 without writes; read back and preview again before another change. PUT remains a compatible alias.
+      description: Set membership in the destination Group, including direct moves, or send null to remove membership. Every affected parent/child ticket whose membership changes must either be listed in ticketIds or confirmed using expectedToken. If unlisted tickets would change, 409 GROUP_CONFIRMATION_REQUIRED includes the impact and token in details. A supplied stale token returns 409 STALE_GROUP_CONTEXT. Both conflicts leave membership unchanged. PUT remains a compatible alias.
       operationId: patchGroupMemberships
       parameters:
       - $ref: '#/components/parameters/BoardId'
@@ -3038,12 +3037,10 @@ paths:
         '400': *id001x1
         '404': *id002x1
         '409': *id003x1
-        '428': *id004x1
         "500": { $ref: "#/components/responses/Error" }
     put:
       summary: Apply Group membership change (compatibility alias)
-      description: Compatibility alias for PATCH, not replacement of the complete board membership collection. Use the same body as preview plus its expectedToken. A stale token causes no writes. To change Groups, remove membership then
-        add the destination.
+      description: Compatibility alias for PATCH with the same partial changes and confirmation rules.
       operationId: applyGroupMemberships
       parameters:
       - $ref: '#/components/parameters/BoardId'
@@ -3065,7 +3062,6 @@ paths:
         '400': *id001x1
         '404': *id002x1
         '409': *id003x1
-        '428': *id004x1
         "500": { $ref: "#/components/responses/Error" }
   /api/boards/{boardId}/tickets/preview:
     post:
@@ -3479,7 +3475,7 @@ components:
         done: { type: boolean }
         revision:
           $ref: '#/components/schemas/TaskPositiveInteger'
-          description: Starts at 1 and advances on a change. Pass it as expectedRevision for mutations of an existing Task.
+          description: Starts at 1 and advances on a change. Pass it as expectedRevision for body edits and deletion.
     TicketTask:
       allOf:
         - $ref: '#/components/schemas/TicketTaskRecord'
@@ -3512,7 +3508,14 @@ components:
     UpdateTicketTask:
       type: object
       additionalProperties: false
-      required: [expectedRevision]
+      if:
+        required: [bodyMarkdown]
+      then:
+        required: [expectedRevision]
+      else:
+        anyOf:
+          - required: [done]
+          - required: [expectedRevision]
       properties:
         expectedRevision:
           $ref: '#/components/schemas/TaskPositiveInteger'
@@ -3801,7 +3804,7 @@ components:
         expectedToken:
           type: string
           minLength: 1
-          description: Optional and ignored during preview; required when applying membership changes.
+          description: Ignored during preview. When applying, required only if a ticket outside ticketIds would change. Any supplied token must match the current membership and parent/child context for the same selection and destination.
         ticketIds:
           type: array
           minItems: 1
@@ -3823,11 +3826,6 @@ components:
         properties:
           updater:
             $ref: '#/components/schemas/OperationUpdater'
-          expectedToken:
-            type: string
-            minLength: 1
-        required:
-        - expectedToken
     GroupPreviewTicket:
       type: object
       properties:

@@ -222,7 +222,7 @@ export default {
   "Create a Group to organize tickets.": "グループを作成してチケットをまとめましょう。",
   "Remove from Group?": "グループから解除しますか？",
   "Delete Group": "グループを削除",
-  "Parent/child tickets changed. Cancel and search again before adding.": "親子関係が変更されました。キャンセルして検索し直してください。",
+  "Ticket relationships or Group membership changed. Cancel and search again before adding.": "親子関係またはGroup所属が変わりました。キャンセルして検索し直してください。",
   "{priority} priority": "優先度：{priority}",
   "{count} selected": "{count} 件選択中",
   "Delete board \"{name}\"?": "ボード「{name}」を削除しますか？",

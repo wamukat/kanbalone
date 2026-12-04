@@ -161,7 +161,14 @@ function validateIds(ids: number[]): void {
 function validateGroup(db:Sqlite,id:number|null|undefined,boardId:number):void {
   if(id==null)return; const g=getGroup(db,id); if(!g||g.boardId!==boardId)groupError("Group does not belong to board","INVALID_GROUP",400);
 }
-function snapshot(db:Sqlite, rows:TicketRow[], input:unknown):string {
+function membershipToken(rows: TicketRow[], operation: unknown): string {
+  const membership = rows.map(({id, board_id, parent_ticket_id, group_id}) => ({
+    id, boardId: board_id, parentTicketId: parent_ticket_id, groupId: group_id ?? null,
+  }));
+  return hash({operation, membership});
+}
+// A ticket change can include reviewed field edits as well as relationship changes.
+function ticketChangeToken(db:Sqlite, rows:TicketRow[], input:unknown):string {
   const groups = [...new Set(rows.map(t=>t.group_id).filter((id):id is number=>id!=null))].sort((a,b)=>a-b).map(id=>db.prepare("SELECT id,name,revision FROM groups WHERE id=?").get(id));
   return hash({input,rows,groups});
 }
@@ -171,16 +178,17 @@ export function previewGroupMemberships(db:Sqlite,boardId:number,input:Membershi
     validateGroup(db,input.groupId,boardId);const all=rowsForBoard(db,boardId);
     const selected=new Map<number,TicketRow>();input.ticketIds.forEach(id=>connected(all,id).forEach(t=>selected.set(t.id,t)));
     const rows=[...selected.values()].sort((a,b)=>a.id-b.id);
-    if(input.groupId!=null&&rows.some(t=>t.group_id!=null&&t.group_id!==input.groupId))groupError("Remove existing Group membership before adding another Group","GROUP_ALREADY_ASSIGNED");
-    const target=input.groupId==null?null:getGroup(db,input.groupId)!;
-    return {expectedToken:snapshot(db,rows,{boardId,ticketIds:[...input.ticketIds].sort((a,b)=>a-b),groupId:input.groupId,target:target?{id:target.id,name:target.name,revision:target.revision}:null}),requiresResolution:false,candidates:[],tickets:rows.map(view),parentChanges:[],targetGroupId:input.groupId,changedTicketIds:rows.filter(t=>(t.group_id??null)!==input.groupId).map(t=>t.id)};
+    return {expectedToken:membershipToken(rows,{boardId,ticketIds:[...input.ticketIds].sort((a,b)=>a-b),groupId:input.groupId}),requiresResolution:false,candidates:[],tickets:rows.map(view),parentChanges:[],targetGroupId:input.groupId,changedTicketIds:rows.filter(t=>(t.group_id??null)!==input.groupId).map(t=>t.id)};
   })();
 }
 export function setGroupMemberships(db:Sqlite,boardId:number,input:MembershipInput,now:string):{changedTicketIds:number[];affectedGroups:GroupView[]} {
   return db.transaction(()=> {
-    if(!input.expectedToken)groupError("expectedToken is required","PRECONDITION_REQUIRED",428);
     const preview=previewGroupMemberships(db,boardId,input);
-    if(input.expectedToken!==preview.expectedToken)groupError("Tickets or groups changed; review again","STALE_GROUP_CONTEXT",409,preview);
+    if (input.expectedToken !== undefined) {
+      if (input.expectedToken !== preview.expectedToken) groupError("Tickets or groups changed; review again","STALE_GROUP_CONTEXT",409,preview);
+    } else if (preview.changedTicketIds.some(id => !input.ticketIds.includes(id))) {
+      groupError("Group membership change affects additional parent/child tickets; review before applying", "GROUP_CONFIRMATION_REQUIRED", 409, preview);
+    }
     const groupIds=new Set<number>();for(const t of preview.tickets){if(t.groupId!=null)groupIds.add(t.groupId);if(preview.changedTicketIds.includes(t.id))assignGroup(db,t.id,boardId,t.groupId,input.groupId,now);}
     if(input.groupId!=null)groupIds.add(input.groupId);
     db.prepare("UPDATE boards SET updated_at=? WHERE id=?").run(now,boardId);
@@ -241,7 +249,7 @@ export function planTicketGroupChange(db:Sqlite,ticketId:number|null,input:EditI
   for(const changed of parentChanges){if(changed.ticketId!==0)connected(all,changed.ticketId).forEach(t=>affected.add(t.id));if(changed.toParentTicketId!=null&&changed.toParentTicketId!==0)connected(all,changed.toParentTicketId).forEach(t=>affected.add(t.id));}
   const originalRows=all.filter(t=>affected.has(t.id));
   const {expectedToken:_token,groupResolution:_resolution,...operation}=input;
-  const preview:GroupPreview={expectedToken:snapshot(db,originalRows,{ticketId,operation,candidates:candidates.map(c=>c.group)}),requiresResolution:groupIds.length>1,candidates,tickets:component.map(t=>view(originalById.get(t.id)??t)),parentChanges,targetGroupId,changedTicketIds:component.filter(t=>(t.group_id??null)!==targetGroupId).map(t=>t.id)};
+  const preview:GroupPreview={expectedToken:ticketChangeToken(db,originalRows,{ticketId,operation,candidates:candidates.map(c=>c.group)}),requiresResolution:groupIds.length>1,candidates,tickets:component.map(t=>view(originalById.get(t.id)??t)),parentChanges,targetGroupId,changedTicketIds:component.filter(t=>(t.group_id??null)!==targetGroupId).map(t=>t.id)};
   if(input.expectedToken!==undefined&&input.expectedToken!==preview.expectedToken)groupError("Tickets or groups changed; review again","STALE_GROUP_CONTEXT",409,preview);
   if(input.groupResolution&& !groupIds.includes(input.groupResolution.groupId))groupError("Resolution must select one of the existing groups","INVALID_GROUP_RESOLUTION",400);
   if(commit&&preview.requiresResolution&&(!input.groupResolution||!input.expectedToken))groupError("Choose the Group for these parent/child tickets","GROUP_CONFLICT",409,preview);

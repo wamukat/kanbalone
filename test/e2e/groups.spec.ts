@@ -119,6 +119,47 @@ test("Groups create, describe, search whole parent/child sets and remove with co
   } finally { await close(); }
 });
 
+test("adding existing tickets preserves a Group assigned after selection", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Membership race", laneNames: ["Todo"] });
+    const boardUrl = `${baseUrl}/api/boards/${board.id}`;
+    const groupUrl = `${boardUrl}/groups`;
+    const destination = await page.request.post(groupUrl, { data: { name: "Destination" } });
+    const other = await page.request.post(groupUrl, { data: { name: "Concurrent Group" } });
+    expect(destination.status()).toBe(201);
+    expect(other.status()).toBe(201);
+    const destinationId = (await destination.json()).id;
+    const otherId = (await other.json()).id;
+    const ticket = await createTicket(page.request, baseUrl, board.id, { title: "Selected ticket", laneId: lanes[0].id });
+    const membershipUrl = `${boardUrl}/group-memberships`;
+    let browserWrites = 0;
+    page.on("request", request => {
+      if (request.method() === "PATCH" && request.url() === membershipUrl) browserWrites++;
+    });
+    await page.route(`${membershipUrl}/preview`, async route => {
+      // The candidate is selected as ungrouped. Another client writes before the preview reads it.
+      const assignment = await page.request.patch(membershipUrl, { data: { ticketIds: [ticket.id], groupId: otherId } });
+      expect(assignment.status()).toBe(200);
+      await route.continue();
+    });
+    await page.goto(`${baseUrl}/boards/${board.id}/group`);
+    await page.locator(`[data-select-group="${destinationId}"]`).click();
+    await page.getByRole("button", { name: "Add existing tickets", exact: true }).click();
+    await page.getByRole("combobox", { name: "Find unassigned tickets" }).fill(ticket.title);
+    await page.locator(`[data-group-pick="${ticket.id}"]`).click();
+    const submit = page.locator('[data-group-form="members"] button[type="submit"]');
+    await submit.click();
+    await expect(page.getByText("Ticket relationships or Group membership changed. Cancel and search again before adding.", { exact: true })).toBeVisible();
+    await expect(submit).toBeEnabled();
+    const item = `${baseUrl}/api/tickets/${ticket.id}`;
+    expect((await (await page.request.get(item)).json()).groupId).toBe(otherId);
+    expect(browserWrites).toBe(0);
+    const { activity } = await (await page.request.get(item + "/activity")).json();
+    expect(activity.filter((row: { action: string }) => row.action === "ticket_group_changed")).toHaveLength(1);
+  } finally { await close(); }
+});
+
 test("Group creates tickets through existing editor and opens from ticket details", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {

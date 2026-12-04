@@ -88,7 +88,9 @@ test("Group memberships include archived children and expose group metadata thro
   const all=(await app.inject(`/api/boards/${boardId}/tickets?groupId=${a.id}&archived=all`)).json();assert.equal(all.tickets.length,2);
   assert.equal((await app.inject(`/api/boards/${boardId}/tickets?groupId=${a.id}&ungrouped=true`)).statusCode,400);
   const direct=await app.inject({method:"PATCH",url:`/api/tickets/${p.id}`,payload:{groupId:other.id}});assert.equal(direct.statusCode,400);
-  const overwrite=await app.inject({method:"POST",url:`/api/boards/${boardId}/group-memberships/preview`,payload:{ticketIds:[p.id],groupId:other.id}});assert.equal(overwrite.statusCode,409);
+  const move=await app.inject({method:"POST",url:`/api/boards/${boardId}/group-memberships/preview`,payload:{ticketIds:[p.id],groupId:other.id}});
+  assert.equal(move.statusCode,200);
+  assert.deepEqual(move.json().changedTicketIds,[p.id,c.id]);
   await app.inject({method:"PATCH",url:`/api/tickets/${p.id}`,payload:{laneId:done}});
   const inactive=(await app.inject(`/api/groups/${a.id}`)).json();assert.equal(inactive.isActive,false);
   const active=(await app.inject(`/api/boards/${boardId}/groups`)).json();assert.ok(!active.groups.some((g:{id:number})=>g.id===a.id));

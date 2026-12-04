@@ -24,7 +24,7 @@ export type GroupTarget = Pick<GroupView, "id" | "revision">;
 export type GroupPreview = {
   expectedToken: string;
   requiresResolution: boolean;
-  tickets: Array<{ id: number; title: string; isArchived: boolean }>;
+  tickets: Array<{ id: number; title: string; isArchived: boolean; groupId: number | null }>;
   candidates: Array<{
     group: { id: number; name: string };
     changedTicketIds: number[];

@@ -52,11 +52,11 @@ curl -fsS -X POST "$TASKS" -H 'content-type: application/json' \
 curl -fsS --get "$TASKS" --data-urlencode 'q=確認:' --data-urlencode 'done=false'
 ```
 
-確認時のrevisionを指定してTaskを完了します。変更後のTaskを確認し、削除する場合は新しいrevisionを使います。
+完了状態はPATCH 1回で指定できます。応答には現在のrevisionが含まれます。本文を編集したり削除したりする場合は、確認したrevisionを使います。
 
 ```bash
 curl -fsS -X PATCH "$TASKS/1" -H 'content-type: application/json' \
-  --data '{"expectedRevision":1,"done":true,"updater":"レビュー担当"}'
+  --data '{"done":true,"updater":"レビュー担当"}'
 curl -fsS -X DELETE "$TASKS/1" -H 'content-type: application/json' \
   --data '{"expectedRevision":2,"updater":"レビュー担当"}'
 curl -fsS http://127.0.0.1:3000/api/tickets/42/activity
@@ -477,30 +477,30 @@ curl -sS "$BASE/api/boards/$BOARD_ID/tickets?groupId=$GROUP_ID&archived=all"
 curl -sS "$BASE/api/boards/$BOARD_ID/tickets?ungrouped=true&q=guide"
 ```
 
-### 所属変更のpreviewと確定
+### Group所属を指定
 
-以下は `jq` を使います。IDは対象環境で取得したものに置き換えてください。親子の所属は共通なので、previewの対象件数は指定したID数より多くなる場合があります。
+指定したチケットをGroup 7へ追加・移動するには、PATCHを1回送ります。解除には `groupId:null` を使います。IDは対象ボードの実際の値に置き換えてください。
 
 ```bash
 WORK_DIR=$(mktemp -d)
 printf '%s\n' '{"ticketIds":[101],"groupId":7}' > "$WORK_DIR/membership.json"
-curl -sS --fail-with-body -X POST "$BASE/api/boards/$BOARD_ID/group-memberships/preview" \
+curl -sS -X PATCH "$BASE/api/boards/$BOARD_ID/group-memberships" \
   -H 'content-type: application/json' --data-binary @"$WORK_DIR/membership.json" \
-  > "$WORK_DIR/preview.json"
-cat "$WORK_DIR/preview.json"
+  -o "$WORK_DIR/membership-result.json" -w '%{http_code}\n'
+cat "$WORK_DIR/membership-result.json"
 ```
 
-対象全件を確認したうえで、同じ操作を確定します。
+`409 GROUP_CONFIRMATION_REQUIRED` が返ったら、アーカイブ済みも含めて `details.changedTicketIds` と `details.tickets` を確認します。影響対象を確認した後、`jq` で同じ要求に `details.expectedToken` を加えます。
 
 ```bash
-jq --slurpfile preview "$WORK_DIR/preview.json" \
-  '. + {expectedToken:$preview[0].expectedToken}' \
+jq --slurpfile result "$WORK_DIR/membership-result.json" \
+  '. + {expectedToken:$result[0].details.expectedToken}' \
   "$WORK_DIR/membership.json" > "$WORK_DIR/apply.json"
 curl -sS --fail-with-body -X PATCH "$BASE/api/boards/$BOARD_ID/group-memberships" \
   -H 'content-type: application/json' --data-binary @"$WORK_DIR/apply.json"
 ```
 
-解除は `{"ticketIds":[101],"groupId":null}` で新しいpreviewを取得し、そのtokenで確定します。アーカイブ済みを含む接続した親子全体の所属を解除します。別Groupへ移す場合は解除後、追加先へのpreview・追加を行います。異なるbodyにtokenを流用しません。
+更新前に `POST /api/boards/:boardId/group-memberships/preview` を呼び、応答の `expectedToken` を使うこともできます。tokenは所属と親子関係の変化を検出します。古いtokenで `409 STALE_GROUP_CONTEXT` が返った場合は現在の状態を確認してからやり直します。
 
 ### Groupに所属するチケットを新規作成
 
@@ -510,7 +510,7 @@ curl -sS --fail-with-body -X POST "$BASE/api/boards/$BOARD_ID/tickets" \
   --data '{"laneId":9,"title":"Improve first-use guidance","priority":2,"groupId":7}'
 ```
 
-`parentTicketId` も指定する場合は、同じ作成bodyで `POST /api/boards/:boardId/tickets/preview` を呼びます。`requiresResolution` がtrueなら、返された候補Groupを選び、作成要求へ `groupResolution:{groupId}` と `expectedToken` を追加します。既存の親子と新規チケットを一括更新します。非null Groupが1種類なら未所属側を自動で揃えます。previewではチケットを作成しません。
+`parentTicketId` を指定する場合も、直接POSTできます。`409 GROUP_CONFLICT` が返ったら `details.candidates` から候補を確認し、同じ作成bodyに `groupResolution:{groupId}` と `details.expectedToken` の値を `expectedToken` として加えます。事前に候補を確認するには `POST /api/boards/:boardId/tickets/preview` を使います。
 
 チケットの作成・更新bodyに `"newTagNames":["手順確認"]` を含めると、同じ保存処理でタグの作成と関連付けが行われます。名前の前後の空白を除き、同じボード上の既存タグと照合します。完全一致が優先されます。更新で `tagIds` を省略すると既存の関連付けに追加され、指定すると指定IDと新しいタグの組み合わせに置き換わります。保存が失敗した場合は、タグの作成と関連付けも取り消されます。
 
@@ -525,23 +525,23 @@ jq --slurpfile child "$WORK_DIR/selected-child.json" \
   '{childTicketIds:[102,303], expectedEditToken:.editToken,
     expectedSelectedParents:[{ticketId:$child[0].id,parentTicketId:$child[0].parentTicketId}]}' \
   "$WORK_DIR/ticket.json" > "$WORK_DIR/edit.json"
-curl -sS --fail-with-body -X POST "$BASE/api/tickets/101/change-preview" \
+curl -sS -X PATCH "$BASE/api/tickets/101" \
   -H 'content-type: application/json' --data-binary @"$WORK_DIR/edit.json" \
-  > "$WORK_DIR/edit-preview.json"
-cat "$WORK_DIR/edit-preview.json"
+  -o "$WORK_DIR/edit-result.json" -w '%{http_code}\n'
+cat "$WORK_DIR/edit-result.json"
 ```
 
-競合時は、変更対象を確認して `candidates` から1つ選びます。先頭候補を自動選択しません。たとえば返された候補のGroup 7を選ぶ場合:
+`409 GROUP_CONFLICT` の場合は `details.candidates` の変更対象を確認し、意図したGroupを選びます。候補のGroup 7を選ぶ例では、Group IDとtokenを元の編集内容に加えて再送します。
 
 ```bash
-jq --slurpfile preview "$WORK_DIR/edit-preview.json" \
-  '. + {expectedToken:$preview[0].expectedToken,groupResolution:{groupId:7}}' \
+jq --slurpfile result "$WORK_DIR/edit-result.json" \
+  '. + {expectedToken:$result[0].details.expectedToken,groupResolution:{groupId:7}}' \
   "$WORK_DIR/edit.json" > "$WORK_DIR/edit-apply.json"
 curl -sS --fail-with-body -X PATCH "$BASE/api/tickets/101" \
   -H 'content-type: application/json' --data-binary @"$WORK_DIR/edit-apply.json"
 ```
 
-競合がなければ `groupResolution` を省略し、`expectedToken` だけを追加します。previewと確定の間で編集bodyは変えません。古い状態のエラーでは、tokenだけ更新して過去の子集合を再送せず、読み直して編集内容を照合します。
+Groupが競合しなければ最初のPATCHで編集全体が保存されます。影響を事前に確認したい場合は `POST /api/tickets/101/change-preview` を使います。古い状態を指すエラーの場合は、現在の内容を読み直し、編集内容と照合してから再試行します。
 
 <a id="groupの編集削除"></a>
 ### Groupの編集・削除

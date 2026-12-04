@@ -136,8 +136,8 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 - `/api/tickets/:ticketId/tasks` で一覧取得・作成します。応答の `{tasks, taskCount, doneTaskCount}` の件数は絞り込み前の合計です。`q` はMarkdownの部分一致、`done=true` または `done=false` は完了状態での絞り込みです。検索ではASCII英字の大文字と小文字を区別せず、その他の文字と空白はそのまま照合します。
 - `/api/tickets/:ticketId/tasks/:taskNumber` で個別取得・編集・削除します。作成時に `bodyMarkdown` と任意の `done`（省略するとfalse）を送ります。本文には空白以外の文字が必要で、有効なUnicode文字10万文字までです。応答にサニタイズ済みの `bodyHtml` と `revision` が含まれます。
 - POSTが成功するたびに、新しい番号のTaskが作成されます。応答を受け取れなかった場合は、一覧で保存状態を確認してから再作成するか判断してください。本文の一致だけでは、元の要求で作成されたTaskか判断できません。
-- PATCHとDELETEのJSONに `expectedRevision` を送ります。省略すると428、古いrevisionでは `409 STALE_TASK` を返します。変更を保存したPATCHを旧revisionで再送した場合も、Taskが残っていれば409です。再試行前に現在のTaskと変更内容を照合してください。削除済みTaskへのDELETEを同じrevisionで再送すると404を返します。
-- チケット履歴の `task_created`、`task_updated`、`task_deleted` で番号・抜粋・完了状態・更新者を確認できます。本文変更では前後のMarkdown、削除時は削除されたMarkdownも記録します。revisionが一致し値が同じPATCHでは、履歴・revision・ボード通知は更新しません。
+- 完了状態だけを変える場合は、`{done:true}` または `{done:false}` をPATCHで送ります。本文を編集する場合（完了状態も同時に変更する場合を含む）とDELETEでは、確認時の `expectedRevision` が必須です。省略すると428、指定したrevisionが古いと `409 STALE_TASK` です。再試行前に現在のTaskと変更内容を照合してください。削除済みTaskへのDELETEは404を返します。
+- チケット履歴の `task_created`、`task_updated`、`task_deleted` で番号・抜粋・完了状態・更新者を確認できます。本文変更では前後のMarkdown、削除時は削除されたMarkdownも記録します。値が変わらないPATCHでは、履歴・revision・ボード通知を更新しません。
 
 チケット詳細と一覧のサマリーは `taskCount`、`doneTaskCount` を返します。Taskを変更してもチケットの更新日時や本文・コメントの最終活動順は変わりません。Taskはチケットと一緒に移動し、アーカイブ後も参照できます。チケットを削除するとTaskも削除されます。移動前の履歴の保存期間は、他の操作と同じく記録元ボードの扱いに従います。
 
@@ -362,7 +362,7 @@ curl --fail-with-body http://127.0.0.1:3000/api/tickets/123/implementation-recor
 
 Groupは1つのボードに属し、チケットの所属は最大1つです。親子チケットはアーカイブ済みも含め同じGroupに所属します。重ね合わせる分類にはタグを使います。
 
-`groupId`はチケット作成時の入力です。既存チケットのPATCHとchange-previewでは、`null`を含め指定自体を400 `GROUP_MEMBERSHIP_API_REQUIRED`で拒否し、他の項目も保存しません。既存チケットの所属追加・解除は所属preview/applyを使います。親子変更の確認で使う`groupResolution`は別の有効な入力として維持します。
+`groupId`はチケット作成時の入力です。既存チケットのPATCHとchange-previewでは、`null`を含め指定自体を400 `GROUP_MEMBERSHIP_API_REQUIRED`で拒否し、他の項目も保存しません。既存チケットの所属変更は所属変更用のPATCHを使います。親子変更のGroup競合を解消するときは`groupResolution`を使います。
 
 | 操作 | API |
 | --- | --- |
@@ -379,21 +379,21 @@ Groupは1つのボードに属し、チケットの所属は最大1つです。�
 | 新規作成preview | `POST /api/boards/:boardId/tickets/preview` |
 | 編集preview | `POST /api/tickets/:ticketId/change-preview` |
 
-所属変更は部分更新です。選択したチケットと親子で接続するチケットが対象となり、無関係な所属は保持します。`PUT` は同じ部分更新を行う互換エイリアスとして維持します。変更成功後に古い `expectedToken` を再送すると、書込みなしの409になります。応答が不明な場合は保存結果を取得し、新たな変更前にpreviewを取り直してください。新しいpreviewのトークンで同じ所属を再確定すると、所属と履歴は変更しませんが、ボード更新時刻と通常の通知は更新します。どちらのメソッドもボード全体の所属を置換しません。
+所属の追加・解除・別Groupへの移動は、所属変更用のPATCH 1回で指定できます。変更するチケットIDと移動先のGroup IDを指定し、解除には `groupId:null` を使います。`PUT` は同じ部分更新を行う互換エイリアスです。所属が変わらない再送は履歴を増やさず、ボード更新時刻と通常の通知は更新します。
 
 Groupは空、または未完了かつ未アーカイブのチケットが1件以上あるとactiveです。手動のGroupアーカイブ・完了はありません。`status=all` はinactiveを含める指定で、チケット取得のアーカイブ条件は変えません。Groupの並び順の既定は作成順の昇順です。同順位ではIDで安定化します。
 
-**所属変更:** `{ticketIds:[...],groupId:7}`、解除なら `{ticketIds:[...],groupId:null}` をpreviewします。返された対象をアーカイブ済みも含めて確認し、同じbodyに `expectedToken` を加えて確定します。子を指定しても親・兄弟へ対象が広がり、一括で更新します。別の非null Groupへの直接変更は拒否します。「解除→追加」で移してください。同じGroupへの追加は所属と履歴を変更しませんが、ボード更新時刻と通常の通知は更新します。通常のチケットPATCHで `groupId` を書き換えないでください。
+**所属変更。** `{ticketIds:[...],groupId:7}` を所属変更用のPATCHに送ります。子を選ぶと、アーカイブ済みも含め親・兄弟に変更が及ぶ場合があります。指定していないチケットの所属が変わる場合は、書込みなしで `409 GROUP_CONFIRMATION_REQUIRED` と対象一覧、`details.expectedToken` が返ります。対象を確認し、同じbodyにtokenを加えて再送します。事前のpreviewも使えます。tokenを指定した場合は常に照合し、古いtokenでは書込みなしで `409 STALE_GROUP_CONTEXT` を返します。
 
-**親子関係の編集:** 編集開始時にチケット詳細を取得し、`editToken` を保持します。`childTicketIds` は子の最終集合、`expectedEditToken` は取得時のtoken、`expectedSelectedParents` は新たに追加する各子の選択時の `{ticketId,parentTicketId}` です。本体の保存・子の解除・追加を別々のPATCHに分けず、1回のPATCHで保存します。全編集内容をpreviewし、Groupが競合する場合は候補を選び、同じ編集bodyに `groupResolution:{groupId}` と返された `expectedToken` を加えて確定します。候補が3つ以上になる場合もあります。
+**親子関係の編集。** 編集開始時のチケット詳細から `editToken` を保持します。`childTicketIds` は子の最終集合、`expectedEditToken` は取得時のtoken、`expectedSelectedParents` は新たに選択した各子の `{ticketId,parentTicketId}` です。本文と親子関係の変更を1回のPATCHで送ります。`409 GROUP_CONFLICT` の場合は `details` の候補を確認し、同じ編集bodyに `groupResolution:{groupId}` と `expectedToken` を加えて再送します。事前のpreviewも使えます。候補が3つ以上になる場合もあります。
 
-変更後の親子の非null Groupが1種類なら、未所属側をそこへ自動で揃えます。異なるGroupが混在する場合、候補を選ぶまで書き込みません。子を分離しても所属は保持し、別の親に付ける場合、元の親・兄弟のGroupは変えません。`groupId` と `parentTicketId` を指定した新規作成も同じ解決ルールです。競合する組み合わせはpreviewしてから作成します。previewでは新規チケットをINSERTしません。
+変更後の親子の非null Groupが1種類なら、未所属側をそこへ自動で揃えます。異なるGroupが混在する場合、候補を選ぶまで書き込みません。子を分離しても所属は保持し、別の親に付ける場合、元の親・兄弟のGroupは変えません。`groupId` と `parentTicketId` を指定した新規作成も、同じ競合と解決の手順を使います。
 
 Group対応のエラーには人向けの `error` と機械判定用の `code` が含まれます。古い編集・確認・revisionのエラーでは現状を読み直し、差分を検討してください。期待値だけ新しい値に差し替えて無条件に再送しません。必須の事前条件がない場合は428、不正入力は400、対象不存在は404、競合は409です。成功させるために所属先を勝手に変更したり、アーカイブ済みの対象を除外しないでください。[GroupのAPI例](./api-examples.md#groups)と[移行ガイド](./migration-guide.md#group-migration)も参照してください。
 
 新規作成のpreviewでは作成予定チケットを `id: 0, clientRef: "new"` で表します。親変更や候補の変更IDも0を参照する場合があります。preview専用の値であり、既存チケットIDとして送信しません。所属変更の成功レスポンスは `{changedTickets, affectedGroups}` です。`GET /api/boards/:boardId/group-activity?groupId=7` で削除後も保持されるGroup履歴を新しい順に取得できます。`POST /api/markdown/preview` に `{bodyMarkdown}` を送ると、保存せずサニタイズ済みの `{bodyHtml}` を返します。
 
-スキーマ検証エラーには `code` が付かず `error` だけの場合があります。Group PATCHの `expectedRevision` 不足は400、実行時に必要なtokenやDELETEの `If-Match` 不足は428です。
+スキーマ検証エラーは `VALIDATION_ERROR` を返します。Group PATCHの `expectedRevision` 不足は400、DELETEの `If-Match` など必須の事前条件が不足すると428です。
 
 Groupのエラーコード（スキーマ検証や汎用エラーでは `code` が付かない場合があります）:
 
@@ -405,7 +405,7 @@ Groupのエラーコード（スキーマ検証や汎用エラーでは `code` �
 | 400 | `INVALID_RELATIONS / INVALID_RELATION_EXPECTATIONS / INVALID_GROUP_RESOLUTION` | 親子編集の入力を修正するか、返却された候補を選ぶ。 |
 | 404 | `BOARD_NOT_FOUND / GROUP_NOT_FOUND / TICKET_NOT_FOUND` | 対象の存在を再確認する。 |
 | 409 | `GROUP_NAME_EXISTS / GROUP_NOT_EMPTY` | 重複しない名前にする。空のGroupだけ削除できる。 |
-| 409 | `GROUP_ALREADY_ASSIGNED` | 確認のうえ所属を解除してから別Groupに追加する。 |
+| 409 | `GROUP_CONFIRMATION_REQUIRED` | 追加の対象を確認し、同じ所属変更に `details.expectedToken` を付けて再送する。 |
 | 409 | `GROUP_CONFLICT` | detailsの候補を確認し、同じ編集内容に解決先とtokenを付けて再送する。 |
 | 409 | `STALE_GROUP / STALE_GROUP_CONTEXT / STALE_TICKET_EDIT / STALE_RELATIONS` | 現状を読み直し、変化した内容を確認してから再試行する。 |
 | 428 | `PRECONDITION_REQUIRED` | 必要な編集・preview token、またはIf-Matchを指定する。 |
@@ -435,9 +435,9 @@ URLから既存参照を上書きせず追加するには `POST /api/tickets/:ti
 | コメントの編集・削除 | 単件取得の `ETag` を任意の `If-Match` に指定 | 省略時は従来どおり。有効なタグの不一致は412。 |
 | Group編集 | JSON本文の `expectedRevision` | 省略400、不一致409。 |
 | Group削除 | 引用符付きリビジョンを必須の `If-Match` に指定 | 省略428、不一致は従来の409。 |
-| Group所属変更 | 同じ変更案のpreviewにある `expectedToken` | 省略428、不一致409。 |
+| Group所属変更 | 確認応答または任意のpreviewにある `expectedToken` | 指定外の所属が変わる場合のみ必須。要確認・不一致は409。 |
 | Custom Viewの置換・削除 | `expectedVersion` を置換の本文または削除のクエリに指定 | 省略400、不一致409。 |
-| Taskの編集・削除 | JSON本文の `expectedRevision` | 省略428、不一致409。 |
+| Taskの本文編集・削除 | JSON本文の `expectedRevision`。完了状態のみの指定では任意。 | 必須時の省略は428、不一致は409。 |
 | チケット編集・親子関係の変更 | 詳細取得の `expectedEditToken`。子の変更では必須で、新しい子の現在の親を `expectedSelectedParents` に指定します。Group競合の解消には該当previewの `expectedToken` を使います。 | 編集・親子関係・previewの不一致は409。子の編集でtokenを省略すると428。 |
 | チケットのアーカイブ状態 | 詳細取得の `expectedArchiveVersion` と `expectedBoardId` | 省略400、アーカイブ状態やボードの不一致は409。 |
 

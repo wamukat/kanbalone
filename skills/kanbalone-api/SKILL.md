@@ -59,7 +59,7 @@ python3 ~/.codex/skills/kanbalone-api/scripts/kanbalone_api.py --base "$BASE" \
   POST /api/tickets/"$TICKET_ID"/tasks --body-file check.md
 ```
 
-Use the returned Task `number` to identify it and its `revision` as `expectedRevision` when editing or deleting it. On a conflict, fetch the current Task and reconcile the change before retrying. See [Task endpoints](references/api.md#ticket-tasks).
+Use the returned Task `number` to identify it. Set completion with `{done:true}` or `{done:false}` in one PATCH. Send the reviewed `revision` as `expectedRevision` when editing the body or deleting a Task. On a conflict, fetch the current Task and reconcile before retrying. See [Task endpoints](references/api.md#ticket-tasks).
 
 Create a Markdown ticket:
 
@@ -201,7 +201,7 @@ Next needed: <specific action or decision>.
 Read the Group section of [references/api.md](references/api.md) before changing membership or parent/child links involving Groups.
 
 - A ticket has at most one board-local Group. Parent/child membership is shared, including archived tickets; a child ID can therefore affect its parent and siblings.
-- Use membership preview, inspect the complete affected set, then apply the unchanged request with `expectedToken`. To change Groups, remove first, then add. Do not PATCH `groupId` on an existing ticket.
+- Use membership PATCH to set a destination Group or clear membership. When it returns `GROUP_CONFIRMATION_REQUIRED`, review the affected tickets and include `details.expectedToken` in the same request. Membership preview is also available.
 - Preserve the original `editToken` from ticket detail when replacing the child set. Save the body and parent/child changes atomically; do not issue sequential child PATCH calls. Resolve a Group conflict only to a returned candidate consistent with the user's intent.
 - Empty Groups are active. Nonempty Groups are active only while a member is unresolved and unarchived. There is no Group completion/archive action. `status=all` and ticket `archived=all` solve different filtering needs.
 - On a stale expectation, read and reconcile current state rather than refreshing only the token and blindly retrying. Board moves clear membership only on moved tickets.
