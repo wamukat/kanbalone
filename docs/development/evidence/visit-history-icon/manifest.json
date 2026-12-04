@@ -1,0 +1,14 @@
+{
+  "baseline": "69f0d1216d8dd4668b91b56eeb7a06b0182c2fc6",
+  "candidateSourceSha256": "4fc122087c35c533781ae3963ec90faaa61100a751823a849d59e08fd7af2ae3",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "images": {
+    "before-ja.png": "0a79c8bf1168f77c7e9b7a2e80131c29f5b46092e2461e3bd7bf70c8a3cae312",
+    "before-en.png": "408f0d881c417baa3febc223978ec12a3b5affbf07073d88703ecaca146300f9",
+    "after-ja.png": "2f8c53a8abbba75c8efb58c4429c6b312ace9e6171a776087356e092de7908d9",
+    "after-en.png": "c22655f4f9c374c5dc29a73c5d1317d7bbdf1e655ab66312f464e081d0b7b124"
+  }
+}
