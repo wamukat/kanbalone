@@ -1,0 +1,55 @@
+[
+  {
+    "phase": "before",
+    "state": "empty",
+    "disabled": false,
+    "pressed": "false",
+    "addEnabled": true,
+    "focus": ""
+  },
+  {
+    "phase": "before",
+    "state": "created",
+    "disabled": false,
+    "pressed": "false",
+    "addEnabled": true,
+    "focus": "new-sidebar-tag-button"
+  },
+  {
+    "phase": "before",
+    "state": "deleted",
+    "disabled": false,
+    "pressed": "true",
+    "addEnabled": true,
+    "focus": "manage-sidebar-tags-button"
+  },
+  {
+    "phase": "after",
+    "state": "empty",
+    "disabled": true,
+    "pressed": "false",
+    "addEnabled": true,
+    "focus": ""
+  },
+  {
+    "phase": "after",
+    "state": "created",
+    "disabled": false,
+    "pressed": "false",
+    "addEnabled": true,
+    "focus": "new-sidebar-tag-button"
+  },
+  {
+    "phase": "after",
+    "state": "deleted",
+    "disabled": true,
+    "pressed": "false",
+    "addEnabled": true,
+    "focus": "new-sidebar-tag-button"
+  },
+  {
+    "phase": "after",
+    "reloadAndApiEmpty": true,
+    "boardSwitch": true
+  }
+]

@@ -8,6 +8,13 @@
   background: var(--accent-soft);
 }
 
+#manage-sidebar-tags-button:disabled {
+  border-color: var(--line);
+  background: var(--surface-inset);
+  color: var(--text-muted);
+  cursor: default;
+}
+
 .sidebar-tag-badge [data-tag-selected] {
   display: none;
 }

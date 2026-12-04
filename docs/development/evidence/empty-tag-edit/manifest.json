@@ -1,0 +1,19 @@
+{
+  "baseline": "1bb3cc19d12c9c0da47f01cdb9a984b52ee7ed1f",
+  "capturedAt": "2026-12-04",
+  "source": {
+    "public/app-sidebar-tags.js": "91eb577b3ce31c639d6a9d3c50e1d8e7768a6b44ebff6efa3848b587ff9cab77",
+    "public/index.html": "2067229c94e04dda2a4edba50a56a51987459a78e8b1641b2b6847607ce6e44b",
+    "public/styles/sidebar-tags.css": "c6a86b240323b20d8e0847e2d14d67009a6672120f1a3d8875b10c5edea7485a"
+  },
+  "images": {
+    "after-created.png": "cdad8d8032e67d1b30a2caeab8c19aabefe5a2094a833cbdfe4c79c04a2d22f3",
+    "after-deleted.png": "4d424781aaeff7c31c3f6a9f0c8bacfc72fb3891d15ff29ab8fded8ffcdb56ea",
+    "after-empty-dark.png": "f42751d526a1611ada4a653eafc7905ecc3d4534a61593811bc7faff2607d74d",
+    "after-empty.png": "d2830cee5ca9cf46f28c8ef61cff6ea50bf0e254a1c59b5106ad1b5fe3b788e1",
+    "before-created.png": "cdad8d8032e67d1b30a2caeab8c19aabefe5a2094a833cbdfe4c79c04a2d22f3",
+    "before-deleted.png": "8b2309adcb99a79ac40bf5c02b09f41977bbb90b9aa6f38dab8361c8678e7fcd",
+    "before-empty-dark.png": "6d0e09c7187d0d30a13115a2f410949495cb1ebb8a141f355d731743f0f34645",
+    "before-empty.png": "1f751dba6c0301bb0e36a368684215ee45b3b9ca559bf5f7bf5da8e2a68c65d0"
+  }
+}

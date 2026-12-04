@@ -21,7 +21,12 @@ export function createSidebarTagsModule(ctx) {
   }
 
   function syncControls() {
+    const hasTags = Boolean(state.boardDetail?.tags.length);
+    const restoreFocus = !hasTags && document.activeElement === manageSidebarTagsButton;
+    manageSidebarTagsButton.disabled = !hasTags;
+    if (!hasTags) managing = false;
     manageSidebarTagsButton.setAttribute("aria-pressed", String(managing));
+    if (restoreFocus) elements.newSidebarTagButton.focus({ preventScroll: true });
 
     for (const button of sidebarTagList.querySelectorAll("button[data-sidebar-tag-id]")) {
       const label = tr(editingMode() ? "Edit tag: {name}" : "Filter by tag: {name}", {
@@ -241,7 +246,7 @@ export function createSidebarTagsModule(ctx) {
 
   function focusBadge(tagId) {
     const badge = sidebarTagList.querySelector(`button[data-sidebar-tag-id="${tagId}"]`);
-    (badge ?? (manageSidebarTagsButton.hidden ? elements.newSidebarTagButton : manageSidebarTagsButton))
+    (badge ?? (manageSidebarTagsButton.hidden || manageSidebarTagsButton.disabled ? elements.newSidebarTagButton : manageSidebarTagsButton))
       .focus({ preventScroll: true });
   }
 
