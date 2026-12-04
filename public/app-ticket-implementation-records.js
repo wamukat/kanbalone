@@ -14,6 +14,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
   const commentStatus = elements.commentsSection.querySelector("[data-comment-implementation-status]");
   const fields = document.querySelector("#comment-implementation-fields");
   const fileInput = fields.querySelector("[data-implementation-file]");
+  const chooseFile = fields.querySelector("[data-implementation-choose]");
   const patchInput = fields.querySelector("[data-implementation-paste]");
   const repository = fields.querySelector("[data-implementation-repository]");
   const commitOid = fields.querySelector("[data-implementation-oid]");
@@ -49,7 +50,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
   }
 
   function setBusy(busy) {
-    for (const input of [fileInput, patchInput, repository, commitOid, restore, remove]) input.disabled = busy;
+    for (const input of [fileInput, chooseFile, patchInput, repository, commitOid, restore, remove]) input.disabled = busy;
   }
 
   function reset() {
@@ -84,7 +85,15 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
   function syncSubmitLabel() {
     const patch = t("Post implementation record");
     const label = isComposing() ? patch : t("Add Comment");
-    elements.saveCommentButton.textContent = label;
+    elements.saveCommentButton.classList.toggle("icon-button", isComposing());
+    elements.saveCommentButton.setAttribute("aria-label", label);
+    if (isComposing()) {
+      elements.saveCommentButton.removeAttribute("data-i18n");
+      elements.saveCommentButton.innerHTML = icon("send");
+    } else {
+      elements.saveCommentButton.setAttribute("data-i18n", "Add Comment");
+      elements.saveCommentButton.textContent = label;
+    }
     elements.saveCommentButton.title = t("{action} (Ctrl/Cmd+Enter)", { action: label });
     remove.hidden = Boolean(pending) || !hasDraft();
   }
@@ -134,8 +143,10 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     const { id } = record;
     const inline = view === "comment";
     const name = record.summary || t("Implementation record #{id}", { id });
+    const copyLabel = escape(t("Copy commit ID"));
     const commit = record.commitOid
-      ? '<code title="' + escape(record.commitOid) + '">' + escape(record.commitOid.slice(0, 12)) + "</code>"
+      ? `<span class="implementation-commit"><code>${escape(record.commitOid.slice(0, 12))}</code>
+          <button type="button" class="ghost icon-button" data-copy-commit="${id}" aria-label="${copyLabel}" title="${copyLabel}">${icon("copy")}</button></span>`
       : "";
     const metadata = inline ? commit : `
       ${record.repository ? "<bdi>" + escape(record.repository) + "</bdi>" : ""}${commit}
@@ -151,10 +162,14 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
             <div class="implementation-record-title">${escape(name)}</div>
             ${metadata ? '<div class="implementation-metadata muted">' + metadata + "</div>" : ""}
           </div>
+          <div class="implementation-header-actions">
+          <a class="ghost icon-button implementation-download" href="${itemUrl(id)}/patch" download aria-label="${escape(t("Download patch"))}"
+            title="${escape(t("Download patch"))}">${icon("download")}</a>
           <button type="button" class="ghost icon-button implementation-record-toggle" ${inline ? "data-comment-record" : "data-open-record"}="${id}"
             aria-label="${label}" title="${title}" aria-pressed="false" aria-expanded="false" aria-controls="${panelId}">
             ${icon("file-diff")}
           </button>
+          </div>
         </div>
         <div id="${panelId}" class="implementation-panel" hidden></div>
       </article>`;
@@ -194,27 +209,24 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
 
   function renderPanel(panel, record, selection, inline) {
     const info = `
-      ${record.commitOid ? '<code class="implementation-full-oid">' + escape(record.commitOid) + "</code>" : ""}
       <div class="implementation-actions">
-        ${record.commitOid
-          ? '<button type="button" class="ghost implementation-text-action" data-copy-commit>' + escape(t("Copy commit ID")) + "</button>"
-          : '<span class="muted">' + escape(t("Commit ID not recorded")) + "</span>"}
+        ${!record.commitOid ? '<span class="muted">' + escape(t("Commit ID not recorded")) + "</span>" : ""}
         ${!record.repository ? '<span class="muted">' + escape(t("Repository not recorded")) + "</span>" : ""}
-        <a class="implementation-text-action" href="${itemUrl(record.id)}/patch" download>${escape(t("Download patch"))}</a>
-        ${!inline && record.commentId ? '<button type="button" class="ghost implementation-text-action" data-record-comment="' + record.commentId + '">' +
-          escape(t("Show comment #{id}", { id: record.commentId })) + "</button>" : ""}
+        ${!inline && record.commentId ? '<button type="button" class="ghost icon-button" data-record-comment="' + record.commentId + '" aria-label="' + escape(t("Show comment #{id}", { id: record.commentId })) + '" title="' + escape(t("Show comment #{id}", { id: record.commentId })) + '">' + icon("message-square") + "</button>" : ""}
+      </div>`;
+    const footer = `<div class="implementation-record-footer">
         <button type="button" class="ghost icon-button danger" data-delete-record aria-label="${escape(t("Delete implementation record"))}"
           title="${escape(t("Delete implementation record"))}">${icon("trash-2")}</button>
       </div>`;
     const result = selection.patch;
     if (!result) {
       panel.innerHTML = info + (selection.failed
-        ? '<p role="status">' + escape(t("Could not load this patch.")) + ' <button class="ghost implementation-text-action" type="button" data-retry-record>' + escape(t("Retry")) + "</button></p>"
-        : '<p class="muted" role="status">' + escape(t("Loading patch…")) + "</p>");
+        ? '<p role="status">' + escape(t("Could not load this patch.")) + ' <button class="ghost icon-button" type="button" data-retry-record aria-label="' + escape(t("Retry")) + '" title="' + escape(t("Retry")) + '">' + icon("rotate-ccw") + "</button></p>"
+        : '<p class="muted" role="status">' + escape(t("Loading patch…")) + "</p>") + footer;
       return;
     }
     if (!result.files.length) {
-      panel.innerHTML = info + '<p role="status">' + escape(t("This patch has no displayable files. Download the original patch.")) + "</p>";
+      panel.innerHTML = info + '<p role="status">' + escape(t("This patch has no displayable files. Download the original patch.")) + "</p>" + footer;
       return;
     }
     panel.innerHTML = info + `
@@ -224,7 +236,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
         </select>
       </label>
       ${result.truncated ? '<p class="muted" role="status">' + escape(t("Preview limited. Download the patch to see all changes.")) + "</p>" : ""}
-      <div data-implementation-file-preview></div>`;
+      <div data-implementation-file-preview></div>` + footer;
     renderSelectedFile(panel, selection);
   }
 
@@ -252,8 +264,10 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     for (const notice of [status, commentStatus]) {
       const retry = document.createElement("button");
       retry.type = "button";
-      retry.className = "ghost implementation-text-action";
-      retry.textContent = t("Retry");
+      retry.className = "ghost icon-button";
+      retry.setAttribute("aria-label", t("Retry"));
+      retry.title = t("Retry");
+      retry.innerHTML = icon("rotate-ccw");
       retry.addEventListener("click", () => void refresh());
       notice.replaceChildren(t("Could not load implementation records."), " ", retry);
     }
@@ -360,11 +374,21 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
   async function copyCommit(id) {
     const oid = currentRecord(id)?.commitOid;
     if (!oid) return;
+    const scope = ctx.captureDialogScope();
     try {
       await navigator.clipboard.writeText(oid);
-      ctx.showToast(t("Commit ID copied"));
+      if (scope()) ctx.showToast(t("Commit ID copied"));
     } catch {
-      ctx.showToast(t("Could not copy commit ID."), "error");
+      if (!scope() || elements.uxDialog.open) return;
+      const closed = ctx.openConfirmDialog({
+        title: t("Copy commit ID"),
+        message: t("Automatic copying is unavailable. Copy the selected commit ID manually."),
+        fields: `<label>${escape(t("Commit ID"))}<input data-manual-commit readonly value="${escape(oid)}"></label>`,
+      });
+      const input = elements.uxFields.querySelector("[data-manual-commit]");
+      input.focus();
+      input.select();
+      await closed;
     }
   }
 
@@ -392,9 +416,12 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
       }
       return;
     }
+    if (button.matches("[data-copy-commit]")) {
+      void copyCommit(Number(button.dataset.copyCommit));
+      return;
+    }
     const selection = expanded[view];
     if (!selection) return;
-    if (button.matches("[data-copy-commit]")) void copyCommit(selection.id);
     if (button.matches("[data-delete-record]")) void deleteRecord(view, selection.id);
     if (button.matches("[data-retry-record]")) {
       selection.failed = false;
@@ -413,6 +440,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     });
   }
   fields.addEventListener("toggle", syncSubmitLabel);
+  chooseFile.addEventListener("click", () => fileInput.click());
   fields.addEventListener("input", syncSubmitLabel);
   remove.addEventListener("click", () => {
     if (!isCurrent() || pending) return;

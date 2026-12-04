@@ -4,6 +4,16 @@ Kanbalone is a small personal work board shared by a person and their AI tools. 
 
 ## Existing interface is the baseline
 
+### Layout and icons before explanatory text
+
+- Make the next action understandable from placement, grouping, spacing and consistent icons. Minimize explanatory prose and persistent action-label text; do not add instructions to compensate for an unclear layout.
+- Prefer icon buttons for familiar actions. Put actions beside their content, group related viewing actions, and separate destructive actions from routine actions. Show selected, open and disabled states visually.
+- Keep concise text when icons alone cannot distinguish the choices, such as tab names, field labels and important confirmation details. Do not remove information needed to understand the result of an action merely to reduce text.
+- Give icon controls descriptive tooltips and accessible names, and preserve keyboard operation and focus feedback. An icon-only visual design must not remove the meaning available to assistive technology.
+- During review, check whether the layout and icons make the primary workflow understandable without reading extra instructions. If not, first improve their placement or meaning; add only the smallest necessary label or explanation.
+
+### Follow existing components
+
 - Keep board navigation and Kanban / List / Group in the sidebar. Group contents belong in the content area.
 - Reuse the existing white panels, subdued borders, green selection/action color, semantic warning colors, typography, icons, and spacing tokens. Do not introduce a second visual system.
 - Use existing metadata rows for lane, Group, priority, and dependency information. Add controls only when they enable a necessary action.
