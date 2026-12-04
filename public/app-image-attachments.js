@@ -57,7 +57,7 @@ export function createImageAttachments(api, showToast) {
   const editors = new WeakMap();
   const pendingInputs = new Set();
 
-  function bind(input, isCurrent) {
+  function bind(input, isCurrent, helpHost = null) {
     if (editors.has(input)) return;
     const description = document.createElement("span");
     const button = document.createElement("button");
@@ -79,7 +79,9 @@ export function createImageAttachments(api, showToast) {
     status.className = "editor-save-state";
     status.dataset.imageUploadStatus = "";
     status.setAttribute("role", "status");
-    description.append(button, hint, status);
+    if (helpHost) helpHost.append(button);
+    else description.append(button);
+    description.append(hint, status);
     (input.closest("label") ?? input).after(description);
     input.setAttribute("data-section-help-target", hint.id);
     const describedBy = input.getAttribute("aria-describedby");

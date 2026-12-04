@@ -319,7 +319,7 @@ test("a discarded upload cannot change the next board's comment draft", async ({
     upload.release();
     await upload.finished;
     await expect(composer).toHaveValue("Second draft");
-    await expect(uploadStatus(composer.locator(".."))).toHaveText("");
+    await expect(uploadStatus(composer)).toHaveText("");
     await page.locator("#save-comment-button").click();
     await expect(page.locator("#ticket-comments")).toContainText("Second draft");
     const original = await (await page.request.get(`${baseUrl}/api/tickets/${ticket.id}`)).json();

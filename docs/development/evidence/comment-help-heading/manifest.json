@@ -1,0 +1,18 @@
+{
+  "baseline": "3a0647030cab6870529a719ed40854692b5a0fa0",
+  "capturedAt": "2026-12-04",
+  "source": {
+    "public/app-image-attachments.js": "cf4add63dea0c515da14b275f7fa97a15e0691b96803cead6cd9d77541526eee",
+    "public/app-ticket-comments.js": "420d58d2d0097b3a73c2bb64a077826857f2beff6b40a7026f052c86553e3a67",
+    "public/index.html": "d191bffdba1205dc52dfd559ea435fa1f4c063c79e4db7bcd625204a49ebb091",
+    "public/styles/ticket-editor.css": "50ea1c17bb998db302b0f9f81f72369f600f4b7e813febf54f6b4f61d240c025"
+  },
+  "images": {
+    "after-en-help.png": "fdfe369d2504dbd617d27cf41bae2830a940f1ab01e74510368ae14ed1f44489",
+    "after-en.png": "9ddcb9b984c878b79e78a0792e2adc61d3ad65818cd9bcc62cce892d92e8fcc5",
+    "after-ja-help.png": "869713375acca868c1c87a61834059aae1633e32971a55e4513099a010fa8485",
+    "after-ja.png": "489037e53c760076ba6ad276d75ae83172fe3fe72164fc2e89aa43384d218d6c",
+    "before-en.png": "d8077f38709124ed9a5974def3c359d7818f3dcfda68e8957fc38fafe346ac23",
+    "before-ja.png": "5968cca1360999f8627bf402478a3fa6331f84686e51cd0e64d7bc93ce4a3863"
+  }
+}

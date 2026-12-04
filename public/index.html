@@ -304,10 +304,12 @@
               <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#plus"></use></svg>
             </button>
             <form id="comment-form" class="comment-form" hidden>
-              <label>
-                <span data-i18n="Comment">Comment</span>
+              <div class="comment-input-field">
+                <div class="comment-input-heading">
+                  <label for="comment-body" data-i18n="Comment">Comment</label>
+                </div>
                 <textarea id="comment-body" rows="5"></textarea>
-              </label>
+              </div>
               <details id="comment-implementation-fields" class="implementation-composer">
                 <summary class="ghost icon-button implementation-attach-toggle" aria-controls="comment-patch-fields" aria-label="Attach patch" title="Attach patch" data-i18n-aria-label="Attach patch" data-i18n-title="Attach patch"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#paperclip"></use></svg></summary>
                 <div id="comment-patch-fields" class="implementation-fields">
