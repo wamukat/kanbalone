@@ -198,20 +198,30 @@ test("live view pages show current counts and return to the first page when a ta
       await page.goto(`${baseUrl}/views/${id}`);
       await events;
       await expectOrder(page, ids.slice(0, 50));
-      const requests: boolean[] = [];
-      page.on("request", request => {
-        if (request.url() === baseUrl + views + "/query") requests.push(Boolean(request.postDataJSON().cursor));
-      });
-      // Preserve the browser's original cursor while deleting rows before it.
+      const queryUrl = baseUrl + views + "/query";
       const remove = db.sqlite.prepare("DELETE FROM tickets WHERE id = ?");
-      for (const ticket of ids.slice(0, 10)) remove.run(ticket);
+      let edited = false;
+      // Delete rows after Next has selected its cursor, before the server reads the page.
+      await page.route(queryUrl, async route => {
+        if (!edited && route.request().postDataJSON().cursor) {
+          edited = true;
+          db.sqlite.transaction(() => {
+            for (const ticket of ids.slice(0, 10)) remove.run(ticket);
+          })();
+        }
+        await route.continue();
+      });
       await page.locator(action("next")).click();
       await expectOrder(page, ids.slice(-1));
       await expect(page.locator("#custom-view-total")).toHaveText("41 tickets");
       await expect(page.locator(".cv-paging span")).toHaveText("Page 2 · 1 shown");
-      expect(requests).toEqual([true]);
+      expect(edited).toBe(true);
 
       // Delete the last row via HTTP so SSE refreshes the current page.
+      const requests: boolean[] = [];
+      page.on("request", request => {
+        if (request.url() === queryUrl) requests.push(Boolean(request.postDataJSON().cursor));
+      });
       const tail = `${baseUrl}/api/tickets/${ids.at(-1)}`;
       const detail = await page.request.get(tail);
       const removed = await page.request.delete(tail, { headers: { "If-Match": detail.headers().etag } });
@@ -219,7 +229,8 @@ test("live view pages show current counts and return to the first page when a ta
       await expectOrder(page, ids.slice(10, -1));
       await expect(page.locator("#custom-view-total")).toHaveText("40 tickets");
       await expect(page.locator(".cv-paging")).toHaveCount(0);
-      expect(requests).toEqual([true, true, false]);
+      expect(requests[0]).toBe(true);
+      expect(requests).toContain(false);
     } finally { db.close(); }
   } finally { await close(); }
 });

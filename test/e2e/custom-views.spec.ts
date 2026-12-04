@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page, type Route } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page, type Request, type Route } from "@playwright/test";
 
 import { createBoard, createCompletionLane, createTag, createTicket, startTestApp, showCurrentTicket } from "./helpers.js";
 
@@ -59,6 +59,12 @@ async function saveView(request: APIRequestContext, base: string, definition: Re
 
 function ticketLink(page: Page, id: number) {
   return page.locator(`a${row(id)}, button${row(id)}, ${row(id)} a[href="/tickets/${id}"]`);
+}
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>(done => { resolve = done; });
+  return { promise, resolve };
 }
 
 test("creates a named cross-board view and independently persists display settings", async ({ page, browser }) => {
@@ -358,6 +364,9 @@ test("preserves detail ownership, cancelled drafts, and focus when a ticket leav
 
 test("keeps the selected result page when changing display options and focuses the next row after a move", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
+  const sidebar = deferred();
+  const continuation = deferred();
+  const metadata = deferred();
   try {
     const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Paginated review", laneNames: ["Checking"] });
     const completed = await createCompletionLane(page.request, baseUrl, board.id);
@@ -375,7 +384,34 @@ test("keeps the selected result page when changing display options and focuses t
     await expect(page.locator(total)).toContainText(/\b52\b/);
     await expect(page.locator("[data-view-ticket]")).toHaveCount(50);
 
+    // Let background reconciliation start first, then release it while Next is pending.
+    const viewUrl = baseUrl + viewApi;
+    const queryUrl = viewUrl + "/query";
+    const sidebarStarted = deferred();
+    await page.route(viewUrl, async route => {
+      sidebarStarted.resolve();
+      await sidebar.promise;
+      await route.continue();
+    }, { times: 1 });
+    const isContinuation = (request: Request) => request.url() === queryUrl && Boolean(request.postDataJSON().cursor);
+    const nextStarted = page.waitForRequest(isContinuation);
+    await page.route(queryUrl, async route => {
+      if (isContinuation(route.request())) await continuation.promise;
+      await route.continue();
+    });
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await sidebarStarted.promise;
     await page.locator(control("next")).press("Enter");
+    const nextRequest = await nextStarted;
+    const sidebarResponse = page.waitForResponse(response => response.url() === viewUrl);
+    sidebar.resolve();
+    await (await sidebarResponse).finished();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const refreshedPage = page.waitForResponse(response =>
+      response.request() !== nextRequest && isContinuation(response.request()));
+    continuation.resolve();
+    await expect(ticketLink(page, tickets[50].id)).toBeFocused();
+    expect((await refreshedPage).status()).toBe(200);
     await expect(ticketLink(page, tickets[50].id)).toBeFocused();
     await expect(page.locator("[data-view-ticket]")).toHaveCount(2);
     await page.locator(appearance("showBody")).click();
@@ -385,7 +421,24 @@ test("keeps the selected result page when changing display options and focuses t
     await expect(page.getByText("A visible body.", { exact: true })).toHaveCount(2);
     await expect(ticketLink(page, tickets[50].id)).toBeVisible();
 
+    // A navigation may also supersede reconciliation after its metadata read starts.
+    const metadataStarted = deferred();
+    await page.route(`${viewUrl}/${saved.id}`, async route => {
+      metadataStarted.resolve();
+      await metadata.promise;
+      await route.continue();
+    }, { times: 1 });
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await metadataStarted.promise;
+    const previousPage = page.waitForRequest(request => request.url() === queryUrl && !isContinuation(request));
     await page.locator(control("previous")).press("Enter");
+    const previousRequest = await previousPage;
+    await expect(ticketLink(page, tickets[0].id)).toBeFocused();
+    const reconciledFirstPage = page.waitForResponse(response =>
+      response.url() === queryUrl && response.request() !== previousRequest && !isContinuation(response.request()));
+    metadata.resolve();
+    expect((await reconciledFirstPage).status()).toBe(200);
+    await expect(ticketLink(page, tickets[0].id)).toBeFocused();
     await ticketLink(page, tickets[49].id).press("Enter");
     await page.locator("#header-edit-button").click();
     await page.locator("#ticket-lane").selectOption(String(completed.id));
@@ -398,6 +451,9 @@ test("keeps the selected result page when changing display options and focuses t
     await expect(ticketLink(page, tickets[50].id)).toBeFocused();
     await expect(page.locator("[data-view-ticket]")).toHaveCount(50);
   } finally {
+    sidebar.resolve();
+    continuation.resolve();
+    metadata.resolve();
     await close();
   }
 });
