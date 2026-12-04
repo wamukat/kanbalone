@@ -70,7 +70,11 @@ test("Task CRUD, literal filtering, optimistic revisions, summaries and activity
   assert.deepEqual((await request("GET", `${taskUrl}?q=missing`, 200)), { taskCount: 2, doneTaskCount: 1, tasks: [] });
   const item = `${taskUrl}/1`;
   assert.deepEqual(await request("GET", item, 200), first);
-  assert.equal((await request("PATCH", item, 428, { done: true })).code, "PRECONDITION_REQUIRED");
+  for (const payload of [{}, { bodyMarkdown: "Reviewed" }, { bodyMarkdown: "Reviewed", done: true }]) {
+    assert.equal((await request("PATCH", item, 428, payload)).code, "PRECONDITION_REQUIRED");
+  }
+  await request("PATCH", item, 400, { done: "true" });
+  await request("PATCH", item, 400, { done: true, unknown: true });
   await request("PATCH", item, 400, { expectedRevision: 1, bodyMarkdown: "\ud800" });
   assert.equal((await request("DELETE", item, 428)).code, "PRECONDITION_REQUIRED");
   for (const expectedRevision of ["1", null, true, 0, 1.25, Number.MAX_SAFE_INTEGER + 1]) {
@@ -107,7 +111,12 @@ test("Task CRUD, literal filtering, optimistic revisions, summaries and activity
   }]);
   assert.deepEqual([createdSecond.updater, createdFirst.updater], ["API", " First reviewer "]);
 
-  await request("PATCH", `${taskUrl}/2`, 200, { expectedRevision: 1, done: false });
+  await request("PATCH", `${taskUrl}/2`, 200, { expectedRevision: 1, bodyMarkdown: "Edited elsewhere" });
+  const completed = await request("PATCH", `${taskUrl}/2`, 200, { done: false });
+  assert.deepEqual([completed.bodyMarkdown, completed.done, completed.revision], ["Edited elsewhere", false, 3]);
+  const beforeRepeat = await taskHistory();
+  assert.deepEqual(await request("PATCH", `${taskUrl}/2`, 200, { done: false }), completed);
+  assert.deepEqual(await taskHistory(), beforeRepeat);
   const finished = await request("PATCH", ticketUrl, 200, { laneId: lanes.find((lane: { isCompletionLane: boolean }) => lane.isCompletionLane).id });
   assert.deepEqual([finished.isResolved, finished.doneTaskCount], [true, 0]);
   await request("PATCH", ticketUrl, 200, { isArchived: true });
@@ -164,8 +173,9 @@ test("Task mutations invalidate ticket cursors and emit SSE only when a write co
   try {
     await request("POST", taskUrl, 201, { bodyMarkdown: "New" });
     await request("GET", pageUrl + "&cursor=" + encodeURIComponent(page.nextCursor), 409);
-    await request("PATCH", `${taskUrl}/1`, 200, { expectedRevision: 1, done: false });
-    await request("PATCH", `${taskUrl}/1`, 200, { expectedRevision: 1, done: true });
+    await request("PATCH", `${taskUrl}/1`, 200, { done: false });
+    await request("PATCH", `${taskUrl}/1`, 200, { done: true });
+    await request("PATCH", `${taskUrl}/1`, 200, { done: true });
     await request("DELETE", `${taskUrl}/1`, 204, { expectedRevision: 2 });
     await request("DELETE", boardUrl, 204);
     while (!backlog.includes('"event":"board_deleted"')) {

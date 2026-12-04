@@ -138,12 +138,15 @@ function requireRevision(task: TicketTaskRecord, expectedRevision: number): void
   if (task.revision !== expectedRevision) throw new TaskError("Task changed; reload before trying again", 409, "STALE_TASK");
 }
 
-export function updateTicketTask(sqlite: Database.Database, ticketId: Id, number: number, expectedRevision: number, changes: TaskChanges, now: string) {
+export function updateTicketTask(sqlite: Database.Database, ticketId: Id, number: number, expectedRevision: number | undefined, changes: TaskChanges, now: string) {
+  if (expectedRevision === undefined && (changes.done === undefined || changes.bodyMarkdown !== undefined)) {
+    throw new TaskError("expectedRevision is required", 428, "PRECONDITION_REQUIRED");
+  }
   if (changes.bodyMarkdown !== undefined) requireTaskBody(changes.bodyMarkdown);
   return sqlite.transaction(() => {
     const boardId = requireTicket(sqlite, ticketId);
     const current = requireTask(sqlite, ticketId, number);
-    requireRevision(current, expectedRevision);
+    if (expectedRevision !== undefined) requireRevision(current, expectedRevision);
     const next = { ...current, ...changes };
     if (next.bodyMarkdown === current.bodyMarkdown && next.done === current.done) {
       return { boardId, changed: false, task: taskView(current) };

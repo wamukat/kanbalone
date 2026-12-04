@@ -65,8 +65,7 @@ export function registerGroupRoutes(app: FastifyInstance, { db, publishBoardEven
           const boardId = getIdParam(request.params, "boardId");
           const body = request.body as { ticketIds: number[]; groupId: number|null; expectedToken?: string };
           if (preview) return db.previewGroupMemberships(boardId, body);
-          if (!body.expectedToken) return reply.code(428).send({ error: "expectedToken is required", code: "PRECONDITION_REQUIRED" });
-          const result = db.setGroupMemberships(boardId, { ...body, expectedToken: body.expectedToken });
+          const result = db.setGroupMemberships(boardId, body);
           publishBoardEvent(boardId, undefined, result.changedTickets.map(({ id }) => id));
           return result;
         } catch (error) { return sendOperationError(reply, error); }

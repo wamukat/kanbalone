@@ -135,7 +135,7 @@ Use Tasks for individual review findings, corrections and checks within a ticket
 - List or create Tasks at `/api/tickets/:ticketId/tasks`. The list returns `{tasks, taskCount, doneTaskCount}`, with totals for the whole ticket. Use `q` for a literal Markdown substring and `done=true` or `done=false` for the completion filter. Matching ignores ASCII letter case. Other characters and whitespace match exactly.
 - Read, patch or delete a Task at `/api/tickets/:ticketId/tasks/:taskNumber`. Create with `bodyMarkdown` and optional `done`, which defaults to false. Markdown must contain non-whitespace text and fit within 100,000 valid Unicode characters. The response also includes sanitized `bodyHtml` and `revision`.
 - Each successful POST creates a Task with a new number. After a lost response, check the Task list before deciding whether to create another. Matching Markdown alone is insufficient to identify the original request.
-- Send `expectedRevision` in the JSON for PATCH and DELETE. An omitted revision returns 428. For an existing Task, a stale revision returns `409 STALE_TASK`. This includes repeating a PATCH that already changed the Task. Re-read the current Task and reconcile the edit before retrying. Repeating DELETE with the same revision after the Task was removed returns 404.
+- Send `{done:true}` or `{done:false}` in one PATCH to set completion. For body edits, including combined body and completion edits, and for DELETE, send the `expectedRevision` you reviewed. Missing required revisions return 428. Any supplied stale revision returns `409 STALE_TASK` while the Task exists. Re-read and reconcile before retrying. Repeating DELETE for a removed Task returns 404.
 - Read `task_created`, `task_updated` and `task_deleted` in ticket activity. Each entry records the number, excerpt, completion state and updater. Body edits retain the previous and new Markdown. Deletions retain the deleted Markdown. A matching no-op PATCH leaves activity, revision and board notifications untouched.
 
 Ticket detail and ticket summaries include `taskCount` and `doneTaskCount`. Task changes refresh these counts without changing the ticket's update timestamp or its body-and-comment activity sort. Tasks follow the ticket on moves and remain available when it is archived. Deleting the ticket removes its Tasks. Activity from before a move follows the originating board's existing history retention rules.
@@ -360,7 +360,7 @@ Use `GET /api/tickets/:ticketId/implementation-records` for record metadata, `GE
 
 A Group belongs to one board. A ticket can belong to at most one Group. Parents and children, including archived children, must have the same Group. Tags remain the mechanism for overlapping classifications.
 
-`groupId` is a ticket creation input only. Both ordinary ticket PATCH and change-preview reject its presence, including `null`, with 400 `GROUP_MEMBERSHIP_API_REQUIRED` before any fields are saved. Use the membership preview/apply workflow to add or remove an existing ticket's Group. `groupResolution` for reviewed parent/child changes remains a separate supported input.
+`groupId` is a ticket creation input only. Existing ticket PATCH and change-preview reject it, including `null`, with 400 `GROUP_MEMBERSHIP_API_REQUIRED` before any fields are saved. Use the membership PATCH to change the Group of an existing ticket. Parent/child edits can still supply `groupResolution` when resolving a Group conflict.
 
 | Operation | API |
 | --- | --- |
@@ -377,21 +377,21 @@ A Group belongs to one board. A ticket can belong to at most one Group. Parents 
 | Preview ticket creation | `POST /api/boards/:boardId/tickets/preview` |
 | Preview an edit | `POST /api/tickets/:ticketId/change-preview` |
 
-Membership changes are partial: selected tickets and their connected parent/child tickets are affected; unrelated memberships remain unchanged. `PUT` is retained as a compatible alias with the same partial behavior. After a successful change, replaying its old `expectedToken` returns 409 without writes. Read back the result after an ambiguous response, and preview again before a new change; applying the same membership with a fresh preview token leaves memberships and history unchanged, while still updating the board timestamp and publishing the usual notification. Neither method replaces all memberships on the board.
+Membership changes use one PATCH to set the destination Group or remove membership with `groupId:null`. Include all tickets whose membership you intend to change. `PUT` is a compatible alias. A repeat that leaves membership unchanged adds no history and still updates the board timestamp and publishes the usual notification.
 
 A Group is active when it is empty or has at least one unresolved, unarchived ticket. There is no manual Group archive/completion. `status=all` includes inactive Groups; it does not change the archive filter on a ticket query. Group creation order defaults to ascending; name/creation sorting is stable, with ID as the tie-breaker.
 
-**Membership workflow:** preview `{ticketIds:[...],groupId:7}` or `{ticketIds:[...],groupId:null}`. Read every ticket in the preview, including archived parent/child tickets. Apply the same body plus the returned `expectedToken`. Selecting a child expands the operation to its connected parent and siblings. The operation is atomic. Moving directly from one non-null Group to another is rejected: remove membership first, then add it to the destination. Adding existing members to the same Group leaves memberships and history unchanged; the board timestamp and usual notification still update. Do not replace membership by writing `groupId` through an ordinary ticket PATCH.
+**Membership workflow.** Send `{ticketIds:[...],groupId:7}` directly to the membership PATCH. Selecting a child can also affect its parent and siblings, including archived tickets. If any unlisted ticket would change, the server writes nothing and returns `409 GROUP_CONFIRMATION_REQUIRED` with the affected set and `details.expectedToken`. Review the impact, then add that token to the same body. You can also preview the change in advance. Any supplied token is checked, and a stale token returns `409 STALE_GROUP_CONTEXT` without writes. Reconcile membership and parent/child changes before retrying.
 
-**Parent/child workflow:** read the ticket detail before editing and retain its `editToken`. Use one PATCH with `childTicketIds` (the complete desired child set), `expectedEditToken`, and `expectedSelectedParents` for each newly added child. The latter contains `{ticketId,parentTicketId}` as observed when selecting that ticket. Do not PATCH the body, remove children, and add children as separate requests: that could leave partial changes after a conflict. Preview the complete edit first; if it reports a Group conflict, select one of the returned candidates and send `groupResolution:{groupId}` with the returned `expectedToken` and the unchanged edit body. More than two Groups can be candidates.
+**Parent/child workflow.** Read the ticket before editing and retain its `editToken`. Send the complete desired `childTicketIds`, the original token as `expectedEditToken`, and an `expectedSelectedParents` entry with `{ticketId,parentTicketId}` for every newly selected child. Send all edits in one PATCH. If it returns `409 GROUP_CONFLICT`, review the candidates in `details` and send the same edit with `groupResolution:{groupId}` and `expectedToken`. You can also preview in advance. More than two Groups can be candidates.
 
-When the resulting parent/child set contains one non-null Group, previously ungrouped tickets join it automatically. If it contains different Groups, no writes occur until a candidate is selected. Detaching a child preserves its Group; the old parent and siblings keep theirs when a child is attached elsewhere. Creation with `groupId` and `parentTicketId` follows the same resolution rules. Preview creation before committing a conflicting parent/Group combination. New tickets are only inserted on commit.
+When the resulting parent/child set contains one non-null Group, previously ungrouped tickets join it automatically. If it contains different Groups, no writes occur until a candidate is selected. Detaching a child preserves its Group. The old parent and siblings keep theirs when a child is attached elsewhere. Creation with `groupId` and `parentTicketId` follows the same conflict and resolution flow.
 
 Group-aware errors include a machine-readable `code` with the human-readable `error`. On a stale edit/context/revision, re-read and review the new state rather than blindly resending or replacing the original expectation. Missing required preconditions return 428; invalid inputs return 400, missing resources 404, and conflicts 409. Do not change a requested destination or silently strip an archived member to make a request pass. See [Group examples](./api-examples.md#groups) and the [migration guide](./migration-guide.md#group-migration).
 
 Creation previews identify the proposed ticket as `id: 0, clientRef: "new"`; parent changes and candidate changed IDs may refer to 0. It is only a preview sentinel. Never send it as an existing ticket ID. Membership apply returns `{changedTickets, affectedGroups}`. `GET /api/boards/:boardId/group-activity?groupId=7` returns newest-first Group activity, including retained history after deletion. `POST /api/markdown/preview` with `{bodyMarkdown}` returns sanitized `{bodyHtml}` without writing.
 
-Schema validation failures may return only `error`, without `code`. In particular, missing `expectedRevision` on Group PATCH returns 400; missing runtime token or DELETE `If-Match` returns 428.
+Schema validation failures return `VALIDATION_ERROR`. Missing `expectedRevision` on Group PATCH returns 400. Missing a required runtime precondition, such as DELETE `If-Match`, returns 428.
 
 Group error codes (schema validation and generic errors may omit `code`):
 
@@ -403,7 +403,7 @@ Group error codes (schema validation and generic errors may omit `code`):
 | 400 | `INVALID_RELATIONS / INVALID_RELATION_EXPECTATIONS / INVALID_GROUP_RESOLUTION` | Correct the full relation request or choose a returned candidate. |
 | 404 | `BOARD_NOT_FOUND / GROUP_NOT_FOUND / TICKET_NOT_FOUND` | Reload available resources. |
 | 409 | `GROUP_NAME_EXISTS / GROUP_NOT_EMPTY` | Choose a distinct name; only delete an empty Group. |
-| 409 | `GROUP_ALREADY_ASSIGNED` | Review and remove membership before adding to another Group. |
+| 409 | `GROUP_CONFIRMATION_REQUIRED` | Review the additional affected tickets and resubmit the same membership change with `details.expectedToken`. |
 | 409 | `GROUP_CONFLICT` | Review details/candidates and resubmit the same edit with resolution and token. |
 | 409 | `STALE_GROUP / STALE_GROUP_CONTEXT / STALE_TICKET_EDIT / STALE_RELATIONS` | Reload and review the changed state before retrying. |
 | 428 | `PRECONDITION_REQUIRED` | Supply the required runtime edit/preview token or If-Match. |
@@ -433,9 +433,9 @@ For new HTTP conditions use 412 for a failed condition and 428 when a required c
 | Comment edit or delete | Optional `If-Match` with the single-comment `ETag` | Omitted uses the existing behavior. A nonmatching valid tag returns 412. |
 | Group edit | `expectedRevision` in the JSON body | Missing 400. Stale 409. |
 | Group delete | Required `If-Match` with the Group's quoted revision | Missing 428. Stale 409 under the existing contract. |
-| Group membership | `expectedToken` from the preview with the same proposed change | Missing 428. Stale 409. |
+| Group membership | `expectedToken` from the confirmation response or an optional preview | Required only when an unlisted member would change. Confirmation needed or stale token returns 409. |
 | Custom View replace or delete | `expectedVersion` in the replace body or delete query | Missing 400. Stale 409. |
-| Task edit or delete | `expectedRevision` in the JSON body | Missing 428. Stale 409. |
+| Task body edit or delete | `expectedRevision` in the JSON body. Optional for completion-only updates. | Missing when required returns 428. Stale returns 409. |
 | Ticket edit and parent/child changes | `expectedEditToken` from ticket detail. Child changes require it, with `expectedSelectedParents` for newly selected children. Use `expectedToken` from the applicable Group preview when resolving a Group conflict. | Stale edit, relation or preview context returns 409. Missing child-edit token returns 428. |
 | Ticket archive state | `expectedArchiveVersion` and `expectedBoardId` from ticket detail | Missing 400. Changed archive state or board returns 409. |
 

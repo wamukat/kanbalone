@@ -73,7 +73,7 @@ test("ticket and Group write faults return generic failures and roll back every 
     [`DELETE ON groups WHEN OLD.id = ${empty.id}`, { method: "DELETE", url: group, headers: { "if-match": `"${empty.revision}"` } }],
     ...(["PATCH", "PUT"] as const).map((method): [string, InjectOptions] => [
       `UPDATE OF group_id ON tickets WHEN OLD.id = ${spare.id} AND (SELECT group_id FROM tickets WHERE id = ${b.id}) = ${empty.id}`,
-      { method, url: `${board}/group-memberships`, payload: { ...membership, expectedToken } },
+      { method, url: `${board}/group-memberships`, payload: method === "PATCH" ? membership : { ...membership, expectedToken } },
     ]),
   ];
   const before = f.snapshot();
@@ -165,7 +165,7 @@ test("ticket and Group domain errors preserve status, message case and conflict 
   assert.equal(stale.json().code, "STALE_GROUP_CONTEXT");
   assert.equal(stale.json().details.expectedToken, f.expectedToken);
   for (const [status, code, request] of [
-    [428, "PRECONDITION_REQUIRED", { method: "PUT", url: membershipPath, payload: f.membership }],
+    [409, "GROUP_CONFIRMATION_REQUIRED", { method: "PUT", url: membershipPath, payload: { ticketIds: [f.a.id], groupId: f.empty.id } }],
     [409, "GROUP_NAME_EXISTS", { method: "POST", url: `${f.board}/groups`, payload: { name: f.empty.name } }],
     [428, "PRECONDITION_REQUIRED", { method: "DELETE", url: f.group }],
     [409, "STALE_GROUP", { method: "DELETE", url: f.group, headers: { "if-match": `"${f.empty.revision + 1}"` } }],

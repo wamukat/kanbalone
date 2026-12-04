@@ -51,11 +51,11 @@ curl -fsS -X POST "$TASKS" -H 'content-type: application/json' \
 curl -fsS --get "$TASKS" --data-urlencode 'q=Verify:' --data-urlencode 'done=false'
 ```
 
-Use the revision you reviewed to mark the Task done. After reviewing the new Task state and confirming the deletion, use its new revision to delete it.
+Set completion with one PATCH. The response includes the current revision. Use the revision you reviewed when editing the body or deleting the Task.
 
 ```bash
 curl -fsS -X PATCH "$TASKS/1" -H 'content-type: application/json' \
-  --data '{"expectedRevision":1,"done":true,"updater":"Reviewer"}'
+  --data '{"done":true,"updater":"Reviewer"}'
 curl -fsS -X DELETE "$TASKS/1" -H 'content-type: application/json' \
   --data '{"expectedRevision":2,"updater":"Reviewer"}'
 curl -fsS http://127.0.0.1:3000/api/tickets/42/activity
@@ -476,30 +476,30 @@ curl -sS "$BASE/api/boards/$BOARD_ID/tickets?groupId=$GROUP_ID&archived=all"
 curl -sS "$BASE/api/boards/$BOARD_ID/tickets?ungrouped=true&q=guide"
 ```
 
-### Preview And Apply Membership
+### Set Group Membership
 
-The following examples require `jq`. Replace IDs with resources from the target instance. The preview can include more tickets than the IDs submitted because parent/child membership is shared.
+Send one PATCH to add or move the selected ticket to Group 7. Use `groupId:null` to remove membership. Replace the IDs with resources on the target board.
 
 ```bash
 WORK_DIR=$(mktemp -d)
 printf '%s\n' '{"ticketIds":[101],"groupId":7}' > "$WORK_DIR/membership.json"
-curl -sS --fail-with-body -X POST "$BASE/api/boards/$BOARD_ID/group-memberships/preview" \
+curl -sS -X PATCH "$BASE/api/boards/$BOARD_ID/group-memberships" \
   -H 'content-type: application/json' --data-binary @"$WORK_DIR/membership.json" \
-  > "$WORK_DIR/preview.json"
-cat "$WORK_DIR/preview.json"
+  -o "$WORK_DIR/membership-result.json" -w '%{http_code}\n'
+cat "$WORK_DIR/membership-result.json"
 ```
 
-After reviewing the complete affected set, apply exactly that operation:
+If the response is `409 GROUP_CONFIRMATION_REQUIRED`, review `details.changedTicketIds` and `details.tickets`, including archived members. After confirming the impact, use `jq` to attach `details.expectedToken` to the same request.
 
 ```bash
-jq --slurpfile preview "$WORK_DIR/preview.json" \
-  '. + {expectedToken:$preview[0].expectedToken}' \
+jq --slurpfile result "$WORK_DIR/membership-result.json" \
+  '. + {expectedToken:$result[0].details.expectedToken}' \
   "$WORK_DIR/membership.json" > "$WORK_DIR/apply.json"
 curl -sS --fail-with-body -X PATCH "$BASE/api/boards/$BOARD_ID/group-memberships" \
   -H 'content-type: application/json' --data-binary @"$WORK_DIR/apply.json"
 ```
 
-To remove membership, start a new preview with `{"ticketIds":[101],"groupId":null}` and apply its token. This removes the Group from the connected parent/child set, including archived members. To assign another Group, remove first, then preview/add the destination Group. Do not reuse a token for a different body.
+You can also call `POST /api/boards/:boardId/group-memberships/preview` before any update and use its top-level `expectedToken`. The token covers membership and parent/child changes. A stale token returns `409 STALE_GROUP_CONTEXT`. Review the updated state before trying again.
 
 ### Create A Ticket In A Group
 
@@ -509,7 +509,7 @@ curl -sS --fail-with-body -X POST "$BASE/api/boards/$BOARD_ID/tickets" \
   --data '{"laneId":9,"title":"Improve first-use guidance","priority":2,"groupId":7}'
 ```
 
-When also setting `parentTicketId`, use `POST /api/boards/:boardId/tickets/preview` with the same creation body. If `requiresResolution` is true, choose a returned candidate Group and add `groupResolution:{groupId}` and `expectedToken` to the creation request. The existing parent/children and the new ticket are updated together. With one non-null Group, the ungrouped side joins it automatically. Preview does not create a ticket.
+Creation with `parentTicketId` can also go directly to POST. If it returns `409 GROUP_CONFLICT`, review `details.candidates` and send the original creation body with `groupResolution:{groupId}` and `details.expectedToken` as `expectedToken`. `POST /api/boards/:boardId/tickets/preview` is available to review the candidates in advance.
 
 Include `"newTagNames":["Review notes"]` in a ticket create or update body to resolve the names and assign the tags in the same write. Names are trimmed and matched against tags on that board, with exact names preferred. An update that omits `tagIds` keeps the current selection and adds the resolved tags. When `tagIds` is supplied, the new selection contains those IDs plus the resolved tags. A failed write rolls back tag creation and assignment together.
 
@@ -524,23 +524,23 @@ jq --slurpfile child "$WORK_DIR/selected-child.json" \
   '{childTicketIds:[102,303], expectedEditToken:.editToken,
     expectedSelectedParents:[{ticketId:$child[0].id,parentTicketId:$child[0].parentTicketId}]}' \
   "$WORK_DIR/ticket.json" > "$WORK_DIR/edit.json"
-curl -sS --fail-with-body -X POST "$BASE/api/tickets/101/change-preview" \
+curl -sS -X PATCH "$BASE/api/tickets/101" \
   -H 'content-type: application/json' --data-binary @"$WORK_DIR/edit.json" \
-  > "$WORK_DIR/edit-preview.json"
-cat "$WORK_DIR/edit-preview.json"
+  -o "$WORK_DIR/edit-result.json" -w '%{http_code}\n'
+cat "$WORK_DIR/edit-result.json"
 ```
 
-For a conflict, select one Group from `candidates` after reviewing which tickets change. Do not select the first candidate automatically. For example, if Group 7 is the intended returned candidate:
+On `409 GROUP_CONFLICT`, review the changes and select an intended Group from `details.candidates`. If Group 7 is the intended candidate, add it with the token and repeat the same edit.
 
 ```bash
-jq --slurpfile preview "$WORK_DIR/edit-preview.json" \
-  '. + {expectedToken:$preview[0].expectedToken,groupResolution:{groupId:7}}' \
+jq --slurpfile result "$WORK_DIR/edit-result.json" \
+  '. + {expectedToken:$result[0].details.expectedToken,groupResolution:{groupId:7}}' \
   "$WORK_DIR/edit.json" > "$WORK_DIR/edit-apply.json"
 curl -sS --fail-with-body -X PATCH "$BASE/api/tickets/101" \
   -H 'content-type: application/json' --data-binary @"$WORK_DIR/edit-apply.json"
 ```
 
-Without a conflict, omit `groupResolution` and add only `expectedToken`. Keep the edit body unchanged between preview and commit. On a stale response, re-read and reconcile the user's changes rather than refreshing tokens and replaying an obsolete child set.
+The first PATCH saves the entire edit when no Group conflict occurs. Use `POST /api/tickets/101/change-preview` if you need to inspect the impact before trying the PATCH. On a stale response, read and reconcile the current state before retrying the edit.
 
 <a id="edit-or-delete-a-group"></a>
 ### Edit Or Delete A Group

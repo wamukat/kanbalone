@@ -111,11 +111,12 @@ export function registerTicketTaskRoutes(app: FastifyInstance, { db, publishBoar
   app.patch(item, { schema: { params: itemParams, response: { 200: taskSchema, ...errors } } }, async (request, reply) => {
     try {
       const body = taskBody(request, ["expectedRevision", "bodyMarkdown", "done"]);
-      const expected = revision(body);
       const done = completion(body);
+      const changesBody = Object.hasOwn(body, "bodyMarkdown");
+      const expected = Object.hasOwn(body, "expectedRevision") || changesBody || done === undefined ? revision(body) : undefined;
       const { boardId, changed, task } = updateTicketTask(db.sqlite, ticketId(request), taskNumber(request), expected, {
         ...(done === undefined ? {} : { done }),
-        ...(Object.hasOwn(body, "bodyMarkdown") ? { bodyMarkdown: requireTaskBody(body.bodyMarkdown) } : {}),
+        ...(changesBody ? { bodyMarkdown: requireTaskBody(body.bodyMarkdown) } : {}),
       }, db.now());
       if (changed) publishBoardEvent(boardId, undefined, [ticketId(request)]);
       return task;
