@@ -10,6 +10,7 @@ export default {
   "All boards": "すべてのボード",
   "Selected boards": "選択したボード",
   "Filters by board": "ボードごとの条件",
+  "About board filters": "ボードごとの条件について",
   "Tickets must match both filters. An unconfigured board or an empty selection matches no tickets.": "タグとレーンの両方の条件で絞り込みます。タグ条件が未設定の場合や、選択対象がすべてOFFの場合は0件です。",
   "Not configured (0 matches)": "未設定（0件）",
   "Match any selected tag": "選択したタグのいずれかに一致",

@@ -24,8 +24,7 @@
   font-size: var(--font-size-body);
 }
 
-.ticket-task-controls input {
-  flex: 1 1 12rem;
+#ticket-task-query {
   min-width: 0;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--control-border);
@@ -34,7 +33,7 @@
   color: var(--text);
 }
 
-.ticket-task-controls input:focus {
+#ticket-task-query:focus {
   border-color: var(--control-focus-border);
   box-shadow: var(--control-focus-ring);
 }

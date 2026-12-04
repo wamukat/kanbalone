@@ -1,0 +1,50 @@
+{
+  "baseline": "59bcf58f73e109f77445e1c928b118bc16865712",
+  "date": "2026-12-04",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "fixture": {
+    "board": 1,
+    "ticket": 1,
+    "emptyTicket": 2,
+    "view": 1
+  },
+  "candidateSourceSha256": {
+    "public/app-custom-view-list.js": "7666e6d394916db87d873263f6b1ee167e9b35e615d8580a015bbf6b524b91d1",
+    "public/app-custom-view-settings.js": "b882a36050113c3a4e45ae93f1fabf2095e7b08eaf51bcb165f2cbcea7bc45cc",
+    "public/app-custom-views.js": "b414cb81db96a044090b1dc7a671b09623eeb08264d2f812c3ffd9ac6dca48b0",
+    "public/app-ticket-tasks.js": "7b0e830d5d5af8f9421943dae95cd196eb8c850f48c7906935b4f66114e8ea22",
+    "public/icons.svg": "c4b950c16e6c8688afc29900e0ac5a7d94e3e1b0e2d7e3bc71467c38d4e5f9ec",
+    "public/locales/ja-custom-views.js": "4ae3c364fe216e3eece8c60df963bd8f9d69c0ec1fe4872b708d2dae81c7df28",
+    "public/styles/custom-views.css": "88000ba6cf7910f0bee7adbcb66b223199ceec702a20b20f0a1dd682c4fc23c7",
+    "public/styles/ticket-tasks.css": "81adb241e4973c93d145b40245d546dbf3706f5bcf1a03173cd3880f5eaaeec5"
+  },
+  "images": {
+    "before-view-edit-ja.png": "5d5f4a453e43a2db669afeb179a1dddf70cce1fcdfa1059620c7a446e6ef66fd",
+    "before-view-edit-en.png": "489d38f3bf2ab10be67fcf43c7435e37acf9ac49c8f75c72fcb3716976a16fbb",
+    "before-view-list-ja.png": "cfee867a5b3d60f265855deaadc78ef20f3a94f4506dfd8171155a679ce39b4e",
+    "before-view-list-en.png": "369614258a47c8a2585b2475e01e128730a3fdeb7175411014e62efbe3c24b9e",
+    "before-task-ja.png": "22881f9be3797aa6598fdab961f416097744b1e913e06c90f15678347e723a40",
+    "before-task-en.png": "f33833318685f35a3cea21a3e4e168a1a31e530cb571a37ae5bf920cdda072b6",
+    "before-task-empty-ja.png": "26ef9d3b5190dc5ca44eec919db4ed0b95da2ba6cc4a65c80505735269cc641f",
+    "before-task-empty-en.png": "fe5dc6f8359a5f0e991c3ce39bed7afdb0ea56652fbdbb1a1c73b9f923335cfa",
+    "after-view-edit-ja.png": "b0881458e8583762476b43bcbf994ee14c18ed367c5e0568639b1b72f028dbb0",
+    "after-view-edit-en.png": "e1c5aae8b9f4a4756556dd31b6dd0cc1e1692d6008088afa17f01f2b3d7b01c6",
+    "after-view-list-ja.png": "731fa86b8ecfab7e0eb3675f2c796412668c34ec57b88b9623fc0ae98732fc4e",
+    "after-view-list-en.png": "46dc4b95ccb30ae7dcbbbce853588d22ed692b1ccfb0a73d1b33d8432389d7f9",
+    "after-task-ja.png": "82e753c642f9ad3038754cd6be00caa787e543ca531d766545e480888ae891ef",
+    "after-task-en.png": "0c52c537da608ad29d07c88ea75e023f45892d8de4a6c758604816031b52e5e2",
+    "after-task-empty-ja.png": "e5a21e7f9662d6b35037064faa034f2b12c935e42885d43961ccac01bd3e0023",
+    "after-task-empty-en.png": "a04d73ec14a09b6839739e2cc9fb3a6736a2d56d2227824c423a9d5faf718df6",
+    "after-view-help-ja.png": "e8b83a30ba307387a02012bfb04eae97db77ac1e4b75d4cf4a42268c003584a9",
+    "after-task-search-ja.png": "7a2909f03f59edf665b426d4b0766b84bac48e87b97df74ec4ab76760683fa4a",
+    "after-task-inline-ja.png": "d92ecd9cba36e42ef0e53244dc65e9e35e194c911a65aeaac60dc505be0184c2",
+    "after-task-saved-ja.png": "ab953952a8137932147ee2bdf323c2658999a36e6d233528c8896a4418b69d44",
+    "after-task-no-match-ja.png": "d545301c4904ec33c53aae8034eed2eeed0b4327be1f07f2a354163f92b89d19",
+    "after-view-failure-ja.png": "6729ea3c96c7106259eb148ccb9e46b999ae635407de4a3deba3b2ee3e159dfc",
+    "after-view-saved-ja.png": "86aa5720aa76319b775453465f046c926d98f7baed3ccd5d40a05652ca69486d"
+  },
+  "capture": "Actual UI, synthetic identical initial data. Each pair uses a fresh browser context and the same light theme/locale/viewport. Extra after images show subsequent actions. Injected HTTP 500 only for candidate view save test."
+}

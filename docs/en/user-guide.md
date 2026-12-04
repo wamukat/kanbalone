@@ -100,7 +100,7 @@ Query strings, fragments, trailing slashes and GitHub project-name case are norm
 
 Open a ticket and find **Tasks** between its description and the **Comments** and **All history** tabs. Use the ticket body for goals, decisions and specifications. Use comments for discussion and reports. Use a Task for a specific correction, review finding or check. Use a child ticket for work that needs a separate lane or priority.
 
-Choose **Add Task** to write Markdown. Use the checkbox on a Task to complete or reopen it. Search its Markdown in **Search Task text**, and switch on **Open only** to see unfinished Tasks. List rows, Kanban cards and Group ticket rows show how many Tasks are done out of the ticket's total. Task completion is independent of the ticket's lane.
+Choose **＋** next to **Tasks** to write Markdown in place. Use the checkbox on a Task to complete or reopen it. When the ticket has Tasks, use the magnifying glass to open the text search and **Open only** to see unfinished Tasks. Closing search clears the query and keeps **Open only** as set. List rows, Kanban cards and Group ticket rows show how many Tasks are done out of the ticket's total. Task completion is independent of the ticket's lane.
 
 Click a Task's text to edit it in place. With the keyboard, focus the Task text and press **Enter** or **Space**. To remove a Task, use the trash icon and confirm. Its number stays in **All history** and is never assigned again in that ticket. When another edit causes a conflict, choose **Reload Tasks**, review the current Task and then reconcile your draft before saving.
 
@@ -349,6 +349,8 @@ Kanbalone does not include authentication. Do not expose it directly to untruste
 Custom views are available starting in v1.4.0.
 
 Open **Custom views** in the sidebar to save a named list across boards. Choose all boards or specific boards, then configure tags separately for each board. Tags on one board match with OR; a ticket appears once even if several tags match.
+
+Use the pencil beside a saved view's name to edit it. Select **ⓘ** next to **Filters by board** to see how filters combine. The form ends with **Cancel** followed by **Save**.
 
 - **Not configured** or all tag checkboxes off: that board contributes no tickets.
 - **Do not filter by tags**: include tickets regardless of their tags. Select this explicitly.

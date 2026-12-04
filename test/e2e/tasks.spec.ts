@@ -1,4 +1,4 @@
-import { expect, test, type APIResponse, type Page } from "@playwright/test";
+import { expect, test, type APIResponse, type Page, type Route } from "@playwright/test";
 
 import { createBoard, createCompletionLane, createTicket, startTestApp, showCurrentTicket } from "./helpers.js";
 
@@ -28,9 +28,36 @@ test("Task Markdown, filters, counts, attribution and independent completion per
     await showCurrentTicket(page);
     await expect(card.locator(".ticket-task-count")).toHaveCount(0);
 
-    await page.locator("#ticket-task-add").click();
+    const search = page.locator("#ticket-task-search");
+    const query = page.locator("#ticket-task-query");
+    const onlyOpen = page.locator("#ticket-task-open-only");
+    const add = page.getByRole("button", { name: "Add Task", exact: true });
+    await expect(search).toBeHidden();
+    await expect(onlyOpen).toBeHidden();
+    await expect(query).toBeHidden();
+    await expect(add).toHaveText("");
+    await add.click();
     const body = taskBody(page);
+    await expect(body).toBeFocused();
     await body.fill("Run **release checks**\n\n");
+    await add.click();
+    await expect(body).toHaveValue("Run **release checks**\n\n");
+    await expect(body).toBeFocused();
+    await expect(page.locator("#ux-dialog")).toBeHidden();
+    const endpoint = `${baseUrl}/api/tickets/${ticket.id}/tasks`;
+    const failAdd = async (route: Route) => {
+      if (route.request().method() === "POST") {
+        await route.fulfill({ status: 500, json: { error: "Injected Task save failure" } });
+      } else {
+        await route.continue();
+      }
+    };
+    await page.route(endpoint, failAdd);
+    await body.press("Control+Enter");
+    await expect(page.locator("#ticket-task-error")).toHaveText("Injected Task save failure");
+    await expect(body).toHaveValue("Run **release checks**\n\n");
+    expect((await (await page.request.get(endpoint)).json()).tasks).toEqual([]);
+    await page.unroute(endpoint, failAdd);
     await body.evaluate((element, fixture) => {
       const input = element as HTMLTextAreaElement;
       input.setSelectionRange(input.value.length, input.value.length);
@@ -46,7 +73,10 @@ test("Task Markdown, filters, counts, attribution and independent completion per
     await addTask(page, "Release% checklist");
     await expect(card.locator(".ticket-card-meta-icons .ticket-task-count")).toHaveText("0/2");
 
-    const query = page.locator("#ticket-task-query");
+    await expect(query).toBeHidden();
+    await search.press("Enter");
+    await expect(search).toHaveAttribute("aria-expanded", "true");
+    await expect(query).toBeFocused();
     await query.fill("RELEASE%");
     await expect(first).toHaveCount(0);
     const second = taskRow(page, 2);
@@ -54,13 +84,19 @@ test("Task Markdown, filters, counts, attribution and independent completion per
     await second.locator("[data-task-done]").click();
     await expect(second.locator("[data-task-done]")).toBeChecked();
     await expect(card.locator(".ticket-task-count")).toHaveText("1/2");
-    const onlyOpen = page.locator("#ticket-task-open-only");
     await onlyOpen.click();
     await expect(onlyOpen).toHaveAttribute("aria-pressed", "true");
     await expect(second).toHaveCount(0);
     await expect(page.locator("#ticket-task-empty")).toHaveText("No matching Tasks.");
+    await expect(search).toBeVisible();
+    await query.press("Escape");
+    await expect(search).toBeFocused();
+    await expect(query).toBeHidden();
+    await expect(query).toHaveValue("");
+    await expect(onlyOpen).toHaveAttribute("aria-pressed", "true");
+    await expect(first).toBeVisible();
+    await expect(second).toHaveCount(0);
     await onlyOpen.click();
-    await query.fill("");
     await page.locator("#activity-tab-button").click();
     await second.locator("[data-task-done]").click();
     await expect(page.locator("#ticket-activity")).toContainText("Reopened Task #2");
@@ -267,6 +303,7 @@ test("a delayed Task list stays scoped to the ticket that requested it", async (
     await page.getByRole("button", { name: "Second ticket", exact: true }).click();
     await showCurrentTicket(page);
     await expect(taskRow(page, 1)).toContainText("Second task body");
+    await page.locator("#ticket-task-search").click();
     await page.locator("#ticket-task-query").fill("Second task");
     const delayed = page.waitForResponse(response => response.url() === firstTasks);
     release();
