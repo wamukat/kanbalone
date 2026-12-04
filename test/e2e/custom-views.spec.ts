@@ -77,9 +77,13 @@ test("creates a named cross-board view and independently persists display settin
     await help.press("Space");
     await expect(explanation).toBeVisible();
     await expect(help).toHaveAttribute("aria-expanded", "true");
-    await settings.locator('input[name="name"]').press("Escape");
+    await settings.locator(mode(data.a)).press("Escape");
     await expect(explanation).toBeHidden();
     await expect(help).toBeFocused();
+    await help.press("Space");
+    await settings.locator('input[name="name"]').focus();
+    await expect(explanation).toBeHidden();
+    await expect(settings.locator('input[name="name"]')).toBeFocused();
     await cancel.press("Tab");
     await expect(submit).toBeFocused();
     expect((await cancel.boundingBox())!.x).toBeLessThan((await submit.boundingBox())!.x);

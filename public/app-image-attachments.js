@@ -64,7 +64,7 @@ export function createImageAttachments(api, showToast) {
     const hint = document.createElement("span");
     const status = document.createElement("span");
     description.className = "image-attachment-feedback";
-    hint.className = "muted";
+    hint.className = "section-help-balloon";
     hint.id = `image-attachment-hint-${++nextDescriptionId}`;
     hint.textContent = t("Drop or paste an image (PNG, JPEG, GIF, WebP, up to 10 MiB)");
     hint.hidden = true;

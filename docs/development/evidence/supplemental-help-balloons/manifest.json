@@ -1,0 +1,36 @@
+{
+  "baseline": "393953d3a162ea4e7de125264ef2d3157bd62142",
+  "capturedAt": "2026-12-04",
+  "finalVerification": "After capture, accessible descriptions, whitespace cleanup and focus/Escape handling for clicking balloon text were independently checked. These changes do not alter the captured geometry or visual content.",
+  "source": {
+    "public/app-custom-view-settings.js": "00d62c4f70b44586c4a295180e625a2a80aae1de33acf7e0fdde398b26213c50",
+    "public/app-image-attachments.js": "5c529a4fb0ae3fca7e18949ab1d4cde7ec5ef5a5e56bb211725e9387bff58beb",
+    "public/app-section-help.js": "f8a4b3ea2a61716d91658ef4d3201c47618cc42bc2df4052d3aa77b7ec1dee9e",
+    "public/styles/components.css": "99dbe60ccaf3ee8c215a2135e925affbcaba4a97313497bface9598aaefe70bb",
+    "public/styles/ticket-editor.css": "95d44b200a197e4be920ba36032da8dd36eee70c6a295ab93bbe1dc8a4b6f89a"
+  },
+  "images": {
+    "after-en-light-comment.png": "65c406ffa2212a423c95056c3e97f7ed4bf7098002628aaeacdffccab173c672",
+    "after-en-light-comparison.png": "4d612036fc2a171a7ac589b9b0d5f0cdc69c6720d701159291c159c9d2fe657a",
+    "after-en-light-filters.png": "e1d745c4bdb0046904083f1114647217a9fc373b7f5165b84c2e66d0b40a5d31",
+    "after-en-light-links.png": "a3d76949f977fe7535ea1aabf8fdca29b746f8656cabaf01e26f06c29f126b77",
+    "after-en-light-updater.png": "9524e6d0abf3001c83b27e3e9c81365b37f1f90e8901f8c6330e065c179ed400",
+    "after-ja-dark-comment.png": "ef7a1f2f33aa1877b31c58b8c29db9b9d6f616a618227c60eeb5c60f0c372ff4",
+    "after-ja-light-comment.png": "1bb914ad12bdb3c5ebc9657dbed749e5117b12d668b8fd98a5fbdc5bf920ccb6",
+    "after-ja-light-comparison.png": "86d5e6934d5956e629b9c94a77bb946f7c27093fb0d11e7c92e2cb14dfa133e6",
+    "after-ja-light-filters.png": "39c2e0cde631ab78b19b10065bdcbb05674cfaebe9c96a1077c98c745790e757",
+    "after-ja-light-links.png": "23ec39103f606dcbe11cabfbdbb7a13706016e8509a599cf003badc5baeeb61e",
+    "after-ja-light-updater.png": "7511d7ed3cbaebf0121212c8e4fea80607e0f267211734d2d79af75c9abb3f2c",
+    "before-en-light-comment.png": "fdfe369d2504dbd617d27cf41bae2830a940f1ab01e74510368ae14ed1f44489",
+    "before-en-light-comparison.png": "5e00b3d58b459159b3297ac18da061bef38b3a1fda75c0f5699a88965f1a83aa",
+    "before-en-light-filters.png": "7813e9ff51049fdff7c3bd1c3877733f93549147530be5263dd13cbad88dba52",
+    "before-en-light-links.png": "75f45d60bbe8bdaa3364dd4736b0fc3f2ee851590c5ce4f983eff86f5a2f60b5",
+    "before-en-light-updater.png": "8949f5b7101b6c617ab100e639657b14aeafd12ae67f9786fbc9304c3637fe09",
+    "before-ja-dark-comment.png": "25fbae044d5da76cfd6812d78afd77d443956e64417aec5755117664e627ab2c",
+    "before-ja-light-comment.png": "869713375acca868c1c87a61834059aae1633e32971a55e4513099a010fa8485",
+    "before-ja-light-comparison.png": "85b465d4a1129922fa3860a3c11f0ea680938e26ffa83c647ae9989561ddaba0",
+    "before-ja-light-filters.png": "398c9632c373638d78da828a3be87e3ba055970c4c9529c2cdc4741691a89140",
+    "before-ja-light-links.png": "ab2d350819aa10778723688bec10959a9eb7f47dba75e8385045e7b6ace820c7",
+    "before-ja-light-updater.png": "7c17be540aa4ab055243fccd6e18bfafcbc023ef168094dbbbe749da51bf4f55"
+  }
+}

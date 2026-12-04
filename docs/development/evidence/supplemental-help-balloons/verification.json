@@ -1,0 +1,722 @@
+[
+  {
+    "phase": "before",
+    "lang": "ja",
+    "theme": "light",
+    "screen": "comment",
+    "closed": {
+      "x": 373,
+      "y": 521.125,
+      "width": 683,
+      "height": 247.953125
+    },
+    "open": {
+      "x": 373,
+      "y": 521.125,
+      "width": 683,
+      "height": 269.53125
+    },
+    "trigger": {
+      "x": 437,
+      "y": 521.125,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 373,
+      "y": 683.171875,
+      "width": 408.71875,
+      "height": 17.390625
+    },
+    "topLayer": false,
+    "errors": []
+  },
+  {
+    "phase": "before",
+    "lang": "ja",
+    "theme": "light",
+    "screen": "filters",
+    "closed": {
+      "x": 304,
+      "y": 65.359375,
+      "width": 812,
+      "height": 701.234375
+    },
+    "open": {
+      "x": 304,
+      "y": 65.359375,
+      "width": 812,
+      "height": 721.53125
+    },
+    "trigger": {
+      "x": 456,
+      "y": 238.4375,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 334,
+      "y": 282.4375,
+      "width": 752,
+      "height": 20.296875
+    },
+    "topLayer": false,
+    "errors": []
+  },
+  {
+    "phase": "before",
+    "lang": "ja",
+    "theme": "light",
+    "screen": "updater",
+    "closed": {
+      "x": 16,
+      "y": 348.515625,
+      "width": 236,
+      "height": 520.140625
+    },
+    "open": {
+      "x": 16,
+      "y": 348.515625,
+      "width": 236,
+      "height": 562.921875
+    },
+    "trigger": {
+      "x": 210.90625,
+      "y": 721.578125,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 25.09375,
+      "y": 753.578125,
+      "width": 217.8125,
+      "height": 34.78125
+    },
+    "topLayer": false,
+    "errors": []
+  },
+  {
+    "phase": "before",
+    "lang": "ja",
+    "theme": "light",
+    "screen": "comparison",
+    "closed": {
+      "x": 373,
+      "y": 164.578125,
+      "width": 683,
+      "height": 109.65625
+    },
+    "open": {
+      "x": 373,
+      "y": 164.578125,
+      "width": 683,
+      "height": 134.734375
+    },
+    "trigger": {
+      "x": 743.15625,
+      "y": 170.875,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 373,
+      "y": 202.875,
+      "width": 683,
+      "height": 25.078125
+    },
+    "topLayer": false,
+    "errors": []
+  },
+  {
+    "phase": "before",
+    "lang": "ja",
+    "theme": "light",
+    "screen": "links",
+    "closed": {
+      "x": 511,
+      "y": 360.5,
+      "width": 418,
+      "height": 299.296875
+    },
+    "open": {
+      "x": 511,
+      "y": 360.5,
+      "width": 418,
+      "height": 359.890625
+    },
+    "trigger": {
+      "x": 656.875,
+      "y": 392.734375,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 531,
+      "y": 456.984375,
+      "width": 378,
+      "height": 40.59375
+    },
+    "topLayer": false,
+    "errors": []
+  },
+  {
+    "phase": "before",
+    "lang": "en",
+    "theme": "light",
+    "screen": "comment",
+    "closed": {
+      "x": 373,
+      "y": 521.125,
+      "width": 683,
+      "height": 247.953125
+    },
+    "open": {
+      "x": 373,
+      "y": 521.125,
+      "width": 683,
+      "height": 269.53125
+    },
+    "trigger": {
+      "x": 443.859375,
+      "y": 521.125,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 373,
+      "y": 683.171875,
+      "width": 347.796875,
+      "height": 17.390625
+    },
+    "topLayer": false,
+    "errors": []
+  },
+  {
+    "phase": "before",
+    "lang": "en",
+    "theme": "light",
+    "screen": "filters",
+    "closed": {
+      "x": 304,
+      "y": 65.359375,
+      "width": 812,
+      "height": 701.234375
+    },
+    "open": {
+      "x": 304,
+      "y": 65.359375,
+      "width": 812,
+      "height": 721.53125
+    },
+    "trigger": {
+      "x": 449.140625,
+      "y": 238.4375,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 334,
+      "y": 282.4375,
+      "width": 752,
+      "height": 20.296875
+    },
+    "topLayer": false,
+    "errors": []
+  },
+  {
+    "phase": "before",
+    "lang": "en",
+    "theme": "light",
+    "screen": "updater",
+    "closed": {
+      "x": 16,
+      "y": 348.515625,
+      "width": 236,
+      "height": 520.140625
+    },
+    "open": {
+      "x": 16,
+      "y": 348.515625,
+      "width": 236,
+      "height": 562.921875
+    },
+    "trigger": {
+      "x": 210.90625,
+      "y": 721.578125,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 25.09375,
+      "y": 753.578125,
+      "width": 217.8125,
+      "height": 34.78125
+    },
+    "topLayer": false,
+    "errors": []
+  },
+  {
+    "phase": "before",
+    "lang": "en",
+    "theme": "light",
+    "screen": "comparison",
+    "closed": {
+      "x": 373,
+      "y": 164.578125,
+      "width": 683,
+      "height": 109.65625
+    },
+    "open": {
+      "x": 373,
+      "y": 164.578125,
+      "width": 683,
+      "height": 134.734375
+    },
+    "trigger": {
+      "x": 765.5625,
+      "y": 170.875,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 373,
+      "y": 202.875,
+      "width": 683,
+      "height": 25.078125
+    },
+    "topLayer": false,
+    "errors": []
+  },
+  {
+    "phase": "before",
+    "lang": "en",
+    "theme": "light",
+    "screen": "links",
+    "closed": {
+      "x": 511,
+      "y": 360.5,
+      "width": 418,
+      "height": 299.296875
+    },
+    "open": {
+      "x": 511,
+      "y": 360.5,
+      "width": 418,
+      "height": 359.890625
+    },
+    "trigger": {
+      "x": 628.375,
+      "y": 392.734375,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 531,
+      "y": 456.984375,
+      "width": 378,
+      "height": 40.59375
+    },
+    "topLayer": false,
+    "errors": []
+  },
+  {
+    "phase": "before",
+    "lang": "ja",
+    "theme": "dark",
+    "screen": "comment",
+    "closed": {
+      "x": 373,
+      "y": 521.125,
+      "width": 683,
+      "height": 247.953125
+    },
+    "open": {
+      "x": 373,
+      "y": 521.125,
+      "width": 683,
+      "height": 269.53125
+    },
+    "trigger": {
+      "x": 437,
+      "y": 521.125,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 373,
+      "y": 683.171875,
+      "width": 408.71875,
+      "height": 17.390625
+    },
+    "topLayer": false,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "lang": "ja",
+    "theme": "light",
+    "screen": "comment",
+    "closed": {
+      "x": 373,
+      "y": 521.125,
+      "width": 683,
+      "height": 247.953125
+    },
+    "open": {
+      "x": 373,
+      "y": 521.125,
+      "width": 683,
+      "height": 247.953125
+    },
+    "trigger": {
+      "x": 437,
+      "y": 521.125,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 437,
+      "y": 561.125,
+      "width": 308,
+      "height": 52.78125
+    },
+    "topLayer": true,
+    "keyboardAndToggle": true,
+    "outsideClickAndDraft": true,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "lang": "ja",
+    "theme": "light",
+    "screen": "filters",
+    "closed": {
+      "x": 304,
+      "y": 65.359375,
+      "width": 812,
+      "height": 701.234375
+    },
+    "open": {
+      "x": 304,
+      "y": 65.359375,
+      "width": 812,
+      "height": 701.234375
+    },
+    "trigger": {
+      "x": 456,
+      "y": 238.4375,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 456,
+      "y": 278.4375,
+      "width": 308,
+      "height": 70.171875
+    },
+    "topLayer": true,
+    "keyboardAndToggle": true,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "lang": "ja",
+    "theme": "light",
+    "screen": "updater",
+    "closed": {
+      "x": 16,
+      "y": 348.515625,
+      "width": 236,
+      "height": 520.140625
+    },
+    "open": {
+      "x": 16,
+      "y": 348.515625,
+      "width": 236,
+      "height": 520.140625
+    },
+    "trigger": {
+      "x": 210.90625,
+      "y": 721.578125,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 210.90625,
+      "y": 761.578125,
+      "width": 308,
+      "height": 35.390625
+    },
+    "topLayer": true,
+    "keyboardAndToggle": true,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "lang": "ja",
+    "theme": "light",
+    "screen": "comparison",
+    "closed": {
+      "x": 373,
+      "y": 164.578125,
+      "width": 683,
+      "height": 109.65625
+    },
+    "open": {
+      "x": 373,
+      "y": 164.578125,
+      "width": 683,
+      "height": 109.65625
+    },
+    "trigger": {
+      "x": 743.15625,
+      "y": 170.875,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 743.15625,
+      "y": 210.875,
+      "width": 308,
+      "height": 52.78125
+    },
+    "topLayer": true,
+    "keyboardAndToggle": true,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "lang": "ja",
+    "theme": "light",
+    "screen": "links",
+    "closed": {
+      "x": 511,
+      "y": 360.5,
+      "width": 418,
+      "height": 299.296875
+    },
+    "open": {
+      "x": 511,
+      "y": 360.5,
+      "width": 418,
+      "height": 299.296875
+    },
+    "trigger": {
+      "x": 656.875,
+      "y": 392.734375,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 656.875,
+      "y": 432.734375,
+      "width": 308,
+      "height": 52.78125
+    },
+    "topLayer": true,
+    "keyboardAndToggle": true,
+    "outsideClickAndDraft": true,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "lang": "en",
+    "theme": "light",
+    "screen": "comment",
+    "closed": {
+      "x": 373,
+      "y": 521.125,
+      "width": 683,
+      "height": 247.953125
+    },
+    "open": {
+      "x": 373,
+      "y": 521.125,
+      "width": 683,
+      "height": 247.953125
+    },
+    "trigger": {
+      "x": 443.859375,
+      "y": 521.125,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 443.859375,
+      "y": 561.125,
+      "width": 308,
+      "height": 52.78125
+    },
+    "topLayer": true,
+    "keyboardAndToggle": true,
+    "outsideClickAndDraft": true,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "lang": "en",
+    "theme": "light",
+    "screen": "filters",
+    "closed": {
+      "x": 304,
+      "y": 65.359375,
+      "width": 812,
+      "height": 701.234375
+    },
+    "open": {
+      "x": 304,
+      "y": 65.359375,
+      "width": 812,
+      "height": 701.234375
+    },
+    "trigger": {
+      "x": 449.140625,
+      "y": 238.4375,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 449.140625,
+      "y": 278.4375,
+      "width": 308,
+      "height": 52.78125
+    },
+    "topLayer": true,
+    "keyboardAndToggle": true,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "lang": "en",
+    "theme": "light",
+    "screen": "updater",
+    "closed": {
+      "x": 16,
+      "y": 348.515625,
+      "width": 236,
+      "height": 520.140625
+    },
+    "open": {
+      "x": 16,
+      "y": 348.515625,
+      "width": 236,
+      "height": 520.140625
+    },
+    "trigger": {
+      "x": 210.90625,
+      "y": 721.578125,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 210.90625,
+      "y": 761.578125,
+      "width": 308,
+      "height": 35.390625
+    },
+    "topLayer": true,
+    "keyboardAndToggle": true,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "lang": "en",
+    "theme": "light",
+    "screen": "comparison",
+    "closed": {
+      "x": 373,
+      "y": 164.578125,
+      "width": 683,
+      "height": 109.65625
+    },
+    "open": {
+      "x": 373,
+      "y": 164.578125,
+      "width": 683,
+      "height": 109.65625
+    },
+    "trigger": {
+      "x": 765.5625,
+      "y": 170.875,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 765.5625,
+      "y": 210.875,
+      "width": 308,
+      "height": 52.78125
+    },
+    "topLayer": true,
+    "keyboardAndToggle": true,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "lang": "en",
+    "theme": "light",
+    "screen": "links",
+    "closed": {
+      "x": 511,
+      "y": 360.5,
+      "width": 418,
+      "height": 299.296875
+    },
+    "open": {
+      "x": 511,
+      "y": 360.5,
+      "width": 418,
+      "height": 299.296875
+    },
+    "trigger": {
+      "x": 628.375,
+      "y": 392.734375,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 628.375,
+      "y": 432.734375,
+      "width": 308,
+      "height": 52.78125
+    },
+    "topLayer": true,
+    "keyboardAndToggle": true,
+    "outsideClickAndDraft": true,
+    "errors": []
+  },
+  {
+    "phase": "after",
+    "lang": "ja",
+    "theme": "dark",
+    "screen": "comment",
+    "closed": {
+      "x": 373,
+      "y": 521.125,
+      "width": 683,
+      "height": 247.953125
+    },
+    "open": {
+      "x": 373,
+      "y": 521.125,
+      "width": 683,
+      "height": 247.953125
+    },
+    "trigger": {
+      "x": 437,
+      "y": 521.125,
+      "width": 32,
+      "height": 32
+    },
+    "balloon": {
+      "x": 437,
+      "y": 561.125,
+      "width": 308,
+      "height": 52.78125
+    },
+    "topLayer": true,
+    "keyboardAndToggle": true,
+    "outsideClickAndDraft": true,
+    "errors": []
+  }
+]

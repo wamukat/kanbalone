@@ -59,8 +59,8 @@ export function createViewSettings(panel, definition, catalog, { escapeHtml: esc
         <div class="cv-choices">${["all", "selected"].map(value => `<label><input type="radio" name="scope" value="${value}" ${value === draft.scope ? "checked" : ""}> ${value === "all" ? t("All boards") : t("Selected boards")}</label>`).join("")}</div>
         <div class="cv-choices cv-board-checks" ${draft.scope === "all" ? "hidden" : ""}>${boards.map(board => `<label><input type="checkbox" name="boards" value="${board.id}" ${draft.boardIds.includes(board.id) ? "checked" : ""}> ${esc(board.name)}</label>`).join("")}</div>
       </fieldset>
-      <fieldset><legend><span class="cv-heading-actions">${t("Filters by board")}
-        <button type="button" class="ghost icon-button" data-cv-filter-help aria-label="${filterHelpLabel}" title="${filterHelpLabel}" aria-controls="cv-filter-help" aria-expanded="false">${icon("info")}</button>
+      <fieldset data-section-help-scope><legend><span class="cv-heading-actions">${t("Filters by board")}
+        <button type="button" class="ghost icon-button" data-cv-filter-help data-section-help aria-label="${filterHelpLabel}" title="${filterHelpLabel}" aria-controls="cv-filter-help" aria-expanded="false">${icon("info")}</button>
       </span></legend>
         <p id="cv-filter-help" class="muted" hidden>${t("Tickets must match both filters. An unconfigured board or an empty selection matches no tickets.")}</p>
         <div class="cv-rules"></div>
@@ -81,21 +81,6 @@ export function createViewSettings(panel, definition, catalog, { escapeHtml: esc
 
   const form = panel.querySelector("form");
   const ruleArea = form.querySelector(".cv-rules");
-  const help = form.querySelector("#cv-filter-help");
-  const helpButton = form.querySelector("[data-cv-filter-help]");
-  const setHelpOpen = open => {
-    help.hidden = !open;
-    helpButton.setAttribute("aria-expanded", String(open));
-    helpButton.classList.toggle("active", open);
-  };
-  helpButton.addEventListener("click", () => setHelpOpen(help.hidden));
-  form.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || help.hidden || event.isComposing) return;
-    event.preventDefault();
-    event.stopPropagation();
-    setHelpOpen(false);
-    helpButton.focus();
-  });
 
   function updateRules() {
     const targetBoards = boards.filter(board => draft.scope === "all" || draft.boardIds.includes(board.id));
