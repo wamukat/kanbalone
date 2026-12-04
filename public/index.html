@@ -289,15 +289,16 @@
           <section id="ticket-tasks" class="ticket-tasks" aria-labelledby="ticket-tasks-heading" hidden></section>
 
           <div id="ticket-view-tabs" class="detail-tabs" role="tablist" aria-label="Ticket details" data-i18n-aria-label="Ticket details">
-            <button type="button" id="comments-tab-button" class="detail-tab active" role="tab" aria-selected="true" data-i18n="Comments">Comments</button>
-            <button type="button" id="activity-tab-button" class="detail-tab" role="tab" aria-selected="false" data-i18n="Activity">Activity</button>
+            <button type="button" id="comments-tab-button" class="detail-tab active" role="tab" aria-controls="comments-section" aria-selected="true" data-i18n="Comments">Comments</button>
+            <button type="button" id="activity-tab-button" class="detail-tab" role="tab" aria-controls="activity-section" aria-selected="false" data-i18n="Activity">Activity</button>
+            <button type="button" id="implementation-records-tab-button" class="detail-tab" role="tab" aria-controls="ticket-implementation-records" aria-selected="false" data-i18n="Implementation records">Implementation records</button>
           </div>
 
-          <section id="activity-section" class="activity-section" hidden>
+          <section id="activity-section" class="activity-section" role="tabpanel" aria-labelledby="activity-tab-button" hidden>
             <div id="ticket-activity" class="activity-list"></div>
           </section>
 
-          <section id="comments-section" class="comments-section">
+          <section id="comments-section" class="comments-section" role="tabpanel" aria-labelledby="comments-tab-button">
             <button id="comment-compose-toggle" type="button" class="ghost action-with-icon comment-compose-toggle" aria-expanded="false" aria-controls="comment-form">
               <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#plus"></use></svg>
               <span data-i18n="Add Comment">Add Comment</span>
@@ -337,18 +338,16 @@
                 </div>
               </div>
             </form>
+            <div class="muted" role="status" data-comment-implementation-status hidden></div>
             <div id="ticket-comments" class="comments-list"></div>
-            <section id="ticket-implementation-records" class="implementation-records" aria-labelledby="ticket-implementation-heading" hidden>
-              <div class="implementation-heading">
-                <h3 id="ticket-implementation-heading" data-i18n="Implementation records">Implementation records</h3>
-                <button type="button" class="ghost action-with-icon" data-add-implementation-record>
-                  <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#plus"></use></svg>
-                  <span data-i18n="Add implementation record">Add implementation record</span>
-                </button>
-              </div>
-              <div class="muted" role="status" data-implementation-status></div>
-              <div data-implementation-list></div>
-            </section>
+          </section>
+          <section id="ticket-implementation-records" class="implementation-records" role="tabpanel" aria-labelledby="implementation-records-tab-button" hidden>
+            <button type="button" class="ghost action-with-icon" data-add-implementation-record>
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#plus"></use></svg>
+              <span data-i18n="Add implementation record">Add implementation record</span>
+            </button>
+            <div class="muted" role="status" data-implementation-status></div>
+            <div data-implementation-list></div>
           </section>
         </section>
 

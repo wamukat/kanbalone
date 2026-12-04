@@ -8,9 +8,10 @@ const collectionUrl = ticketId => "/api/tickets/" + ticketId + "/implementation-
 
 export function createTicketImplementationRecords(ctx, { openComposer, isCurrent }) {
   const { elements, escapeHtml: escape } = ctx;
-  const host = document.querySelector("#ticket-implementation-records");
+  const host = elements.implementationRecordsSection;
   const list = host.querySelector("[data-implementation-list]");
   const status = host.querySelector("[data-implementation-status]");
+  const commentStatus = elements.commentsSection.querySelector("[data-comment-implementation-status]");
   const fields = document.querySelector("#comment-implementation-fields");
   const fileInput = fields.querySelector("[data-implementation-file]");
   const patchInput = fields.querySelector("[data-implementation-paste]");
@@ -26,7 +27,9 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
   let fileText = null;
   let pending = null;
   let records = [];
-  let expanded = null;
+  const expanded = { list: null, comment: null };
+  const commentMarkup = new WeakMap();
+  const views = { list, comment: elements.ticketComments };
   let deleting = false;
 
   function resetDraft() {
@@ -53,11 +56,11 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     listRevision++;
     ticketId = null;
     records = [];
-    expanded = null;
+    expanded.list = null;
+    expanded.comment = null;
     deleting = false;
     list.replaceChildren();
-    status.textContent = "";
-    host.hidden = true;
+    setListStatus("");
     syncCommentLinks();
   }
 
@@ -65,7 +68,6 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     if (ticketId !== id) {
       reset();
       ticketId = id;
-      host.hidden = false;
       status.textContent = t("Loading implementation records…");
       void refresh();
     }
@@ -99,7 +101,9 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
       const linked = byComment.get(Number(comment.dataset.commentId)) ?? [];
       let actions = comment.querySelector(".implementation-comment-links");
       if (!linked.length) {
+        const hadFocus = actions?.contains(document.activeElement);
         actions?.remove();
+        if (hadFocus) comment.focus({ preventScroll: true });
         continue;
       }
       if (!actions) {
@@ -107,35 +111,59 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
         actions.className = "implementation-comment-links";
         comment.querySelector(".comment-display").after(actions);
       }
-      const markup = linked.map(record =>
-        '<button type="button" class="ghost implementation-text-action" data-comment-record="' + record.id + '">' +
-        escape(t("View implementation record #{id}", { id: record.id })) + "</button>",
-      ).join("");
-      if (actions.innerHTML !== markup) actions.innerHTML = markup;
+      const markup = linked.map(record => recordMarkup(record, "comment")).join("");
+      if (commentMarkup.get(actions) === markup) continue;
+      const focused = document.activeElement?.closest("[data-comment-record-entry]");
+      const focusedId = actions.contains(focused) ? focused.dataset.commentRecordEntry : null;
+      actions.innerHTML = markup;
+      commentMarkup.set(actions, markup);
+      if (linked.some(record => record.id === expanded.comment?.id)) {
+        renderRecord("comment", expanded.comment.id);
+      }
+      if (focusedId) {
+        (actions.querySelector(`[data-comment-record="${focusedId}"]`) ?? comment).focus({ preventScroll: true });
+      }
     }
+  }
+
+  function toggleLabel(id, open) {
+    return t(open ? "Hide diff for implementation record #{id}" : "Show diff for implementation record #{id}", { id });
+  }
+
+  function recordMarkup(record, view) {
+    const { id } = record;
+    const inline = view === "comment";
+    const name = record.summary || t("Implementation record #{id}", { id });
+    const commit = record.commitOid
+      ? '<code title="' + escape(record.commitOid) + '">' + escape(record.commitOid.slice(0, 12)) + "</code>"
+      : "";
+    const metadata = inline ? commit : `
+      ${record.repository ? "<bdi>" + escape(record.repository) + "</bdi>" : ""}${commit}
+      <time datetime="${escape(record.createdAt)}">${escape(new Date(record.createdAt).toLocaleString(getLocale()))}</time>`;
+    const label = escape(toggleLabel(id, false));
+    const panelId = `implementation-${view}-panel-${id}`;
+    return `
+      <article class="implementation-entry ${inline ? "implementation-comment-entry" : ""}"
+        ${inline ? "data-comment-record-entry" : "data-implementation-record"}="${id}">
+        <div class="implementation-record-header">
+          <div>
+            <div class="implementation-record-title">${escape(name)}</div>
+            ${metadata ? '<div class="implementation-metadata muted">' + metadata + "</div>" : ""}
+          </div>
+          <button type="button" class="ghost icon-button implementation-record-toggle" ${inline ? "data-comment-record" : "data-open-record"}="${id}"
+            aria-label="${label}" title="${label}" aria-expanded="false" aria-controls="${panelId}">
+            ${icon("chevron-right")}
+          </button>
+        </div>
+        <div id="${panelId}" class="implementation-panel" hidden></div>
+      </article>`;
   }
 
   function renderList() {
     const focused = document.activeElement;
     const focusedRecord = focused?.closest("[data-implementation-record]");
-    list.innerHTML = records.map(record => {
-      const id = record.id;
-      const name = record.summary || t("Implementation record #{id}", { id });
-      const commit = record.commitOid ? '<code title="' + escape(record.commitOid) + '">' + escape(record.commitOid.slice(0, 12)) + "</code>" : "";
-      return `
-        <article class="implementation-entry" data-implementation-record="${id}">
-          <button type="button" class="ghost implementation-title" data-open-record="${id}"
-            aria-expanded="false" aria-controls="implementation-record-panel-${id}">
-            ${icon("chevron-right")}<span>${escape(name)}</span>
-          </button>
-          <p class="implementation-metadata muted">
-            ${record.repository ? "<bdi>" + escape(record.repository) + "</bdi>" : ""}${commit}
-            <time datetime="${escape(record.createdAt)}">${escape(new Date(record.createdAt).toLocaleString(getLocale()))}</time>
-          </p>
-          <div id="implementation-record-panel-${id}" class="implementation-panel" hidden></div>
-        </article>`;
-    }).join("");
-    if (expanded) renderExpanded();
+    list.innerHTML = records.map(record => recordMarkup(record, "list")).join("");
+    if (expanded.list) renderRecord("list", expanded.list.id);
     syncCommentLinks();
     // Retain a keyboard location if a concurrent change removed the focused control.
     if (focusedRecord && !focused.isConnected) {
@@ -148,13 +176,23 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     return records.find(record => record.id === id);
   }
 
-  function renderExpanded() {
-    const record = currentRecord(expanded?.id);
-    if (!record) return;
-    const article = list.querySelector('[data-implementation-record="' + record.id + '"]');
-    const panel = article.querySelector(".implementation-panel");
-    article.querySelector("[data-open-record]").setAttribute("aria-expanded", "true");
-    panel.hidden = false;
+  function renderRecord(view, id) {
+    const inline = view === "comment";
+    const toggle = views[view].querySelector(`[${inline ? "data-comment-record" : "data-open-record"}="${id}"]`);
+    if (!toggle) return;
+    const panel = document.getElementById(toggle.getAttribute("aria-controls"));
+    const selection = expanded[view];
+    const open = selection?.id === id;
+    toggle.setAttribute("aria-expanded", String(open));
+    const label = toggleLabel(id, open);
+    toggle.setAttribute("aria-label", label);
+    toggle.title = label;
+    panel.hidden = !open;
+    if (open) renderPanel(panel, currentRecord(id), selection, inline);
+    else panel.replaceChildren();
+  }
+
+  function renderPanel(panel, record, selection, inline) {
     const info = `
       ${record.commitOid ? '<code class="implementation-full-oid">' + escape(record.commitOid) + "</code>" : ""}
       <div class="implementation-actions">
@@ -163,14 +201,14 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
           : '<span class="muted">' + escape(t("Commit ID not recorded")) + "</span>"}
         ${!record.repository ? '<span class="muted">' + escape(t("Repository not recorded")) + "</span>" : ""}
         <a class="implementation-text-action" href="${itemUrl(record.id)}/patch" download>${escape(t("Download patch"))}</a>
-        ${record.commentId ? '<button type="button" class="ghost implementation-text-action" data-record-comment="' + record.commentId + '">' +
+        ${!inline && record.commentId ? '<button type="button" class="ghost implementation-text-action" data-record-comment="' + record.commentId + '">' +
           escape(t("Show comment #{id}", { id: record.commentId })) + "</button>" : ""}
         <button type="button" class="ghost icon-button danger" data-delete-record aria-label="${escape(t("Delete implementation record"))}"
           title="${escape(t("Delete implementation record"))}">${icon("trash-2")}</button>
       </div>`;
-    const result = expanded.patch;
+    const result = selection.patch;
     if (!result) {
-      panel.innerHTML = info + (expanded.failed
+      panel.innerHTML = info + (selection.failed
         ? '<p role="status">' + escape(t("Could not load this patch.")) + ' <button class="ghost implementation-text-action" type="button" data-retry-record>' + escape(t("Retry")) + "</button></p>"
         : '<p class="muted" role="status">' + escape(t("Loading patch…")) + "</p>");
       return;
@@ -182,16 +220,16 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     panel.innerHTML = info + `
       <label class="implementation-file-select"><span>${escape(t("Changed files"))}</span>
         <select data-implementation-select>
-          ${result.files.map((file, index) => '<option value="' + index + '"' + (expanded.selected === index ? " selected" : "") + ">" + escape(file.path || t("Unknown file")) + "</option>").join("")}
+          ${result.files.map((file, index) => '<option value="' + index + '"' + (selection.selected === index ? " selected" : "") + ">" + escape(file.path || t("Unknown file")) + "</option>").join("")}
         </select>
       </label>
       ${result.truncated ? '<p class="muted" role="status">' + escape(t("Preview limited. Download the patch to see all changes.")) + "</p>" : ""}
       <div data-implementation-file-preview></div>`;
-    renderSelectedFile(panel);
+    renderSelectedFile(panel, selection);
   }
 
-  function renderSelectedFile(panel) {
-    const file = expanded.patch.files[expanded.selected];
+  function renderSelectedFile(panel, selection) {
+    const file = selection.patch.files[selection.selected];
     const preview = panel.querySelector("[data-implementation-file-preview]");
     if (file.binary) {
       preview.innerHTML = '<p class="muted">' + escape(t("Binary file changed. The patch preview cannot display its contents.")) + "</p>";
@@ -202,6 +240,24 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
         file.rows.map(row => '<span class="implementation-line implementation-line-' + row.kind + '">' + escape(row.text || " ") + "</span>").join("") +
         "</pre>";
     }
+  }
+
+  function setListStatus(message) {
+    status.textContent = message;
+    commentStatus.hidden = true;
+    commentStatus.replaceChildren();
+  }
+
+  function showListError() {
+    for (const notice of [status, commentStatus]) {
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "ghost implementation-text-action";
+      retry.textContent = t("Retry");
+      retry.addEventListener("click", () => void refresh());
+      notice.replaceChildren(t("Could not load implementation records."), " ", retry);
+    }
+    commentStatus.hidden = false;
   }
 
   async function refresh() {
@@ -215,79 +271,43 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
       if (!current()) return;
       const redraw = JSON.stringify(records) !== JSON.stringify(result.records);
       records = result.records;
-      if (expanded && !currentRecord(expanded.id)) expanded = null;
+      if (!currentRecord(expanded.list?.id)) expanded.list = null;
+      if (!currentRecord(expanded.comment?.id)?.commentId) expanded.comment = null;
       if (redraw) renderList();
-      status.textContent = records.length ? "" : t("No implementation records yet.");
+      setListStatus(records.length ? "" : t("No implementation records yet."));
     } catch {
       if (!current()) return;
-      status.textContent = t("Could not load implementation records.");
-      const retry = document.createElement("button");
-      retry.type = "button";
-      retry.className = "ghost implementation-text-action";
-      retry.textContent = t("Retry");
-      retry.addEventListener("click", () => void refresh());
-      status.append(" ", retry);
+      showListError();
     }
   }
 
-  async function loadPatch() {
-    const selection = expanded;
+  async function loadPatch(view, selection) {
     const scope = ctx.captureDialogScope();
     try {
       const response = await fetch(itemUrl(selection.id) + "/patch");
       if (!response.ok) throw new Error();
       const text = await response.text();
-      if (!scope() || expanded !== selection) return;
+      if (!scope() || expanded[view] !== selection) return;
       selection.patch = readPatchFiles(text);
     } catch {
-      if (!scope() || expanded !== selection) return;
+      if (!scope() || expanded[view] !== selection) return;
       selection.failed = true;
     }
-    renderExpanded();
-    if (selection.revealOnLoad) {
-      selection.revealOnLoad = false;
-      const toggle = recordToggle(selection.id);
-      // The completed preview changes the available scroll range. Only reposition if the
-      // comment jump still owns focus, so reading or navigating elsewhere is uninterrupted.
-      if (toggle && document.activeElement === toggle) toggle.scrollIntoView({ block: "start" });
-    }
+    renderRecord(view, selection.id);
   }
 
-  function recordToggle(id) {
-    return list.querySelector('[data-open-record="' + id + '"]');
+  function toggleRecord(view, id) {
+    if (!currentRecord(id)) return;
+    const previous = expanded[view];
+    const selection = previous?.id === id ? null : { id, selected: 0 };
+    expanded[view] = selection;
+    if (previous) renderRecord(view, previous.id);
+    if (!selection) return;
+    renderRecord(view, id);
+    void loadPatch(view, selection);
   }
 
-  function revealRecord(id) {
-    const toggle = recordToggle(id);
-    toggle?.focus({ preventScroll: true });
-    toggle?.scrollIntoView({ block: "start" });
-  }
-
-  function expandRecord(id, fromComment = false) {
-    if (!isCurrent() || !currentRecord(id)) return;
-    if (expanded?.id === id && fromComment) {
-      expanded.revealOnLoad = !expanded.patch && !expanded.failed;
-      revealRecord(id);
-      return;
-    }
-    if (expanded) {
-      const previous = list.querySelector('[data-implementation-record="' + expanded.id + '"]');
-      previous.querySelector("[data-open-record]").setAttribute("aria-expanded", "false");
-      const panel = previous.querySelector(".implementation-panel");
-      panel.hidden = true;
-      panel.replaceChildren();
-    }
-    if (expanded?.id === id) {
-      expanded = null;
-      return;
-    }
-    expanded = { id, selected: 0, revealOnLoad: fromComment };
-    renderExpanded();
-    if (fromComment) revealRecord(id);
-    void loadPatch();
-  }
-
-  async function deleteRecord(id) {
+  async function deleteRecord(view, id) {
     if (deleting) return;
     const scope = ctx.captureDialogScope();
     deleting = true;
@@ -319,9 +339,13 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
             throw error;
           }
           if (!scope()) return;
-          if (expanded?.id === id) expanded = null;
+          if (expanded.list?.id === id) expanded.list = null;
+          if (expanded.comment?.id === id) expanded.comment = null;
           records = records.filter(record => record.id !== id);
           renderList();
+          if (view === "comment" && document.activeElement === document.body) {
+            elements.ticketComments.querySelector(`[data-comment-id="${record.commentId}"]`)?.focus({ preventScroll: true });
+          }
           void refresh();
           void ctx.refreshDialogTicket(ticketId).catch(() => null);
         },
@@ -344,43 +368,50 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     }
   }
 
-  host.addEventListener("click", event => {
+  function handleRecordClick(event, view) {
     const button = event.target.closest("button");
     if (!button || !isCurrent()) return;
     if (button.matches("[data-add-implementation-record]")) {
+      ctx.setDetailTab("comments");
       openComposer();
       fields.open = true;
       syncSubmitLabel();
       patchInput.focus();
       return;
     }
-    if (button.matches("[data-open-record]")) {
-      expandRecord(Number(button.dataset.openRecord));
+    if (button.matches("[data-open-record], [data-comment-record]")) {
+      toggleRecord(view, Number(button.dataset.openRecord ?? button.dataset.commentRecord));
       return;
     }
     if (button.matches("[data-record-comment]")) {
       const comment = elements.ticketComments.querySelector('[data-comment-id="' + Number(button.dataset.recordComment) + '"]');
-      comment?.focus();
+      if (comment) {
+        ctx.setDetailTab("comments");
+        comment.focus({ preventScroll: true });
+        comment.scrollIntoView({ block: "nearest" });
+      }
       return;
     }
-    if (!expanded) return;
-    if (button.matches("[data-copy-commit]")) void copyCommit(expanded.id);
-    if (button.matches("[data-delete-record]")) void deleteRecord(expanded.id);
+    const selection = expanded[view];
+    if (!selection) return;
+    if (button.matches("[data-copy-commit]")) void copyCommit(selection.id);
+    if (button.matches("[data-delete-record]")) void deleteRecord(view, selection.id);
     if (button.matches("[data-retry-record]")) {
-      expanded.failed = false;
-      renderExpanded();
-      void loadPatch();
+      selection.failed = false;
+      renderRecord(view, selection.id);
+      void loadPatch(view, selection);
     }
-  });
-  host.addEventListener("change", event => {
-    if (!event.target.matches("[data-implementation-select]") || !expanded?.patch) return;
-    expanded.selected = Number(event.target.value);
-    renderSelectedFile(event.target.closest(".implementation-panel"));
-  });
-  elements.ticketComments.addEventListener("click", event => {
-    const link = event.target.closest("[data-comment-record]");
-    if (link && isCurrent()) expandRecord(Number(link.dataset.commentRecord), true);
-  });
+  }
+
+  for (const [view, root] of Object.entries({ list: host, comment: elements.ticketComments })) {
+    root.addEventListener("click", event => handleRecordClick(event, view));
+    root.addEventListener("change", event => {
+      const selection = expanded[view];
+      if (!event.target.matches("[data-implementation-select]") || !selection?.patch) return;
+      selection.selected = Number(event.target.value);
+      renderSelectedFile(event.target.closest(".implementation-panel"), selection);
+    });
+  }
   fields.addEventListener("toggle", syncSubmitLabel);
   fields.addEventListener("input", syncSubmitLabel);
   remove.addEventListener("click", () => {
@@ -466,7 +497,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
       ++listRevision;
       records = [record, ...records.filter(existing => existing.id !== record.id)];
       renderList();
-      status.textContent = "";
+      setListStatus("");
       resetDraft();
     } catch (error) {
       if (scope() && (!error.status || error.status >= 500 || error.status === 408)) {

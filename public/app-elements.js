@@ -82,6 +82,8 @@ export function getAppElements() {
     ticketViewBody: document.querySelector("#ticket-view-body"),
     commentsTabButton: document.querySelector("#comments-tab-button"),
     activityTabButton: document.querySelector("#activity-tab-button"),
+    implementationRecordsTabButton: document.querySelector("#implementation-records-tab-button"),
+    implementationRecordsSection: document.querySelector("#ticket-implementation-records"),
     commentsSection: document.querySelector("#comments-section"),
     activitySection: document.querySelector("#activity-section"),
     ticketComments: document.querySelector("#ticket-comments"),
