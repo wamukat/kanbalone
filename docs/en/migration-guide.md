@@ -457,7 +457,18 @@ Conditional comment writes require no database migration or stored token convers
 
 When connecting to an older server without the single-comment ETag contract, do not assume that it enforces `If-Match`. Require a supporting server for guarded writes or explicitly retain the older unguarded behavior. Rolling back the client does not require a database change, but removing the header removes the concurrency protection.
 
-Keep existing Group, Custom View, Task, archive and multi-ticket preview conditions. They protect different state and retain their established 400/409/428 responses. Do not replace preview tokens with a comment ETag. See the Concurrent changes section of [the API guide](./ai-api-guide.md) for the per-operation rules.
+Keep existing Group, Custom View, Task, archive and multi-ticket preview conditions. They protect different state. Legacy body/query conditions retain their established responses; in v2.0.0 a stale numeric Group DELETE `If-Match` instead returns `412 PRECONDITION_FAILED`. Do not replace preview tokens with a comment ETag. See the Concurrent changes section of [the API guide](./ai-api-guide.md) for the per-operation rules.
+
+<a id="upgrade-v2"></a>
+## Upgrading from v1.9.2 to v2.0.0
+
+There is no database, storage or export-format migration. Back up the database and attachments using the normal update procedure. Update API clients for these response changes:
+
+- Handle stale Group DELETE `If-Match` as `412 PRECONDITION_FAILED` rather than `409 STALE_GROUP`, including legacy numeric tags. Read and reconcile before retrying. Stale legacy body/query fields still return 409.
+- Membership updates can be sent directly. When no preview token is sent and additional unlisted related tickets would change, handle `409 GROUP_CONFIRMATION_REQUIRED` and review its impact instead of requiring a preliminary preview after 428. Discard membership preview tokens created before the upgrade.
+- Follow live list cursors until `nextCursor` is null. Data changes no longer invalidate ordinary cursors with 409. Counts can change and rows can repeat or be skipped after ordering/filter changes; deduplicate IDs and refresh when current results are needed. Retain the write operation's own concurrency conditions.
+
+See the [v2.0.0 release notes](../releases/v2.0.0.md) and [API examples](./api-examples.md).
 
 <a id="upgrade-v1-9"></a>
 ## Upgrading from v1.8.0 to v1.9.0

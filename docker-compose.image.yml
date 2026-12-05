@@ -2,7 +2,7 @@ name: kanbalone
 
 services:
   kanbalone:
-    image: ghcr.io/wamukat/kanbalone:v0.11.0
+    image: ghcr.io/wamukat/kanbalone:v2.0.0
     environment:
       HOST: 0.0.0.0
       PORT: 3000
