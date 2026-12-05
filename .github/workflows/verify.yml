@@ -33,6 +33,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p coverage/ci
+          git rev-parse 'HEAD^{tree}' > coverage/ci/source-tree.txt
           set -o pipefail
           pnpm check 2>&1 | tee coverage/ci/check.log
       - uses: actions/upload-artifact@v4

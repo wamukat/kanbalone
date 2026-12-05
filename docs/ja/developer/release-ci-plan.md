@@ -28,9 +28,9 @@ flowchart TD
 | ファイル | 起動 | 処理 |
 | --- | --- | --- |
 | `verify.yml` | `workflow_call` | frozen install、配布スキル検査、`pnpm check`、Chromium E2E |
-| `ci.yml` | PR / main push / 手動 | 共通検証、Dockerビルド・スモーク、固定名 **Required checks** への集約 |
+| `ci.yml` | PR / 手動 | 共通検証、Dockerビルド・スモーク、固定名 **Required checks** への集約 |
 | `prepare-release.yml` | mainから手動 | `codex/release-VERSION`でバージョン・現行配布例・日英ノートの雛形を更新しPR作成 |
-| `release.yml` | mainから手動 | dry-runで対象SHAを検証してイメージを保存。公開実行では指定IDの候補を検証し、タグ・GHCR・GitHub Releaseを公開 |
+| `release.yml` | mainから手動 | 同じ内容の成功済みPR検査を再利用し、記録がない場合だけ全件検査。dry-runで候補イメージを検証・保存し、公開実行では指定IDの候補を公開 |
 | `pages.yml` | 従来の起動条件 | 製品リリースと独立したドキュメントサイト公開 |
 
 旧`docker-image.yml`、`openapi-lint.yml`、`docker-publish.yml`は置換し、タグpushから直接イメージを公開する経路を廃止しました。

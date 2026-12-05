@@ -33,6 +33,12 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      reuse_ci: ${{ steps.ci.outputs.reuse_ci }}
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     steps:
       - name: Validate dispatch inputs before checking out target code
         env:
@@ -77,9 +83,23 @@ jobs:
           RELEASE_VERSION: ${{ inputs.version }}
           RELEASE_SHA: ${{ inputs.sha }}
         run: node scripts/release-verify.mjs
+      - name: Check out CI reuse tooling from the workflow revision
+        if: '!inputs.publish'
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: release-tooling
+          persist-credentials: false
+      - name: Reuse successful PR checks for the same source tree
+        id: ci
+        if: '!inputs.publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ inputs.sha }}
+        run: node release-tooling/scripts/release-ci.mjs
 
   verify:
-    if: '!inputs.publish'
+    if: ${{ !inputs.publish && needs.preflight.outputs.reuse_ci != 'true' }}
     needs: preflight
     uses: ./.github/workflows/verify.yml
     with:
