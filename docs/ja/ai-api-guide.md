@@ -46,10 +46,10 @@ Docker image だけを使う場合は、GitHub release tag から skill を取�
 
 ```bash
 tmpdir=$(mktemp -d)
-curl -L https://github.com/wamukat/kanbalone/archive/refs/tags/v2.0.0.tar.gz \
-  | tar -xz -C "$tmpdir" kanbalone-2.0.0/skills/kanbalone-api
+curl -L https://github.com/wamukat/kanbalone/archive/refs/tags/v1.9.3.tar.gz \
+  | tar -xz -C "$tmpdir" kanbalone-1.9.3/skills/kanbalone-api
 mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
-cp -R "$tmpdir"/kanbalone-2.0.0/skills/kanbalone-api "${CODEX_HOME:-$HOME/.codex}/skills/"
+cp -R "$tmpdir"/kanbalone-1.9.3/skills/kanbalone-api "${CODEX_HOME:-$HOME/.codex}/skills/"
 rm -rf "$tmpdir"
 ```
 

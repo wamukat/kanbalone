@@ -459,10 +459,10 @@ Taskデータがあり、実装記録がないボードは形式4でExportしま
 
 単件コメントのETag契約に対応しない旧サーバーでは、`If-Match` が検査されると仮定しないでください。条件付き更新には対応サーバーを使用するか、従来の無条件更新を明示的に選びます。クライアントを戻す際にDB変更は不要ですが、ヘッダーを除くと競合保護も失われます。
 
-既存のGroup・Custom View・Task・archive・複数チケットのpreview条件は維持してください。保護する状態は異なります。旧body/query条件の応答は維持しますが、v2.0.0ではGroup DELETEの古い数値形式 `If-Match` の不一致も `412 PRECONDITION_FAILED` になります。preview tokenをコメントのETagで置き換えません。操作別の規則は[APIガイド](./ai-api-guide.md)の「同時変更」を参照してください。
+既存のGroup・Custom View・Task・archive・複数チケットのpreview条件は維持してください。保護する状態は異なります。旧body/query条件の応答は維持しますが、v1.9.3ではGroup DELETEの古い数値形式 `If-Match` の不一致も `412 PRECONDITION_FAILED` になります。preview tokenをコメントのETagで置き換えません。操作別の規則は[APIガイド](./ai-api-guide.md)の「同時変更」を参照してください。
 
-<a id="upgrade-v2"></a>
-## v1.9.2からv2.0.0への更新
+<a id="upgrade-v1-9-3"></a>
+## v1.9.2からv1.9.3への更新
 
 DB・保存形式・エクスポート形式の移行はありません。通常の更新手順に従ってDBと添付画像をバックアップし、APIクライアントを次の応答変更に対応させてください。
 
@@ -470,7 +470,7 @@ DB・保存形式・エクスポート形式の移行はありません。通常
 - Group所属変更は直接送信できます。preview tokenを送らず、未指定の関連チケットにも変更が及ぶ場合は、428を受けて事前previewを必須とする代わりに、`409 GROUP_CONFIRMATION_REQUIRED` の影響内容を確認します。更新前に取得した所属変更用preview tokenは破棄してください。
 - 一覧は `nextCursor` がnullになるまで続きを取得します。通常のカーソルはデータ変更で409になりません。件数は変わる場合があり、並び順や絞り込みの変更で行が重複・読み飛ばされる場合があります。IDで重複を除き、最新結果が必要なら再読込します。更新操作自身の競合条件は引き続き使用してください。
 
-[v2.0.0リリースノート](../releases/v2.0.0.md)と[API利用例](./api-examples.md)も参照してください。
+[v1.9.3リリースノート](../releases/v1.9.3.md)と[API利用例](./api-examples.md)も参照してください。
 
 <a id="upgrade-v1-9"></a>
 ## v1.8.0からv1.9.0への更新
