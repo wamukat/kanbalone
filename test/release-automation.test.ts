@@ -377,10 +377,11 @@ test("stable publication rejects conflicting public digests and advances latest 
   assert.ok(pulls.every(i => i < latestPush));
 });
 
-test("the workflow runs dry-run verification and image checks in parallel and publishes separately", () => {
+test("release reuses PR checks while retaining candidate image checks and separate publication", () => {
   const workflow = readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
   assert.match(workflow, /^  preflight:\n    if: github\.ref == 'refs\/heads\/main'/m);
-  assert.match(workflow, /^  verify:\n    if: '!inputs\.publish'\n    needs: preflight$/m);
+  assert.match(workflow, /if: \$\{\{ !inputs\.publish && needs\.preflight\.outputs\.reuse_ci != 'true' \}\}/);
+  assert.match(workflow, /run: node release-tooling\/scripts\/release-ci\.mjs/);
   assert.match(workflow, /^  image:\n    if: '!inputs\.publish'\n    needs: preflight$/m);
   assert.match(workflow, /^  publish:\n    if: inputs\.publish\n    needs: preflight$/m);
   const [dryRun, publish] = workflow.split(/^  publish:\n/m);

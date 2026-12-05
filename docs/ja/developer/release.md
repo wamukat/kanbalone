@@ -76,7 +76,9 @@ App未設定の場合、Prepare releaseは`GITHUB_TOKEN`を使用します。準
 | `publish` | `false` |
 | `candidate_artifact_id` | 空欄 |
 
-対象SHA・バージョン・リリースノートを検証します。その後、共通チェックとChromium E2E、`linux/amd64`イメージのビルドと検証を並行して行います。イメージは隔離した一時volumeで起動・API書き込み・再起動後の永続化を確認します。
+対象SHA・バージョン・リリースノートを検証し、マージ済みPRの最終CIが成功していることと、実際に検査したソースの内容が公開対象と一致することを確認します。既存のCIログartifactを利用し、共通チェックとChromium E2Eは繰り返しません。その後、`linux/amd64`候補イメージをビルドし、隔離した一時volumeで起動・API書き込み・再起動後の永続化を確認します。更新・復元テストも維持します。追加の入力や承認操作は不要です。
+
+検査した内容と異なる場合や、過去の対象SHA・ログの期限切れなどで成功したCIの記録を取得できない場合は、dry-runで既存の全件検査を自動で1回実行します。記録がない状態を成功扱いにせず、手動の復旧操作も増やしません。
 
 実行が成功したら`release-image-VERSION-attempt-N` artifactをダウンロードします。実行概要またはartifact URLの`/artifacts/ID`部分から数値IDを控え、dry-runのURLとともに記録します。artifactには検証済みイメージと、コミットSHA、イメージID、アーカイブのチェックサムを含む`manifest.json`が入っています。dry-runではタグ・GitHub Release・GHCRイメージを公開しません。
 
@@ -122,7 +124,7 @@ Dockerの保存方式によってCIの`imageId`とローカルのIDが異なる�
 
 ## CIの検証範囲
 
-`ci.yml`は全PRと`main`へのpushで動作し、パスによる除外はありません。`verify.yml`でfrozen install、`pnpm check`、Chromium E2Eを実行します。CIではDockerのビルドとスモークテストも実施し、前提ジョブの失敗・中断・skipを **Required checks** の失敗として扱います。
+`ci.yml`は全PRで動作し、パスによる除外はありません。調査用の手動実行も可能ですが、`main`へのpushでは全件検査を繰り返しません。`verify.yml`でfrozen install、`pnpm check`、Chromium E2Eを実行し、実際に検査したチェックアウトのGit treeを既存のCIログartifactに記録します。CIではDockerのビルドとスモークテストも実施し、前提ジョブの失敗・中断・skipを **Required checks** の失敗として扱います。リリースのdry-runでは同じ内容のPR検査結果を再利用し、実際の候補イメージの検証は引き続き行います。
 
 ソースアーカイブには利用者向けの`skills/kanbalone-api`だけを許可し、`dev/skills`などの開発用スキルの混入を検出します。Dockerにはスキルを含めません。`pages.yml`によるドキュメントサイトの公開は、製品リリースとは独立しています。
 
