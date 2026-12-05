@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Kanbalone API
-  version: 1.9.2
+  version: 2.0.0
   summary: Ultra-light local personal kanban API for human and AI collaboration
   description: JSON request bodies use their declared types without scalar or array coercion. Closed request schemas reject unknown fields. URL parameters retain text conversion. Portable board import uses its separate versioned parser. Schema validation and JSON parsing failures include a code and structured details alongside the error message.
   license:
