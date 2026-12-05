@@ -470,7 +470,7 @@ DB・保存形式・エクスポート形式の移行はありません。通常
 - Group所属変更は直接送信できます。preview tokenを送らず、未指定の関連チケットにも変更が及ぶ場合は、428を受けて事前previewを必須とする代わりに、`409 GROUP_CONFIRMATION_REQUIRED` の影響内容を確認します。更新前に取得した所属変更用preview tokenは破棄してください。
 - 一覧は `nextCursor` がnullになるまで続きを取得します。通常のカーソルはデータ変更で409になりません。件数は変わる場合があり、並び順や絞り込みの変更で行が重複・読み飛ばされる場合があります。IDで重複を除き、最新結果が必要なら再読込します。更新操作自身の競合条件は引き続き使用してください。
 
-[v1.9.3リリースノート](../releases/v1.9.3.md)と[API利用例](./api-examples.md)も参照してください。
+[v1.9.3リリースノート](https://github.com/wamukat/kanbalone/releases/tag/v1.9.3)と[API利用例](./api-examples.md)も参照してください。
 
 <a id="upgrade-v1-9"></a>
 ## v1.8.0からv1.9.0への更新

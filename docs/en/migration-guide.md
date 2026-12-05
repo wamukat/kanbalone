@@ -468,7 +468,7 @@ There is no database, storage or export-format migration. Back up the database a
 - Membership updates can be sent directly. When no preview token is sent and additional unlisted related tickets would change, handle `409 GROUP_CONFIRMATION_REQUIRED` and review its impact instead of requiring a preliminary preview after 428. Discard membership preview tokens created before the upgrade.
 - Follow live list cursors until `nextCursor` is null. Data changes no longer invalidate ordinary cursors with 409. Counts can change and rows can repeat or be skipped after ordering/filter changes; deduplicate IDs and refresh when current results are needed. Retain the write operation's own concurrency conditions.
 
-See the [v1.9.3 release notes](../releases/v1.9.3.md) and [API examples](./api-examples.md).
+See the [v1.9.3 release notes](https://github.com/wamukat/kanbalone/releases/tag/v1.9.3) and [API examples](./api-examples.md).
 
 <a id="upgrade-v1-9"></a>
 ## Upgrading from v1.8.0 to v1.9.0
