@@ -2,47 +2,57 @@ import { createFlow } from "./app-flow-model.js";
 import { t } from "./app-i18n.js";
 import { icon } from "./icons.js";
 
+const cardSelector = "[data-flow-ticket]";
+const nodeSelector = "[data-flow-node]";
+const titleSelector = id => `#flow-open-ticket-${id}`;
+const maxTaskReads = 4;
+
 export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: esc, refreshBoardDetail, showToast }) {
   const host = elements.flowBoard;
   let detail = null;
   let boardId = null;
   let signature = "";
-  let rootId = null;
-  let selected = null;
-  let trial = [];
   let model;
-  let current;
   let loading = false;
   let sourceError = "";
-  let resetNotice = false;
   let onlyOpen = false;
-  let taskRequest;
-  let taskResult;
   let graphObserver;
+  let hoveredNode = null;
+  let openRequest = 0;
+  let redrawGraph = null;
+  let wireFrame = 0;
+  let visibleTaskOwners = new Set();
+  const taskResults = new Map();
+  const taskRequests = new Map();
+  const expandedTasks = new Set();
 
   const tr = (text, values) => esc(t(text, values));
   const refs = ids => ids.map(id => `#${id}`).join(", ");
   const preferenceKey = id => `kanbalone:flow-unfinished:${id}`;
   const isCurrent = () => state.viewMode === "flow" && state.activeBoardId === boardId
     && !elements.shell.classList.contains("custom-view-active");
-  const laneNames = () => new Map(detail.lanes.map(lane => [lane.id, lane.name]));
 
-  function clear() {
-    taskRequest?.abort();
-    taskRequest = undefined;
-    taskResult = undefined;
+  function disconnectGraph() {
+    hoveredNode = null;
     graphObserver?.disconnect();
     graphObserver = undefined;
+    cancelAnimationFrame(wireFrame);
+    wireFrame = 0;
+    redrawGraph = null;
+  }
+
+  function clear() {
+    openRequest++;
+    disconnectGraph();
+    visibleTaskOwners.clear();
+    expandedTasks.clear();
+    taskResults.clear();
+    for (const controller of taskRequests.values()) controller.abort();
     detail = null;
     model = undefined;
-    current = undefined;
     signature = "";
     boardId = null;
-    rootId = null;
-    selected = null;
-    trial = [];
     sourceError = "";
-    resetNotice = false;
     host.replaceChildren();
   }
 
@@ -73,8 +83,7 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     }
     if (boardId !== next.board.id) start(next.board.id);
     const firstLoad = !detail;
-    // Include the revision for Task-body edits and the actual flow inputs for
-    // lane changes or servers that omit the revision header.
+    // Include the actual flow inputs for lane changes or servers that omit the revision header.
     const key = JSON.stringify([next.flowRevision, next.lanes.map(lane =>
       [lane.id, lane.name, lane.position, lane.isProgressExcludedLane]), next.tickets.map(ticket =>
       [ticket.id, ticket.title, ticket.laneId, ticket.position, ticket.parentTicketId, ticket.hasChildren,
@@ -83,194 +92,231 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     sourceError = "";
     detail = next;
     if (key !== signature) {
-      resetNotice = Boolean(signature && trial.length);
       signature = key;
-      if (!next.tickets.some(ticket => ticket.id === rootId && !ticket.isArchived)) rootId = null;
-      trial = [];
-      taskRequest?.abort();
-      taskRequest = undefined;
-      taskResult = undefined;
-      model = createFlow(detail.tickets, detail.lanes, rootId);
+      taskResults.clear();
+      for (const controller of taskRequests.values()) controller.abort();
+      model = createFlow(detail.tickets, detail.lanes);
     }
     paint(firstLoad);
   }
 
-  function status(ticket) {
-    const id = ticket.id;
-    if (current.done.has(id)) return model.isParent(id) ? t("Joined and completed")
-      : ticket.isResolved ? t("Completed") : t("Completed in trial");
-    if (current.run === id) return t("Current trial ticket");
-    const waits = current.waits(id);
-    if (!model.allowed.has(id)) return t("Outside trial scope");
-    if (model.excluded(id) && !model.isParent(id)) return t("Excluded from progress");
-    if (current.cyclic.has(id) && waits.length) return t("Waiting on a dependency cycle");
-    if (model.isParent(id)) {
-      const children = model.children.get(id) ?? [];
-      const joined = children.filter(child => current.done.has(child)).length;
-      return [
-        children.length ? t("{count}/{total} children complete", { count: joined, total: children.length }) : t("Child data unavailable"),
-        ...(model.taskWait(id) ? [t("Waiting for parent Tasks")] : []),
-        ...(model.blockers.get(id).some(input => !current.done.has(input)) ? [t("Waiting on dependencies")] : []),
-      ].join(" · ");
-    }
-    if (waits.length) return t("Waiting on {refs}", { refs: refs(waits) });
-    return t("Ready, waiting for the slot");
+  function describeProgress(id) {
+    if (model.done.has(id)) return t(model.isParent(id) ? "Join complete" : "Completed");
+    if (model.plan[0] === id) return t("Next ready ticket");
+    const waits = model.waits(id);
+    const excluded = waits.filter(model.excluded);
+    const visible = waits.filter(input => !model.excluded(input));
+    return [
+      visible.length && t("Waiting on {refs}", { refs: refs(visible) }),
+      excluded.length && t("Waiting on progress-excluded tickets {refs}", { refs: refs(excluded) }),
+      model.taskWait(id) && t("Waiting for parent Tasks"),
+      model.cyclic.has(id) && t("Waiting on a dependency cycle"),
+    ].filter(Boolean).join(" · ");
   }
 
-  function paint(revealSelected = false) {
+  function renderTaskStack(id) {
+    const result = taskResults.get(id);
+    if (!result) return `<span class="flow-task-message muted">${tr("Loading Tasks…")}</span>`;
+    if (result.error) return `<div class="flow-task-message" role="status">
+      <span>${tr("Could not load Tasks")}</span>
+      <button type="button" data-flow-task-retry="${id}" aria-label="${tr("Retry Tasks for #{id}", { id })}">${tr("Retry")}</button>
+    </div>`;
+    return result.items.map(({ number, preview, done }) => `
+      <button type="button" id="flow-open-task-${id}-${number}" class="flow-task${done ? " is-done" : ""}"
+        data-flow-node="task-${id}-${number}" data-flow-open="${id}" title="${esc(preview)}">
+        <span class="flow-task-label">
+          ${tr("Task {number}", { number })}
+          <span class="flow-task-mark" aria-hidden="true">${done ? "✓" : "○"}</span>
+          <span class="visually-hidden">${tr(done ? "Completed" : "Incomplete")}</span>
+        </span>
+        <span class="flow-task-body">${esc(preview)}</span>
+      </button>`).join("");
+  }
+
+  function syncTaskLoads(tickets) {
+    visibleTaskOwners = new Set(tickets.filter(ticket => ticket.taskCount > 0 && expandedTasks.has(ticket.id)).map(ticket => ticket.id));
+    for (const [id, controller] of taskRequests) {
+      if (!visibleTaskOwners.has(id)) controller.abort();
+    }
+    pumpTasks();
+  }
+
+  function pumpTasks() {
+    if (!isCurrent() || loading) return;
+    for (const id of visibleTaskOwners) {
+      if (taskRequests.size >= maxTaskReads) return;
+      if (!taskResults.has(id) && !taskRequests.has(id)) void readTasks(id);
+    }
+  }
+
+  async function readTasks(id) {
+    const controller = new AbortController();
+    taskRequests.set(id, controller);
+    // Abort invalidates requests from previous snapshots as well as hidden stacks.
+    const accepts = () => !controller.signal.aborted && !loading && isCurrent() && visibleTaskOwners.has(id);
+    try {
+      const result = await api(`/api/tickets/${id}/tasks`, { signal: controller.signal });
+      if (accepts()) {
+        const template = document.createElement("template");
+        const items = result.tasks.map(task => {
+          // Extract plain text from the server-rendered Task without mounting its markup.
+          template.innerHTML = task.bodyHtml;
+          const preview = template.content.textContent.trim() || task.bodyMarkdown;
+          return { number: Number(task.number), preview, done: task.done };
+        });
+        taskResults.set(id, { items });
+      }
+    } catch {
+      if (accepts()) taskResults.set(id, { error: true });
+    } finally {
+      taskRequests.delete(id);
+      if (accepts() && taskResults.has(id)) updateTaskStack(id);
+      pumpTasks();
+    }
+  }
+
+  function updateTaskStack(id) {
+    const stack = host.querySelector(`[data-flow-task-owner="${id}"]`);
+    if (!stack) return;
+    const focused = stack.contains(document.activeElement);
+    stack.innerHTML = renderTaskStack(id);
+    if (focused) {
+      const focus = stack.querySelector("button") ?? host.querySelector(titleSelector(id));
+      focus?.focus({ preventScroll: true });
+    }
+    if (!wireFrame) wireFrame = requestAnimationFrame(() => {
+      wireFrame = 0;
+      redrawGraph?.();
+    });
+  }
+
+  function paint(revealNext = false) {
     if (!detail || !model) return;
     const scroll = host.querySelector(".flow-scroll");
     const offset = [scroll?.scrollLeft ?? 0, scroll?.scrollTop ?? 0];
     const previousFocus = host.contains(document.activeElement) ? document.activeElement : null;
     const focusedId = previousFocus?.id;
-    const focusedNode = previousFocus?.dataset.flowSelect;
     const focusedAction = previousFocus?.dataset.flowAction;
-    current = model.inspect(trial, onlyOpen);
-    const shown = new Set(current.visible.map(ticket => ticket.id));
-    if (!shown.has(selected)) {
-      selected = shown.has(current.run) ? current.run : shown.has(rootId) ? rootId : current.visible[0]?.id ?? null;
-    }
-    const names = laneNames();
-    const scopeOptions = detail.tickets.filter(ticket => !ticket.isArchived)
-      .toSorted((a, b) => Number(model.isParent(b.id)) - Number(model.isParent(a.id)) || a.id - b.id)
-      .map(ticket => `<option value="${ticket.id}" ${ticket.id === rootId ? "selected" : ""}>#${ticket.id} ${esc(ticket.title)}</option>`);
-    const plan = onlyOpen ? current.plan : [...trial, ...current.plan];
-    const message = sourceError || (loading ? t("Refreshing flow…") : resetNotice ? t("Board changed. The trial was reset.") : "");
+    const focusedRetry = previousFocus?.dataset.flowTaskRetry;
+    const focusedOwner = previousFocus?.dataset.flowOpen ?? focusedRetry;
+    const current = model.inspect(onlyOpen);
+    const next = model.plan[0];
+    const message = sourceError || (loading ? t("Refreshing flow…") : "");
     let firstColumn = Infinity, lastColumn = 0;
     for (const ticket of current.visible) {
       const column = model.columns.get(ticket.id);
       firstColumn = Math.min(firstColumn, column);
       lastColumn = Math.max(lastColumn, column);
     }
+    disconnectGraph();
     host.innerHTML = `
       <div class="flow-toolbar">
-        <label for="flow-scope">${tr("Flow scope")}</label>
-        <select id="flow-scope"><option value="">${tr("Entire board")}</option>${scopeOptions.join("")}</select>
         <label class="flow-check"><input type="checkbox" id="flow-unfinished" ${onlyOpen ? "checked" : ""}> ${tr("Show unfinished only")}</label>
         <button type="button" class="icon-button ghost" data-flow-action="refresh" aria-label="${tr("Refresh flow")}" title="${tr("Refresh flow")}">${icon("rotate-ccw")}</button>
       </div>
       <div class="flow-summary" aria-live="polite">
-        <span>${tr("Trial · one ticket at a time")}</span>
-        <span>${current.run ? tr("Current: {ref}", { ref: refs([current.run]) }) : tr("No ticket ready")}</span>
-        <span class="muted">${tr("{count}/{total} trial steps complete", { count: trial.length, total: model.work.length })}</span>
+        <span>${next ? tr("Next ready ticket: {ref}", { ref: refs([next]) }) : tr("No ticket ready")}</span>
         ${message ? `<span class="flow-notice">${esc(message)}</span>` : ""}
       </div>
-      ${plan.length ? `<ol class="flow-plan" aria-label="${tr("Trial order")}">${plan.map(id =>
-        `<li class="${current.done.has(id) ? "is-done" : ""}" ${id === current.run ? 'aria-current="step"' : ""}>#${id}</li>`).join("")}</ol>` : ""}
+      ${model.plan.length ? `<ol class="flow-plan" aria-label="${tr("Planned order")}">${model.plan.map(id =>
+        `<li ${id === next ? 'aria-current="step"' : ""}>#${id}</li>`).join("")}</ol>` : ""}
       ${current.visible.length ? `
-        <div class="flow-legend muted"><span>${tr("Dependency")}</span><span>${tr("Child completion")}</span></div>
+        <div class="flow-legend muted"><span>${tr("Dependency")}</span><span>${tr("Child completion")}</span>${current.visible.some(ticket => ticket.taskCount > 0 && expandedTasks.has(ticket.id)) ? '<span>Task</span>' : ""}</div>
         <div class="flow-scroll" role="region" aria-label="${tr("Ticket dependency diagram")}" tabindex="0">
           <div class="flow-graph" style="--flow-columns:${lastColumn - firstColumn + 1}">
             <svg class="flow-wires" aria-hidden="true">
               <defs>
                 <marker id="flow-blocker-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z"/></marker>
                 <marker id="flow-child-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z"/></marker>
+                <marker id="flow-highlight-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z"/></marker>
               </defs>
               <g></g>
             </svg>
             ${current.visible.map(ticket => {
               const id = ticket.id;
-              const parent = model.isParent(id);
-              return `<article class="flow-card ${parent ? "is-parent" : ""} ${current.done.has(id) ? "is-done" : ""} ${current.run === id ? "is-running" : ""}" data-flow-ticket="${id}" style="grid-column:${model.columns.get(id) - firstColumn + 1}">
-                <div class="flow-card-meta"><span>#${id}${parent ? ` · ${tr("Parent join")}` : ticket.parentTicketId != null ? ` · ${tr("Child ticket")}` : ""}</span><span>${esc(names.get(ticket.laneId) ?? "")}</span></div>
-                <button type="button" class="flow-card-title" data-flow-select="${id}" aria-pressed="${id === selected}">${esc(ticket.title)}</button>
-                <div class="flow-card-status">${esc(status(ticket))}</div>
-                ${ticket.taskCount ? `<div class="flow-task-count">${tr("Tasks {count}/{total}", { count: ticket.doneTaskCount, total: ticket.taskCount })}</div>` : ""}
-              </article>`;
+              const hasTasks = ticket.taskCount > 0;
+              const tasksOpen = hasTasks && expandedTasks.has(id);
+              const taskLabel = tr(tasksOpen ? "Hide Tasks for #{id}" : "Show Tasks for #{id}", { id });
+              const done = model.done.has(id);
+              const progress = describeProgress(id);
+              const tooltip = progress ? `${ticket.title}\n${progress}` : ticket.title;
+              return `<div class="flow-ticket-group${tasksOpen ? " has-task-column" : ""}" style="grid-column:${model.columns.get(id) - firstColumn + 1}">
+                <article class="flow-card${done ? " is-done" : ""}${next === id ? " is-next" : ""}" data-flow-ticket="${id}" data-flow-node="${id}">
+                  <span class="flow-card-identity"><span class="flow-card-id">#${id}</span>
+                    ${hasTasks ? `<button type="button" id="flow-toggle-tasks-${id}" class="flow-task-toggle ghost" data-flow-toggle-tasks="${id}" aria-expanded="${tasksOpen}" aria-controls="flow-tasks-${id}" aria-label="${taskLabel}" title="${taskLabel}">Task ${ticket.taskCount}${icon("chevron-right")}</button>` : ""}
+                  </span>
+                  <button type="button" id="flow-open-ticket-${id}" class="flow-card-title" data-flow-open="${id}"
+                    title="${esc(tooltip)}"${progress ? ` aria-description="${esc(progress)}"` : ""}>${esc(ticket.title)}</button>
+                </article>
+                ${hasTasks ? `<div id="flow-tasks-${id}"${tasksOpen ? ` class="flow-task-stack" data-flow-task-owner="${id}"` : " hidden"}>${tasksOpen ? renderTaskStack(id) : ""}</div>` : ""}
+              </div>`;
             }).join("")}
           </div>
-        </div>` : `<p class="flow-empty">${tr(onlyOpen ? "No unfinished tickets. Clear the filter to show completed tickets." : "No tickets in this flow.")}</p>`}
-      <div class="flow-detail"></div>`;
+        </div>` : `<p class="flow-empty">${tr(onlyOpen ? "No unfinished tickets. Clear the filter to show completed tickets." : "No tickets in this flow.")}</p>`}`;
     const after = host.querySelector(".flow-scroll");
     if (after) {
       [after.scrollLeft, after.scrollTop] = offset;
       const graph = after.querySelector(".flow-graph");
-      graphObserver?.disconnect();
-      graphObserver = new ResizeObserver(() => drawWires(graph, current.edges));
+      redrawGraph = () => {
+        if (!graph.isConnected) return;
+        if (!hoveredNode?.isConnected || !hoveredNode.matches(":hover")) hoveredNode = null;
+        drawWires(graph, current.edges);
+        syncHighlight();
+      };
+      redrawGraph();
+      graphObserver = new ResizeObserver(redrawGraph);
       graphObserver.observe(graph);
-      drawWires(graph, current.edges);
-      if (revealSelected) revealCard(after, selected);
-    } else graphObserver?.disconnect();
-    paintDetail();
-    const focus = focusedId ? host.querySelector(`#${focusedId}`) : focusedNode
-      ? host.querySelector(`[data-flow-select="${focusedNode}"]`) : focusedAction
+      graphObserver.observe(after);
+      if (revealNext && next != null) revealCard(after, next);
+    }
+    const focus = focusedId ? host.querySelector(`#${focusedId}`) : focusedRetry
+      ? host.querySelector(`[data-flow-task-retry="${focusedRetry}"]`) : focusedAction
         ? host.querySelector(`[data-flow-action="${focusedAction}"]`) : null;
     if (focus && !focus.disabled) focus.focus({ preventScroll: true });
-    else if (previousFocus) host.querySelector("#flow-unfinished")?.focus({ preventScroll: true });
+    else if (previousFocus) {
+      const fallback = (focusedOwner && host.querySelector(titleSelector(focusedOwner))) || host.querySelector("#flow-unfinished");
+      fallback?.focus({ preventScroll: true });
+    }
+    syncTaskLoads(current.visible);
   }
 
-  function paintDetail() {
-    const panel = host.querySelector(".flow-detail");
-    if (!panel) return;
-    const ticket = model.byId.get(selected);
-    const controls = `<button type="button" class="icon-button ghost" data-flow-action="reset" ${trial.length ? "" : "disabled"} title="${tr("Reset trial")}" aria-label="${tr("Reset trial")}">${icon("rotate-ccw")}</button>`;
-    if (!ticket) {
-      panel.innerHTML = trial.length ? controls : "";
-      return;
-    }
-    const parent = model.isParent(ticket.id);
-    const inputs = model.blockers.get(ticket.id) ?? [];
-    const children = model.children.get(ticket.id) ?? [];
-    const renderRefs = ids => ids.map(id => `<span class="flow-ref">${current.done.has(id) ? "✓ " : ""}#${id}</span>`).join("");
-    const tasks = taskResult?.id === ticket.id ? taskResult : null;
-    const taskList = tasks?.error ? `<p role="status">${esc(tasks.error)}</p><button type="button" data-flow-action="tasks">${tr("Retry Tasks")}</button>`
-      : tasks ? tasks.items.map(task => `<details><summary>${tr("Task {number}", { number: task.number })} · ${tr(task.done ? "Completed" : "Unfinished")}</summary>
-         <div class="markdown">${task.bodyHtml}</div></details>`).join("")
-        : `<span class="muted">${tr("Loading Tasks…")}</span>`;
-    panel.innerHTML = `
-      <div class="flow-detail-top">
-        <div><h3>#${ticket.id} ${esc(ticket.title)}</h3><span>${esc(status(ticket))}</span></div>
-        <div class="flow-detail-actions">
-          <button type="button" data-flow-action="open">${tr("Open ticket")}</button>
-          ${controls}
-          ${current.run === ticket.id ? `<button type="button" class="primary-action" data-flow-action="complete" ${loading || sourceError ? "disabled" : ""}>${tr("Try completion")}</button>` : ""}
-        </div>
-      </div>
-      ${inputs.length ? `<div class="flow-detail-refs"><span>${tr("Dependencies")}</span>${renderRefs(inputs)}</div>` : ""}
-      ${parent ? `<div class="flow-detail-refs"><span>${tr("Children")}</span>${renderRefs(children)}</div>` : ""}
-      ${ticket.taskCount ? `<section class="flow-tasks"><h4>${tr("Tasks {count}/{total}", { count: ticket.doneTaskCount, total: ticket.taskCount })}</h4>${taskList}</section>` : ""}`;
-    if (!loading && ticket.taskCount && !tasks && taskRequest?.ticketId !== ticket.id) void loadTasks(ticket.id);
+  function syncHighlight() {
+    const graph = host.querySelector(".flow-graph");
+    if (!graph) return;
+    const focusedNode = graph.querySelector("[data-flow-open]:focus-visible")?.closest(nodeSelector);
+    highlightConnections(graph, hoveredNode ?? focusedNode);
   }
 
-  async function loadTasks(id) {
-    taskRequest?.abort();
-    const request = Object.assign(new AbortController(), { ticketId: id });
-    taskRequest = request;
-    const source = signature;
-    const scope = rootId;
-    const accepts = () => request === taskRequest && isCurrent() && source === signature && scope === rootId && selected === id;
-    try {
-      const result = await api(`/api/tickets/${id}/tasks`, { signal: request.signal });
-      if (!accepts()) return;
-      taskResult = { id, items: result.tasks };
-    } catch (error) {
-      if (!accepts() || request.signal.aborted) return;
-      taskResult = { id, error: error.message };
-    } finally {
-      if (taskRequest === request) taskRequest = undefined;
-    }
-    paintDetail();
-  }
+  host.addEventListener("pointerover", event => {
+    if (!isCurrent() || event.pointerType === "touch") return;
+    const node = event.target.closest(nodeSelector);
+    if (!node || node === hoveredNode) return;
+    hoveredNode = node;
+    syncHighlight();
+  });
+
+  host.addEventListener("pointerout", event => {
+    if (!hoveredNode || hoveredNode !== event.target.closest(nodeSelector) || hoveredNode.contains(event.relatedTarget)) return;
+    hoveredNode = null;
+    syncHighlight();
+  });
+
+  host.addEventListener("focusin", event => {
+    if (!event.target.matches("[data-flow-open]:focus-visible")) return;
+    hoveredNode = null;
+    syncHighlight();
+  });
+
+  host.addEventListener("focusout", event => {
+    if (event.target.matches("[data-flow-open]")) queueMicrotask(syncHighlight);
+  });
 
   host.addEventListener("change", event => {
-    if (!isCurrent() || !detail) return;
-    if (event.target.id === "flow-unfinished") {
-      onlyOpen = event.target.checked;
-      try { localStorage.setItem(preferenceKey(boardId), String(onlyOpen)); }
-      catch { /* Session-only preference. */ }
-    } else if (event.target.id === "flow-scope") {
-      rootId = Number(event.target.value) || null;
-      trial = [];
-      selected = null;
-      taskRequest?.abort();
-      taskRequest = undefined;
-      taskResult = undefined;
-      resetNotice = false;
-      model = createFlow(detail.tickets, detail.lanes, rootId);
-      const region = host.querySelector(".flow-scroll");
-      if (region) region.scrollTo(0, 0);
-    } else return;
-    paint(event.target.id === "flow-scope");
+    if (!isCurrent() || !detail || event.target.id !== "flow-unfinished") return;
+    onlyOpen = event.target.checked;
+    try { localStorage.setItem(preferenceKey(boardId), String(onlyOpen)); }
+    catch { /* Session-only preference. */ }
+    paint();
   });
 
   host.addEventListener("click", event => {
@@ -279,41 +325,64 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     const action = button.dataset.flowAction;
     if (action === "refresh") {
       void refreshBoardDetail().catch(error => showToast(error.message, "error"));
-    } else if (button.dataset.flowSelect) {
-      selected = Number(button.dataset.flowSelect);
+    } else if (button.dataset.flowToggleTasks) {
+      const id = Number(button.dataset.flowToggleTasks);
+      if (expandedTasks.has(id)) expandedTasks.delete(id);
+      else expandedTasks.add(id);
+      button.focus({ preventScroll: true });
       paint();
-    } else if (action === "open") {
-      const id = selected;
-      void openEditor(id, "view", null, null, () => isCurrent() && selected === id)
-        .catch(error => showToast(error.message, "error"));
-    } else if (action === "tasks") {
-      taskResult = undefined;
-      paintDetail();
-    } else if (action === "reset") {
-      trial = [];
-      selected = null;
-      resetNotice = false;
-      paint(true);
-    } else if (action === "complete" && !loading && !sourceError && state.boardNavigationReady && current.run === selected) {
-      trial.push(selected);
-      selected = model.inspect(trial, onlyOpen).run ?? rootId ?? model.byId.get(selected).parentTicketId ?? selected;
-      paint(true);
+      if (expandedTasks.has(id)) revealCard(host.querySelector(".flow-scroll"), id, true);
+    } else if (button.dataset.flowTaskRetry) {
+      const id = Number(button.dataset.flowTaskRetry);
+      if (!visibleTaskOwners.has(id) || !taskResults.get(id)?.error) return;
+      taskResults.delete(id);
+      updateTaskStack(id);
+      pumpTasks();
+    } else if (button.dataset.flowOpen) {
+      const id = Number(button.dataset.flowOpen);
+      const originBoard = boardId;
+      const request = ++openRequest;
+      const stillOpening = () => isCurrent() && boardId === originBoard && request === openRequest
+        && host.querySelector(titleSelector(id)) != null;
+      button.focus({ preventScroll: true });
+      void openEditor(id, "view", null, null, stillOpening).catch(error => {
+        if (stillOpening()) showToast(error.message, "error");
+      });
     }
   });
 
   return { load, start, fail, clear };
 }
 
-function revealCard(region, selected) {
-  const card = region.querySelector(`[data-flow-ticket="${selected}"]`);
+function highlightConnections(graph, node) {
+  const id = node?.dataset.flowNode;
+  const neighbors = new Set();
+  graph.classList.toggle("has-highlight", id != null);
+  for (const path of graph.querySelectorAll("[data-flow-from]")) {
+    const { flowFrom, flowTo } = path.dataset;
+    const incident = id === flowFrom || id === flowTo;
+    path.classList.toggle("is-highlighted", incident);
+    if (incident) neighbors.add(id === flowFrom ? flowTo : flowFrom);
+  }
+  for (const other of graph.querySelectorAll(nodeSelector)) {
+    other.classList.toggle("is-highlight-source", other === node);
+    other.classList.toggle("is-highlighted", other === node || neighbors.has(other.dataset.flowNode));
+  }
+}
+
+function revealCard(region, id, includeTasks = false) {
+  const card = region.querySelector(`[data-flow-ticket="${id}"]`);
   if (!card) return;
   const view = region.getBoundingClientRect();
   const rect = card.getBoundingClientRect();
-  const left = rect.left - view.left;
+  const horizontal = includeTasks ? card.closest(".flow-ticket-group").getBoundingClientRect() : rect;
+  const left = horizontal.left - view.left;
   const top = rect.top - view.top;
   const spacing = 12;
   if (left < spacing) region.scrollLeft += left - spacing;
-  else if (left + rect.width > region.clientWidth - spacing) region.scrollLeft += left + rect.width - region.clientWidth + spacing;
+  else if (left + horizontal.width > region.clientWidth - spacing) {
+    region.scrollLeft += Math.min(left - spacing, left + horizontal.width - region.clientWidth + spacing);
+  }
   if (top < spacing) region.scrollTop += top - spacing;
   else if (top + rect.height > region.clientHeight - spacing) region.scrollTop += top + rect.height - region.clientHeight + spacing;
 }
@@ -321,12 +390,31 @@ function revealCard(region, selected) {
 function drawWires(graph, edges) {
   const svg = graph.querySelector("svg");
   const origin = graph.getBoundingClientRect();
-  const positions = new Map([...graph.querySelectorAll("[data-flow-ticket]")].map(card => {
+  const taskPaths = [];
+  const positions = new Map([...graph.querySelectorAll(".flow-ticket-group")].map(group => {
+    const card = group.querySelector(cardSelector);
     const rect = card.getBoundingClientRect();
-    return [Number(card.dataset.flowTicket), {
+    const bounds = group.getBoundingClientRect();
+    const stack = group.querySelector(".flow-task-stack");
+    const id = card.dataset.flowTicket;
+    const position = {
       left: rect.left - origin.left, right: rect.right - origin.left,
-      y: rect.top - origin.top + rect.height / 2, column: Number(card.style.gridColumn),
-    }];
+      bottom: rect.bottom - origin.top, y: rect.top - origin.top + rect.height / 2,
+      offset: Math.max(0, Math.min(12, rect.height / 2 - 4)), column: Number(group.style.gridColumn),
+      exit: bounds.right - origin.left, bottomExit: stack ? bounds.bottom - origin.top : null,
+    };
+    if (stack) {
+      const tasks = [...stack.querySelectorAll(nodeSelector)];
+      for (const [index, task] of tasks.entries()) {
+        const target = task.getBoundingClientRect();
+        const fromY = position.y + position.offset * (2 * (index + 1) / (tasks.length + 1) - 1);
+        const toX = target.left - origin.left, toY = target.top - origin.top + target.height / 2;
+        const split = (position.right + toX) / 2;
+        const d = `M${position.right} ${fromY}C${split} ${fromY} ${split} ${toY} ${toX} ${toY}`;
+        taskPaths.push(`<path class="flow-edge-task" data-flow-from="${id}" data-flow-to="${task.dataset.flowNode}" d="${d}"/>`);
+      }
+    }
+    return [Number(id), position];
   }));
   const routes = edges.flatMap(({ from, to, kind }) => {
     const source = positions.get(from), target = positions.get(to);
@@ -362,18 +450,23 @@ function drawWires(graph, edges) {
   const railStart = graph.offsetHeight - padding + 16;
   const paths = routes.map(route => {
     const { source: a, target: b, kind, railKey } = route;
-    const ay = a.y + route.output({ min: -16, max: 16 }), by = b.y + route.input({ min: -16, max: 16 });
+    // An ordinary connector starts on the ticket itself. If the Task stack
+    // occupies its right side, leave below that stack before crossing stages.
+    const bottom = a.bottomExit != null;
+    const ay = bottom ? a.bottomExit - (kind === "child" ? 5 : 13) : a.y + route.output({ min: -a.offset, max: a.offset });
+    const by = b.y + route.input({ min: -b.offset, max: b.offset });
+    const start = bottom ? `M${a.right - (kind === "child" ? 10 : 22)} ${a.bottom}V${ay}` : `M${a.right} ${ay}`;
     let d;
     if (route.usesRail) {
-      const outX = a.right + route.depart({ min: 4, max: 14 });
+      const outX = a.exit + route.depart({ min: 4, max: 14 });
       const inX = b.left - route.arrive({ min: 4, max: 14 });
       const rail = railStart + 8 * rails.get(railKey);
-      d = `M${a.right} ${ay}H${outX}V${rail}H${inX}V${by}H${b.left}`;
+      d = `${start}H${outX}V${rail}H${inX}V${by}H${b.left}`;
     } else {
-      const x = a.right + route.cross({ min: 16, max: 32 });
-      d = `M${a.right} ${ay}H${x}V${by}H${b.left}`;
+      const x = a.exit + route.cross({ min: 16, max: 32 });
+      d = `${start}H${x}V${by}H${b.left}`;
     }
-    return `<path class="flow-edge-${kind}" d="${d}" marker-end="url(#flow-${kind}-arrow)"/>`;
+    return `<path class="flow-edge-${kind}" data-flow-from="${route.from}" data-flow-to="${route.to}" d="${d}" marker-end="url(#flow-${kind}-arrow)"/>`;
   });
-  svg.querySelector("g").innerHTML = paths.join("");
+  svg.querySelector("g").innerHTML = paths.concat(taskPaths).join("");
 }

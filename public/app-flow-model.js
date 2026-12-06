@@ -3,14 +3,12 @@
 /** @typedef {import("./app-flow-model.js").FlowLane} FlowLane */
 /** @typedef {import("./app-flow-model.js").FlowEdge} FlowEdge */
 
-// Build the execution and display graphs from the same complete board snapshot.
-// Only the execution scope can supply simulated completions.
+// Check requirements against the complete snapshot; project only tickets in scope for progress.
 /** @template {FlowTicket} Ticket
  * @param {Ticket[]} tickets
  * @param {FlowLane[]} lanes
- * @param {number | null} rootId
  */
-export function createFlow(tickets, lanes, rootId = null) {
+export function createFlow(tickets, lanes) {
   const byId = new Map(tickets.map(ticket => [ticket.id, ticket]));
   const laneById = new Map(lanes.map(lane => [lane.id, lane]));
   const live = tickets.filter(ticket => !ticket.isArchived);
@@ -40,64 +38,52 @@ export function createFlow(tickets, lanes, rootId = null) {
       successors.set(id, outgoing);
     }
   }
-  /** @type {Set<number>} */ const allowed = new Set();
-  if (rootId == null) {
-    for (const ticket of live) allowed.add(ticket.id);
-  } else {
-    const queue = [rootId];
-    for (const id of queue) {
-      const ticket = byId.get(id);
-      if (allowed.has(id) || !ticket || ticket.isArchived) continue;
-      allowed.add(id);
-      queue.push(...children.get(id) ?? []);
-    }
-  }
-  const excluded = (/** @type {number} */ id) => {
-    const lane = laneById.get(byId.get(id)?.laneId ?? 0);
-    return !lane || lane.isProgressExcludedLane === true;
-  };
+  const excluded = (/** @type {number} */ id) => laneById.get(byId.get(id)?.laneId ?? 0)?.isProgressExcludedLane === true;
   const sort = (/** @type {Ticket} */ a, /** @type {Ticket} */ b) => (laneById.get(b.laneId ?? 0)?.position ?? -1) - (laneById.get(a.laneId ?? 0)?.position ?? -1)
     || a.position - b.position || a.id - b.id;
-  const work = live.filter(ticket => allowed.has(ticket.id) && !isParent(ticket.id) && !ticket.isResolved && !excluded(ticket.id))
+  const eligible = live.filter(ticket => !excluded(ticket.id));
+  const work = eligible.filter(ticket => !isParent(ticket.id) && !ticket.isResolved && laneById.has(ticket.laneId ?? 0))
     .sort(sort).map(ticket => ticket.id);
-  const workIds = new Set(work);
 
-  function progress(/** @type {number[]} */ trial = []) {
-    /** @type {Set<number>} */ const done = new Set();
-    const pending = new Map([...requirements].map(([id, inputs]) => [id, inputs.length]));
-    const canJoin = (/** @type {number} */ id) => children.has(id) && !taskWait(id);
-    function complete(/** @type {number[]} */ ids) {
-      const queue = [...ids];
-      for (const id of queue) {
-        if (done.has(id)) continue;
-        done.add(id);
-        for (const next of successors.get(id) ?? []) {
-          const remaining = (pending.get(next) ?? 0) - 1;
-          pending.set(next, remaining);
-          if (remaining === 0 && canJoin(next)) queue.push(next);
+  /** @type {Set<number>} */ const completed = new Set();
+  const pending = new Map([...requirements].map(([id, inputs]) => [id, inputs.length]));
+  function complete(/** @type {number[]} */ ids, /** @type {boolean} */ projecting) {
+    const queue = [...ids];
+    for (const id of queue) {
+      if (completed.has(id)) continue;
+      completed.add(id);
+      for (const next of successors.get(id) ?? []) {
+        const remaining = (pending.get(next) ?? 0) - 1;
+        pending.set(next, remaining);
+        if (remaining === 0 && children.has(next) && !taskWait(next) && (!projecting || !excluded(next))) {
+          queue.push(next);
         }
       }
     }
-    complete([...live.filter(ticket => ticket.isResolved && !isParent(ticket.id)).map(ticket => ticket.id),
-      ...trial.filter(id => workIds.has(id))]);
-    const next = () => work.find(id => !done.has(id) && pending.get(id) === 0);
-    return { done, next, complete };
   }
-  const initial = progress().done;
+  complete(live.filter(ticket => ticket.isResolved && !isParent(ticket.id)).map(ticket => ticket.id), false);
+  const done = new Set(completed);
+  const waits = (/** @type {number} */ id) => (requirements.get(id) ?? []).filter(input => !done.has(input));
+
+  // Forecast the order without altering the completed set used by the view.
+  const plan = [];
+  const nextReady = () => work.find(id => !completed.has(id) && pending.get(id) === 0);
+  for (let id = nextReady(); id !== undefined; id = nextReady()) {
+    plan.push(id);
+    complete([id], true);
+  }
+
   /** @type {Set<number>} */ const visibleIds = new Set();
-  const queue = rootId == null
-    ? live.filter(ticket => !initial.has(ticket.id) && !excluded(ticket.id)).map(ticket => ticket.id)
-    : [...allowed];
-  // Include the connected family and dependency context. A selected subtree
-  // follows only prerequisites outside its scope, never unrelated successors.
+  const queue = eligible.filter(ticket => !done.has(ticket.id)).map(ticket => ticket.id);
+  // Include related completed tickets without introducing hidden cards or bypass edges.
   for (const id of queue) {
     const ticket = byId.get(id);
-    if (visibleIds.has(id) || !ticket || ticket.isArchived) continue;
+    if (visibleIds.has(id) || !ticket || ticket.isArchived || excluded(id)) continue;
     visibleIds.add(id);
     queue.push(...requirements.get(id) ?? []);
-    if (rootId == null) queue.push(...successors.get(id) ?? []);
+    queue.push(...successors.get(id) ?? []);
   }
-  const projection = live.filter(ticket => visibleIds.has(ticket.id));
+  const projection = eligible.filter(ticket => visibleIds.has(ticket.id));
   /** @type {FlowEdge[]} */ const edges = [];
   for (const ticket of projection) {
     for (const id of blockers.get(ticket.id) ?? []) {
@@ -109,27 +95,16 @@ export function createFlow(tickets, lanes, rootId = null) {
   }
   const { columns } = flowColumns(projection.map(ticket => ticket.id), edges);
   projection.sort((a, b) => (columns.get(a.id) ?? 0) - (columns.get(b.id) ?? 0)
-    || Number(initial.has(a.id)) - Number(initial.has(b.id)) || sort(a, b));
+    || Number(done.has(a.id)) - Number(done.has(b.id)) || sort(a, b));
+  const incomplete = projection.filter(ticket => !done.has(ticket.id)).map(ticket => ticket.id);
+  const { cyclic } = flowColumns(incomplete, edges.filter(edge => !done.has(edge.from) && !done.has(edge.to)));
 
-  function inspect(/** @type {number[]} */ trial, /** @type {boolean} */ unfinishedOnly) {
-    const current = progress(trial);
-    const done = new Set(current.done);
-    const plan = [];
-    for (let id = current.next(); id !== undefined; id = current.next()) {
-      plan.push(id);
-      current.complete([id]);
-    }
-    const visible = projection.filter(ticket => !unfinishedOnly || !done.has(ticket.id));
-    const ids = new Set(visible.map(ticket => ticket.id));
-    const incomplete = projection.filter(ticket => !done.has(ticket.id)).map(ticket => ticket.id);
-    const { cyclic } = flowColumns(incomplete, edges.filter(edge => !done.has(edge.from) && !done.has(edge.to)));
-    return {
-      done, plan, visible, cyclic, edges: edges.filter(edge => ids.has(edge.from) && ids.has(edge.to)),
-      run: plan[0],
-      waits: (/** @type {number} */ id) => (requirements.get(id) ?? []).filter(input => !done.has(input)),
-    };
+  function inspect(/** @type {boolean} */ unfinishedOnly) {
+    if (!unfinishedOnly) return { visible: projection, edges };
+    const visible = projection.filter(ticket => !done.has(ticket.id));
+    return { visible, edges: edges.filter(edge => !done.has(edge.from) && !done.has(edge.to)) };
   }
-  return { byId, children, isParent, taskWait, blockers, excluded, allowed, columns, work, inspect };
+  return { byId, children, isParent, taskWait, blockers, excluded, columns, done, waits, cyclic, plan, inspect };
 }
 
 function flowColumns(/** @type {number[]} */ ids, /** @type {FlowEdge[]} */ edges) {
