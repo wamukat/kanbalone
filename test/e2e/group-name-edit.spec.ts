@@ -157,7 +157,7 @@ test("Group name edits in place and confirms only on Enter", async ({ page }) =>
     await input.fill("Tab draft");
     await input.press("Tab");
     await expect(input).toHaveCount(0);
-    await expect(trigger).toBeFocused();
+    await expect(page.getByRole("button", { name: "Group progress breakdown", exact: true })).toBeFocused();
     expect(writes).toEqual([]);
 
     await openName(page);

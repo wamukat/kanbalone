@@ -218,7 +218,7 @@ test("Group writes keep a search that hides the newly created or added ticket", 
     const unassigned = await createTicket(page.request, baseUrl, board.id, { title: "Added outside search", laneId: lanes[0].id });
     await page.goto(`${baseUrl}/boards/${board.id}/group`);
     await search(page).fill("Selected package");
-    await expect(page.locator(".group-result-count")).toHaveText("1 of 1 tickets match");
+    await expect(page.locator(".group-result-count")).toHaveText("1 matching · 1 searchable");
 
     await page.getByRole("button", { name: "Create ticket", exact: true }).click();
     await page.locator("#ticket-title").fill("Created outside search");
@@ -235,11 +235,11 @@ test("Group writes keep a search that hides the newly created or added ticket", 
     await page.locator(`[data-group-pick="${unassigned.id}"]`).click();
     await page.getByRole("button", { name: "Add ticket", exact: true }).click();
     await expect(page.locator("#toast")).toHaveText("Tickets added. Some are hidden by the current filters.");
-    await expect(page.locator(".group-result-count")).toHaveText("1 of 3 tickets match");
+    await expect(page.locator(".group-result-count")).toHaveText("1 matching · 3 searchable");
     await expect(page.locator("[data-group-ticket]")).toHaveAttribute("data-group-ticket", String(matching.id));
     expect(await (await page.request.get(`${baseUrl}/api/tickets/${unassigned.id}`)).json()).toMatchObject({ groupId: group.id });
     await page.reload();
     await expect(search(page)).toHaveValue("Selected package");
-    await expect(page.locator(".group-result-count")).toHaveText("1 of 3 tickets match");
+    await expect(page.locator(".group-result-count")).toHaveText("1 matching · 3 searchable");
   } finally { await close(); }
 });

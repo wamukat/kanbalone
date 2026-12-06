@@ -44,7 +44,7 @@ test("Group keeps the List alignment and shows both ticket actions at the top le
     expect(groupTitle.fontWeight).toBe(listTitle.fontWeight);
     expect(groupTitle.border).toBe("0px");
     expect(groupTitle.background).toBe("rgba(0, 0, 0, 0)");
-    await expect(page.locator(".group-detail-heading .group-ticket-count")).toHaveText("2 open · 2 total");
+    await expect(page.locator(".group-detail-heading .group-ticket-count")).toHaveText("Progress: 0/2 complete");
     await expect(page.locator(".group-ticket-toolbar .group-ticket-count")).toHaveCount(0);
     const lanePositions = await page.locator(".group-ticket-meta").evaluateAll(es => es.map(e => e.getBoundingClientRect().left));
     expect(Math.max(...lanePositions) - Math.min(...lanePositions)).toBeLessThanOrEqual(1);
