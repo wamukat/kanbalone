@@ -112,6 +112,7 @@ export function createEditorModule(ctx) {
     isDialogCurrent,
     isComposing,
     isSaveShortcut,
+    syncRelationLink: available => visitModule.syncRelationLink(available),
   });
 
   const visitModule = createTicketVisitModule({
@@ -221,6 +222,7 @@ export function createEditorModule(ctx) {
     captureDialogScope,
     isSaveShortcut,
     imageAttachments,
+    onProgress: visitModule.syncTaskProgress,
     onSaved: async (ticketId) => {
       const isCurrent = captureDialogScope();
       const request = ++activityRequest;

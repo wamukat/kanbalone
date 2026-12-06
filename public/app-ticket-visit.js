@@ -5,7 +5,12 @@ import { setSectionHelpExpanded } from "./app-section-help.js";
 import { renderTicketVisit } from "./app-ticket-visit-renderer.js";
 
 export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showActivity, refreshNormal }) {
+  const controls = dialog.querySelector("#ticket-visit-controls");
   const tabs = dialog.querySelector("#ticket-visit-tabs");
+  const bodyLink = controls.querySelector('[data-ticket-jump="body"]');
+  const relationLink = controls.querySelector('[data-ticket-jump="relations"]');
+  const taskLink = controls.querySelector('[data-ticket-jump="tasks"]');
+  const taskProgress = taskLink.querySelector("#ticket-task-progress");
   const changes = dialog.querySelector("#ticket-visit-changes");
   const content = dialog.querySelector("#ticket-visit-content");
   const updateNotice = dialog.querySelector("#ticket-visit-update");
@@ -24,7 +29,7 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
   function applyMode() {
     normal.hidden = !viewing || mode !== "normal";
     changes.hidden = !viewing || mode === "normal";
-    tabs.hidden = !viewing || mode === "loading";
+    controls.hidden = !viewing || mode === "loading";
     for (const button of tabButtons) {
       button.hidden = button.dataset.visitTab === "changes" && !hasBaseline;
       const selected = button.dataset.visitTab === mode;
@@ -41,6 +46,51 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
     applyMode();
     scroll.scrollTop = scrollTops[mode];
     if (mode === "normal" && session?.didUpdate) refreshCurrentView(session);
+  }
+
+  function reveal(target, section = target) {
+    if (!target || !section || !target.getClientRects().length) return;
+    scroll.scrollTop += section.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+    target.focus({ preventScroll: true });
+  }
+
+  dialog.addEventListener("click", event => {
+    const link = event.target.closest("a[data-ticket-jump]");
+    if (!link) return;
+    event.preventDefault();
+    if (controls.hidden || link.hidden) return;
+    switchMode("normal");
+    const section = normal.querySelector(link.getAttribute("href"));
+    if (!section) return;
+    switch (link.dataset.ticketJump) {
+      case "body": {
+        const bodyTabs = normal.querySelector("#ticket-body-tabs");
+        const input = section.querySelector("[data-detail-body-input]");
+        if (!bodyTabs.hidden) reveal(input ?? bodyTabs.querySelector('[aria-selected="true"]'), bodyTabs);
+        else reveal(input ?? section, section);
+        break;
+      }
+      case "tasks":
+        reveal(section.querySelector("#ticket-tasks-heading"), section);
+        break;
+      case "records":
+        reveal(section.querySelector('[aria-selected="true"]'), section);
+        break;
+      default:
+        reveal(section);
+        break;
+    }
+  });
+
+  function syncTaskProgress(summary) {
+    taskProgress.textContent = summary ? `${summary.done}/${summary.total}` : "";
+    taskProgress.hidden = !summary;
+    taskLink.setAttribute("aria-label", summary ? t("Tasks completed: {done} of {total}", summary) : t("Tasks"));
+  }
+
+  function syncRelationLink(available) {
+    if (!available && document.activeElement === relationLink) bodyLink.focus({ preventScroll: true });
+    relationLink.hidden = !available;
   }
 
   function writeOutcome(view) {
@@ -222,5 +272,5 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
     }));
   }, true);
 
-  return { open, reset, setViewing, scheduleUpdateCheck };
+  return { open, reset, setViewing, scheduleUpdateCheck, syncTaskProgress, syncRelationLink };
 }

@@ -241,9 +241,17 @@
           </div>
         </div>
 
-        <div id="ticket-visit-tabs" class="detail-tabs ticket-visit-tabs" role="tablist" aria-label="Ticket display" data-i18n-aria-label="Ticket display" hidden>
-          <button type="button" id="ticket-visit-normal-tab" class="detail-tab" data-visit-tab="normal" role="tab" aria-controls="ticket-view" aria-selected="false" tabindex="-1" data-i18n="Current ticket">Current ticket</button>
-          <button type="button" id="ticket-visit-changes-tab" class="detail-tab active" data-visit-tab="changes" role="tab" aria-controls="ticket-visit-changes" aria-selected="true" data-i18n="Changes since last view">Changes since last view</button>
+        <div id="ticket-visit-controls" class="ticket-visit-controls" hidden>
+          <div id="ticket-visit-tabs" class="detail-tabs ticket-visit-tabs" role="tablist" aria-label="Ticket display" data-i18n-aria-label="Ticket display">
+            <button type="button" id="ticket-visit-normal-tab" class="detail-tab" data-visit-tab="normal" role="tab" aria-controls="ticket-view" aria-selected="false" tabindex="-1" data-i18n="Current ticket">Current ticket</button>
+            <button type="button" id="ticket-visit-changes-tab" class="detail-tab active" data-visit-tab="changes" role="tab" aria-controls="ticket-visit-changes" aria-selected="true" data-i18n="Changes since last view">Changes since last view</button>
+          </div>
+          <nav class="ticket-section-nav" aria-label="Ticket sections" data-i18n-aria-label="Ticket sections">
+            <a href="#ticket-view-body" data-ticket-jump="body" data-i18n="Body">Body</a>
+            <a href="#ticket-relations" data-ticket-jump="relations" data-i18n="Relationships" hidden>Relationships</a>
+            <a href="#ticket-tasks" data-ticket-jump="tasks"><span data-i18n="Tasks">Tasks</span><small id="ticket-task-progress" hidden></small></a>
+            <a href="#ticket-view-tabs" data-ticket-jump="records" data-i18n="Comments &amp; records">Comments &amp; records</a>
+          </nav>
         </div>
         <div class="editor-scroll" tabindex="0" role="region" aria-label="Ticket details" data-i18n-aria-label="Ticket details">
         <section id="ticket-visit-changes" class="ticket-visit-changes" role="tabpanel" aria-labelledby="ticket-visit-changes-tab" data-section-help-scope hidden>
@@ -264,8 +272,8 @@
             <button type="button" id="ticket-remote-body-tab-button" class="detail-tab" data-ticket-body-tab="remote" role="tab" aria-selected="false" data-i18n="Remote Body">Remote Body</button>
             <button type="button" id="ticket-diff-body-tab-button" class="detail-tab" data-ticket-body-tab="diff" role="tab" aria-selected="false" data-i18n="Diff">Diff</button>
           </div>
-          <div id="ticket-view-body" class="markdown ticket-view-body"></div>
-          <div id="ticket-relations" class="ticket-relations"></div>
+          <div id="ticket-view-body" class="markdown ticket-view-body" role="group" aria-label="Ticket body" data-i18n-aria-label="Ticket body" tabindex="-1"></div>
+          <div id="ticket-relations" class="ticket-relations" role="group" aria-label="Relationships" data-i18n-aria-label="Relationships" tabindex="-1"></div>
           <section id="ticket-tasks" class="ticket-tasks" aria-labelledby="ticket-tasks-heading" hidden></section>
 
           <div id="ticket-view-tabs" class="detail-tabs" role="tablist" aria-label="Ticket details" data-i18n-aria-label="Ticket details">
