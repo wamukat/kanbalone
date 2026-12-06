@@ -349,7 +349,8 @@ export function createBoardKeyboardModule(ctx, listModule, {
     if (event.key.toLowerCase() !== 'n') pendingCreation = null;
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
         || elements.editorDialog.open || elements.uxDialog.open) return;
-    if (event.key === "/" && allowsCharacterShortcut(event) && !elements.shell.classList.contains("custom-view-active")) {
+    if (event.key === "/" && allowsCharacterShortcut(event) && state.viewMode !== "flow"
+      && !elements.shell.classList.contains("custom-view-active")) {
       focusSearch(event);
       return;
     }

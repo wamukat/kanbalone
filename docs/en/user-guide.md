@@ -29,10 +29,21 @@ Textarea help sits inside the bottom-right corner, with space reserved so it doe
 - **Kanban**: drag tickets between lanes as work progresses.
 - **List**: review tickets in a table and act on several at once.
 - **Group**: see tickets with a shared purpose together.
+- **Flow**: see dependencies and test the order in which tickets could be handled.
 
 When another tab or an API client updates a visible ticket, its card or row shows **Updated** for about three seconds. A folded Kanban lane shows the cue on its strip. Expanding it during the cue carries the remaining time over to the affected cards in view. Your own edits in the current tab leave the cue off. Your filters and scroll position stay in place.
 
 ![Kanban view](../assets/user-guide/01-kanban-overview.png)
+
+### Follow dependencies in Flow
+
+Choose **Flow** in the sidebar. Select the whole board or a ticket and its descendants. The diagram reads left to right. Solid lines indicate explicit prerequisites, and dashed lines connect children to their parent's completion. Independent tickets at the same dependency stage appear in the same column. Scroll the diagram to see further stages.
+
+Select a ticket to see its prerequisites and Tasks, or choose **Open ticket** for its full details. Completed tickets appear individually. Turn on **Show unfinished only** to hide completed cards and their lines while leaving dependency and completion calculations intact.
+
+**Try completion** advances the trial one ticket at a time. Ready tickets take priority from the rightmost eligible lane, then from the top of that lane. A parent completes in the trial once all its children, its own Tasks and its prerequisites are complete. Tickets in progress-excluded lanes cannot run in the trial. Outstanding prerequisites outside the selected scope can still block it.
+
+The trial uses a temporary copy of the board. Changes to the source board reset the trial and show a notice. Changing scope or reloading also starts a new trial. Completing a trial step leaves stored tickets, Tasks and lanes as they were.
 
 ## 3. Set Up Lanes
 

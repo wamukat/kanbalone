@@ -7,6 +7,7 @@ import { createKanbanBoardModule } from "./app-kanban-board.js";
 import { createSidebarBoardsModule } from "./app-sidebar-boards.js";
 import { createSidebarTagsModule } from "./app-sidebar-tags.js";
 import { createGroupBoardModule } from "./app-group-board.js";
+import { createFlowBoard } from "./app-flow-board.js";
 import { icon } from "./icons.js";
 
 export function createBoardModule(ctx) {
@@ -36,6 +37,7 @@ export function createBoardModule(ctx) {
   });
   const sidebarTagsModule = createSidebarTagsModule(ctx);
   const groupModule = createGroupBoardModule({ ...ctx, beforeGroupRender: keyboard.beforeRender, afterGroupRender: keyboard.afterRender });
+  const flow = createFlowBoard(ctx);
 
   function renderEmptyState({ iconName, title, body, actionLabel = "", actionAttr = "", actionIcon = "plus" }) {
     const action = actionLabel && actionAttr
@@ -79,6 +81,7 @@ export function createBoardModule(ctx) {
       state.selectedListTicketIds = [];
       kanbanModule.cancelPendingRender();
       listModule.reset();
+      flow.clear();
       ctx.syncViewMode();
       return;
     }
@@ -95,6 +98,9 @@ export function createBoardModule(ctx) {
     } else if (state.viewMode === "group") {
       kanbanModule.cancelPendingRender();
       groupLoad = groupModule.renderGroupBoard();
+    } else if (state.viewMode === "flow") {
+      kanbanModule.cancelPendingRender();
+      flow.load(detail);
     } else {
       kanbanModule.cancelPendingRender();
       listModule.renderListBoard(detail);
@@ -110,6 +116,9 @@ export function createBoardModule(ctx) {
   elements.listBoard.addEventListener("scroll", listModule.handleListBoardScroll, true);
 
   return {
+    flowLoading: flow.start,
+    flowFailure: flow.fail,
+    leaveFlow: flow.clear,
     captureEditorOrigin: keyboard.captureEditorOrigin,
     restoreEditorOrigin: keyboard.restoreEditorOrigin,
     focusRecoveredTicket: keyboard.focusRecoveredTicket,

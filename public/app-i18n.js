@@ -4,10 +4,11 @@ import common from "./locales/ja-common.js";
 import board from "./locales/ja-board.js";
 import customViews from "./locales/ja-custom-views.js";
 import editor from "./locales/ja-editor.js";
+import flow from "./locales/ja-flow.js";
 
 export const LANGUAGE_STORAGE_KEY = "kanbalone:language";
 /** @type {Record<string, string>} */
-const japanese = { ...customViews, ...board, ...editor, ...common, ...errors };
+const japanese = { ...customViews, ...board, ...editor, ...common, ...errors, ...flow };
 /** @typedef {"en" | "ja"} Locale */
 
 /** @returns {Locale} */

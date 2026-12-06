@@ -3,6 +3,7 @@ import { apiMutationOrigin } from "./app-api.js";
 export function createBoardEventsModule(ctx, options) {
   const { state, elements } = ctx;
   let ticketCreationRefresh;
+  let flowCatchupSource = null;
   const externalUpdates = new Map();
 
   function deferBoardUpdatesDuringCreationRefresh(boardId) {
@@ -26,6 +27,7 @@ export function createBoardEventsModule(ctx, options) {
     }
     state.boardEvents = null;
     state.boardEventsBoardId = null;
+    flowCatchupSource = null;
     externalUpdates.clear();
     options.clearExternalUpdates();
   }
@@ -68,13 +70,28 @@ export function createBoardEventsModule(ctx, options) {
     source.addEventListener("board_updated", receive);
     source.addEventListener("board_imported", receive);
     source.addEventListener("board_created", receive);
+    source.onopen = () => {
+      if (state.boardEvents !== source || !options.isFlowActive?.()) return;
+      // A board write may have landed between the snapshot and subscription.
+      // Keep the current navigation read alive and catch up after it renders.
+      flowCatchupSource = source;
+      flushFlowCatchup();
+    };
     source.onerror = () => {
-      if (state.boardEvents === source && source.readyState === EventSource.CLOSED) {
+      if (state.boardEvents !== source) return;
+      options.flowNeedsRefresh?.();
+      if (source.readyState === EventSource.CLOSED) {
         closeBoardEvents();
       }
     };
     state.boardEvents = source;
     state.boardEventsBoardId = state.activeBoardId;
+  }
+
+  function flushFlowCatchup() {
+    if (!flowCatchupSource || flowCatchupSource !== state.boardEvents || state.boardNavigationLoading) return;
+    flowCatchupSource = null;
+    if (options.isFlowActive?.()) void handleBoardUpdatedEvent().catch(console.error);
   }
 
   function beginExternalUpdateRefresh() {
@@ -157,6 +174,7 @@ export function createBoardEventsModule(ctx, options) {
     closeBoardEvents,
     deferBoardUpdatesDuringCreationRefresh,
     flushPendingBoardRefreshAfterDialogClose,
+    flushFlowCatchup,
     syncBoardEvents,
   };
 }

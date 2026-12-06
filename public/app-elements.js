@@ -19,6 +19,7 @@ export function getAppElements() {
     laneBoard: document.querySelector("#lane-board"),
     listBoard: document.querySelector("#list-board"),
     groupBoard: document.querySelector("#group-board"),
+    flowBoard: document.querySelector("#flow-board"),
     sidebarToggleButton: document.querySelector("#sidebar-toggle-button"),
     sidebarReopenButton: document.querySelector("#sidebar-reopen-button"),
     newBoardButton: document.querySelector("#new-board-button"),

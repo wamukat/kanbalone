@@ -22,6 +22,8 @@
     "public/app-board-utils.js",
     "public/app-dialogs.js",
     "public/app-preferences.js",
+    "public/app-flow-model.js",
+    "public/app-flow-snapshot.js",
     "public/app-priority.js",
     "public/app-remote-provider.js",
     "public/app-tags.js",

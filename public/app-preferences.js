@@ -5,7 +5,7 @@ const UI_PREFERENCES_VERSION = 1;
 const EDITOR_DIALOG_SIZE_KEY = "kanbalone:editor-dialog-size";
 
 /**
- * @typedef {"kanban" | "list" | "group"} BoardViewMode
+ * @typedef {"kanban" | "list" | "group" | "flow"} BoardViewMode
  * @typedef {{ q: string; laneIds: number[]; includeArchived: boolean; priority: string[]; tagIds: number[]; openOnly?: boolean; legacyTagName?: string }} BoardFilters
  * @typedef {{ priority: boolean }} FilterExpansion
  * @typedef {{
@@ -208,7 +208,7 @@ function normalizeBoardId(value) {
 function normalizeStoredViewModesByBoard(value) {
   return Object.fromEntries(
     Object.entries(normalizeObject(value))
-      .filter(([boardId, viewMode]) => normalizeBoardId(boardId) && ["kanban", "list", "group"].includes(viewMode))
+      .filter(([boardId, viewMode]) => normalizeBoardId(boardId) && ["kanban", "list", "group", "flow"].includes(viewMode))
       .map(([boardId, viewMode]) => [String(boardId), viewMode]),
   );
 }
@@ -267,4 +267,6 @@ export function normalizeStoredFilters(filters) {
 }
 
 /** @param {unknown} value @returns {BoardViewMode} */
-function normalizeViewMode(value) { return value === "group" ? "group" : value === "list" ? "list" : "kanban"; }
+function normalizeViewMode(value) {
+  return value === "group" || value === "list" || value === "flow" ? value : "kanban";
+}
