@@ -124,11 +124,12 @@ export function createTicketRelationsModule(ctx, options) {
   }
 
   function hasSelectedParent() {
-    return getSelectedParentId() != null;
+    const parentId = getSelectedParentId();
+    return parentId !== null && !getTicketById(parentId)?.isArchived;
   }
 
   function hasSelectedChildren() {
-    return state.editorChildIds.length > 0;
+    return state.editorChildIds.some(id => !getTicketById(id)?.isArchived);
   }
 
   function canAddRelationType(type, visibleTypes = new Set(getActiveRelationTypes())) {
@@ -187,9 +188,11 @@ export function createTicketRelationsModule(ctx, options) {
   }
 
   function getAvailableParentTickets() {
-    return getBoardTickets()
+    const tickets = getBoardTickets();
+    const active = new Set(tickets.map(ticket => ticket.id));
+    return tickets
       .filter((ticket) => ticket.id !== state.editingTicketId)
-      .filter((ticket) => ticket.parentTicketId == null)
+      .filter((ticket) => !active.has(ticket.parentTicketId))
       .sort((a, b) => b.priority - a.priority || a.id - b.id);
   }
 
@@ -237,25 +240,27 @@ export function createTicketRelationsModule(ctx, options) {
   }
 
   function getAvailableChildTickets() {
-    if (!state.editingTicketId || getSelectedParentId() != null) {
+    if (!state.editingTicketId || hasSelectedParent()) {
       return [];
     }
     const tickets = getBoardTickets();
+    const active = new Set(tickets.map(ticket => ticket.id));
     const parentIds = new Set(tickets.map((ticket) => ticket.parentTicketId));
     return tickets
       .filter((ticket) => ticket.id !== state.editingTicketId)
-      .filter((ticket) => state.editorChildIds.includes(ticket.id) || (ticket.parentTicketId == null && !parentIds.has(ticket.id)))
+      .filter((ticket) => state.editorChildIds.includes(ticket.id) || (!active.has(ticket.parentTicketId) && !parentIds.has(ticket.id)))
       .sort((a, b) => b.priority - a.priority || a.id - b.id);
   }
 
   function syncChildPickerAvailability() {
-    const canEditChildren = Boolean(state.editingTicketId) && getSelectedParentId() == null;
+    const hasActiveParent = hasSelectedParent();
+    const canEditChildren = Boolean(state.editingTicketId) && !hasActiveParent;
     elements.ticketChildSearch.disabled = !canEditChildren;
     elements.ticketChildToggle.classList.toggle("is-disabled", !canEditChildren);
     if (!canEditChildren) {
       childPicker.closeOptions();
-      if (getSelectedParentId() != null) {
-        state.editorChildIds = [];
+      if (hasActiveParent) {
+        state.editorChildIds = state.editorChildIds.filter(id => getTicketById(id)?.isArchived);
       }
     }
   }
@@ -359,7 +364,7 @@ export function createTicketRelationsModule(ctx, options) {
       search: elements.ticketChildSearch,
       options: elements.ticketChildOptions,
     },
-    canOpen: () => Boolean(state.editingTicketId) && getSelectedParentId() == null,
+    canOpen: () => Boolean(state.editingTicketId) && !hasSelectedParent(),
     closePeerOptions: () => {
       options.tagPicker.closeOptions();
       parentPicker.closeOptions();
@@ -367,10 +372,10 @@ export function createTicketRelationsModule(ctx, options) {
       relatedPicker.closeOptions();
     },
     getAvailableTickets: getAvailableChildTickets,
-    getPlaceholder: () => (state.editingTicketId ? (getSelectedParentId() != null ? t("Clear parent to edit children") : "") : t("Save ticket first")),
+    getPlaceholder: () => (state.editingTicketId ? (hasSelectedParent() ? t("Clear parent to edit children") : "") : t("Save ticket first")),
     getQuery: () => state.childQuery,
     getSelectedTicketIds: () => [...state.editorChildIds],
-    getUnavailableMessage: () => (!state.editingTicketId || getSelectedParentId() != null ? t("Children cannot be edited while this ticket has a parent") : ""),
+    getUnavailableMessage: () => (!state.editingTicketId || hasSelectedParent() ? t("Children cannot be edited while this ticket has a parent") : ""),
     removeTicket: toggleChild,
     selectTicket: toggleChild,
     setQuery: (value) => {

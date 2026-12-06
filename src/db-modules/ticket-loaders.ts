@@ -23,7 +23,8 @@ type TicketRelationRow = {
   ticket_id: Id;
   id: Id;
   title: string;
-  lane_id: Id;
+  lane_id: Id | null;
+  is_archived: number;
   is_resolved: number;
   priority: number;
   board_name: string;
@@ -118,7 +119,7 @@ export function getRemoteLinksForTicketIds(sqlite: Database.Database, ticketIds:
 export function getParentsForTicketIds(sqlite: Database.Database, ticketIds: Id[]): Map<Id, TicketRelationView> {
   const parentsByTicket = new Map<Id, TicketRelationView>();
   const relationsByTicket = getRelationEntriesForTicketIds(sqlite, ticketIds, `
-    SELECT child.id AS ticket_id, parent.id, parent.title, parent.lane_id, parent.is_resolved, parent.priority, board.name AS board_name
+    SELECT child.id AS ticket_id, parent.id, parent.title, parent.lane_id, parent.is_archived, parent.is_resolved, parent.priority, board.name AS board_name
     FROM tickets child
     INNER JOIN tickets parent ON parent.id = child.parent_ticket_id
     INNER JOIN boards board ON board.id = parent.board_id
@@ -135,7 +136,7 @@ export function getParentsForTicketIds(sqlite: Database.Database, ticketIds: Id[
 
 export function getChildrenForTicketIds(sqlite: Database.Database, ticketIds: Id[]): Map<Id, TicketRelationView[]> {
   return getRelationEntriesForTicketIds(sqlite, ticketIds, `
-    SELECT parent_ticket_id AS ticket_id, tickets.id, tickets.title, tickets.lane_id, tickets.is_resolved, tickets.priority, board.name AS board_name
+    SELECT parent_ticket_id AS ticket_id, tickets.id, tickets.title, tickets.lane_id, tickets.is_archived, tickets.is_resolved, tickets.priority, board.name AS board_name
     FROM tickets
     INNER JOIN boards board ON board.id = tickets.board_id
     WHERE parent_ticket_id IN ({placeholders})
@@ -145,7 +146,7 @@ export function getChildrenForTicketIds(sqlite: Database.Database, ticketIds: Id
 
 export function getBlockersForTicketIds(sqlite: Database.Database, ticketIds: Id[]): Map<Id, TicketBlockerView[]> {
   return getRelationEntriesForTicketIds(sqlite, ticketIds, `
-    SELECT tb.ticket_id, t.id, t.title, t.lane_id, t.is_resolved, t.priority, board.name AS board_name
+    SELECT tb.ticket_id, t.id, t.title, t.lane_id, t.is_archived, t.is_resolved, t.priority, board.name AS board_name
     FROM ticket_blockers tb
     INNER JOIN tickets t ON t.id = tb.blocker_ticket_id
     INNER JOIN boards board ON board.id = t.board_id
@@ -200,7 +201,7 @@ export function getBlockerReferencesForTicketIds(
 
 export function getBlockedTicketsForTicketIds(sqlite: Database.Database, ticketIds: Id[]): Map<Id, TicketRelationView[]> {
   return getRelationEntriesForTicketIds(sqlite, ticketIds, `
-    SELECT tb.blocker_ticket_id AS ticket_id, t.id, t.title, t.lane_id, t.is_resolved, t.priority, board.name AS board_name
+    SELECT tb.blocker_ticket_id AS ticket_id, t.id, t.title, t.lane_id, t.is_archived, t.is_resolved, t.priority, board.name AS board_name
     FROM ticket_blockers tb
     INNER JOIN tickets t ON t.id = tb.ticket_id
     INNER JOIN boards board ON board.id = t.board_id
@@ -213,13 +214,13 @@ export function getRelatedTicketsForTicketIds(sqlite: Database.Database, ticketI
   return getRelationEntriesForTicketIds(sqlite, ticketIds, `
     SELECT *
     FROM (
-      SELECT trl.ticket_id, t.id, t.title, t.lane_id, t.is_resolved, t.priority, board.name AS board_name
+      SELECT trl.ticket_id, t.id, t.title, t.lane_id, t.is_archived, t.is_resolved, t.priority, board.name AS board_name
       FROM ticket_related_links trl
       INNER JOIN tickets t ON t.id = trl.related_ticket_id
       INNER JOIN boards board ON board.id = t.board_id
       WHERE trl.ticket_id IN ({placeholders})
       UNION ALL
-      SELECT trl.related_ticket_id AS ticket_id, t.id, t.title, t.lane_id, t.is_resolved, t.priority, board.name AS board_name
+      SELECT trl.related_ticket_id AS ticket_id, t.id, t.title, t.lane_id, t.is_archived, t.is_resolved, t.priority, board.name AS board_name
       FROM ticket_related_links trl
       INNER JOIN tickets t ON t.id = trl.ticket_id
       INNER JOIN boards board ON board.id = t.board_id

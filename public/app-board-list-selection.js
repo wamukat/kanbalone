@@ -1,4 +1,5 @@
 import { t as tr } from "./app-i18n.js";
+import { requestTicketRestore } from "./app-ticket-restore.js";
 export function createListSelectionModule(ctx) {
   const { state } = ctx;
 
@@ -35,15 +36,18 @@ export function createListSelectionModule(ctx) {
 
   async function updateSelectedListArchive(isArchived) {
     const snapshot = selectionSnapshot();
-    const { ticketIds, boardId } = snapshot;
+    const { boardId } = snapshot;
+    const eligibleIds = new Set(matchedTickets().filter(ticket => ticket.isArchived !== isArchived).map(ticket => ticket.id));
+    const ticketIds = snapshot.ticketIds.filter(id => eligibleIds.has(id));
     if (ticketIds.length === 0) {
       return;
     }
     try {
-      await ctx.sendJson(`/api/boards/${boardId}/tickets/bulk-archive`, {
-        method: "POST",
-        body: { ticketIds, isArchived },
-      });
+      const path = `/api/boards/${boardId}/tickets/bulk-archive`;
+      const request = { method: "POST", body: { ticketIds, isArchived } };
+      const updated = isArchived ? await ctx.sendJson(path, request)
+        : await requestTicketRestore(ctx, path, { ...request, isCurrent: () => isCurrentSelection(snapshot) });
+      if (!updated) return;
       await refreshAfterSelection(snapshot);
     } catch (error) {
       ctx.showToast(error.message, "error");

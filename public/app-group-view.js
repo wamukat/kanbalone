@@ -102,20 +102,28 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     : (candidateHierarchy ?? indexTicketHierarchy(source)).related(id);
   const optionsHtml = () => renderGroupOptions(view, esc);
   /** @param {GroupSummary} g */
-  const counts = (g) =>
-    tr("{open} open · {total} total", { open: g.openTicketCount, total: g.totalTicketCount });
+  const counts = (g) => {
+    if (g.progressExcludedTicketCount) {
+      return g.progressTicketCount ? tr("{open} open · {total} in scope · {excluded} excluded", {
+        open: g.progressOpenTicketCount, total: g.progressTicketCount, excluded: g.progressExcludedTicketCount,
+      }) : tr("No progress tickets · {count} excluded", { count: g.progressExcludedTicketCount });
+    }
+    if (g.totalTicketCount && !g.progressTicketCount) return tr("No tickets on the board");
+    return tr("{open} open · {total} total", { open: g.progressOpenTicketCount, total: g.progressTicketCount });
+  };
   /** @param {GroupSummary} group */
   function groupChoice(group) {
-    const { id, name, isActive, resolvedTicketCount, totalTicketCount } = group;
+    const { id, name, isActive, progressResolvedTicketCount, progressTicketCount, totalTicketCount } = group;
     const isSelected = id === selectedId;
-    const completed = totalTicketCount > 0 && resolvedTicketCount === totalTicketCount;
+    const completed = progressTicketCount > 0 && progressResolvedTicketCount === progressTicketCount;
     const completedLabel = tr("Completed Group");
-    const progressLabel = tr("Completed {resolved} of {total}", { resolved: resolvedTicketCount, total: totalTicketCount });
+    const progressLabel = tr("Completed {resolved} of {total}", { resolved: progressResolvedTicketCount, total: progressTicketCount });
+    const showProgress = progressTicketCount > 0 || totalTicketCount === 0;
     return `<button type="button" class="ghost group-choice ${isSelected ? "selected" : ""}" data-select-group="${id}" aria-current="${isSelected}">
       <span class="group-choice-heading"><span class="group-choice-name">${esc(name)}</span>${completed ? `<span class="ticket-status-icon ticket-status-icon-resolved group-choice-completed" aria-hidden="true" title="${esc(completedLabel)}">${icon("check")}</span><span class="visually-hidden">${esc(completedLabel)}</span>` : ""}</span>
-      <progress class="group-choice-progress" aria-hidden="true" title="${esc(progressLabel)}" value="${resolvedTicketCount}" max="${totalTicketCount || 1}"></progress>
+      ${showProgress ? `<progress class="group-choice-progress" aria-hidden="true" title="${esc(progressLabel)}" value="${progressResolvedTicketCount}" max="${progressTicketCount || 1}"></progress>` : ""}
       <small>${counts(group)}${isActive ? "" : tr(" · Inactive")}</small>
-      <span class="visually-hidden">${esc(progressLabel)}</span>
+      ${showProgress ? `<span class="visually-hidden">${esc(progressLabel)}</span>` : ""}
     </button>`;
   }
   /** @param {GroupTicket} t @param {boolean} [canRemove] @param {boolean} [context] */
@@ -128,6 +136,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
       fields.blockers ? `<div class="group-ticket-blockers" role="group" aria-label="${tr("Blockers")}">${fields.blockers}</div>` : "",
     ].join("") : "";
     const status = fields ? renderTicketStatusIcons(t, { renderIcon: rowIcon }) : "";
+    const excluded = !t.isArchived && lanes.some(lane => lane.id === t.laneId && lane.isProgressExcludedLane);
     const count = canRemove ? hierarchy().relatedCount(t.id) : 0;
     const removeLabel = count > 1 ? tr("Remove {count} tickets from Group", { count }) : tr("Remove from Group");
     const title = renderTicketHierarchyTitle(t, {
@@ -139,7 +148,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     });
     return `<div data-group-row-id="${t.id}" role="row" class="ticket-table-row group-ticket-row ${context ? "group-ticket-context" : ""} ${t.isResolved ? "group-ticket-resolved" : ""} ${t.isArchived ? "group-ticket-archived" : ""}">
     ${title}
-    <div role="cell" class="group-ticket-meta">${fields ? `<span>${fields.laneName}</span>${status ? `<span class="ticket-status-icons group-ticket-status">${status}</span>` : ""}` : ""}</div>
+    <div role="cell" class="group-ticket-meta">${fields ? `<span>${fields.laneName}${excluded ? ` <small class="muted" data-progress-excluded>${esc(tr("Excluded from progress"))}</small>` : ""}</span>${status ? `<span class="ticket-status-icons group-ticket-status">${status}</span>` : ""}` : ""}</div>
     <div role="cell" class="group-ticket-priority">${fields?.priority ?? ""}</div>
     <div role="cell" class="group-row-actions">
     ${canRemove ? `<button class="ghost icon-button group-remove-button group-text-action" data-group-remove="${t.id}" title="${count === 1 ? tr("Remove 1 ticket from Group") : removeLabel}" aria-label="${removeLabel}" ${busy ? "disabled" : ""}>${rowIcon("folder-minus")}</button>` : ""}
@@ -158,7 +167,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
         const children = (hierarchy().childrenByParent.get(parent.id) ?? []).filter(matchesFilters).sort(comparator);
         const context = !matchesFilters(parent);
         if (context && !children.length) return [];
-        return [{ parent, children, context, canRemove: !showUngrouped && !context }];
+        return [{ parent, children, context, canRemove: !showUngrouped && !context && !parent.isArchived }];
       });
   }
   /** @param {TicketFamily} family */
@@ -250,7 +259,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
       `<button data-group-action="all" class="${all ? "active" : ""}">${tr("All")}</button></div>`,
       sortButtons(sort),
       "</div>",
-      `<div class="group-choices">${choices || (groups.length ? `<p class="muted">${tr("No active Groups. All tickets in your Groups are completed or archived.")}</p><button class="ghost group-text-action" data-group-action="all">${tr("Show all Groups")}</button>` : `<p class="muted">${tr("No Groups yet.")}</p>`)}</div>`,
+      `<div class="group-choices">${choices || (groups.length ? `<p class="muted">${tr("No active Groups. No Groups have open tickets in the progress scope.")}</p><button class="ghost group-text-action" data-group-action="all">${tr("Show all Groups")}</button>` : `<p class="muted">${tr("No Groups yet.")}</p>`)}</div>`,
       groupCreateForm(),
       "</div>",
     ].join("");
@@ -279,8 +288,9 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
   }
 
   const createTicket = actionIcon("new-ticket", "Create ticket", "file-plus-2");
+  const matchedArchives = matchingIds ? tickets.filter(ticket => ticket.isArchived && matchingIds.has(ticket.id)).length : 0;
   const resultCount = matchingIds && tickets.length
-    ? `<p class="muted group-result-count" role="status">${tr("{count} of {total} tickets match", { count: matchingIds.size, total: tickets.length })}${referenceCount ? ` · ${tr(referenceCount === 1 ? "1 reference parent" : "{count} reference parents", { count: referenceCount })}` : ""}</p>`
+    ? `<p class="muted group-result-count" role="status">${tr("{count} of {total} tickets match", { count: matchingIds.size, total: showArchived ? tickets.length : tickets.filter(ticket => !ticket.isArchived).length })}${matchedArchives ? ` · ${tr("{count} archived", { count: matchedArchives })}` : ""}${referenceCount ? ` · ${tr(referenceCount === 1 ? "1 reference parent" : "{count} reference parents", { count: referenceCount })}` : ""}</p>`
     : "";
   const header = selected ? [
     groupHeading(selected),
@@ -289,7 +299,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     actionIcon("add", "Add existing tickets", "list-plus"),
     `${createTicket}</div>`, resultCount,
     !selected.isActive
-      ? `<p class="muted">${tr("This Group is inactive because it has no open, unarchived tickets.")}</p>`
+      ? `<p class="muted">${tr("This Group has no open tickets in the progress scope.")}</p>`
       : "",
     adding ? addForm() : "",
   ].join("") : showUngrouped ? [
@@ -321,8 +331,8 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     ? families.map(renderFamily).join("") || `<div class="group-empty muted"><p>${emptyTicketMessage()}</p>${allArchived ? `<button type="button" class="ghost group-text-action" data-group-action="include-archived">${tr("Include archived tickets")}</button>` : ""}${tickets.length && hasFilters ? `<button type="button" class="ghost group-text-action" data-group-action="reset-filters">${tr("Reset filters")}</button>` : ""}</div>`
     : `<p class="group-empty muted">${groups.length ? tr("Select All to see your inactive Groups.") : tr("Create a Group to organize tickets.")}</p>`;
   const footer = [
-    selected && !tickets.length
-      ? actionIcon("delete", "Delete empty Group", "trash-2", "danger group-delete")
+    selected && selected.totalTicketCount === selected.archivedTicketCount
+      ? actionIcon("delete", selected.archivedTicketCount ? "Delete Group" : "Delete empty Group", "trash-2", "danger group-delete")
       : "",
     `<p class="group-error" role="alert">${esc(error)}</p>`,
   ].join("");

@@ -16,7 +16,7 @@ export function renderListActions(tickets, selectedTicketIds, hasMoveTarget = fa
     return `<div class="list-actions">${total}</div>`;
   }
   const buttons = [];
-  if (hasMoveTarget) {
+  if (hasMoveTarget && selectedTickets.every(ticket => !ticket.isArchived)) {
     buttons.push(actionIcon('data-bulk-move-board="true"', "Move", "columns-3"));
   }
   if (selectedTickets.some((ticket) => !ticket.isArchived)) {

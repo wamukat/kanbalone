@@ -41,6 +41,7 @@ export function mapBoard(row: BoardRow): BoardView {
 export function mapLane(row: LaneRow): LaneView {
   return {
     isCompletionLane: Boolean(row.is_completion_lane),
+    isProgressExcludedLane: Boolean(row.is_progress_excluded_lane),
     id: row.id,
     boardId: row.board_id,
     name: row.name,
@@ -77,13 +78,14 @@ export function mapTicket(
     boardId: row.board_id,
     laneId: row.lane_id,
     parentTicketId: row.parent_ticket_id,
-    hasChildren: children.length > 0,
+    hasChildren: !row.is_archived && children.some(child => !child.isArchived),
     title: row.title,
     bodyMarkdown: row.body_markdown,
     bodyHtml: renderMarkdown(row.body_markdown, undefined, true),
     isResolved: Boolean(row.is_resolved),
     resolvedAt: row.resolved_at ?? null,
     isArchived: Boolean(row.is_archived),
+    archiveOrigin: row.archive_origin ? JSON.parse(row.archive_origin) : null,
     archiveVersion: row.archive_version,
     priority: row.priority,
     position: row.position,
@@ -130,6 +132,7 @@ export function mapTicketSummary(
     isResolved: Boolean(row.is_resolved),
     resolvedAt: row.resolved_at ?? null,
     isArchived: Boolean(row.is_archived),
+    archiveOrigin: row.archive_origin ? JSON.parse(row.archive_origin) : null,
     priority: row.priority,
     position: row.position,
     createdAt: row.created_at,
@@ -222,7 +225,8 @@ export function mapRelation(
   row: {
     id: Id;
     title: string;
-    lane_id: Id;
+    lane_id: Id | null;
+    is_archived: number;
     is_resolved: number;
     priority: number;
   },
@@ -232,6 +236,7 @@ export function mapRelation(
     id: row.id,
     title: row.title,
     laneId: row.lane_id,
+    isArchived: Boolean(row.is_archived),
     isResolved: Boolean(row.is_resolved),
     priority: row.priority,
     ref: formatTicketRef(boardName, row.id),

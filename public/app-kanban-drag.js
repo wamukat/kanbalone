@@ -38,7 +38,7 @@ export function createKanbanDragController(ctx, {
     const card = event.target.closest(".ticket-card");
     const list = card?.closest(".ticket-list");
     if (!list || !elements.laneBoard.contains(list)) return;
-    if (isWriting()) {
+    if (card.classList.contains("archived") || isWriting()) {
       event.preventDefault();
       event.stopPropagation();
       return;

@@ -53,27 +53,27 @@ test("a reverse lane move keeps the newest individual read and drops the stale c
   assert.deepEqual(result.tickets, [{ id: 7, laneId: 1 }, { id: 8, laneId: 2 }]);
   assert.deepEqual(result.completionPages[2].tickets, [{ id: 8, laneId: 2 }]);
 });
-test("List keeps reference parents separate from exact archived, search and priority matches", async () => {
+test("List keeps live reference parents separate from exact matches and omits archived parents", async () => {
   const result = await loadListTicketCollection(async url => {
     const { pathname, searchParams: query } = new URL(url, "http://localhost");
     if (pathname.endsWith("/list-ticket-references")) {
-      assert.equal(query.get("archived"), "all");
+      assert.equal(query.has("archived"), false);
       assert.equal(query.has("q"), false);
-      return page([{id:1}, {id:2}, {id:3}], "1");
+      return page([{id:2}, {id:3}, {id:8}], "1");
     }
     if (query.get("parent") === "none") {
-      assert.equal(query.get("archived"), "all");
+      assert.equal(query.has("archived"), false);
       assert.equal(query.has("priority"), false);
-      return page([{id:1, isArchived:true}, {id:3}], "1");
+      return page([{id:3}, {id:8}], "1");
     }
     assert.equal(query.get("priority"), "4");
     assert.equal(query.get("q"), "release");
     assert.equal(query.get("include_blocker_references"), "true");
-    return page([{id:2, parentTicketId:1}, {id:4, parentTicketId:400}], "1");
+    return page([{id:2, parentTicketId:1}, {id:4, parentTicketId:8}], "1");
   }, "/api/boards/1/tickets?priority=4&q=release", {isCurrent:()=>true});
   assert.deepEqual(result.tickets.map(ticket => ticket.id), [2, 4]);
-  assert.deepEqual(result.contextTickets, [{id:1, isArchived:true}]);
-  assert.deepEqual(result.referenceTickets.map(ticket => ticket.id), [1, 2, 3]);
+  assert.deepEqual(result.contextTickets, [{id:8}]);
+  assert.deepEqual(result.referenceTickets.map(ticket => ticket.id), [2, 3, 8]);
 });
 
 test("List loads matched rows, references and parents across revisions without refetching", async () => {

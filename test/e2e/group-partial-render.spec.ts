@@ -123,16 +123,18 @@ test("Group invalidates retained rows for ticket, hierarchy, lane, archive and m
     await updateTicket(page.request, baseUrl, child.id, { parentTicketId: ticket.id });
     await expect(page.locator(`[data-group-remove="${child.id}"]`)).toHaveCount(0);
     await updateTicket(page.request, baseUrl, ticket.id, { isArchived: true });
-    await expect(page.locator(".group-ticket-context")).toContainText("Changed");
+    await expect(page.locator(".group-ticket-context")).toHaveCount(0);
     await expect(title).toHaveCount(0);
     await page.locator("#include-archived-filter").click();
     await expect(title).toBeVisible();
     await expect(row.locator(".ticket-status-icon-archived")).toBeVisible();
-    await page.locator(`[data-group-remove="${ticket.id}"]`).click();
+    await expect(page.locator(`[data-group-remove="${ticket.id}"]`)).toHaveCount(0);
+    await page.locator(`[data-group-remove="${child.id}"]`).click();
     await page.locator('#ux-submit-button').click();
-    await expect(page.locator('.group-ticket-row')).toHaveCount(1);
+    await expect(page.locator('.group-ticket-row')).toHaveCount(2);
     await expect(page.locator(`[data-group-ticket="${peer.id}"]`)).toBeVisible();
-    for (const id of [ticket.id, child.id]) expect((await (await page.request.get(`${baseUrl}/api/tickets/${id}`)).json()).groupId).toBeNull();
+    expect((await (await page.request.get(`${baseUrl}/api/tickets/${ticket.id}`)).json()).groupId).toBe(group.id);
+    expect((await (await page.request.get(`${baseUrl}/api/tickets/${child.id}`)).json())).toMatchObject({ groupId: null, parentTicketId: ticket.id });
   } finally { await close(); }
 });
 

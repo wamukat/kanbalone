@@ -2,6 +2,7 @@ import { rejectCompletionFlags } from "./ticket-input.js";
 import type { FastifyInstance } from "fastify";
 import { publishTicketMutation } from "../board-event-hub.js";
 import type { TicketMutationTarget } from "../types.js";
+import type { RestoreOptions } from "../db-modules/ticket-archive.js";
 
 import type { RegisterTicketRoutesContext } from "./ticket-route-context.js";
 import { getBodyBoolean, getBodyNumber, getBodyNumberArray, getBodyString, sendOperationError } from "../route-helpers.js";
@@ -70,12 +71,14 @@ export function registerTicketBulkRoutes(app: FastifyInstance, ctx: RegisterTick
       if (!ticketIds || ticketIds.length === 0) {
         return reply.code(400).send({ error: "ticketids is required" });
       }
+      const affected: TicketMutationTarget[] = [];
       const tickets = db.bulkArchiveTickets({
         boardId,
         ticketIds,
         isArchived: Boolean(getBodyBoolean(request.body, "isArchived")),
-      });
-      publishBoardEvent(boardId, undefined, tickets.map(({ id }) => id));
+        restore: (request.body as { restore?: RestoreOptions }).restore,
+      }, affected);
+      publishTicketMutation(publishBoardEvent, [boardId], affected);
       return { tickets: serializeTicketSummaries(tickets) };
     } catch (error) {
       return sendOperationError(reply, error, true);

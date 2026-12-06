@@ -20,6 +20,19 @@ test("Japanese ticket metadata translates UI labels without translating or injec
   assert.match(renderers.renderTicketMeta({ laneId: 1, tags: [] }), /未所属/);
 });
 
+test("archived ticket metadata links the current Group and preserves the escaped historical name", () => {
+  const renderers = createTicketDetailRenderers({ escapeHtml, state: { boardDetail: { lanes: [] } } });
+  const ticket = { boardId: 2, tags: [], isArchived: true, archiveOrigin: { group: { id: 9, name: "Old <img>" } } };
+  const retained = renderers.renderTicketMeta({ ...ticket, group: { id: 3, name: "Old <img>" } });
+  assert.match(retained, /data-ticket-group="3">退避元：Old &lt;img&gt;<\/a>/);
+  assert.doesNotMatch(retained, /data-ticket-group="9"/);
+  const renamed = renderers.renderTicketMeta({ ...ticket, group: { id: 3, name: "New <img>" } });
+  assert.match(renamed, /data-ticket-group="3">New &lt;img&gt;<\/a><span class="muted">退避元：Old &lt;img&gt;<\/span>/);
+  const detached = renderers.renderTicketMeta(ticket);
+  assert.match(detached, /退避元：Old &lt;img&gt;/);
+  assert.doesNotMatch(detached, /data-ticket-group|<img>/);
+});
+
 test("Japanese comments preserve body content and localize action labels", () => {
   const renderers = createTicketCommentRenderers({ escapeHtml, state: { dialogTicket: null } }, {});
   const html = renderers.renderComments([{ id: 1, createdAt: "2026-11-21T00:00:00Z", bodyHtml: "<p>Save</p>", bodyMarkdown: "Save" }]);

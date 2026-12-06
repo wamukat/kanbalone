@@ -17,9 +17,22 @@ export function createTicketDetailRenderers(ctx) {
       .map((tag) => renderTag(tag, ctx.escapeHtml))
       .join("");
     const lane = ctx.state.boardDetail?.lanes?.find((item) => item.id === ticket.laneId);
+    const origin = ticket.archiveOrigin;
+    const laneLabel = ticket.isArchived && origin?.lane
+      ? t("Archived from {name}", { name: origin.lane.name }) : lane?.name ?? t("Unknown lane");
+    const archivedGroup = ticket.isArchived ? origin?.group : null;
+    const archivedGroupLabel = archivedGroup ? t("Archived from {name}", { name: archivedGroup.name }) : null;
+    const group = ticket.group;
+    const groupName = archivedGroup?.name === group?.name ? archivedGroupLabel : group?.name;
+    const groupLink = group
+      ? `<a href="/boards/${ticket.boardId}/group" data-ticket-group="${group.id}">${ctx.escapeHtml(groupName)}</a>`
+      : "";
+    const groupHistory = archivedGroupLabel && archivedGroup.name !== group?.name
+      ? `<span class="muted">${ctx.escapeHtml(archivedGroupLabel)}</span>`
+      : "";
     return `
-      <div class="ticket-meta-row ticket-lane-meta">${icon("columns-3")}<span class="visually-hidden">${t("Lane:")}</span> <span>${ctx.escapeHtml(lane?.name ?? t("Unknown lane"))}</span></div>
-      <div class="ticket-meta-row ticket-group-meta">${icon("folder-tree")}<span class="visually-hidden">${t("Group:")}</span> ${ticket.group ? `<a href="/boards/${ticket.boardId}/group" data-ticket-group="${ticket.group.id}">${ctx.escapeHtml(ticket.group.name)}</a>` : `<span class="muted">${t("Unassigned")}</span>`}</div>
+      <div class="ticket-meta-row ticket-lane-meta">${icon("columns-3")}<span class="visually-hidden">${t("Lane:")}</span> <span>${ctx.escapeHtml(laneLabel)}</span></div>
+      <div class="ticket-meta-row ticket-group-meta">${icon("folder-tree")}<span class="visually-hidden">${t("Group:")}</span> ${groupLink || groupHistory ? groupLink + groupHistory : `<span class="muted">${t("Unassigned")}</span>`}</div>
       ${tags ? `<div class="ticket-meta-row ticket-tags-meta">${tags}</div>` : ""}
     `;
   }
@@ -87,19 +100,19 @@ export function createTicketDetailRenderers(ctx) {
     const parts = [];
     const blocking = ticket.blockedBy ?? [];
     if (ticket.parent) {
-      parts.push(renderRelationRow(t("Parent"), "folder-up", renderRelationChip(ticket.parent, "parent")));
+      parts.push(renderRelationRow(t("Parent"), "folder-up", renderRelationChip(ticket.parent, "parent", ticket.isArchived)));
     }
     if (ticket.children.length) {
-      parts.push(renderRelationRow(t("Children"), "folder-tree", ticket.children.map((child) => renderRelationChip(child, "child")).join("")));
+      parts.push(renderRelationRow(t("Children"), "folder-tree", ticket.children.map((child) => renderRelationChip(child, "child", ticket.isArchived)).join("")));
     }
     if (ticket.blockers.length) {
-      parts.push(renderRelationRow(t("Blocked By"), "octagon-alert", ticket.blockers.map((blocker) => renderRelationChip(blocker, "blocked-by")).join("")));
+      parts.push(renderRelationRow(t("Blocked By"), "octagon-alert", ticket.blockers.map((blocker) => renderRelationChip(blocker, "blocked-by", ticket.isArchived)).join("")));
     }
     if (blocking.length) {
-      parts.push(renderRelationRow(t("Blocks"), "octagon-alert", blocking.map((blocked) => renderRelationChip(blocked, "blocks")).join("")));
+      parts.push(renderRelationRow(t("Blocks"), "octagon-alert", blocking.map((blocked) => renderRelationChip(blocked, "blocks", ticket.isArchived)).join("")));
     }
     if (ticket.related.length) {
-      parts.push(renderRelationRow(t("Related"), "link-plus", ticket.related.map((related) => renderRelationChip(related, "related")).join("")));
+      parts.push(renderRelationRow(t("Related"), "link-plus", ticket.related.map((related) => renderRelationChip(related, "related", ticket.isArchived)).join("")));
     }
     return parts.join("");
   }
@@ -113,8 +126,9 @@ export function createTicketDetailRenderers(ctx) {
     `;
   }
 
-  function renderRelationChip(ticket, kind) {
-    return `<a class="ticket-tag-chip ticket-ref-chip ticket-relation-chip ticket-relation-chip-${kind}" href="/tickets/${ticket.id}"><span class="ticket-ref-chip-id${ticket.isResolved ? " ticket-ref-resolved" : ""}">#${ticket.id}</span><span class="ticket-ref-chip-text">${ctx.escapeHtml(ticket.title)}</span></a>`;
+  function renderRelationChip(ticket, kind, archivedSubject) {
+    const paused = archivedSubject || ticket.isArchived;
+    return `<a class="ticket-tag-chip ticket-ref-chip ticket-relation-chip ticket-relation-chip-${kind}" href="/tickets/${ticket.id}"><span class="ticket-ref-chip-id${ticket.isResolved ? " ticket-ref-resolved" : ""}">#${ticket.id}</span><span class="ticket-ref-chip-text">${ctx.escapeHtml(ticket.title)}</span>${paused ? `<span class="muted">${t("Paused")}</span>` : ""}</a>`;
   }
 
   function renderActivity(activity, events = [], comments = [], preserveOrder = false) {

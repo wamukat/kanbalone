@@ -20,7 +20,9 @@ test("conditional archive preserves concurrent content/lane/comments and rejects
     const saved = await f.archive(true, 0); assert.equal(saved.statusCode, 200); assert.equal(saved.json().archiveVersion, 1); assert.equal(saved.json().previousEditToken, f.ticket.editToken);
     assert.equal((await f.archive(true, 1)).statusCode, 409);
     await f.patch({ isArchived: true }); assert.equal((await f.get()).archiveVersion, 1);
-    await f.patch({ title: "New title", bodyMarkdown: "Keep newer body", laneId: f.board.lanes[1].id });
+    assert.equal((await f.patch({ title: "No partial edit", laneId: f.board.lanes[1].id })).statusCode, 409);
+    assert.equal((await f.get()).title, "Keep work");
+    assert.equal((await f.patch({ title: "New title", bodyMarkdown: "Keep newer body" })).statusCode, 200);
     await f.app.inject({ method: "POST", url: `/api/tickets/${f.ticket.id}/comments`, payload: { bodyMarkdown: "new comment" } });
     assert.equal((await f.get()).archiveVersion, 1);
     const beforeRestore = await f.get();
@@ -31,7 +33,7 @@ test("conditional archive preserves concurrent content/lane/comments and rejects
     const restored = await f.get();
     assert.equal(restored.archiveVersion, 2); assert.equal(restored.isArchived, false);
     assert.equal(restored.title, "New title"); assert.equal(restored.bodyMarkdown, "Keep newer body");
-    assert.equal(restored.laneId, f.board.lanes[1].id); assert.equal(restored.comments[0].bodyMarkdown, "new comment");
+    assert.equal(restored.laneId, f.board.lanes[0].id); assert.equal(restored.comments[0].bodyMarkdown, "new comment");
     const exported = (await f.app.inject({ method: "GET", url: `/api/boards/${f.board.board.id}/export` })).json();
     assert.equal("archiveVersion" in exported.tickets[0], false);
   } finally { await f.app.close(); }
@@ -49,11 +51,14 @@ test("generic/bulk archive ABA and board round trips invalidate old recovery gen
     }
     assert.equal((await f.get()).archiveVersion, 5); assert.equal((await f.archive(false, 3)).statusCode, 409);
     const other = (await f.app.inject({ method: "POST", url: "/api/boards", payload: { name: "Other", laneNames: ["Todo"] } })).json();
+    assert.equal((await f.app.inject({ method: "POST", url: `/api/tickets/${f.ticket.id}/move`, payload: { boardId: other.board.id, laneId: other.lanes[0].id } })).statusCode, 409);
+    assert.equal((await f.archive(false, 5)).statusCode, 200);
     for (const board of [other, f.board]) {
       const response = await f.app.inject({ method: "POST", url: `/api/tickets/${f.ticket.id}/move`, payload: { boardId: board.board.id, laneId: board.lanes[0].id } });
       assert.equal(response.statusCode, 200);
     }
-    assert.equal((await f.get()).archiveVersion, 7); assert.equal((await f.archive(false, 5)).statusCode, 409);
+    assert.equal((await f.archive(true, 8)).statusCode, 200);
+    assert.equal((await f.get()).archiveVersion, 9); assert.equal((await f.archive(false, 5)).statusCode, 409);
     assert.equal((await f.get()).isArchived, true);
   } finally { await f.app.close(); }
 });

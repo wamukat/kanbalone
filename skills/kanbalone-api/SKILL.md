@@ -114,7 +114,7 @@ python3 ~/.codex/skills/kanbalone-api/scripts/kanbalone_api.py --base "$BASE" PO
 
 Completion comes from the lane's `isCompletionLane`, not its name. Read the board lanes before choosing a destination. Move tickets to resolve or reopen them; do not PATCH completion flags independently. Ticket writes reject `isResolved` / `isCompleted` with 400 even when the value matches the lane. Read the canonical `isResolved` response and use the `resolved` query filter; the `isCompleted` response and `completed` query aliases have been removed.
 
-For a human acceptance workflow, hand completed AI work off to the normal `Acceptance` lane. The human moves accepted work to a completion lane. Changing a lane's completion attribute affects every ticket in it, including archived tickets; it is not a shortcut for resolving one ticket. Archive remains independent.
+For a human acceptance workflow, hand completed AI work off to the normal `Acceptance` lane. The human moves accepted work to a completion lane. A completion lane setting affects all live tickets in that lane. Use a ticket transition to resolve one ticket.
 
 For board-wide completion configuration, use the atomic `PUT /api/boards/:boardId/completion-lanes` endpoint with the full desired selection and reviewed expectations for every lane. Read the [completion contract and example](references/api.md#lane-completion) before doing so. On 409, re-read and reassess the impact; do not blindly retry or fall back to individual PATCH calls to bypass the check.
 
@@ -145,7 +145,7 @@ On versions supporting pagination, use `GET /api/boards/:boardId/tickets?limit=2
    - Reorder within a lane or move to a specific position with `PATCH /api/tickets/:ticketId/position`.
    - Move between lanes by lane name with `PATCH /api/tickets/:ticketId/transition`.
    - Move between boards with `POST /api/tickets/:ticketId/move` after resolving the target `boardId` and `laneId`.
-   - Archive or restore one ticket with the guarded `PATCH /api/tickets/:ticketId/archive` using the current archive version and board ID. Resolve or reopen by moving to the appropriate lane.
+   - Archive or restore one ticket with the guarded `PATCH /api/tickets/:ticketId/archive` using its ETag or archive version and board ID. Review restore effects on 409 before resubmitting. When an original lane or Group is deleted, current IDs can be null. Treat `archiveOrigin` as historical source metadata.
 
 4. Verify after mutation:
    - Re-read the ticket or board.
@@ -200,8 +200,8 @@ Next needed: <specific action or decision>.
 
 Read the Group section of [references/api.md](references/api.md) before changing membership or parent/child links involving Groups.
 
-- A ticket has at most one board-local Group. Parent/child membership is shared, including archived tickets; a child ID can therefore affect its parent and siblings.
+- A ticket has at most one board-local Group. Group membership operations can affect connected live parents, children and siblings. An archived endpoint pauses a parent/child or blocker relationship and keeps its origin history.
 - Use membership PATCH to set a destination Group or clear membership. When it returns `GROUP_CONFIRMATION_REQUIRED`, review the affected tickets and include `details.expectedToken` in the same request. Membership preview is also available.
 - Preserve the original `editToken` from ticket detail when replacing the child set. Save the body and parent/child changes atomically; do not issue sequential child PATCH calls. Resolve a Group conflict only to a returned candidate consistent with the user's intent.
-- Empty Groups are active. Nonempty Groups are active only while a member is unresolved and unarchived. There is no Group completion/archive action. `status=all` and ticket `archived=all` solve different filtering needs.
+- Empty Groups and Groups with open in-scope work are active. Use the `progress*TicketCount` fields for progress and `status=all` to include inactive Groups. The ticket archive filter independently controls visibility.
 - On a stale expectation, read and reconcile current state rather than refreshing only the token and blindly retrying. Board moves clear membership only on moved tickets.

@@ -16,7 +16,7 @@ for (const method of ["PATCH", "PUT"] as const) {
       const destination = (await app.inject({ method: "POST", url: `/api/boards/${board.board.id}/groups`, payload: { name: "Destination" } })).json();
       const create = async (title: string, extra = {}) => (await app.inject({ method: "POST", url: `/api/boards/${board.board.id}/tickets`, payload: { title, laneId: board.lanes[0].id, ...extra } })).json();
       const parent = await create("Parent");
-      const child = await create("Archived child", { parentTicketId: parent.id, isArchived: true });
+      const child = await create("Child", { parentTicketId: parent.id });
       const unrelated = await create("Unrelated", { groupId: group.id });
       const unrelatedBefore = (await app.inject(`/api/tickets/${unrelated.id}`)).body;
       const url = `/api/boards/${board.board.id}/group-memberships`;

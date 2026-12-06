@@ -11,6 +11,7 @@ export function getAppElements() {
     boardSettingsToggleButton: document.querySelector("#board-settings-toggle-button"),
     completionHint: document.querySelector("#completion-hint"),
     sidebarLaneSettings: document.querySelector("#sidebar-lane-settings"),
+    sidebarProgressSettings: document.querySelector("#sidebar-progress-settings"),
     sidebarBoardActionsPanel: document.querySelector("#sidebar-board-actions-panel"),
     boardRenameInlineHost: document.querySelector("#board-rename-inline-host"),
     deleteBoardButton: document.querySelector("#delete-board-button"),

@@ -11,7 +11,14 @@ import { collectTicketPages, ticketReadRevision } from "./app-ticket-pages.js";
  * @param {LoadOptions & {limits: Map<number, number>}} options
  */
 export async function loadKanbanTicketCollections(api, lanes, url, options) {
-  const collections = await Promise.all(lanes.map(async (lane) => {
+  const detachedUrl = new URL(url, "http://kanbalone.invalid");
+  const showDetached = ["all", "true"].includes(detachedUrl.searchParams.get("archived") ?? "")
+    && !["lane_id", "lane_ids", "lane"].some(param => detachedUrl.searchParams.has(param));
+  detachedUrl.searchParams.set("detached", "true");
+  const detached = showDetached ? collectTicketPages(api, detachedUrl.pathname + detachedUrl.search, {
+    isCurrent: options.isCurrent, init: { signal: options.signal },
+  }) : Promise.resolve(null);
+  const [collections, detachedResult] = await Promise.all([Promise.all(lanes.map(async (lane) => {
     const parsed = new URL(url, "http://kanbalone.invalid");
     parsed.searchParams.set("lane_id", String(lane.id));
     if (lane.isCompletionLane) parsed.searchParams.set("order", "completed_desc");
@@ -21,9 +28,10 @@ export async function loadKanbanTicketCollections(api, lanes, url, options) {
       isCurrent: options.isCurrent, init: { signal: options.signal },
     });
     return { lane, url: laneUrl, ...result, ticketRevision: result.ticketRevision };
-  }));
+  })), detached]);
   /** @type {Map<unknown, import("./app-ticket-pages.js").TicketPage["tickets"][number]>} */
   const tickets = new Map();
+  for (const ticket of detachedResult?.tickets ?? []) tickets.set(ticket.id, ticket);
   for (const collection of collections) {
     for (const ticket of collection.tickets) {
       const existing = tickets.get(ticket.id);
@@ -41,7 +49,7 @@ export async function loadKanbanTicketCollections(api, lanes, url, options) {
 }
 
 /** @param {string} pathname */
-const boardReferences = pathname => pathname.replace(/\/tickets$/, "/list-ticket-references") + "?archived=all";
+const boardReferences = pathname => pathname.replace(/\/tickets$/, "/list-ticket-references");
 
 /** Load matched rows and reference parents independently.
  * @param {FetchPage} api @param {string} url @param {LoadOptions} options */
@@ -58,7 +66,7 @@ export async function loadListTicketCollection(api, url, options) {
     .filter(id => typeof id === "number" && !matched.has(id)));
   const needsParents = references.tickets.some(ticket => parents.has(ticket.id));
   const contextTickets = needsParents
-    ? (await collectTicketPages(api, displayUrl.pathname + "?archived=all&parent=none", fetchOptions))
+    ? (await collectTicketPages(api, displayUrl.pathname + "?parent=none", fetchOptions))
       .tickets.filter(ticket => parents.has(ticket.id))
     : [];
   return { ...display, contextTickets, referenceTickets: references.tickets };

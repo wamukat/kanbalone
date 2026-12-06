@@ -343,7 +343,8 @@ export function createKanbanBoardModule(ctx, options) {
         nextSnapshot.set(lane.id, retained);
         continue;
       }
-      const { laneElement, list } = createKanbanLane(ctx, lane, page?.total ?? laneTickets.length, {
+      const liveCount = page ? page.total - (page.archivedTotal ?? 0) : laneTickets.filter(ticket => !ticket.isArchived).length;
+      const { laneElement, list } = createKanbanLane(ctx, lane, liveCount, {
         collapsed,
         toggleLane,
         bindDropZone: drag.bindDropZone,
@@ -401,6 +402,30 @@ export function createKanbanBoardModule(ctx, options) {
     }
     for (const laneId of obsoleteMeasurementLanes) measuredByLane.delete(laneId);
 
+    const detachedTickets = detail.tickets.filter(ticket => ticket.isArchived && ticket.laneId === null);
+    const previousArchiveList = elements.laneBoard.querySelector("[data-detached-archive]");
+    previousArchiveList?.remove();
+    if (detachedTickets.length) {
+      const archives = document.createElement("section");
+      archives.className = "lane";
+      archives.dataset.detachedArchive = "";
+      archives.innerHTML = `<h3>${ctx.escapeHtml(tr("Archived from deleted lanes"))}</h3><ul></ul>`;
+      const list = archives.querySelector("ul");
+      for (const ticket of detachedTickets) {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = `/tickets/${ticket.id}`;
+        link.textContent = `#${ticket.id} ${ticket.title}`;
+        link.addEventListener("click", event => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          void ctx.openEditor(ticket.id, "view");
+        });
+        item.append(link);
+        list.append(item);
+      }
+      elements.laneBoard.append(archives);
+    }
     if (state.isCreatingLane) {
       elements.laneBoard.append(createLaneInputColumn());
     } else if (!reuse) {
@@ -442,7 +467,7 @@ export function createKanbanBoardModule(ctx, options) {
     summary.append(more, collapse);
     let shown = initialCount;
     function sync() {
-      if (page && laneCount) laneCount.textContent = String(page.total);
+      if (page && laneCount) laneCount.textContent = String(page.total - (page.archivedTotal ?? 0));
       const cached = tickets.length - shown;
       const remaining = page?.nextCursor ? Math.max(cached, page.total - shown) : cached;
       more.hidden = !page?.nextCursor && cached <= 0;
@@ -797,17 +822,12 @@ export function createKanbanBoardModule(ctx, options) {
 
   function laneDeletionNotice(lane, counts, conflict = false) {
     const { ticketCount, archivedTicketCount } = counts ?? {};
-    const args = { name: lane.name, count: ticketCount, archived: archivedTicketCount };
+    const args = { name: lane.name, count: ticketCount - archivedTicketCount };
     let message = tr("Lane \"{name}\" still contains tickets.", args);
     if (ticketCount !== undefined) {
-      message = archivedTicketCount
-        ? tr("Lane \"{name}\" still contains tickets ({count} total, including {archived} archived).", args)
-        : tr("Lane \"{name}\" still contains tickets ({count} total).", args);
+      message = tr(args.count === 1 ? "Lane \"{name}\" still contains 1 ticket on the board." : "Lane \"{name}\" still contains {count} tickets on the board.", args);
     }
     const help = [tr("Move the tickets to another lane, then delete the empty lane.")];
-    if (archivedTicketCount || ticketCount === undefined) {
-      help.push(tr("Use Include archived tickets to find archived tickets."));
-    }
     return {
       title: tr("Cannot delete lane"),
       message,
@@ -831,7 +851,7 @@ export function createKanbanBoardModule(ctx, options) {
       if (!isCurrent() || !trigger.isConnected || elements.uxDialog.open || elements.editorDialog.open) return;
       trigger.focus({ preventScroll: true });
       window.addEventListener("popstate", dismissStaleDialog);
-      if (counts.ticketCount > 0) {
+      if (counts.ticketCount > counts.archivedTicketCount) {
         await ctx.openConfirmDialog(laneDeletionNotice(lane, counts));
         return;
       }
@@ -839,15 +859,21 @@ export function createKanbanBoardModule(ctx, options) {
       const deleted = await ctx.openConfirmDialog({
         title: tr("Delete Lane"),
         message: tr("Delete lane \"{name}\"?", { name: lane.name }),
+        help: counts.archivedTicketCount ? [tr(counts.archivedTicketCount === 1
+          ? "The archived ticket will be kept. Choose another lane to restore it."
+          : "{count} archived tickets will be kept. Choose another lane to restore them.", { count: counts.archivedTicketCount })] : [],
         warning: tr("This action cannot be undone."),
         submitLabel: tr("Delete"),
         onSubmit: async () => {
           if (!isCurrent()) return;
           try {
-            await ctx.api(url, { method: "DELETE" });
+            await ctx.api(`${url}?expectedArchivedTicketCount=${counts.archivedTicketCount}`, { method: "DELETE" });
           } catch (error) {
             if (!isCurrent()) return;
             if (error.status !== 409) throw error;
+            if (error.code === "STALE_LANE_ARCHIVES") {
+              return { title: tr("Cannot delete lane"), message: tr("Archived ticket count changed. Review the deletion again.") };
+            }
             return laneDeletionNotice(lane, error.details, true);
           }
         },

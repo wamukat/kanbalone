@@ -23,7 +23,7 @@ test("board lifecycle, ticket filters, reorder, and export/import", async () => 
   const createdBoard = createdBoardResponse.json();
   const boardId = createdBoard.board.id;
   const [todoLane, doingLane, doneLane] = createdBoard.lanes;
-  await app.inject({ method: "PATCH", url: `/api/lanes/${doneLane.id}`, payload: { isCompletionLane: true } });
+  await app.inject({ method: "PATCH", url: `/api/lanes/${doneLane.id}`, headers: { "if-match": (await app.inject(`/api/boards/${boardId}/completion-lanes`)).headers.etag! }, payload: { isCompletionLane: true } });
 
   const bugTagResponse = await app.inject({
     method: "POST",

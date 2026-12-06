@@ -28,7 +28,7 @@ function referencedImages(board: BoardExport): Set<string> {
 export function exportBoardImages(board: BoardExport, store: AttachmentStore): BoardExport {
   const ids = referencedImages(board);
   if (!ids.size) {
-    if ((board.formatVersion === 4 || board.formatVersion === 5) &&
+    if ((board.formatVersion ?? 0) >= 4 &&
         Buffer.byteLength(JSON.stringify(board, null, 2)) > boardTransferByteLimit) {
       throw Object.assign(new Error("Board export exceeds 64 MiB. Use a database and attachments backup."), { statusCode: 413 });
     }
@@ -40,7 +40,7 @@ export function exportBoardImages(board: BoardExport, store: AttachmentStore): B
     return image;
   });
   const output = {
-    ...board, formatVersion: board.formatVersion === 5 || board.formatVersion === 4 ? board.formatVersion : 3,
+    ...board, formatVersion: Math.max(3, board.formatVersion ?? 0),
     attachments: images.map(({ id, mediaType }) => ({ id, mediaType, dataBase64: "" })),
   };
   // Include the indentation used by the board download so that the saved file also fits a raw API import.
@@ -57,8 +57,9 @@ export function exportBoardImages(board: BoardExport, store: AttachmentStore): B
 
 export function importBoardImages<T>(board: BoardExport, store: AttachmentStore, importBoard: () => T): T {
   const hasManifest = Object.hasOwn(board, "attachments");
-  if (board.formatVersion !== 3 && !((board.formatVersion === 4 || board.formatVersion === 5) && hasManifest)) {
-    if (hasManifest) throw new PortableImportError("Attachment files require board export format 3, 4, or 5");
+  const embedsImages = [4, 5, 6].includes(board.formatVersion ?? 0);
+  if (board.formatVersion !== 3 && !(embedsImages && hasManifest)) {
+    if (hasManifest) throw new PortableImportError("Attachment files require board export format 3, 4, 5 or 6");
     if (referencedImages(board).size) throw new PortableImportError("Board references attachments without a portable image manifest");
     return importBoard();
   }

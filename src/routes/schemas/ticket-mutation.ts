@@ -1,4 +1,5 @@
 import { groupMutationProperties, nullableGroupIdSchema } from "./group.js";
+import { restoreOptionsSchema } from "./ticket-archive.js";
 import { optionalPositiveIntegerArraySchema, positiveIntegerSchema, ticketPrioritySchema } from "./common.js";
 import { tagCreateBodySchema } from "./tag.js";
 
@@ -43,6 +44,7 @@ export const ticketUpdateBodySchema = {
     ...ticketMutationBodySchema.properties,
     ...groupMutationProperties,
     appendMarkdown: { type: "string", minLength: 1 },
+    restore: restoreOptionsSchema,
   },
   not: { required: ["bodyMarkdown", "appendMarkdown"] },
   minProperties: 1,
@@ -159,6 +161,7 @@ export const ticketListQuerySchema = {
     tag_ids: ticketIdSelectionSchema,
     resolved: { type: "string", enum: ["true", "false"] },
     archived: { type: "string", enum: ["true", "false", "all"] },
+    detached: { type: "string", enum: ["true"] },
     q: { type: "string" },
   },
 } as const;

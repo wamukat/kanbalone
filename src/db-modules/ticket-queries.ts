@@ -2,6 +2,10 @@ import type Database from "better-sqlite3";
 
 import type { Id, TicketRow } from "../types.js";
 
+export const workParentTicketId = `CASE WHEN t.is_archived = 0 AND EXISTS (
+  SELECT 1 FROM tickets parent WHERE parent.id = t.parent_ticket_id AND parent.board_id = t.board_id AND parent.is_archived = 0
+) THEN t.parent_ticket_id END`;
+
 export type ListTicketsFilters = {
   priorities?: number[];
   groupId?: number | null;
@@ -16,6 +20,7 @@ export type ListTicketsFilters = {
   q?: string;
   archived?: boolean;
   includeArchived?: boolean;
+  detached?: boolean;
 };
 
 export function getTicketRowsForBoard(
@@ -54,6 +59,7 @@ export function ticketFilterQuery(boardId: Id, filters: ListTicketsFilters = {})
 
   if (filters.groupId === null || filters.ungrouped === true) { sql += " AND t.group_id IS NULL"; }
   else if (filters.groupId !== undefined) { sql += " AND t.group_id = ?"; params.push(filters.groupId); }
+  if (filters.detached) sql += " AND t.lane_id IS NULL";
 
   if (typeof filters.laneId === "number") {
     sql += " AND t.lane_id = ?";
@@ -67,11 +73,19 @@ export function ticketFilterQuery(boardId: Id, filters: ListTicketsFilters = {})
     sql += " AND t.lane_id IN (SELECT id FROM lanes WHERE board_id = ? AND name = ?)";
     params.push(boardId, filters.laneName);
   }
-  if (filters.parentTicketId === null) {
-    sql += " AND t.parent_ticket_id IS NULL";
-  } else if (filters.parentTicketId !== undefined) {
-    sql += " AND t.parent_ticket_id = ?";
-    params.push(filters.parentTicketId);
+  if (filters.parentTicketId !== undefined) {
+    // Archived rows can match a historical parent in an explicit archive
+    // search. Summary and reference projections still show only live parents.
+    const parent = filters.archived === true ? "t.parent_ticket_id"
+      : filters.archived !== false && filters.includeArchived
+        ? `CASE WHEN t.is_archived = 1 THEN t.parent_ticket_id ELSE (${workParentTicketId}) END`
+        : workParentTicketId;
+    if (filters.parentTicketId === null) {
+      sql += ` AND (${parent}) IS NULL`;
+    } else {
+      sql += ` AND t.parent_ticket_id = ? AND (${parent}) IS NOT NULL`;
+      params.push(filters.parentTicketId);
+    }
   }
   if (typeof filters.resolved === "boolean") {
     sql += " AND t.is_resolved = ?";

@@ -34,24 +34,24 @@ test("Group candidate search excludes the chosen parent and children without exc
   assert.deepEqual(search([],''),[]);
 });
 
-test("Group keeps archived parent context, child order, remove counts, and hides archived-only groups", () => {
-  const tickets=[ticket(2,1),ticket(1,null,{isArchived:true,hasChildren:true}),ticket(3,1,{isArchived:true}),ticket(4,null,{isResolved:true}),ticket(5,null,{isArchived:true})];
-  const view:GroupViewState={groups:[],selectedId:1,ungroupedTicketCount:0,selected:{id:1,boardId:1,name:'Work',isActive:true,totalTicketCount:5,openTicketCount:1,resolvedTicketCount:1,archivedTicketCount:3,revision:1,createdAt:'',updatedAt:'',descriptionMarkdown:'',descriptionHtml:''},tickets,all:false,sort:'createdAt:asc',showArchived:false,creating:false,createName:'',descriptionEditing:false,descriptionDraft:'',descriptionPreview:null,expanded:false,adding:false,busy:false,error:'',candidates:[],chosen:[],query:'',activeOption:0};
+test("Group renders archived tickets only when requested and offers membership changes for live tickets", () => {
+  const tickets=[ticket(2),ticket(1,null,{isArchived:true}),ticket(3,null,{isArchived:true}),ticket(4,null,{isResolved:true}),ticket(5,null,{isArchived:true})];
+  const view:GroupViewState={...groupFilterView(tickets),groups:[]};
   const render=()=>renderGroupView(view,{escapeHtml:s=>s,lanes:[{id:1,name:'Todo'}]});
   const html=render();
-  assert.match(html,/Reference parent · outside filters/);
-  assert.match(html,/Status: Open · Archived/);
+  assert.doesNotMatch(html,/Reference parent · outside filters/);
+  assert.doesNotMatch(html,/Status: Open · Archived/);
   assert.doesNotMatch(html,/data-group-ticket="1"/);
   assert.match(html,/data-group-ticket="2"/);
   assert.doesNotMatch(html,/data-group-ticket="3"/);
   assert.match(html,/data-group-ticket="4"/);
   assert.doesNotMatch(html,/data-group-ticket="5"/);
   assert.doesNotMatch(html,/data-group-remove="1"/);
-  assert.equal((html.match(/data-group-remove=/g)||[]).length,1);
+  assert.equal((html.match(/data-group-remove=/g)||[]).length,2);
   view.showArchived=true;
   const all=render();
   for(const id of [1,2,3,4,5])assert.match(all,new RegExp(`data-group-ticket="${id}"`));
-  assert.match(all,/Remove 3 tickets from Group/);
+  assert.doesNotMatch(all,/data-group-remove="(?:1|3|5)"/);
   assert.ok(all.indexOf('data-group-ticket="2"')<all.indexOf('data-group-ticket="3"'));
 });
 
@@ -73,7 +73,7 @@ test("Group display is unchanged when member pages use ID order instead of lane-
     ticket(8, null, { laneId:3, priority:4, isResolved:true }),
   ];
   const idOrder = [...positionOrder].sort((a,b)=>a.id-b.id);
-  const view:GroupViewState={groups:[],selectedId:1,ungroupedTicketCount:0,selected:{id:1,boardId:1,name:'Work',isActive:true,totalTicketCount:6,openTicketCount:3,resolvedTicketCount:1,archivedTicketCount:2,revision:1,createdAt:'',updatedAt:'',descriptionMarkdown:'',descriptionHtml:''},tickets:positionOrder,all:false,sort:'createdAt:asc',showArchived:false,creating:false,createName:'',descriptionEditing:false,descriptionDraft:'',descriptionPreview:null,expanded:false,adding:false,busy:false,error:'',candidates:[],chosen:[],query:'',activeOption:0};
+  const view:GroupViewState={...groupFilterView(positionOrder),groups:[]};
   const options={escapeHtml:(s:string)=>s,lanes:[{id:1,name:'Todo'},{id:2,name:'Doing'},{id:3,name:'Done'}]};
   for (const showArchived of [false,true]) {
     const before=renderGroupView({...view,showArchived,tickets:positionOrder},options);
@@ -81,7 +81,7 @@ test("Group display is unchanged when member pages use ID order instead of lane-
     assert.equal(after,before);
     assert.deepEqual([...after.matchAll(/data-group-ticket="(\d+)"/g)].map(m=>Number(m[1])),showArchived?[8,6,20,3,25,10]:[8,6,3,10]);
     assert.match(after,/Parent is outside this scope/);
-    assert.deepEqual([...after.matchAll(/data-group-remove="(\d+)"/g)].map(m=>Number(m[1])),showArchived ? [8,6,20,10] : [8,6,10]);
+    assert.deepEqual([...after.matchAll(/data-group-remove="(\d+)"/g)].map(m=>Number(m[1])),[8,6,10]);
   }
 });
 
@@ -91,6 +91,10 @@ function groupFilterView(tickets: GroupTicket[]): GroupViewState {
     openTicketCount: tickets.filter(ticket => !ticket.isArchived && !ticket.isResolved).length,
     resolvedTicketCount: tickets.filter(ticket => !ticket.isArchived && ticket.isResolved).length,
     archivedTicketCount: tickets.filter(ticket => ticket.isArchived).length,
+    progressTicketCount: tickets.filter(ticket => !ticket.isArchived).length,
+    progressOpenTicketCount: tickets.filter(ticket => !ticket.isArchived && !ticket.isResolved).length,
+    progressResolvedTicketCount: tickets.filter(ticket => !ticket.isArchived && ticket.isResolved).length,
+    progressExcludedTicketCount: 0,
     revision: 1, createdAt: "", updatedAt: "", descriptionMarkdown: "", descriptionHtml: "",
   };
   return {
@@ -122,9 +126,9 @@ test("Group and No Group apply completion and archive filters to the same ordere
   const view = groupFilterView(tickets);
   const cases = [
     { openOnly: false, showArchived: false, visible: [10, 12, 11, 20, 21, 30, 31, 40, 50, 51], context: [20], remove: [10, 30, 40, 50] },
-    { openOnly: false, showArchived: true, visible: [10, 12, 13, 11, 20, 21, 30, 31, 40, 41, 50, 51, 52, 60, 61], context: [], remove: [10, 20, 30, 40, 50, 60, 61] },
+    { openOnly: false, showArchived: true, visible: [10, 12, 13, 11, 20, 21, 30, 31, 40, 41, 50, 51, 52, 60, 61], context: [], remove: [10, 30, 40, 50] },
     { openOnly: true, showArchived: false, visible: [10, 11, 20, 21, 50, 51], context: [10, 20], remove: [50] },
-    { openOnly: true, showArchived: true, visible: [10, 13, 11, 20, 21, 40, 41, 50, 51, 60], context: [10, 20, 40], remove: [50, 60] },
+    { openOnly: true, showArchived: true, visible: [10, 13, 11, 20, 21, 40, 41, 50, 51, 60], context: [10, 20, 40], remove: [50] },
   ];
 
   for (const heading of [view, { ...view, selectedId: "ungrouped" as const, selected: null, ungroupedTicketCount: tickets.length }]) {
@@ -155,7 +159,7 @@ test("Group and No Group apply completion and archive filters to the same ordere
       }
       assert.equal(regular.list, baseline.list);
       if (ungrouped) assert.match(regular.header, /1009 tickets/);
-      else assert.match(regular.header, /998 open · 1009 total/);
+      else assert.match(regular.header, /998 open · 1003 total/);
     }
     const explicitOff = renderGroupViewSections({ ...heading, openOnly: false }, groupFilterOptions, "auto");
     assert.equal(baseline.header, explicitOff.header);

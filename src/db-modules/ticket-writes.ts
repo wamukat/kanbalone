@@ -18,17 +18,24 @@ export function validateParentTicket(
     throw new OperationError("Ticket cannot be its own parent", 400);
   }
   const parent = sqlite
-    .prepare("SELECT id, board_id, parent_ticket_id FROM tickets WHERE id = ?")
-    .get(parentTicketId) as { id: Id; board_id: Id; parent_ticket_id: Id | null } | undefined;
+    .prepare(`SELECT parent.id, parent.board_id, parent.is_archived,
+      CASE WHEN grandparent.is_archived = 0 THEN parent.parent_ticket_id END AS active_parent_ticket_id
+      FROM tickets parent LEFT JOIN tickets grandparent ON grandparent.id = parent.parent_ticket_id WHERE parent.id = ?`)
+    .get(parentTicketId) as { id: Id; board_id: Id; is_archived: number; active_parent_ticket_id: Id | null } | undefined;
   if (!parent || parent.board_id !== boardId) {
     throw new OperationError("Parent ticket does not belong to board", 400);
   }
-  if (parent.parent_ticket_id != null) {
+  if (parent.is_archived && ticketId != null) {
+    const previous = sqlite.prepare("SELECT parent_ticket_id FROM tickets WHERE id = ?").pluck().get(ticketId);
+    if (previous === parentTicketId) return parentTicketId;
+  }
+  if (parent.is_archived) throw new OperationError("Choose a parent ticket that is on the board", 409, "TICKET_ARCHIVED");
+  if (parent.active_parent_ticket_id != null) {
     throw new OperationError("Child ticket cannot be a parent", 400);
   }
   if (ticketId != null) {
     const childCount = sqlite
-      .prepare("SELECT COUNT(*) AS count FROM tickets WHERE parent_ticket_id = ?")
+      .prepare("SELECT COUNT(*) AS count FROM tickets WHERE parent_ticket_id = ? AND is_archived = 0")
       .get(ticketId) as { count: number };
     if (childCount.count > 0) {
       throw new OperationError("Ticket with children cannot become a child", 400);
@@ -126,11 +133,21 @@ export function resolveTicketTagNames(sqlite: Database.Database, boardId: Id, na
   return [...resolved.values()];
 }
 
+function assertNoNewArchivedPeers(peers: Array<{ id: Id; is_archived: number }>, existingIds: () => Id[]): void {
+  const archived = peers.filter(peer => peer.is_archived);
+  if (!archived.length) return;
+  const existing = new Set(existingIds());
+  if (archived.some(peer => !existing.has(peer.id))) {
+    throw new OperationError("Restore archived tickets before adding relationships", 409, "TICKET_ARCHIVED");
+  }
+}
+
 export function replaceTicketBlockers(
   sqlite: Database.Database,
   ticketId: Id,
   blockerIds: Id[],
   boardId: Id,
+  mode?: "import",
 ): void {
   const nextBlockerIds = [...new Set(blockerIds.filter((blockerId) => blockerId !== ticketId))];
   if (nextBlockerIds.length > 0) {
@@ -138,23 +155,26 @@ export function replaceTicketBlockers(
     const validIds = sqlite
       .prepare(
         `
-        SELECT id
+        SELECT id, is_archived
         FROM tickets
         WHERE board_id = ?
           AND id IN (${placeholders})
         `,
       )
-      .all(boardId, ...nextBlockerIds) as Array<{ id: Id }>;
+      .all(boardId, ...nextBlockerIds) as Array<{ id: Id; is_archived: number }>;
     if (validIds.length !== nextBlockerIds.length) {
       throw new OperationError("Blocker ticket does not belong to board", 400);
     }
+    if (mode !== "import") assertNoNewArchivedPeers(validIds, () =>
+      sqlite.prepare("SELECT blocker_ticket_id FROM ticket_blockers WHERE ticket_id = ?").pluck().all(ticketId) as Id[]);
     const reverseLinks = sqlite
       .prepare(
         `
-        SELECT ticket_id
-        FROM ticket_blockers
-        WHERE blocker_ticket_id = ?
-          AND ticket_id IN (${placeholders})
+        SELECT link.ticket_id
+        FROM ticket_blockers link JOIN tickets other ON other.id = link.ticket_id
+        JOIN tickets subject ON subject.id = link.blocker_ticket_id
+        WHERE link.blocker_ticket_id = ? AND other.is_archived = 0 AND subject.is_archived = 0
+          AND link.ticket_id IN (${placeholders})
         `,
       )
       .all(ticketId, ...nextBlockerIds) as Array<{ ticket_id: Id }>;
@@ -174,6 +194,7 @@ export function replaceTicketRelatedLinks(
   ticketId: Id,
   relatedIds: Id[],
   boardId: Id,
+  mode?: "import",
 ): void {
   const nextRelatedIds = [...new Set(relatedIds.filter((relatedId) => relatedId !== ticketId))];
   if (nextRelatedIds.length > 0) {
@@ -181,16 +202,19 @@ export function replaceTicketRelatedLinks(
     const validIds = sqlite
       .prepare(
         `
-        SELECT id
+        SELECT id, is_archived
         FROM tickets
         WHERE board_id = ?
           AND id IN (${placeholders})
         `,
       )
-      .all(boardId, ...nextRelatedIds) as Array<{ id: Id }>;
+      .all(boardId, ...nextRelatedIds) as Array<{ id: Id; is_archived: number }>;
     if (validIds.length !== nextRelatedIds.length) {
       throw new OperationError("Related ticket does not belong to board", 400);
     }
+    if (mode !== "import") assertNoNewArchivedPeers(validIds, () => sqlite.prepare(`
+      SELECT related_ticket_id FROM ticket_related_links WHERE ticket_id = ?
+      UNION ALL SELECT ticket_id FROM ticket_related_links WHERE related_ticket_id = ?`).pluck().all(ticketId, ticketId) as Id[]);
   }
 
   sqlite

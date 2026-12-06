@@ -1,4 +1,5 @@
 import { t } from "./app-i18n.js";
+import { requestTicketRestore } from "./app-ticket-restore.js";
 
 // Session-only shortcuts; the server's persisted generation guards the actual
 // mutation. Never reuse a notification's identity for a newer operation.
@@ -84,10 +85,10 @@ export function createArchiveRecovery(ctx, options) {
     let restored = false;
     let savedTicket;
     try {
-      savedTicket = await ctx.sendJson(`/api/tickets/${entry.id}/archive`, { method: "PATCH", body: {
+      savedTicket = await requestTicketRestore(ctx, `/api/tickets/${entry.id}/archive`, { method: "PATCH", body: {
         isArchived: false, expectedArchiveVersion: entry.version, expectedBoardId: entry.boardId,
-      } });
-      restored = true;
+      }, isCurrent: () => entries.includes(entry) && sameView() });
+      restored = Boolean(savedTicket);
     } catch (error) {
       // A lost response can mean the write succeeded. Read the authoritative
       // state, but never retry by toggling what a later GET happens to return.

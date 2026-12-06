@@ -674,7 +674,10 @@ paths:
                   minLength: 1
                 isCompletionLane:
                   type: boolean
-                  description: Determines completion for all tickets in this lane, including archived tickets.
+                  description: Determines completion for live tickets in this lane.
+                isProgressExcludedLane:
+                  type: boolean
+                  description: Excludes live tickets in this lane from Group progress. A completion lane cannot also be excluded.
               required: [name]
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
@@ -738,7 +741,7 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
     put:
       summary: Atomically replace the completion lane selection
-      description: Send the reviewed ETag and the full selection in laneIds. All flags and affected ticket states change atomically. The condition compares the lane IDs, flags and archived-inclusive counts. Substituting tickets while keeping the same counts preserves it. Legacy expectedLanes remains accepted and returns 409 when stale.
+      description: Send the reviewed ETag and the full selection in laneIds. The condition compares lane IDs, both settings and ticket counts. Only live tickets change completion. Legacy expectedLanes remains accepted and returns 409 when stale.
       operationId: setCompletionLanes
       parameters:
         - $ref: '#/components/parameters/WriteIfMatch'
@@ -770,6 +773,8 @@ paths:
                         minimum: 1
                       isCompletionLane:
                         type: boolean
+                      isProgressExcludedLane:
+                        type: boolean
                       ticketCount:
                         type: integer
                         minimum: 0
@@ -785,12 +790,51 @@ paths:
         "409":
           $ref: "#/components/responses/Error"
 
+  /api/boards/{boardId}/progress-excluded-lanes:
+    get:
+      operationId: getProgressExcludedLanes
+      summary: Read the lanes excluded from Group progress
+      parameters:
+        - $ref: '#/components/parameters/BoardId'
+      responses:
+        '200': { $ref: '#/components/responses/CompletionLaneSettings' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: setProgressExcludedLanes
+      summary: Replace the lanes excluded from Group progress
+      description: Send the ETag from the GET response in If-Match. A lane can have one setting. Concurrent changes to either flag or the set of lanes invalidate the token.
+      parameters:
+        - $ref: '#/components/parameters/BoardId'
+        - $ref: '#/components/parameters/WriteIfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [laneIds]
+              properties:
+                laneIds:
+                  type: array
+                  uniqueItems: true
+                  items: { $ref: '#/components/schemas/SafePositiveInteger' }
+      responses:
+        '200': { $ref: '#/components/responses/CompletionLaneSettings' }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/OriginForbidden' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+
   /api/lanes/{laneId}:
     patch:
       summary: Update lane name or completion
       operationId: updateLane
       parameters:
         - $ref: "#/components/parameters/LaneId"
+        - $ref: '#/components/parameters/WriteIfMatch'
       requestBody:
         required: true
         content:
@@ -804,7 +848,10 @@ paths:
                   minLength: 1
                 isCompletionLane:
                   type: boolean
-                  description: Determines completion for all tickets in this lane, including archived tickets.
+                  description: Determines completion for live tickets in this lane. Send the ETag from completion-lanes in If-Match.
+                isProgressExcludedLane:
+                  type: boolean
+                  description: Requires the ETag from the progress-excluded lane settings. A completion lane must first be cleared before exclusion.
               minProperties: 1
       responses:
         "500": { $ref: "#/components/responses/Error" }
@@ -820,10 +867,11 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
     delete:
-      summary: Delete empty lane
+      summary: Delete a lane without live tickets
       operationId: deleteLane
       parameters:
         - $ref: "#/components/parameters/LaneId"
+        - $ref: '#/components/parameters/ExpectedArchivedTicketCount'
       responses:
         "500": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/OriginForbidden" }
@@ -832,7 +880,7 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
-          description: The lane still contains tickets. Counts reflect the rejected delete attempt.
+          description: The lane still contains live tickets, or the reviewed archived count changed. Counts reflect the rejected attempt. Archives remain available after successful deletion.
           content:
             application/json:
               schema:
@@ -841,6 +889,9 @@ paths:
                 properties:
                   error:
                     type: string
+                  code:
+                    type: string
+                    enum: [STALE_LANE_ARCHIVES]
                   details:
                     $ref: "#/components/schemas/LaneTicketCounts"
 
@@ -984,7 +1035,7 @@ paths:
           minLength: 1
       - name: parent
         in: query
-        description: Direct parent ticket ID, or none for tickets without a parent. Does not include all descendants.
+        description: Direct parent ticket ID, or none for tickets without a parent. Live tickets match active relationships. Explicit archive searches can also match archived tickets by their stored parent.
         schema:
           type: string
           pattern: ^(none|[1-9][0-9]*)$
@@ -1008,6 +1059,12 @@ paths:
           - 'true'
           - 'false'
           - all
+      - name: detached
+        in: query
+        description: Selects tickets whose original lane was deleted. Combine with archived=true or archived=all.
+        schema:
+          type: string
+          const: 'true'
       - name: q
         in: query
         description: Search title, body Markdown, local ticket refs such as
@@ -1092,6 +1149,10 @@ paths:
                       total:
                         type: integer
                         minimum: 0
+                      archivedTotal:
+                        type: integer
+                        minimum: 1
+                        description: Matching archive count when the result contains archived tickets.
                 required:
                 - tickets
         '400':
@@ -1246,7 +1307,7 @@ paths:
   /api/boards/{boardId}/relation-candidates:
     get:
       summary: List relation picker candidates
-      description: Returns active and archived tickets on this board in ascending ID order. Each record contains the fields used by the relation pickers. Query parameters other than limit, cursor and order return 400.
+      description: Returns live tickets on this board in ascending ID order. Parent IDs in candidate records retain the stored value for relationship write preconditions. Query parameters other than limit, cursor and order return 400.
       operationId: listTicketRelationCandidates
       parameters:
         - $ref: '#/components/parameters/BoardId'
@@ -1302,7 +1363,7 @@ paths:
                       total:
                         type: integer
                         minimum: 0
-                        description: Total number of active and archived tickets on the board at the time of this read.
+                        description: Total number of live tickets on the board at the time of this read.
         '400':
           $ref: '#/components/responses/Error'
         '404':
@@ -1436,7 +1497,7 @@ paths:
   /api/boards/{boardId}/tickets/bulk-archive:
     post:
       summary: Archive or restore selected tickets
-      description: Sets archive state atomically without per-ticket archive guards. A missing source board returns 404. The operation processes selected tickets and records their activity in ascending ticket ID order. Repeating the same archive state can update timestamps and add activity. Repeating isArchived=true can also move selected tickets to the end of the archived order in their lanes.
+      description: Applies the archive or restore operation atomically in ascending ticket ID order. Tickets already in the requested state remain unchanged. A restore validates the final graph for all selected archived tickets. Review any 409 restore effects and resubmit the returned token with the same selection.
       operationId: bulkArchiveTickets
       parameters:
         - $ref: '#/components/parameters/BoardId'
@@ -1458,6 +1519,8 @@ paths:
                     minimum: 1
                 isArchived:
                   type: boolean
+                restore:
+                  $ref: '#/components/schemas/TicketRestoreOptions'
                 updater:
                   $ref: '#/components/schemas/OperationUpdater'
       responses:
@@ -1684,8 +1747,10 @@ paths:
         Send the ticket's ETag in If-Match. The validator covers archive and board
         round trips. A matching tag with an already-matching state succeeds
         without a write. Legacy clients can send both expectedArchiveVersion and
-        expectedBoardId. Stale or same-state legacy requests return 409. Restoring
-        follows normal archive ordering.
+        expectedBoardId. Stale or same-state legacy requests return 409.
+        Restore uses the current destination lane settings and preserves the ID.
+        A deleted destination requires a choice. Other effects, including
+        completion changes and renewed blocking, require a current restore token.
       tags: [Tickets]
       parameters:
         - $ref: '#/components/parameters/WriteIfMatch'
@@ -1714,6 +1779,8 @@ paths:
                   type: integer
                   minimum: 1
                   maximum: 9007199254740991
+                restore:
+                  $ref: '#/components/schemas/TicketRestoreOptions'
       responses:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
@@ -3007,12 +3074,13 @@ paths:
         '428': *id004x1
         "500": { $ref: "#/components/responses/Error" }
     delete:
-      summary: Delete an empty Group
-      description: Archived tickets count as members. The revision and empty state are checked atomically; no tickets are deleted.
+      summary: Delete a Group without live members
+      description: The Group revision, absence of live tickets and any reviewed archive count are checked atomically. Archived tickets are retained and their current Group is cleared.
       operationId: deleteGroup
       parameters:
       - $ref: '#/components/parameters/GroupId'
       - $ref: '#/components/parameters/WriteIfMatch'
+      - $ref: '#/components/parameters/ExpectedArchivedTicketCount'
       requestBody:
         $ref: '#/components/requestBodies/OptionalOperationUpdater'
       responses:
@@ -3028,7 +3096,7 @@ paths:
   /api/boards/{boardId}/group-memberships/preview:
     post:
       summary: Preview parent/child Group membership change
-      description: Optional read-only preview. Expands selected tickets to the connected parent/child set, including archived members.
+      description: Optional read-only preview. Expands selected live tickets to their connected live parents and children.
       operationId: previewGroupMemberships
       parameters:
       - $ref: '#/components/parameters/BoardId'
@@ -3318,6 +3386,11 @@ components:
       schema:
         type: integer
         minimum: 1
+    ExpectedArchivedTicketCount:
+      name: expectedArchivedTicketCount
+      in: query
+      description: Optional count reviewed before deleting a lane or Group. If the archived count changes, the delete returns 409 and preserves the origin.
+      schema: { type: integer, minimum: 0, maximum: 9007199254740991 }
     LaneId:
       name: laneId
       in: path
@@ -3373,7 +3446,7 @@ components:
               error: { type: string }
               code: { type: string, const: PRECONDITION_REQUIRED }
     CompletionLaneSettings:
-      description: The selected IDs and all lanes with ticket counts including archived tickets.
+      description: The selected IDs and all lanes, with both stored and live ticket counts.
       headers:
         ETag: { $ref: '#/components/headers/WriteETag' }
       content:
@@ -3391,9 +3464,10 @@ components:
                   allOf:
                     - $ref: '#/components/schemas/Lane'
                     - type: object
-                      required: [ticketCount]
+                      required: [ticketCount, liveTicketCount]
                       properties:
                         ticketCount: { type: integer, minimum: 0 }
+                        liveTicketCount: { type: integer, minimum: 0 }
     RemoteIssueIdentityConflict:
       description: A duplicate issue, a changed candidate set, or existing links that could not be uniquely verified.
       content:
@@ -3799,6 +3873,10 @@ components:
         archivedTicketCount:
           type: integer
           minimum: 0
+        progressTicketCount: { type: integer, minimum: 0 }
+        progressResolvedTicketCount: { type: integer, minimum: 0 }
+        progressOpenTicketCount: { type: integer, minimum: 0 }
+        progressExcludedTicketCount: { type: integer, minimum: 0 }
         createdAt:
           type: string
           format: date-time
@@ -3815,6 +3893,10 @@ components:
       - openTicketCount
       - resolvedTicketCount
       - archivedTicketCount
+      - progressTicketCount
+      - progressResolvedTicketCount
+      - progressOpenTicketCount
+      - progressExcludedTicketCount
       - createdAt
       - updatedAt
     Group:
@@ -4173,6 +4255,7 @@ components:
         name: { type: string }
         position: { type: integer }
         isCompletionLane: { type: boolean }
+        isProgressExcludedLane: { type: boolean }
       required: [id, boardId, name, position, isCompletionLane]
     BoardImportLane:
       type: object
@@ -4487,11 +4570,13 @@ components:
         title:
           type: string
         laneId:
-          type: integer
+          type: [integer, 'null']
+          description: Null when the archived ticket's original lane has been deleted.
+        isArchived: { type: boolean }
         isResolved:
           type: boolean
           readOnly: true
-          description: Completion derived from the lane.
+          description: Live lane completion or the saved completion state of an archived ticket.
         priority:
           type: integer
           enum:
@@ -4749,14 +4834,15 @@ components:
         boardId:
           type: integer
         laneId:
-          type: integer
+          type: [integer, 'null']
+          description: Null for an archived ticket whose original lane was deleted.
         parentTicketId:
           type:
           - integer
           - 'null'
         hasChildren:
           type: boolean
-          description: True when this ticket has one or more child tickets, independent of list filters.
+          description: True for a live ticket with one or more live children.
         title:
           type: string
         bodyMarkdown:
@@ -4774,6 +4860,10 @@ components:
           description: Time of the latest arrival in a completion lane, including a move between completion lanes. Reopening clears it; edits and reordering preserve it. Null for unresolved tickets or unknown historical completion dates. Millisecond precision; equal timestamps have no chronological ordering guarantee.
         isArchived:
           type: boolean
+        archiveOrigin:
+          anyOf:
+          - $ref: '#/components/schemas/ArchiveOrigin'
+          - type: 'null'
         priority:
           type: integer
           enum:
@@ -4882,6 +4972,45 @@ components:
       - editToken
       - taskCount
       - doneTaskCount
+    TicketRestoreOptions:
+      type: object
+      additionalProperties: false
+      description: Used with isArchived=false on ticket PATCH, guarded archive PATCH, or bulk archive. A 409 response can include RESTORE_DESTINATION_REQUIRED, RESTORE_CONFIRMATION_REQUIRED, or STALE_RESTORE_CONTEXT with details. Choose from details.lanes for tickets without a lane. Review details.tickets, conflicts and reblocked before submitting details.expectedToken.
+      properties:
+        destinations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [ticketId, laneId]
+            properties:
+              ticketId: { $ref: '#/components/schemas/SafePositiveInteger' }
+              laneId: { $ref: '#/components/schemas/SafePositiveInteger' }
+        expectedToken:
+          type: string
+          minLength: 1
+        detachConflicts:
+          type: boolean
+          description: Explicit consent to remove the relationships in the reviewed conflicts list.
+    ArchiveOrigin:
+      type: object
+      required: [lane, group, parentTicketId, childTicketIds, blockerIds, blockedTicketIds, relatedIds]
+      description: Historical IDs and names captured when the ticket was archived. Import preserves these source identifiers for history. The ticket's current laneId, groupId and relationship IDs identify live restore references.
+      properties:
+        lane: &archive_reference
+          type: [object, 'null']
+          required: [id, name]
+          properties:
+            id: { $ref: '#/components/schemas/SafePositiveInteger' }
+            name: { type: string }
+        group: *archive_reference
+        parentTicketId: { type: [integer, 'null'], minimum: 1 }
+        childTicketIds: &archive_ids
+          type: array
+          items: { $ref: '#/components/schemas/SafePositiveInteger' }
+        blockerIds: *archive_ids
+        blockedTicketIds: *archive_ids
+        relatedIds: *archive_ids
     TicketSummary:
       type: object
       properties:
@@ -4895,11 +5024,13 @@ components:
         boardId:
           type: integer
         laneId:
-          type: integer
+          type: [integer, 'null']
+          description: Null when the archived ticket's original lane has been deleted.
         parentTicketId:
           type:
           - integer
           - 'null'
+          description: Active parent on the same board. Null if either endpoint is archived. Ticket detail and export retain the stored relationship.
         hasChildren:
           type: boolean
           description: True when this ticket has one or more child tickets, independent of list filters.
@@ -4916,6 +5047,10 @@ components:
           description: Time of the latest arrival in a completion lane, including a move between completion lanes. Reopening clears it; edits and reordering preserve it. Null for unresolved tickets or unknown historical completion dates. Millisecond precision; equal timestamps have no chronological ordering guarantee.
         isArchived:
           type: boolean
+        archiveOrigin:
+          anyOf:
+          - $ref: '#/components/schemas/ArchiveOrigin'
+          - type: 'null'
         priority:
           type: integer
           enum:
@@ -4940,7 +5075,7 @@ components:
           type: integer
           minimum: 0
           readOnly: true
-          description: Number of unresolved blockers, including archived blockers. Independent of ticket-list filters.
+          description: Number of live unresolved blockers of a live ticket. Progress exclusion and ticket-list filters leave this count unchanged.
         blockerIds:
           type: array
           items:
@@ -5031,8 +5166,8 @@ components:
       properties:
         id: { type: integer, minimum: 1 }
         title: { type: string }
-        laneId: { type: integer, minimum: 1 }
-        parentTicketId: { type: [integer, 'null'], minimum: 1 }
+        laneId: { type: [integer, 'null'], minimum: 1 }
+        parentTicketId: { type: [integer, 'null'], minimum: 1, description: Active parent on the same board. Null if either endpoint is archived. }
         isResolved: { type: boolean }
     GroupTicketRow:
       type: object
@@ -5041,14 +5176,14 @@ components:
       properties:
         id: { type: integer, minimum: 1 }
         title: { type: string }
-        laneId: { type: integer, minimum: 1 }
+        laneId: { type: [integer, 'null'], minimum: 1 }
         parentTicketId: { type: [integer, 'null'], minimum: 1 }
         isResolved: { type: boolean }
         priority: { type: integer, enum: [1, 2, 3, 4] }
         isArchived: { type: boolean }
         hasChildren:
           type: boolean
-          description: True if this ticket has a child, including an archived child.
+          description: True for a live ticket with a live child.
         taskCount:
           type: integer
           minimum: 0
@@ -5144,6 +5279,8 @@ components:
       - type: object
         minProperties: 1
         properties:
+          restore:
+            $ref: '#/components/schemas/TicketRestoreOptions'
           appendMarkdown:
             type: string
             minLength: 1
@@ -5326,7 +5463,7 @@ components:
         patch: { type: string, minLength: 1, maxLength: 1048576 }
         createdAt: { type: string, format: date-time }
     BoardExport:
-      description: Format 2 carries Groups and tickets. Format 3 also embeds referenced local images. Format 4 preserves Task records and the highest allocated Task numbers. Format 5 preserves posted patches, Git references and associated comments, and may include Task data. Formats 4 and 5 embed local images when referenced. Import remaps ticket and comment IDs. Use a database backup to preserve activity history and posting retry keys.
+      description: Format 2 carries Groups and tickets. Format 3 adds referenced local images. Format 4 adds Task records and numbering. Format 5 adds implementation records. Format 6 preserves archived origin history, detached tickets and lane progress exclusions. It can also include images, Tasks and implementation records. Import remaps current references and retains historical identifiers. Use a database backup to preserve activity history and posting retry keys.
       allOf:
       - $ref: '#/components/schemas/VersionedBoardTransfer'
       - type: object
@@ -5351,6 +5488,11 @@ components:
           items:
             type: object
             properties:
+              laneId:
+                type: [integer, 'null']
+                minimum: 1
+              archiveOrigin:
+                $ref: '#/components/schemas/ArchiveOrigin'
               taskState:
                 $ref: '#/components/schemas/TicketTaskExportState'
               implementationRecords:
@@ -5378,7 +5520,7 @@ components:
             - groupId
         formatVersion:
           type: integer
-          enum: [2, 3, 4, 5]
+          enum: [2, 3, 4, 5, 6]
         attachments:
           type: array
           items:
@@ -5439,7 +5581,9 @@ components:
                 type: object
                 properties: { implementationRecords: {} }
                 required: [implementationRecords]
-        else:
+      - if:
+          properties: { formatVersion: { enum: [2, 3, 4] } }
+        then:
           properties:
             tickets:
               items:

@@ -12,30 +12,32 @@ test("groups: derived active, revisions, normalized duplicate names and nonempty
  assert.throws(()=>db.createGroup({boardId:board.board.id,name:"é"}),code("GROUP_NAME_EXISTS"));
  const ticket=db.createTicket({boardId:board.board.id,laneId,title:"work",groupId:group.id});assert.equal(ticket.groupId,group.id);assert.equal(ticket.group?.name,"é");assert.ok(ticket.editToken);
  assert.equal(db.getGroup(group.id)?.openTicketCount,1);
- db.updateTicket(ticket.id,{isArchived:true});assert.equal(db.getGroup(group.id)?.isActive,false);assert.equal(db.listGroups(board.board.id).length,0);
  assert.throws(()=>db.deleteGroup(group.id,group.revision),code("GROUP_NOT_EMPTY"));
+ db.updateTicket(ticket.id,{isArchived:true});assert.equal(db.getGroup(group.id)?.isActive,false);assert.equal(db.listGroups(board.board.id).length,0);
  const changed=db.updateGroup(group.id,{name:"renamed",expectedRevision:1});assert.equal(changed.revision,2);assert.throws(()=>db.updateGroup(group.id,{name:"oops",expectedRevision:1}),code("STALE_GROUP"));
- db.deleteTicket(ticket.id);assert.equal(db.getGroup(group.id)?.isActive,true);db.deleteGroup(group.id,2);
+ db.deleteGroup(group.id,2);assert.equal(db.getTicket(ticket.id)?.groupId,null);assert.equal(db.getTicket(ticket.id)?.archiveOrigin?.group?.id,group.id);
  const next=db.createGroup({boardId:board.board.id,name:"new"});assert.ok(next.id>group.id);
  }finally{db.close();}
 });
 
-test("groups: child membership expands archived parent and siblings and rejects stale confirmation",()=>{
+test("groups: archiving a parent invalidates reviewed membership and leaves siblings independent",()=>{
  const {db,board,laneId}=setup();try{
- const group=db.createGroup({boardId:board.board.id,name:"A"});const parent=db.createTicket({boardId:board.board.id,laneId,title:"parent",isArchived:true});const child=db.createTicket({boardId:board.board.id,laneId,title:"child",parentTicketId:parent.id});
+ const group=db.createGroup({boardId:board.board.id,name:"A"});const parent=db.createTicket({boardId:board.board.id,laneId,title:"parent"});const child=db.createTicket({boardId:board.board.id,laneId,title:"child",parentTicketId:parent.id});
  const input={ticketIds:[child.id],groupId:group.id};const preview=db.previewGroupMemberships(board.board.id,input);assert.deepEqual(preview.changedTicketIds,[parent.id,child.id]);
- db.createTicket({boardId:board.board.id,laneId,title:"sibling",parentTicketId:parent.id});assert.throws(()=>db.setGroupMemberships(board.board.id,{...input,expectedToken:preview.expectedToken}),code("STALE_GROUP_CONTEXT"));
- const fresh=db.previewGroupMemberships(board.board.id,input);db.setGroupMemberships(board.board.id,{...input,expectedToken:fresh.expectedToken});assert.equal(db.getGroup(group.id)?.totalTicketCount,3);
+ const sibling=db.createTicket({boardId:board.board.id,laneId,title:"sibling",parentTicketId:parent.id});
+ db.updateTicket(parent.id,{isArchived:true});
+ assert.throws(()=>db.setGroupMemberships(board.board.id,{...input,expectedToken:preview.expectedToken}),code("STALE_GROUP_CONTEXT"));
+ const fresh=db.previewGroupMemberships(board.board.id,input);db.setGroupMemberships(board.board.id,{...input,expectedToken:fresh.expectedToken});assert.equal(db.getGroup(group.id)?.totalTicketCount,1);
+ assert.equal(db.getTicket(sibling.id)?.groupId,null);
  const other=db.createGroup({boardId:board.board.id,name:"B"});const move={...input,groupId:other.id};
  const movePreview=db.previewGroupMemberships(board.board.id,move);
- assert.throws(()=>db.setGroupMemberships(board.board.id,move),code("GROUP_CONFIRMATION_REQUIRED"));
  db.setGroupMemberships(board.board.id,{...move,expectedToken:movePreview.expectedToken});
- assert.equal(db.getGroup(group.id)?.totalTicketCount,0);assert.equal(db.getGroup(other.id)?.totalTicketCount,3);
+ assert.equal(db.getGroup(group.id)?.totalTicketCount,0);assert.equal(db.getGroup(other.id)?.totalTicketCount,1);
  const remove={ticketIds:[child.id],groupId:null};db.setGroupMemberships(board.board.id,{...remove,expectedToken:db.previewGroupMemberships(board.board.id,remove).expectedToken});assert.equal(db.getGroup(other.id)?.totalTicketCount,0);
  }finally{db.close();}
 });
 
-test("groups: parent edits atomically resolve several groups including archived children",()=>{
+test("groups: parent edits atomically resolve several Groups while retaining archived membership",()=>{
  const {db,board,laneId}=setup();try{
  const gs=["A","B","C"].map(name=>db.createGroup({boardId:board.board.id,name}));
  const parent=db.createTicket({boardId:board.board.id,laneId,title:"parent",groupId:gs[0].id});const child=db.createTicket({boardId:board.board.id,laneId,title:"old child",parentTicketId:parent.id,isArchived:true});
@@ -44,8 +46,9 @@ test("groups: parent edits atomically resolve several groups including archived 
  const p=db.previewTicketChange(parent.id,input);assert.equal(p.candidates.length,3);assert.equal(p.requiresResolution,true);
  assert.throws(()=>db.updateTicket(parent.id,input),code("GROUP_CONFLICT"));assert.equal(db.getTicket(parent.id)?.title,"parent");assert.equal(db.getTicket(additions[0].id)?.parentTicketId,null);
  db.updateTicket(parent.id,{...input,expectedToken:p.expectedToken,groupResolution:{groupId:gs[1].id}});
- assert.equal(db.getGroup(gs[1].id)?.totalTicketCount,4);assert.equal(db.getTicket(child.id)?.isArchived,true);
- db.updateTicket(child.id,{parentTicketId:null});assert.equal(db.getTicket(child.id)?.groupId,gs[1].id);
+ assert.equal(db.getGroup(gs[1].id)?.totalTicketCount,3);assert.equal(db.getTicket(child.id)?.isArchived,true);
+ assert.throws(()=>db.updateTicket(child.id,{parentTicketId:null}),code("TICKET_ARCHIVED"));
+ assert.equal(db.getTicket(child.id)?.groupId,gs[0].id);
  }finally{db.close();}
 });
 

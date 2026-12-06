@@ -70,7 +70,7 @@ for (const locale of ['ja','en']) {
     const {baseUrl,close}=await start(page,locale);
     try {
       const {board,lanes}=await createBoard(page.request,baseUrl,{name:'Desktop lanes',laneNames:['Plan','Design','Build','Review','Ship','Done']});
-      const lane=lanes.at(-1);await page.request.patch(`${baseUrl}/api/lanes/${lane.id}`,{data:{isCompletionLane:true}});
+      const lane=lanes.at(-1);await page.request.patch(`${baseUrl}/api/lanes/${lane.id}`,{headers: { "If-Match": (await page.request.get(`${baseUrl}/api/boards/${board.id}/completion-lanes`)).headers().etag }, data:{isCompletionLane:true}});
       for(let i=0;i<8;i++) await createTicket(page.request,baseUrl,board.id,{laneId:lane.id,title:`Completed task ${i+1}`});
       await page.goto(`${baseUrl}/boards/${board.id}`);
       const more=page.locator('.completion-show-more');await expect(more).toBeVisible();

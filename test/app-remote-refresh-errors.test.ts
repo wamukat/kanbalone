@@ -113,7 +113,7 @@ test("local refresh failures leave every stored row unchanged and only a committ
     assert.deepEqual(f.readStored(), before);
     assert.deepEqual(f.actions(), []);
 
-    const other = f.db.createTicket({ boardId: f.board.id, laneId: f.ticket.laneId, title: "Concurrent ticket" });
+    const other = f.db.createTicket({ boardId: f.board.id, laneId: f.ticket.laneId!, title: "Concurrent ticket" });
     const refreshOrigin = "00000000-0000-4000-8000-000000000001";
     const otherOrigin = "00000000-0000-4000-8000-000000000002";
     let begin!: () => void, release!: () => void;

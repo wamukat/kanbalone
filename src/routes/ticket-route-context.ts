@@ -3,6 +3,7 @@ import type { KanbanDb } from "../db.js";
 import type { RemoteAdapterRegistry } from "../remote/adapters.js";
 import type { Id, TicketRelationView, TicketSummaryView, TicketView } from "../types.js";
 import type { RouteJsonSchema } from "./route-schema.js";
+import type { RestoreOptions } from "../db-modules/ticket-archive.js";
 
 export type TicketMutationBody = {
   // Raw create/update input union. groupId is accepted only for creation;
@@ -19,6 +20,7 @@ export type TicketMutationBody = {
   bodyMarkdown?: string;
   appendMarkdown?: string;
   isArchived?: boolean;
+  restore?: RestoreOptions;
   priority?: number;
   tagIds?: number[];
   newTagNames?: string[];

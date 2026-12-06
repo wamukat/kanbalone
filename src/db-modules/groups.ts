@@ -5,6 +5,7 @@ import { currentOperationUpdater } from "../operation-updater.js";
 import { addActivity } from "./ticket-writes.js";
 import { OperationError } from "./operation-error.js";
 import { checkIfMatch, requireVersionCondition, type IfMatch } from "../conditional-request.js";
+import { archiveWriteConflict } from "./ticket-archive.js";
 import type { GroupView, TicketRow } from "../types.js";
 
 type Sqlite = Database.Database;
@@ -72,16 +73,23 @@ function logGroup(db: Sqlite, boardId: number, groupId: number, action: string, 
     .run(boardId, groupId, action, JSON.stringify(details), now, currentOperationUpdater());
   db.prepare("UPDATE boards SET updated_at=? WHERE id=?").run(now, boardId);
 }
-type CountedGroupRow = GroupRow & { total: number; open: number; resolved: number; archived: number };
+type CountedGroupRow = GroupRow & { total: number; open: number; resolved: number; archived: number; progress: number; progressResolved: number; excluded: number };
 const groupSelect = `SELECT g.*, COUNT(t.id) total,
   COALESCE(SUM(t.is_archived=0 AND t.is_resolved=0),0) open,
   COALESCE(SUM(t.is_resolved=1),0) resolved,
-  COALESCE(SUM(t.is_archived=1),0) archived FROM groups g LEFT JOIN tickets t ON t.group_id=g.id`;
+  COALESCE(SUM(t.is_archived=1),0) archived,
+  COALESCE(SUM(t.is_archived=0 AND l.is_progress_excluded_lane=0),0) progress,
+  COALESCE(SUM(t.is_archived=0 AND l.is_progress_excluded_lane=0 AND t.is_resolved=1),0) progressResolved,
+  COALESCE(SUM(t.is_archived=0 AND l.is_progress_excluded_lane=1),0) excluded
+  FROM groups g LEFT JOIN tickets t ON t.group_id=g.id LEFT JOIN lanes l ON l.id=t.lane_id`;
 function mapGroup(row: CountedGroupRow, detailed: boolean): GroupView {
+  const progressOpen = row.progress - row.progressResolved;
   return { id: row.id, boardId: row.board_id, name: row.name, descriptionMarkdown: row.description_markdown,
     descriptionHtml: detailed ? renderMarkdown(row.description_markdown) : "", revision: row.revision, createdAt: row.created_at, updatedAt: row.updated_at,
-    isActive: row.total === 0 || row.open > 0, totalTicketCount: row.total, openTicketCount: row.open,
-    resolvedTicketCount: row.resolved, archivedTicketCount: row.archived };
+    isActive: row.total === 0 || progressOpen > 0, totalTicketCount: row.total, openTicketCount: row.open,
+    resolvedTicketCount: row.resolved, archivedTicketCount: row.archived,
+    progressTicketCount: row.progress, progressResolvedTicketCount: row.progressResolved,
+    progressOpenTicketCount: progressOpen, progressExcludedTicketCount: row.excluded };
 }
 export function getGroup(db: Sqlite, id: number): GroupView | null {
   const row = db.prepare(`${groupSelect} WHERE g.id=? GROUP BY g.id`).get(id) as CountedGroupRow | undefined;
@@ -120,7 +128,7 @@ export function updateGroup(db: Sqlite, id: number, input: { name?: string; desc
     return getGroup(db, id)!;
   }).immediate();
 }
-export function deleteGroup(db: Sqlite, id: number, expectedRevision: number | undefined, now: string, ifMatch?: IfMatch): number {
+export function deleteGroup(db: Sqlite, id: number, expectedRevision: number | undefined, now: string, ifMatch?: IfMatch, expectedArchivedTicketCount?: number): number {
   return db.transaction(() => {
     const group = getGroup(db, id); if (!group) groupError("Group not found", "GROUP_NOT_FOUND", 404);
     if (expectedRevision == null) requireVersionCondition(ifMatch);
@@ -128,7 +136,11 @@ export function deleteGroup(db: Sqlite, id: number, expectedRevision: number | u
     const legacyTag = `"${group.revision}"`;
     checkIfMatch(ifMatch, Array.isArray(ifMatch) && ifMatch.length === 1 && ifMatch[0] === legacyTag ? legacyTag : groupETag(group));
     if (expectedRevision !== undefined && expectedRevision !== group.revision) groupError("Group changed; reload before deleting", "STALE_GROUP");
-    if (group.totalTicketCount) groupError("Only empty groups can be deleted", "GROUP_NOT_EMPTY");
+    if (group.totalTicketCount > group.archivedTicketCount) groupError("Only groups without active tickets can be deleted", "GROUP_NOT_EMPTY");
+    if (expectedArchivedTicketCount !== undefined && group.archivedTicketCount !== expectedArchivedTicketCount) {
+      groupError("Archived ticket count changed. Review the deletion again.", "STALE_GROUP_ARCHIVES", 409, { archivedTicketCount: group.archivedTicketCount });
+    }
+    db.prepare("UPDATE tickets SET group_id=NULL WHERE group_id=? AND is_archived=1").run(id);
     logGroup(db, group.boardId, id, "group_deleted", { name: group.name }, now);
     db.prepare("DELETE FROM groups WHERE id=?").run(id);
     return group.boardId;
@@ -161,8 +173,10 @@ export function ticketGroupFields(db: Sqlite, row: { id:number; group_id?:number
 function rowsForBoard(db: Sqlite, boardId: number): TicketRow[] { return db.prepare("SELECT * FROM tickets WHERE board_id=? ORDER BY id").all(boardId) as TicketRow[]; }
 function connected(rows: TicketRow[], id: number): TicketRow[] {
   const current = rows.find(t=>t.id===id); if (!current) groupError("Ticket does not belong to board", "INVALID_TICKET", 400);
-  const root = current.parent_ticket_id ?? current.id;
-  return rows.filter(t=>t.id===root || t.parent_ticket_id===root);
+  if (current.is_archived) return [current];
+  const parent = rows.find(t=>t.id===current.parent_ticket_id && !t.is_archived);
+  const root = parent?.id ?? current.id;
+  return rows.filter(t=>!t.is_archived && (t.id===root || t.parent_ticket_id===root));
 }
 function view(t: TicketRow): GroupPreviewTicket { return { id:t.id, ...(t.id===0?{clientRef:"new"}:{}),title:t.title,boardId:t.board_id,parentTicketId:t.parent_ticket_id,groupId:t.group_id??null,isArchived:!!t.is_archived }; }
 function validateIds(ids: number[]): void {
@@ -186,7 +200,10 @@ export function previewGroupMemberships(db:Sqlite,boardId:number,input:Membershi
   return db.transaction(()=> {
     requireBoard(db,boardId);validateIds(input.ticketIds);if(!input.ticketIds.length)groupError("Select at least one ticket","INVALID_TICKET_IDS",400);
     validateGroup(db,input.groupId,boardId);const all=rowsForBoard(db,boardId);
-    const selected=new Map<number,TicketRow>();input.ticketIds.forEach(id=>connected(all,id).forEach(t=>selected.set(t.id,t)));
+    const selected=new Map<number,TicketRow>();input.ticketIds.forEach(id=>connected(all,id).forEach(t=>{
+      if (t.is_archived) archiveWriteConflict();
+      selected.set(t.id,t);
+    }));
     const rows=[...selected.values()].sort((a,b)=>a.id-b.id);
     return {expectedToken:membershipToken(rows,{boardId,ticketIds:[...input.ticketIds].sort((a,b)=>a-b),groupId:input.groupId}),requiresResolution:false,candidates:[],tickets:rows.map(view),parentChanges:[],targetGroupId:input.groupId,changedTicketIds:rows.filter(t=>(t.group_id??null)!==input.groupId).map(t=>t.id)};
   })();
@@ -220,36 +237,52 @@ export function planTicketGroupChange(db:Sqlite,ticketId:number|null,input:EditI
   if(ticketId!=null&&!current)groupError("Ticket not found","TICKET_NOT_FOUND",404);
   const boardId=input.boardId??current!.board_id;requireBoard(db,boardId);
   const created=ticketId==null;
-  const relationEdit = input.parentTicketId !== undefined || input.childTicketIds !== undefined;
-  const all = created && input.parentTicketId == null ? [] : !created && !relationEdit && current?.board_id === boardId
-    ? db.prepare("SELECT * FROM tickets WHERE id=? OR parent_ticket_id=? ORDER BY id").all(current.parent_ticket_id ?? current.id, current.parent_ticket_id ?? current.id) as TicketRow[]
-    : rowsForBoard(db,boardId);
+  if(input.expectedEditToken!==undefined&&input.expectedEditToken!==ticketEditToken(db,ticketId!))groupError("Ticket was edited; reload before saving","STALE_TICKET_EDIT");
+  if (current?.is_archived) {
+    if (input.parentTicketId !== undefined || input.childTicketIds !== undefined || input.groupId !== undefined) archiveWriteConflict();
+    return {preview:{expectedToken:"",requiresResolution:false,candidates:[],tickets:[],parentChanges:[],changedTicketIds:[],
+      targetGroupId:current.group_id},finalRows:[],componentIds:[],targetGroupId:current.group_id,boardId};
+  }
+  const originalChildren = ticketId !== null && input.childTicketIds !== undefined
+    ? db.prepare("SELECT id FROM tickets WHERE parent_ticket_id = ?").pluck().all(ticketId) as number[] : [];
+  const relationEdit = (input.parentTicketId !== undefined && input.parentTicketId !== (current?.parent_ticket_id ?? null))
+    || (input.childTicketIds !== undefined && (input.childTicketIds.length !== originalChildren.length
+      || originalChildren.some(child => !input.childTicketIds!.includes(child))));
+  const all = created && input.parentTicketId == null ? [] : current && !relationEdit && current.board_id === boardId
+    ? [current] : rowsForBoard(db,boardId);
   if(!created&&input.groupId!==undefined)groupError("Use the Group membership endpoint","GROUP_WRITE_ENDPOINT",400);
   if(current&&current.board_id!==boardId) {
     // Internal board moves preserve the old API's relation cleanup and clear only moved membership.
     return {preview:{expectedToken:"",requiresResolution:false,candidates:[],tickets:[],parentChanges:[],changedTicketIds:[],targetGroupId:null},finalRows:[],componentIds:[],targetGroupId:null,boardId};
   }
-  if(input.expectedEditToken!==undefined&&input.expectedEditToken!==ticketEditToken(db,ticketId!))groupError("Ticket was edited; reload before saving","STALE_TICKET_EDIT");
   const id=ticketId??0;
   if(input.childTicketIds!==undefined) {
     if(created)groupError("Create a ticket before assigning existing children","INVALID_RELATIONS",400);
     validateIds(input.childTicketIds);
     if(!input.expectedEditToken)requireVersionCondition(ifMatch);
-    const original=all.filter(t=>t.parent_ticket_id===id).map(t=>t.id);
-    const added=input.childTicketIds.filter(t=>!original.includes(t));
+    const added=input.childTicketIds.filter(t=>!originalChildren.includes(t));
     const expectations=input.expectedSelectedParents??[];
     if(expectations.length!==added.length||new Set(expectations.map(e=>e.ticketId)).size!==expectations.length||expectations.some(e=>!added.includes(e.ticketId)))groupError("Provide expectedSelectedParents for each newly selected child","INVALID_RELATION_EXPECTATIONS",400);
     for(const e of expectations){const row=all.find(t=>t.id===e.ticketId);if(!row)groupError("Selected ticket does not belong to board","INVALID_RELATIONS",400);if(row.parent_ticket_id!==e.parentTicketId)groupError("Selected ticket parent changed","STALE_RELATIONS");}
   }
   if(created)validateGroup(db,input.groupId,boardId);
   const finalRows=all.map(t=>({...t}));
-  if(created)finalRows.push({id:0,board_id:boardId,lane_id:Number(input.laneId??0),parent_ticket_id:null,group_id:input.groupId??null,title:input.title??"",body_markdown:"",archive_version:0,is_archived:input.isArchived?1:0,is_resolved:0,resolved_at:null,priority:2,position:0,created_at:"",updated_at:""});
+  if(created)finalRows.push({id:0,board_id:boardId,lane_id:Number(input.laneId??0),parent_ticket_id:null,group_id:input.groupId??null,title:input.title??"",body_markdown:"",archive_version:0,is_archived:input.isArchived?1:0,archive_origin:null,is_resolved:0,resolved_at:null,priority:2,position:0,created_at:"",updated_at:""});
   const finalById = new Map(finalRows.map(t=>[t.id,t]));
   const originalById = new Map(all.map(t=>[t.id,t]));
   const edited=finalById.get(id)!;
-  if(input.childTicketIds!==undefined){for(const row of finalRows){if(row.parent_ticket_id===id&&!input.childTicketIds.includes(row.id))row.parent_ticket_id=null;if(input.childTicketIds.includes(row.id))row.parent_ticket_id=id;}if(input.childTicketIds.some(child=>!finalById.has(child)))groupError("Child ticket does not belong to board","INVALID_RELATIONS",400);}
-  if(input.parentTicketId!==undefined)edited.parent_ticket_id=input.parentTicketId;
-  for(const row of finalRows){if(row.parent_ticket_id==null)continue;const parent=finalById.get(row.parent_ticket_id);if(!parent||parent.id===row.id||parent.parent_ticket_id!=null)groupError("Parent/child relationships must stay within one board and two levels","INVALID_RELATIONS",400);}
+  if(input.childTicketIds!==undefined && relationEdit){for(const row of finalRows){if(row.parent_ticket_id===id&&!input.childTicketIds.includes(row.id))row.parent_ticket_id=null;if(input.childTicketIds.includes(row.id)&&row.parent_ticket_id!==id){if(row.is_archived)archiveWriteConflict();row.parent_ticket_id=id;}}if(input.childTicketIds.some(child=>!finalById.has(child)))groupError("Child ticket does not belong to board","INVALID_RELATIONS",400);}
+  if(input.parentTicketId!==undefined) {
+    if (input.parentTicketId !== current?.parent_ticket_id && input.parentTicketId !== null
+      && finalById.get(input.parentTicketId)?.is_archived) archiveWriteConflict();
+    edited.parent_ticket_id=input.parentTicketId;
+  }
+  for(const row of finalRows){if((!created && !relationEdit) || row.is_archived||row.parent_ticket_id==null)continue;const parent=finalById.get(row.parent_ticket_id);
+    const grandparent = parent?.parent_ticket_id == null ? undefined : finalById.get(parent.parent_ticket_id);
+    if(!parent||parent.id===row.id||(!parent.is_archived && grandparent && !grandparent.is_archived))groupError("Parent/child relationships must stay within one board and two levels","INVALID_RELATIONS",400);}
+  if (created && edited.is_archived && edited.group_id == null && edited.parent_ticket_id != null) {
+    edited.group_id = finalById.get(edited.parent_ticket_id)?.group_id ?? null;
+  }
   const component=connected(finalRows,id);const componentIds=component.map(t=>t.id);
   const groupIds=[...new Set(component.map(t=>t.group_id).filter((x):x is number=>x!=null))].sort((a,b)=>a-b);
   const candidates=groupIds.map(groupId=>({group:{id:groupId,name:getGroup(db,groupId)!.name},changedTicketIds:component.filter(t=>t.group_id!==groupId).map(t=>t.id)}));

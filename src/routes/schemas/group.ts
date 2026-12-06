@@ -16,6 +16,8 @@ export const groupProperties = {
   isActive: { type: "boolean" }, totalTicketCount: { type: "integer", minimum: 0 },
   openTicketCount: { type: "integer", minimum: 0 }, resolvedTicketCount: { type: "integer", minimum: 0 },
   archivedTicketCount: { type: "integer", minimum: 0 },
+  progressTicketCount: { type: "integer", minimum: 0 }, progressResolvedTicketCount: { type: "integer", minimum: 0 },
+  progressOpenTicketCount: { type: "integer", minimum: 0 }, progressExcludedTicketCount: { type: "integer", minimum: 0 },
   revision: positiveIntegerSchema, createdAt: { type: "string" }, updatedAt: { type: "string" },
   etag: { type: "string" },
 } as const;

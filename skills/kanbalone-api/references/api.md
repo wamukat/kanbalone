@@ -93,7 +93,7 @@ For smoke tests or demonstrations, create a disposable test ticket and mutate th
 List:
 
 - `GET /api/boards/:boardId/tickets`
-- Each summary includes read-only `unresolvedBlockerCount`. It counts unresolved blockers, including archived blockers, independently of list filters. Do not send it in create/update requests.
+- Each summary includes read-only `unresolvedBlockerCount` for live unresolved blockers of a live ticket. Open, progress-excluded blockers still count. Archived endpoints pause blockers independently of list filters.
 - Query params:
   - Choose one of `lane_id=<id>`, `lane_ids=<id,id>`, or `lane=<exact name>`, and one of `tag_ids=<id,id>` or `tag=<exact name>` when filtering.
   - `resolved=true|false` filters completion derived from the lane. The retired `completed` query returns 400.
@@ -257,13 +257,13 @@ Use `PUT /api/tickets/:ticketId/external-references/:kind` with `resourceType: "
 
 ## Lane Completion
 
-Lane responses include `isCompletionLane`. POST a lane with `{ "name": "Accepted", "isCompletionLane": true }`, or PATCH `/api/lanes/:laneId` with `{ "isCompletionLane": true }`. PATCH changes completion for every ticket in the lane, including archived tickets, and keeps archive flags unchanged.
+Lane responses include `isCompletionLane` and `isProgressExcludedLane`. Create a completion lane with `{ "name": "Accepted", "isCompletionLane": true }`. Flag changes on `PATCH /api/lanes/:laneId` require the matching board settings ETag in `If-Match`. Completion changes affect live tickets.
 
 Read-only ticket `isResolved` reflects the lane. Ticket writes reject `isResolved` and `isCompleted` with 400 without changes. Omit both flags. The `isCompleted` response alias, `completed` query alias, and `bulk-complete` endpoint have been removed; use `resolved` for filtering. Removed query aliases return 400; removed endpoints return 404. Use `laneId` or `transition` / `bulk-transition` to resolve or reopen tickets. Custom lane names default to normal lanes; do not infer completion from names. Standard boards include a normal Acceptance lane for human acceptance.
 
 - Read-only `resolvedAt` records arrival in the current completion lane. Moving to another completion lane updates it; reopening clears it to `null`. Ordinary edits and same-lane reordering preserve it. It is also `null` when the historical completion time is unknown. Omit it from ticket create/update inputs. Kanban sorts completion lanes by this time descending, with existing position as the fallback for unknown times; the API `position` contract is unchanged.
 
-Read `GET /api/boards/:boardId/completion-lanes` for selected IDs, lane details and total ticket counts including archived tickets. Review the impact, then PUT the complete `{laneIds}` selection with the reviewed `ETag` in `If-Match`. An empty array clears the selection. Changes to lane IDs, flags or counts return 412. Same-count ticket substitutions preserve the condition. Success returns `{laneIds,lanes}`.
+Read `GET /api/boards/:boardId/completion-lanes` for selected IDs, lane details, raw `ticketCount` and `liveTicketCount`. Review the live impact, then PUT the complete `{laneIds}` selection with the reviewed ETag in `If-Match`. An empty array clears the selection. Use the same GET/PUT pattern for `/api/boards/:boardId/progress-excluded-lanes`. These settings are mutually exclusive. Ordinary ticket moves leave the progress exclusion validator unchanged.
 
 ## Groups
 
@@ -292,7 +292,7 @@ With only one non-null Group, ungrouped parent/child tickets join it automatical
 
 Group-aware errors use `{error,code,details?}`. Input errors return 400, missing resources 404, conflicts 409, and missing required preconditions 428. After a failure, do not infer that a requested change partially succeeded.
 
-Board exports include `groups` and ticket `groupId`, including empty/inactive Groups and archived tickets. Exports without Task data use format 2, or format 3 when they include referenced local images. A board with any allocated Task numbers uses `formatVersion:4`. Format 4 carries active Tasks, the highest number per ticket and referenced images, including images from Task Markdown. Import into a version that supports the export format. Import remaps IDs into a new board and rejects inconsistent Group references or parent/child membership. Legacy exports without version and without Group fields import as ungrouped. Use a full database and image backup for operation history and restore a pre-upgrade backup with the original release for rollback.
+Board exports include Groups and memberships. Formats 2 and 3 support ordinary board exports, and formats 4 and 5 add Tasks and implementation records. A board with archived tickets or progress exclusions uses format 6, which can also carry Tasks, implementation records and referenced local images. Import remaps current references and keeps source IDs in `archiveOrigin` as history. Use a full database and image backup to preserve IDs, operation history and external metadata.
 
 Creation previews use `id: 0, clientRef: "new"` for the proposed ticket, including references in parent changes and candidate changed IDs. Never send 0 as an existing ticket ID. Membership apply returns `{changedTickets,affectedGroups}`. Read Group history with `GET /api/boards/:boardId/group-activity?groupId=7`; history remains after deletion. `POST /api/markdown/preview` with `{bodyMarkdown}` returns sanitized `{bodyHtml}` without writing. A missing required version condition returns 428.
 

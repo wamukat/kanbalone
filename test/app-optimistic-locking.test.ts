@@ -124,7 +124,7 @@ test("Task, Group and Custom View support header-only writes and retain supplied
   await request("DELETE", viewUrl, 204, undefined, tag(updated));
 });
 
-test("Completion settings review archived-inclusive counts and reject changes to the reviewed impact", async t => {
+test("Completion settings retain raw counts and reject changes to reviewed live impact", async t => {
   const { request, board, base, create } = await fixture(t);
   const [todo, done] = board.lanes;
   const archived = await create("Archived", { isArchived: true });
@@ -138,8 +138,8 @@ test("Completion settings review archived-inclusive counts and reject changes to
   assert.deepEqual((await request("GET", url, 200)).json().laneIds, []);
   await request("DELETE", `/api/tickets/${archived.json().id}`, 204, undefined, tag(archived));
   const substitute = await request("GET", url, 200);
-  assert.equal(tag(substitute), tag(review), "same counts capture the same impact even when tickets are substituted");
-  const result = await request("PUT", url, 200, { laneIds: [todo.id] }, tag(review));
+  assert.notEqual(tag(substitute), tag(review), "substituting a live ticket for an archive changes the reviewed impact");
+  const result = await request("PUT", url, 200, { laneIds: [todo.id] }, tag(substitute));
   assert.deepEqual(result.json().laneIds, [todo.id]);
   assert.notEqual(tag(result), tag(review));
   assert.equal((await request("GET", `/api/tickets/${added.json().id}`, 200)).json().isResolved, true);

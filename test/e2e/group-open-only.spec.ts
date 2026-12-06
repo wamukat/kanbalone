@@ -68,7 +68,7 @@ test("Group open-only keeps contextual parents inert, composes with archive, and
     await expect(openOnly(page)).toHaveAttribute("aria-pressed", "false");
     await expect(title(page, 1)).toBeVisible();
     await expect(title(page, 3)).toBeVisible();
-    await expect(row(page, 8)).toHaveClass(/group-ticket-context/);
+    await expect(row(page, 8)).toHaveCount(0);
     await expect(remove(page, 8)).toHaveCount(0);
     const before = await stored(page.request, baseUrl, `/boards/${launch.id}/export`);
     const progress = await heading(page).locator(".group-ticket-count").innerText();
@@ -80,10 +80,14 @@ test("Group open-only keeps contextual parents inert, composes with archive, and
     await expect(title(page, 3)).toHaveCount(0);
     await expect(title(page, 5)).toHaveCount(0);
     await expect(heading(page).locator(".group-ticket-count")).toHaveText(progress);
-    for (const id of [1, 8, 10]) {
+    for (const id of [1]) {
       await expect(row(page, id)).toHaveClass(/group-ticket-context/);
       await expect(row(page, id).locator("button, a[href]")).toHaveCount(0);
     }
+    await expect(title(page, 9)).toBeVisible();
+    await expect(title(page, 11)).toBeVisible();
+    await expect(row(page, 8)).toHaveCount(0);
+    await expect(row(page, 10)).toHaveCount(0);
     await expect(row(page, 1)).toContainText("Reference parent · outside filters");
     await expect(row(page, 1)).toContainText("Status: Resolved");
 
@@ -103,7 +107,7 @@ test("Group open-only keeps contextual parents inert, composes with archive, and
     await expect(title(page, 6)).toBeVisible();
     await expect(title(page, 7)).toHaveCount(0);
     await expect(title(page, 8)).toBeVisible();
-    await expect(row(page, 10).locator("button, a[href]")).toHaveCount(0);
+    await expect(row(page, 10)).toHaveCount(0);
     await openOnly(page).click();
     await expect(title(page, 7)).toBeVisible();
     await openOnly(page).click();

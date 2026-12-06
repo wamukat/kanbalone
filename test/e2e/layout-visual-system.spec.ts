@@ -129,7 +129,7 @@ test("editor form focus and detail header badges use the shared visual language"
       name: "Editor Visuals",
       laneNames: ["todo"],
     });
-    await page.request.patch(`${baseUrl}/api/lanes/${boardPayload.lanes[0].id}`, { data: { isCompletionLane: true } });
+    await page.request.patch(`${baseUrl}/api/lanes/${boardPayload.lanes[0].id}`, { headers: { "If-Match": (await page.request.get(`${baseUrl}/api/boards/${boardPayload.board.id}/completion-lanes`)).headers().etag }, data: { isCompletionLane: true } });
     const ticket = await createTicket(
       page.request,
       baseUrl,

@@ -5,17 +5,18 @@ import type { Page } from "@playwright/test";
 async function fixture(page: Page, many = false) {
   const server = await startTestApp(page);
   const { baseUrl } = server;
-  const board = await createBoard(page.request, baseUrl, { name: "Candidate loading", laneNames: ["Doing"] });
+  const board = await createBoard(page.request, baseUrl, { name: "Candidate loading", laneNames: many ? ["Doing", "Later"] : ["Doing"] });
   const laneId = board.lanes[0].id;
   const make = (title: string, extra = {}) => createTicket(page.request, baseUrl, board.board.id, { title, laneId, ...extra });
-  const archived = await make("Archived selected note", { isArchived: true });
+  const archived = await make("Archived selected note");
   const blocker = await make("Required review");
   const subject = await make("Delivery review", { relatedIds: [archived.id], blockerIds: [blocker.id] });
+  await updateTicket(page.request, baseUrl, archived.id, { isArchived: true });
   const child = await make("Existing child", { parentTicketId: subject.id });
   const blocked = await make("Waiting for delivery", { blockerIds: [subject.id] });
   const other = await make("Other ticket");
-  if (many) for (let i = 0; i < 201; i++) await make(`Archived filler ${i}`, { isArchived: true });
-  const candidate = await make("Late archived candidate", { isArchived: true });
+  if (many) for (let i = 0; i < 201; i++) await make(`Candidate filler ${i}`, { laneId: board.lanes[1].id });
+  const candidate = await make("Late active candidate");
   await page.goto(`${baseUrl}/boards/${board.board.id}`);
   await expect(page.locator(`.ticket-card[data-ticket-id="${subject.id}"]`)).toBeVisible();
   await page.waitForLoadState("networkidle");
@@ -67,7 +68,7 @@ test("new and detail open without collecting candidates; selected relations surv
   } finally { await f.close(); }
 });
 
-test("candidate search continues across edits, includes archived tickets, and reuses the collected rows", async ({ page }) => {
+test("candidate search continues across edits, omits archived tickets, and reuses the collected rows", async ({ page }) => {
   const f = await fixture(page, true);
   try {
     const requests: URL[] = [];
@@ -79,26 +80,28 @@ test("candidate search continues across edits, includes archived tickets, and re
     await page.route(candidateRequest, async route => {
       if (!changed && new URL(route.request().url()).searchParams.has("cursor")) {
         changed = true;
-        await updateTicket(page.request, f.baseUrl, f.candidate.id, { title: `Late archived candidate · ${updatedTitle}` });
+        await updateTicket(page.request, f.baseUrl, f.candidate.id, { title: `Late active candidate · ${updatedTitle}` });
       }
       await route.continue();
     });
     await newEditor(page); await showRelated(page);
-    await page.locator("#ticket-related-search").fill("Late archived");
+    await page.locator("#ticket-related-search").fill("Late active");
     await expect(page.locator(`[data-related-id="${f.candidate.id}"]`)).toBeVisible();
     await expect(page.locator(`[data-related-id="${f.candidate.id}"]`)).toContainText(updatedTitle);
     expect(requests.map(url => url.searchParams.has("cursor"))).toEqual([false, true]);
     expect(statuses).toEqual([200, 200]);
     await page.locator(`[data-related-id="${f.candidate.id}"]`).click();
+    await page.locator("#ticket-related-search").fill(f.archived.title);
+    await expect(page.locator("#ticket-related-options")).toContainText("No matching tickets");
     await page.locator("#ticket-related-search").fill("Required");
     const updatedOption = page.locator(`[data-related-id="${f.blocker.id}"]`);
     await expect(updatedOption).toHaveCount(1);
     await expect(updatedOption).toContainText(f.blocker.title);
     expect(requests).toHaveLength(2);
-    await page.locator("#ticket-title").fill("Saved with archived relation");
+    await page.locator("#ticket-title").fill("Saved with collected relation");
     await page.locator('#editor-form button[type="submit"]').click();
     await expect(page.locator("#editor-dialog")).toHaveJSProperty("open", false);
-    const tickets = (await (await page.request.get(`${f.baseUrl}/api/boards/${f.board.board.id}/tickets?q=Saved%20with%20archived`)).json()).tickets;
+    const tickets = (await (await page.request.get(`${f.baseUrl}/api/boards/${f.board.board.id}/tickets?q=Saved%20with%20collected`)).json()).tickets;
     const saved = await (await page.request.get(`${f.baseUrl}/api/tickets/${tickets[0].id}`)).json();
     expect(saved.relatedIds).toEqual([f.candidate.id]);
   } finally { await f.close(); }
@@ -218,7 +221,7 @@ test("save and re-edit invalidates candidates and keeps selected relations", asy
     await expect(page.locator("#ticket-view")).toBeVisible();
     await expect(page.locator("#editor-form")).toHaveJSProperty("inert", false);
     await page.waitForLoadState("networkidle");
-    const added = await createTicket(page.request, f.baseUrl, f.board.board.id, { laneId: f.board.lanes[0].id, title: "Newly available candidate", isArchived: true });
+    const added = await createTicket(page.request, f.baseUrl, f.board.board.id, { laneId: f.board.lanes[0].id, title: "Newly available candidate" });
     await page.locator("#header-edit-button").click();
     await expect(page.locator("#ticket-related-summary")).toContainText(f.candidate.title);
     await expect(page.locator("#ticket-related-summary")).toContainText(f.archived.title);
@@ -257,14 +260,15 @@ test("narrow retry status fits the picker and retains a reachable retry action",
   } finally { await f.close(); }
 });
 
-test("child candidates retain hierarchy exclusions, archived children, ordering and saved membership", async ({ page }) => {
+test("child candidates pause archived edges, preserve active hierarchy exclusions and save membership", async ({ page }) => {
   const f = await fixture(page);
   try {
     const make = (title: string, extra = {}) => createTicket(page.request, f.baseUrl, f.board.board.id, { laneId: f.board.lanes[0].id, title, ...extra });
-    const parent = await make("Eligible-looking parent");
-    await make("Archived descendant", { parentTicketId: parent.id, isArchived: true });
+    const parent = await make("Parent of an archived child");
+    const archivedChild = await make("Archived descendant", { parentTicketId: parent.id, isArchived: true });
+    const archived = await make("Candidate archived", { priority: 4, isArchived: true });
     const low = await make("Candidate standalone low", { priority: 1 });
-    const high = await make("Candidate standalone high", { priority: 4, isArchived: true });
+    const high = await make("Candidate standalone high", { priority: 4 });
     const same = await make("Candidate standalone equal", { priority: 4 });
     const otherParent = await make("Other parent");
     await make("Candidate already parented", { parentTicketId: otherParent.id });
@@ -273,7 +277,9 @@ test("child candidates retain hierarchy exclusions, archived children, ordering 
     await search.fill("Candidate");
     const ids = () => page.locator("#ticket-child-options [data-child-id]").evaluateAll(es => es.map(e => Number(e.getAttribute("data-child-id"))));
     await expect.poll(ids).toEqual([high.id, same.id, f.candidate.id, low.id]);
-    await search.fill("Eligible-looking");
+    await search.fill(parent.title);
+    await expect.poll(ids).toEqual([parent.id]);
+    await search.fill(archived.title);
     await expect(page.locator("#ticket-child-options")).toContainText("No matching tickets");
     await search.fill(f.subject.title);
     await expect(page.locator("#ticket-child-options")).toContainText("No matching tickets");
@@ -286,6 +292,7 @@ test("child candidates retain hierarchy exclusions, archived children, ordering 
     await showCurrentTicket(page);
     await expect(page.locator("#ticket-view")).toBeVisible();
     expect((await (await page.request.get(`${f.baseUrl}/api/tickets/${high.id}`)).json()).parentTicketId).toBe(f.subject.id);
+    expect((await (await page.request.get(`${f.baseUrl}/api/tickets/${archivedChild.id}`)).json()).parentTicketId).toBe(parent.id);
     await page.reload(); await page.locator("#header-edit-button").click();
     await expect(page.locator("#ticket-child-summary")).toContainText(high.title);
     await page.locator(`[data-remove-child-id="${high.id}"]`).click();
@@ -305,12 +312,13 @@ test("all relation pickers preserve priority order and selections across a compl
     const parent = await make("Choice parent");
     await make("Archived descendant", { parentTicketId: parent.id, isArchived: true });
     const low = await make("Choice low", { priority: 1 });
-    const high = await make("Choice high archived", { priority: 4, isArchived: true });
+    const high = await make("Choice high", { priority: 4 });
+    await make("Choice archived", { priority: 4, isArchived: true });
     const equal = await make("Choice equal", { priority: 4 });
     const otherParent = await make("Different parent");
     const otherChild = await make("Choice existing child", { parentTicketId: otherParent.id });
-    for (let i = 0; i < 201; i++) await make(`Filler ${i}`, { laneId: lanes[1].id, isArchived: true });
-    const late = await make("Choice late archived", { laneId: lanes[1].id, priority: 3, isArchived: true });
+    for (let i = 0; i < 201; i++) await make(`Filler ${i}`, { laneId: lanes[1].id });
+    const late = await make("Choice late", { laneId: lanes[1].id, priority: 3 });
     const blocked = await make("Choice waiting for subject", { blockerIds: [subject.id] });
     const requests: string[] = [];
     page.on("request", r => { if (candidateRequest(r.url())) requests.push(r.url()); });
@@ -320,7 +328,7 @@ test("all relation pickers preserve priority order and selections across a compl
       parent: [high.id, equal.id, late.id, parent.id, blocked.id, low.id],
       blocker: [high.id, equal.id, late.id, parent.id, otherChild.id, low.id],
       related: [high.id, equal.id, late.id, parent.id, otherChild.id, blocked.id, low.id],
-      child: [high.id, equal.id, late.id, blocked.id, low.id],
+      child: [high.id, equal.id, late.id, parent.id, blocked.id, low.id],
     };
     for (const type of ["parent", "blocker", "related", "child"] as const) {
       await page.locator("#ticket-relation-add-button").click();

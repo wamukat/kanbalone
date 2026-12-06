@@ -36,10 +36,9 @@ test("completion arrivals persist while metadata edits, archive and ordering lea
   assert.ok(recompleted.resolvedAt && recompleted.resolvedAt > past);
 });
 
-test("completion lane changes and bulk move paths update completion dates, including archived tickets", t => {
+test("live bulk moves and lane changes update completion dates while archives keep their snapshot", t => {
   const { db, board, todo, acceptance, done, create, stamp } = fixture(t);
   const a = create(done.id), b = create();
-  db.updateTicket(b.id, { isArchived: true });
   stamp(a.id);
   db.updateLane(acceptance.id, { isCompletionLane: true });
   assert.notEqual(db.moveTicket(a.id, { boardId: a.boardId, laneId: acceptance.id }).resolvedAt, past);
@@ -49,9 +48,10 @@ test("completion lane changes and bulk move paths update completion dates, inclu
   db.bulkMoveTickets({ sourceBoardId: board.board.id, boardId: board.board.id, laneId: todo.id, ticketIds: [a.id, b.id] });
   assert.equal(db.getTicket(a.id)!.resolvedAt, null);
   assert.equal(db.getTicket(b.id)!.resolvedAt, null);
+  db.updateTicket(b.id, { isArchived: true });
   db.updateLane(todo.id, { isCompletionLane: true });
   assert.ok(db.getTicket(a.id)!.resolvedAt);
-  assert.ok(db.getTicket(b.id)!.resolvedAt);
+  assert.equal(db.getTicket(b.id)!.resolvedAt, null);
   db.updateLane(todo.id, { isCompletionLane: false });
   assert.equal(db.getTicket(b.id)!.resolvedAt, null);
 });

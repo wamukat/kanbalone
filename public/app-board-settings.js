@@ -5,7 +5,8 @@ import { icon } from "./icons.js";
 
 export function createBoardSettingsModule(ctx) {
   const { state, elements } = ctx;
-  const completionSettings = createCompletionSettingsModule(ctx);
+  const completionSettings = createCompletionSettingsModule(ctx, { beforeStart: () => progressSettings.cancel() });
+  const progressSettings = createCompletionSettingsModule(ctx, { completion: false, beforeStart: () => completionSettings.cancel() });
   let hintBoardId = null;
   let deletionPreviewPending = false;
   const hintSeen = new Set();
@@ -298,7 +299,10 @@ export function createBoardSettingsModule(ctx) {
 
   function toggleBoardSettings() {
     state.boardSettingsExpanded = !state.boardSettingsExpanded;
-    if (!state.boardSettingsExpanded) completionSettings.cancel();
+    if (!state.boardSettingsExpanded) {
+      completionSettings.cancel();
+      progressSettings.cancel();
+    }
     syncBoardSettingsPanel();
   }
 
@@ -312,6 +316,7 @@ export function createBoardSettingsModule(ctx) {
     elements.sidebarBoardActionsPanel.setAttribute("aria-hidden", String(!state.boardSettingsExpanded));
     renderBoardNameControl();
     completionSettings.render();
+    progressSettings.render();
     renderCompletionHint();
   }
 

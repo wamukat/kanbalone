@@ -1,6 +1,6 @@
 // @ts-check
 import { translateError } from "./app-i18n.js";
-/** @typedef {{tickets: Array<Record<string, unknown>>, page: {nextCursor: string | null, total: number}, ticketRevision?: string, ticketPageLimit?: number}} TicketPage */
+/** @typedef {{tickets: Array<Record<string, unknown>>, page: {nextCursor: string | null, total: number, archivedTotal?: number}, ticketRevision?: string, ticketPageLimit?: number}} TicketPage */
 /** @typedef {(url: string, init?: RequestInit) => Promise<unknown>} FetchPage */
 
 const defaultPageSize = 200;
@@ -53,6 +53,7 @@ export async function collectTicketPages(fetchPage, url, options = {}) {
     /** @type {string | null} */ let cursor = null;
     const seen = new Set();
     let total = -1;
+    let archivedTotal;
     let pageSize = defaultPageSize;
     /** @type {string | undefined} */ let revision;
     try {
@@ -80,6 +81,7 @@ export async function collectTicketPages(fetchPage, url, options = {}) {
         }
         revision = page.ticketRevision;
         total = page.page.total;
+        archivedTotal = page.page.archivedTotal;
         if (page.tickets.length > count || (page.page.nextCursor && page.tickets.length === 0)) throw new Error(translateError("Invalid ticket page response"));
         const readRevision = Number(revision);
         for (const ticket of page.tickets) {
@@ -90,7 +92,8 @@ export async function collectTicketPages(fetchPage, url, options = {}) {
         if (cursor && seen.has(cursor)) throw new Error(translateError("Repeated ticket page cursor"));
         if (cursor) seen.add(cursor);
       } while (cursor && tickets.size < wanted);
-      const result = { tickets: [...tickets.values()], page: { nextCursor: cursor, total } };
+      const result = { tickets: [...tickets.values()], page: { nextCursor: cursor, total,
+        ...(archivedTotal === undefined ? {} : { archivedTotal }) } };
       if (revision) Object.defineProperty(result, "ticketRevision", { value: revision });
       return result;
     } catch (error) {

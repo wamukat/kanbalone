@@ -1,5 +1,5 @@
 import { groupReferenceSchema, nullableGroupIdSchema } from "./group.js";
-import { positiveIntegerSchema, ticketPrioritySchema } from "./common.js";
+import { nullablePositiveIntegerSchema, positiveIntegerSchema, ticketPrioritySchema } from "./common.js";
 
 export const ticketRelationSchema = {
   type: "object",
@@ -10,7 +10,8 @@ export const ticketRelationSchema = {
     group: groupReferenceSchema,
     id: positiveIntegerSchema,
     title: { type: "string" },
-    laneId: positiveIntegerSchema,
+    laneId: nullablePositiveIntegerSchema,
+    isArchived: { type: "boolean" },
     isResolved: { type: "boolean" },
     priority: ticketPrioritySchema,
     ref: { type: "string" },

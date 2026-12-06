@@ -427,7 +427,7 @@ test("bulk transition operates on board ticket sets", async () => {
   assert.equal(createdBoardResponse.statusCode, 201);
   const board = createdBoardResponse.json();
   const [todoLane, doingLane, doneLane] = board.lanes;
-  await app.inject({ method: "PATCH", url: `/api/lanes/${doneLane.id}`, payload: { isCompletionLane: true } });
+  await app.inject({ method: "PATCH", url: `/api/lanes/${doneLane.id}`, headers: { "if-match": (await app.inject(`/api/boards/${board.board.id}/completion-lanes`)).headers.etag! }, payload: { isCompletionLane: true } });
 
   const first = (await app.inject({
     method: "POST",

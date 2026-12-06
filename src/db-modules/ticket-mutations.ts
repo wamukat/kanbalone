@@ -21,6 +21,8 @@ import {
   validateTicketTagSelection,
 } from "./ticket-writes.js";
 import { getTicketRemoteLink } from "./remote-tracking.js";
+import { saveArchiveOrigin } from "./archive-origin.js";
+import { archiveWriteConflict, changeTicketArchive, type RestoreOptions } from "./ticket-archive.js";
 import { recordTicketContentActivity } from "./ticket-content-activity.js";
 import {
   historyDetails,
@@ -71,6 +73,7 @@ export type CreateTicketInput = GroupEditFields & {
 export type UpdateTicketInput = Partial<CreateTicketInput> & {
   appendMarkdown?: string;
   title?: string;
+  restore?: RestoreOptions;
 };
 
 export type MoveTicketInput = {
@@ -103,6 +106,7 @@ export type BulkArchiveTicketsInput = {
   boardId: Id;
   ticketIds: Id[];
   isArchived: boolean;
+  restore?: RestoreOptions;
 };
 
 function affectedEditTickets(
@@ -174,6 +178,7 @@ export function createTicket(
     replaceTicketTags(sqlite, ticketId, [...(input.tagIds ?? []), ...newTagIds]);
     replaceTicketBlockers(sqlite, ticketId, input.blockerIds ?? [], input.boardId);
     replaceTicketRelatedLinks(sqlite, ticketId, input.relatedIds ?? [], input.boardId);
+    if (input.isArchived) saveArchiveOrigin(sqlite, ticketId);
     const after = readTicketHistory(sqlite, [ticketId, ...knownPeers], { tags: true, relations: true });
     const empty = { boardId: input.boardId, values: { lane: null, tags: [], parent: null, blockers: [], related: [] } };
     addTicketActivity(sqlite, now, input.boardId, ticketId, "ticket_created", "Ticket created", {
@@ -217,8 +222,9 @@ export function updateTicket(
     if (affected) for (const target of nestedTargets) affected.push(target);
     return updated;
   }
+  const archiveTargets: TicketMutationTarget[] = [];
   const tx = sqlite.transaction(() => {
-    const current = getTicket(sqlite, ticketId);
+    let current = getTicket(sqlite, ticketId);
     if (!current) {
       throw new OperationError("Ticket not found", 404);
     }
@@ -226,6 +232,43 @@ export function updateTicket(
     const remoteLink = getTicketRemoteLink(sqlite, ticketId);
     if (remoteLink && typeof input.title === "string" && input.title !== current.title) {
       throw new OperationError("Remote tracked ticket title is read-only", 400);
+    }
+    const archiveChanged = input.isArchived !== undefined && input.isArchived !== current.isArchived;
+    if (!archiveChanged && input.isArchived !== undefined && Object.entries(input)
+      .every(([key, value]) => key === "isArchived" || value === undefined)) {
+      return { peers: [], groupTargets: [], sourceBoardId: current.boardId, targetBoardId: current.boardId, ticket: current };
+    }
+    if (current.isArchived || archiveChanged || input.restore !== undefined) {
+      const sameIds = (a: Id[] | undefined, b: Id[]) => a === undefined
+        || (new Set(a).size === b.length && b.every(id => a.includes(id)));
+      if ((input.boardId !== undefined && input.boardId !== current.boardId)
+          || (input.laneId !== undefined && input.laneId !== current.laneId && !(current.isArchived && input.isArchived === false))
+          || (input.parentTicketId !== undefined && input.parentTicketId !== current.parentTicketId)
+          || !sameIds(input.childTicketIds, current.children.map(child => child.id))
+          || !sameIds(input.blockerIds, current.blockerIds) || !sameIds(input.relatedIds, current.relatedIds)
+          || input.groupId !== undefined || input.groupResolution !== undefined
+          || (input.isResolved !== undefined && input.isResolved !== current.isResolved)) archiveWriteConflict();
+      if (input.expectedEditToken !== undefined && input.expectedEditToken !== current.editToken) {
+        throw new OperationError("Ticket was edited; reload before saving", 409, "STALE_TICKET_EDIT");
+      }
+      if (input.restore !== undefined && !(current.isArchived && input.isArchived === false)) {
+        throw new OperationError("Restore options require an archived ticket and isArchived=false", 409, "STALE_RESTORE_CONTEXT");
+      }
+      if (archiveChanged) {
+        if (input.laneId !== undefined && input.restore?.destinations !== undefined) {
+          throw new OperationError("Provide either laneId or restore destinations", 400);
+        }
+        const restore = input.isArchived === false && input.laneId !== undefined
+          ? { ...input.restore, destinations: [{ ticketId, laneId: input.laneId }] } : input.restore;
+        changeTicketArchive(sqlite, current.boardId, [ticketId], input.isArchived!, now, restore, archiveTargets);
+        current = getTicket(sqlite, ticketId)!;
+        if (input.title === undefined && input.bodyMarkdown === undefined && input.priority === undefined
+            && input.tagIds === undefined && input.newTagNames === undefined) {
+          return { peers: [], groupTargets: [], sourceBoardId: current.boardId, targetBoardId: current.boardId, ticket: current };
+        }
+      }
+      input = { title: input.title, bodyMarkdown: input.bodyMarkdown, priority: input.priority,
+        tagIds: input.tagIds, newTagNames: input.newTagNames };
     }
     const nextLaneId = input.laneId ?? current.laneId;
     const nextBoardId = input.boardId ?? current.boardId;
@@ -256,16 +299,12 @@ export function updateTicket(
         nextBoardId,
         nextBoardId,
         nextLaneId,
-        validateParentTicket(
-          sqlite,
-          ticketId,
-          boardChanged ? null : input.parentTicketId !== undefined ? input.parentTicketId : current.parentTicketId,
-          nextBoardId,
-        ),
+        boardChanged ? null : input.parentTicketId === undefined || input.parentTicketId === current.parentTicketId ? current.parentTicketId
+          : validateParentTicket(sqlite, ticketId, input.parentTicketId, nextBoardId),
         input.title ?? current.title,
         input.bodyMarkdown ?? null,
-        Number(laneCompletion(sqlite, nextLaneId, input.isResolved, nextBoardId)),
-        typeof input.isArchived === "boolean" ? Number(input.isArchived) : Number(current.isArchived),
+        Number(current.isArchived ? current.isResolved : laneCompletion(sqlite, nextLaneId!, input.isResolved, nextBoardId)),
+        Number(current.isArchived),
         input.priority == null ? current.priority : sanitizePriority(input.priority),
         updatedAt,
         ticketId,
@@ -282,33 +321,23 @@ export function updateTicket(
     if (input.relatedIds) {
       replaceTicketRelatedLinks(sqlite, ticketId, input.relatedIds, nextBoardId);
     }
-    if (nextLaneId !== current.laneId) {
+    if (nextLaneId !== null && nextLaneId !== current.laneId) {
       sqlite
         .prepare("UPDATE tickets SET position = ? WHERE id = ?")
         .run(nextTicketPosition(sqlite, nextLaneId), ticketId);
       normalizeVisibleAndArchivedTicketPositions(sqlite, current.laneId);
       normalizeVisibleAndArchivedTicketPositions(sqlite, nextLaneId);
-    } else if (typeof input.isArchived === "boolean" && input.isArchived !== current.isArchived) {
-      sqlite
-        .prepare("UPDATE tickets SET position = ? WHERE id = ?")
-        .run(nextTicketPosition(sqlite, nextLaneId), ticketId);
-      normalizeVisibleAndArchivedTicketPositions(sqlite, nextLaneId);
     }
-    const nextArchived = typeof input.isArchived === "boolean" ? input.isArchived : current.isArchived;
     const nextResolved = typeof input.isResolved === "boolean" ? input.isResolved : current.isResolved;
     const nextTitle = input.title ?? current.title;
-    const message = nextArchived !== current.isArchived
-      ? (nextArchived ? "Ticket archived" : "Ticket restored")
-        : input.laneId != null && input.laneId !== current.laneId
+    const message = input.laneId != null && input.laneId !== current.laneId
           ? "Ticket moved"
           : typeof input.isResolved === "boolean" && nextResolved !== current.isResolved
             ? (nextResolved ? "Ticket resolved" : "Ticket reopened")
           : nextTitle !== current.title
             ? "Ticket title updated"
             : "Ticket updated";
-    const action = nextArchived !== current.isArchived
-      ? (nextArchived ? "ticket_archived" : "ticket_restored")
-      : input.laneId != null && input.laneId !== current.laneId
+    const action = input.laneId != null && input.laneId !== current.laneId
         ? "ticket_transitioned"
         : "ticket_updated";
     const after = readTicketHistory(sqlite, affectedIds, historyOptions);
@@ -322,6 +351,7 @@ export function updateTicket(
   });
   const { peers, groupTargets, sourceBoardId, targetBoardId, ticket } = tx.immediate();
   if (affected) {
+    for (const target of archiveTargets) affected.push(target);
     for (const peer of peers) affected.push(peer);
     for (const id of groupTargets) affected.push({ boardId: id === ticketId ? targetBoardId : sourceBoardId, ticketId: id });
   }
@@ -338,6 +368,7 @@ export function moveTicket(
   const tx = sqlite.transaction(() => {
     const current = getTicket(sqlite, ticketId);
     if (!current) throw new OperationError("Ticket not found", 400);
+    if (current.isArchived) archiveWriteConflict();
     const { targetBoard, targetLane } = getMoveDestination(sqlite, input);
     const sourceBoardName = getBoardName(sqlite, current.boardId);
     const boardChanged = current.boardId !== input.boardId;

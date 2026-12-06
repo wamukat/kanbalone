@@ -76,13 +76,13 @@ test("Group HTTP CRUD, sanitized Markdown, sorting, duplicate names and empty de
   const markdown=await app.inject({method:"POST",url:"/api/markdown/preview",payload:{bodyMarkdown:"[bad](javascript:alert(1)) **safe**"}});assert.equal(markdown.statusCode,200);assert.doesNotMatch(markdown.json().bodyHtml,/href="javascript:/);
 });
 
-test("Group memberships include archived children and expose group metadata through strict response schemas", async t => {
+test("Group membership changes leave archived children in their original Group", async t => {
   const {app,boardId,todo,done}=await setup();t.after(()=>app.close());
-  await app.inject({method:"PATCH",url:`/api/lanes/${done}`,payload:{isCompletionLane:true}});
+  await app.inject({method:"PATCH",url:`/api/lanes/${done}`,headers:{"if-match":(await app.inject(`/api/boards/${boardId}/completion-lanes`)).headers.etag!},payload:{isCompletionLane:true}});
   const a=await group(app,boardId,"Work"), other=await group(app,boardId,"Other");
-  const p=await ticket(app,boardId,todo,"Parent");
+  const p=await ticket(app,boardId,todo,"Parent",{groupId:a.id});
   const c=await ticket(app,boardId,todo,"Archived child",{parentTicketId:p.id,isArchived:true});
-  await assign(app,boardId,[c.id],a.id);
+  assert.equal((await app.inject({method:"PATCH",url:`/api/boards/${boardId}/group-memberships`,payload:{ticketIds:[c.id],groupId:other.id}})).statusCode,409);
   const detail=(await app.inject(`/api/tickets/${p.id}`)).json();assert.equal(detail.group.id,a.id);assert.equal(detail.groupId,a.id);assert.equal(detail.children[0].groupId,a.id);assert.equal(typeof detail.editToken,"string");
   const visible=(await app.inject(`/api/boards/${boardId}/tickets?groupId=${a.id}`)).json();assert.equal(visible.tickets.length,1);assert.equal(visible.tickets[0].group.name,"Work");
   const all=(await app.inject(`/api/boards/${boardId}/tickets?groupId=${a.id}&archived=all`)).json();assert.equal(all.tickets.length,2);
@@ -90,13 +90,17 @@ test("Group memberships include archived children and expose group metadata thro
   const direct=await app.inject({method:"PATCH",url:`/api/tickets/${p.id}`,payload:{groupId:other.id}});assert.equal(direct.statusCode,400);
   const move=await app.inject({method:"POST",url:`/api/boards/${boardId}/group-memberships/preview`,payload:{ticketIds:[p.id],groupId:other.id}});
   assert.equal(move.statusCode,200);
-  assert.deepEqual(move.json().changedTicketIds,[p.id,c.id]);
+  assert.deepEqual(move.json().changedTicketIds,[p.id]);
   await app.inject({method:"PATCH",url:`/api/tickets/${p.id}`,payload:{laneId:done}});
   const inactive=(await app.inject(`/api/groups/${a.id}`)).json();assert.equal(inactive.isActive,false);
   const active=(await app.inject(`/api/boards/${boardId}/groups`)).json();assert.ok(!active.groups.some((g:{id:number})=>g.id===a.id));
   assert.equal((await app.inject({method:"DELETE",url:`/api/groups/${a.id}`,headers:{"if-match":`"${inactive.revision}"`}})).statusCode,409);
   await assign(app,boardId,[p.id],null);
-  assert.equal((await app.inject(`/api/groups/${a.id}`)).json().isActive,true);
+  assert.equal((await app.inject(`/api/groups/${a.id}`)).json().isActive,false);
+  assert.equal((await app.inject({method:"DELETE",url:`/api/groups/${a.id}`,headers:{"if-match":`"${inactive.revision}"`}})).statusCode,204);
+  const archived=(await app.inject(`/api/tickets/${c.id}`)).json();
+  assert.equal(archived.groupId,null);
+  assert.deepEqual(archived.archiveOrigin.group,{id:a.id,name:a.name});
 });
 
 test("atomic child editing conflicts preserve error details and cancel does not partially save", async t => {

@@ -40,9 +40,11 @@ Click **＋** at the bottom of the board, enter a lane name, and press **Enter**
 
 Use the buttons at the top right of each lane to rename or delete it. Choose which lanes mark work as complete under **Completion lanes** in the sidebar gear panel.
 
+Use **Progress-excluded lanes** below it for candidate work, such as a backlog. These tickets remain open and searchable on the board. A lane can be marked complete or excluded from Group progress. Save the removal of one setting before selecting the other.
+
 Use the minimize button (inward arrows) in a Kanban lane header to fold it into a strip showing its name and ticket count. Click the strip or press **Enter** or **Space** while it has focus to expand it. Your browser remembers folded lanes separately for each board. Drag a ticket onto the strip to move it to the front of the lane while keeping the lane folded. Archived tickets stay in the lane's archived section, and completion lanes keep their usual order by completion time.
 
-A lane can be deleted once every ticket has moved out. Archived tickets still belong to their lane. Turn on **Include archived tickets** to find them and move them to another lane. If a ticket is added after you open the delete confirmation, the lane stays in place.
+A lane can be deleted once every live ticket has moved out. Archived tickets are kept. Use **Include archived tickets** to find them and choose a new lane when you restore them. If a live ticket is added after you open the delete confirmation, the lane stays in place.
 
 ![Adding a lane](../assets/user-guide/03-inline-lane-create.png)
 
@@ -206,11 +208,11 @@ Move finished work to a completion lane to mark it **Resolved**. Move it back to
 
 Set completion lanes under the sidebar gear → **Completion lanes**. Naming a lane “Done” alone does not make it a completion lane.
 
-Use **Archive** in ticket details to hide a ticket from your everyday view.
+Use **Archive** in ticket details to set aside one ticket. Its content, Tasks, attachments, comments and history stay available. Archived tickets do not count toward board work or Group progress, and their parent/child and blocker relationships pause.
 
 After archiving one ticket from its details, a notification shows its number and title with **Undo**. Undo restores that ticket without rolling back its notes, lane, or other edits. The shortcut stays available for 20 seconds while the page is visible; hovering over or focusing the notification pauses the timer. Up to three notifications are shown. Closing a notification or letting it expire does not delete the ticket.
 
-If restoration fails, use **Retry** on the same notification. If another archive operation or board move has changed the ticket, use **Review** to check its current state before restoring it. You can also restore later: turn on **Include archived tickets**, open the ticket, and choose **Archived** → **Restore ticket**. Bulk archiving does not show an Undo notification.
+To restore later, turn on **Include archived tickets**, open the ticket, and choose **Archived** → **Restore ticket**. Undo and bulk restore use the same checks. If the original lane was deleted, choose a lane on the original board. A deleted Group leaves the restored ticket unassigned. Review any completion or blocking changes before applying them. If a paused relationship conflicts with current work, you can cancel or remove the listed relationship while restoring.
 
 Kanban, List, and Group show open and resolved tickets by default. In List or Group, choose a completion lane to focus on finished work or turn on **Open only** to show unfinished work. Turn on **Include archived tickets** to show archived tickets in any of the three views.
 
@@ -291,21 +293,21 @@ Click the Group name to rename it, or **Add description** to write a Markdown de
 
 - **Sort Groups**: use the calendar or text icon to sort by creation date or name. Press again to reverse the order.
 - **Remove membership**: use the trash icon on a ticket row. This does not delete the ticket. To move a ticket to another Group, remove it first, then add it there.
-- **View archived tickets**: choose **Show archived tickets**. An archived parent remains visible when it has unarchived children, so their relationship stays clear.
+- **View archived tickets** in a Group with **Include archived tickets**. Live children can be worked on independently while a parent is archived.
 
 By default, completed tickets stay in the list with a check mark and subdued text. Unfinished children remain emphasized even when their parent is completed.
 
-**Active** shows Groups with unresolved, unarchived tickets, plus empty Groups. Find Groups whose work is finished under **All**.
+**Active** shows Groups with open tickets in the progress scope, plus empty Groups. Use **All** to find completed Groups, Groups with only candidate work, or Groups with only archived tickets.
 
 The toolbar uses the same filters as List and applies them to the selected Group or **No Group**. A matching child can show its filtered parent as a labelled reference row. Adjust the filters to bring that parent into the results before opening it.
 
 Group rows show lane, status, and priority beside the title. Tags, references, and blockers appear under the title when present. Select a blocker ID to open its ticket, and read the adjacent status to see whether it is still open, resolved, or archived.
 
-The progress and membership counts describe the whole Group, and the open count excludes archived tickets. When a ticket you add or create falls outside the filters, a notification confirms that the write succeeded and the filters stay in place.
+Progress counts live work across the Group. Tickets in progress-excluded lanes remain listed with an exclusion label. Filters, including **Include archived tickets**, change the results you see and leave Group progress unchanged.
 
-A ticket can belong to one Group. Parent and child tickets are added or removed together. When connecting tickets from different Groups, choose which Group they should share.
+A ticket can belong to one Group. Live parent and child tickets are added or removed together. When connecting live tickets from different Groups, choose which Group they should share.
 
-Groups belong to a board. Moving a ticket to another board removes its Group membership. To delete a Group, first remove all its tickets, including archived ones.
+Groups belong to a board. Moving a live ticket to another board removes its Group membership. Once a Group contains only archived tickets, you can delete the Group and keep those tickets. A board deletion permanently deletes all the board's tickets, including archived ones.
 
 ## 14. Settings
 

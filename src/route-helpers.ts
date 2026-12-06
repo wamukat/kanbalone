@@ -143,6 +143,7 @@ export function parseTicketMutationBody(body: unknown): TicketMutationBody {
     bodyMarkdown: input.bodyMarkdown,
     appendMarkdown: input.appendMarkdown,
     isArchived: input.isArchived,
+    restore: input.restore,
     priority: typeof input.priority === "number" ? input.priority : undefined,
     tagIds: Array.isArray(input.tagIds) ? input.tagIds : undefined,
     newTagNames: input.newTagNames,

@@ -484,9 +484,9 @@ test("archive expansion and filtered drops keep the logical Kanban order", async
     expect(archivedIds).toContain(movingArchived);
     await archived.scrollIntoViewIfNeeded();
     const [small] = await f.ordered(f.small);
-    await beginCardDrag(page, movingArchived, small.id);
-    await page.mouse.up();
-    await expect.poll(async () => (await f.read(movingArchived)).laneId).toBe(f.small);
+    await expect(archived).toHaveJSProperty("draggable", false);
+    await archived.dragTo(card(page, small.id));
+    expect((await f.read(movingArchived)).laneId).toBe(f.source);
     expect((await f.read(movingArchived)).isArchived).toBe(true);
     await page.locator("#search-input").fill("Card");
     await expect(source).toHaveAttribute("data-kanban-window", "206");
