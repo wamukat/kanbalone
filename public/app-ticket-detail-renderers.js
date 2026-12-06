@@ -20,13 +20,19 @@ export function createTicketDetailRenderers(ctx) {
     const origin = ticket.archiveOrigin;
     const laneLabel = ticket.isArchived && origin?.lane
       ? t("Archived from {name}", { name: origin.lane.name }) : lane?.name ?? t("Unknown lane");
-    const group = ticket.isArchived && origin?.group
-      ? `<span class="muted">${ctx.escapeHtml(t("Archived from {name}", { name: origin.group.name }))}</span>`
-      : ticket.group ? `<a href="/boards/${ticket.boardId}/group" data-ticket-group="${ticket.group.id}">${ctx.escapeHtml(ticket.group.name)}</a>`
-        : `<span class="muted">${t("Unassigned")}</span>`;
+    const archivedGroup = ticket.isArchived ? origin?.group : null;
+    const archivedGroupLabel = archivedGroup ? t("Archived from {name}", { name: archivedGroup.name }) : null;
+    const group = ticket.group;
+    const groupName = archivedGroup?.name === group?.name ? archivedGroupLabel : group?.name;
+    const groupLink = group
+      ? `<a href="/boards/${ticket.boardId}/group" data-ticket-group="${group.id}">${ctx.escapeHtml(groupName)}</a>`
+      : "";
+    const groupHistory = archivedGroupLabel && archivedGroup.name !== group?.name
+      ? `<span class="muted">${ctx.escapeHtml(archivedGroupLabel)}</span>`
+      : "";
     return `
       <div class="ticket-meta-row ticket-lane-meta">${icon("columns-3")}<span class="visually-hidden">${t("Lane:")}</span> <span>${ctx.escapeHtml(laneLabel)}</span></div>
-      <div class="ticket-meta-row ticket-group-meta">${icon("folder-tree")}<span class="visually-hidden">${t("Group:")}</span> ${group}</div>
+      <div class="ticket-meta-row ticket-group-meta">${icon("folder-tree")}<span class="visually-hidden">${t("Group:")}</span> ${groupLink || groupHistory ? groupLink + groupHistory : `<span class="muted">${t("Unassigned")}</span>`}</div>
       ${tags ? `<div class="ticket-meta-row ticket-tags-meta">${tags}</div>` : ""}
     `;
   }
