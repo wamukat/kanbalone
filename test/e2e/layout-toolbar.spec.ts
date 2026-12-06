@@ -220,9 +220,9 @@ for (const width of [1100, 980]) test(`reset filters compacts in a constrained t
     await page.goto(`${baseUrl}/boards/${boardPayload.board.id}`);
     if (width === 980) await page.locator("#sidebar-toggle-button").click();
     if (width === 980) await expect(page.locator(".shell")).toHaveClass(/sidebar-collapsed/);
-    await page.locator("#priority-filter .filter-menu-edge-toggle").click();
-    await page.locator("#priority-filter [data-priority-filter='high']").click();
-    await expect(page.getByRole("button", { name: "Reset filters" })).toBeVisible();
+    await page.locator("#priority-filter-button").click();
+    await page.locator("#priority-filter-options input[value='3']").click();
+    await expect(page.getByRole("button", { name: "Clear all" })).toBeVisible();
 
     const toolbarMetrics = await page.evaluate(() => {
       const visibleControls = [
@@ -230,7 +230,7 @@ for (const width of [1100, 980]) test(`reset filters compacts in a constrained t
       ];
       const resetButton = document.querySelector("#reset-filters-button");
       const resetLabel = resetButton?.querySelector("span");
-      const priorityFilter = document.querySelector("#priority-filter");
+      const priorityFilter = document.querySelector("#priority-filter-button");
       if (!resetButton || !resetLabel || !priorityFilter) {
         throw new Error("Compact toolbar fixture is missing");
       }
@@ -244,7 +244,7 @@ for (const width of [1100, 980]) test(`reset filters compacts in a constrained t
         resetWidth: resetButton.getBoundingClientRect().width,
         resetLabelPosition: getComputedStyle(resetLabel).position,
         resetLabelWidth: resetLabel.getBoundingClientRect().width,
-        priorityExpanded: priorityFilter.classList.contains("is-expanded"),
+        priorityExpanded: priorityFilter.getAttribute("aria-expanded") === "true",
       };
     });
 
@@ -255,7 +255,7 @@ for (const width of [1100, 980]) test(`reset filters compacts in a constrained t
       expect(toolbarMetrics.resetLabelPosition).toBe("absolute");
       expect(toolbarMetrics.resetLabelWidth).toBeLessThanOrEqual(1);
     }
-    expect(toolbarMetrics.priorityExpanded).toBe(false);
+    expect(toolbarMetrics.priorityExpanded).toBe(true);
   } finally {
     await close();
   }

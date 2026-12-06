@@ -76,6 +76,10 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     boardIdDigits = 1,
     referenceCount = 0,
     hasFilters = false,
+    filterStatus = "ready",
+    ticketLoadError = "",
+    filterDescription = "",
+    hasSearchTerm = false,
     creating,
     createName,
     nameActionsOpen = false,
@@ -289,23 +293,28 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
 
   const createTicket = actionIcon("new-ticket", "Create ticket", "file-plus-2");
   const matchedArchives = matchingIds ? tickets.filter(ticket => ticket.isArchived && matchingIds.has(ticket.id)).length : 0;
-  const resultCount = matchingIds && tickets.length
+  const resultCount = filterStatus === "ready" && matchingIds && tickets.length
     ? `<p class="muted group-result-count" role="status">${tr("{count} of {total} tickets match", { count: matchingIds.size, total: showArchived ? tickets.length : tickets.filter(ticket => !ticket.isArchived).length })}${matchedArchives ? ` · ${tr("{count} archived", { count: matchedArchives })}` : ""}${referenceCount ? ` · ${tr(referenceCount === 1 ? "1 reference parent" : "{count} reference parents", { count: referenceCount })}` : ""}</p>`
     : "";
+  const resultStatus = filterStatus === "ready" ? resultCount : `<p class="muted group-result-count" data-group-load-status role="status">${tr(
+    filterStatus === "loading" ? "Loading tickets..." : "Could not load tickets",
+  )}${matchingIds?.size ? ` · ${tr("Showing previous results")}` : ""}</p>`;
+  const scopeLabel = selected ? tr("Search scope: {name}", { name: selected.name }) : tr("Search scope: no Group");
+  const scope = `<span class="ticket-filter-scope muted" title="${esc(scopeLabel)}">${esc(scopeLabel)}</span>`;
   const header = selected ? [
     groupHeading(selected),
     description(),
     '<div class="group-ticket-toolbar">',
     actionIcon("add", "Add existing tickets", "list-plus"),
-    `${createTicket}</div>`, resultCount,
+    `${createTicket}${resultStatus}${scope}</div>`,
     !selected.isActive
       ? `<p class="muted">${tr("This Group has no open tickets in the progress scope.")}</p>`
       : "",
     adding ? addForm() : "",
   ].join("") : showUngrouped ? [
     `<div class="group-detail-heading"><h3>${tr("No Group")}</h3><span class="muted group-ticket-count">${ungroupedCount}</span></div>`,
-    `<div class="group-ticket-toolbar">${createTicket}</div>`, resultCount,
-  ].join("") : "";
+    `<div class="group-ticket-toolbar">${createTicket}${resultStatus}${scope}</div>`,
+  ].join("") : resultStatus;
   const families = includeTickets && (selected || showUngrouped) ? ticketFamilies() : null;
   /** @type {import("./app-group-types.js").GroupTicketWindowModel | null} */ let ticketWindow = null;
   if (includeTickets === "auto" && families && families.reduce((count, family) => count + family.children.length + 1, 0) >= 1000) {
@@ -320,21 +329,29 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
   const allArchived = tickets.length > 0 && !showArchived && tickets.every(ticket => ticket.isArchived);
   function emptyTicketMessage() {
     if (!tickets.length) return tr("Add or create tickets to get started.");
-    if (allArchived) return tr("All tickets are archived.");
+    if (allArchived && !hasFilters) return tr("All tickets are archived.");
     if (matchingIds) return tr("No matching tickets");
     if (openOnly) return tickets.every(ticket => ticket.isResolved)
       ? tr("All tickets are resolved. Turn off Open only to see them.")
       : tr("All open tickets are archived. Show archived tickets to see them.");
     return tr("No matching tickets");
   }
+  const showFilterRecovery = filterStatus === "ready" && tickets.length > 0 && hasFilters;
+  const filterRecovery = showFilterRecovery ? `
+    ${filterDescription ? `<p>${esc(filterDescription)}</p>` : ""}
+    <div class="empty-state-actions">
+      ${hasSearchTerm ? `<button type="button" class="ghost group-text-action" data-group-action="clear-search">${tr("Clear search term only")}</button>` : ""}
+      <button type="button" class="ghost group-text-action" data-group-action="reset-filters">${tr("Clear search and filters")}</button>
+    </div>` : "";
   const rows = !includeTickets || ticketWindow ? null : families
-    ? families.map(renderFamily).join("") || `<div class="group-empty muted"><p>${emptyTicketMessage()}</p>${allArchived ? `<button type="button" class="ghost group-text-action" data-group-action="include-archived">${tr("Include archived tickets")}</button>` : ""}${tickets.length && hasFilters ? `<button type="button" class="ghost group-text-action" data-group-action="reset-filters">${tr("Reset filters")}</button>` : ""}</div>`
+    ? families.map(renderFamily).join("") || (filterStatus === "ready" ? `<div class="group-empty muted"><p>${emptyTicketMessage()}</p>${allArchived ? `<button type="button" class="ghost group-text-action" data-group-action="include-archived">${tr("Include archived tickets")}</button>` : ""}${filterRecovery}</div>` : "")
     : `<p class="group-empty muted">${groups.length ? tr("Select All to see your inactive Groups.") : tr("Create a Group to organize tickets.")}</p>`;
   const footer = [
     selected && selected.totalTicketCount === selected.archivedTicketCount
       ? actionIcon("delete", selected.archivedTicketCount ? "Delete Group" : "Delete empty Group", "trash-2", "danger group-delete")
       : "",
     `<p class="group-error" role="alert">${esc(error)}</p>`,
+    ticketLoadError ? `<p class="group-error" data-group-load-error role="alert">${esc(ticketLoadError)}</p>` : "",
   ].join("");
   const columns = selected || showUngrouped ? `<div class="list-header group-list-header" role="row">${["ID / Title", "Lane / Status", "Priority"].map(label => `<div role="columnheader">${tr(label)}</div>`).join("")}<div role="columnheader"><span class="visually-hidden">${tr("Remove from Group")}</span></div></div>` : "";
   return { list: groupList(), header, columns, tickets: rows, footer, ticketWindow };

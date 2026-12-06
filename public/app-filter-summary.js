@@ -1,5 +1,8 @@
 import { t as tr } from "./app-i18n.js";
+/** @typedef {{id: number, name: string}} FilterChoice */
+/** @param {import("./app-preferences.js").BoardFilters} filters @param {FilterChoice[]} lanes @param {FilterChoice[]} tags */
 export function describeTicketFilters(filters, lanes, tags) {
+  /** @type {Record<string, string>} */
   const priorityLabels = { low: tr("Low"), medium: tr("Medium"), high: tr("High"), urgent: tr("Urgent") };
   const parts = [];
   if (filters.openOnly) parts.push(tr("Open only"));
@@ -11,6 +14,7 @@ export function describeTicketFilters(filters, lanes, tags) {
   return parts.join(" · ");
 }
 
+/** @param {FilterChoice[]} choices @param {number[]} ids */
 function selectedNames(choices, ids) {
   return choices.filter(choice => ids.includes(choice.id)).map(choice => choice.name).join(tr(", "));
 }

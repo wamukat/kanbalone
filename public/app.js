@@ -275,7 +275,6 @@ async function refreshBoards({ refreshDetail = true } = {}) {
   }
   restoreBoardViewMode(state.activeBoardId);
   restoreBoardFilters(state.activeBoardId);
-  restoreBoardFilterExpansion(state.activeBoardId);
   persistUiPreferences();
   renderBoards();
   if (refreshDetail) await refreshBoardDetail();
@@ -288,14 +287,12 @@ async function selectBoard(boardId) {
   }
   ++routeGeneration;
   saveBoardFilters();
-  saveBoardFilterExpansion();
   saveBoardViewMode();
   state.activeBoardId = boardId;
   state.isCreatingSidebarTag = false;
   state.editingSidebarTagId = null;
   restoreBoardViewMode(boardId);
   restoreBoardFilters(boardId);
-  restoreBoardFilterExpansion(boardId);
   await refreshBoardDetail();
   if (state.activeBoardId === boardId && !customViews.active) {
     syncBoardUrl();
@@ -569,15 +566,14 @@ const filtersModule = createFiltersModule(
 
 const {
   bindFilterEvents,
+  clearBoardSearch,
   buildTicketListUrl,
   clearBoardFilterChoices,
   closeBoardFilterPickers,
   filterTicketsForDisplay,
   hasActiveTicketFilters,
   normalizeBoardFiltersForDetail,
-  restoreBoardFilterExpansion,
   restoreBoardFilters,
-  saveBoardFilterExpansion,
   saveBoardFilters,
   syncActiveFilterStyles,
   syncViewMode,
@@ -633,7 +629,6 @@ const editorModule = createEditorModule({
       elements.editorDialog.close();
       customViews.leave();
       restoreBoardFilters(owner);
-      restoreBoardFilterExpansion(owner);
     }
     await boardModule.openGroup(groupId);
   },
@@ -716,10 +711,8 @@ routerModule = createRouterModule(
     openEditor,
     persistUiPreferences,
     refreshBoardDetail,
-    restoreBoardFilterExpansion,
     restoreBoardFilters,
     restoreBoardViewMode,
-    saveBoardFilterExpansion,
     saveBoardFilters,
     saveBoardViewMode,
     showToast,
@@ -728,6 +721,7 @@ routerModule = createRouterModule(
 
 const boardModule = createBoardModule({
   buildTicketListUrl,
+  clearBoardSearch,
   syncExternalUpdateScope: () => ticketUpdateHighlights.captureScope(),
   kanbanDidRender: (detail) => ticketUpdateHighlights.kanbanDidRender(detail),
   hasPendingExternalUpdate: (id) => ticketUpdateHighlights.hasPending(id),
@@ -747,10 +741,8 @@ const boardModule = createBoardModule({
   closeEditor,
   refreshBoardDetail,
   refreshBoards,
-  restoreBoardFilterExpansion,
   restoreBoardFilters,
   restoreBoardViewMode,
-  saveBoardFilterExpansion,
   saveBoardFilters,
   saveBoardViewMode,
   selectBoard,

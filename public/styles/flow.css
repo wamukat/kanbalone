@@ -1,4 +1,4 @@
-.shell.view-flow :is(.toolbar-actions, #ticket-filter-scope, #completion-hint, .kanban-scroll-controls, #sidebar-tag-section) {
+.shell.view-flow :is(.toolbar-actions, #completion-hint, .kanban-scroll-controls, #sidebar-tag-section) {
   display: none;
 }
 

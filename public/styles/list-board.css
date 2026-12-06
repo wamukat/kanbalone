@@ -17,6 +17,16 @@
   min-height: calc(100vh - 130px);
 }
 
+.list-board.empty:has(> .list-actions) {
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+.list-board.empty > .list-actions {
+  justify-self: stretch;
+  min-width: 0;
+}
+
 .list-viewport {
   overflow-y: auto;
   overflow-x: hidden;

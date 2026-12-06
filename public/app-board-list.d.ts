@@ -58,6 +58,7 @@ type ListBoardElements = {
 
 type ListBoardContext = {
   api(path: string, options?: unknown): Promise<unknown>;
+  clearBoardSearch(): Promise<void>;
   confirmAndRun(options: unknown): Promise<unknown> | unknown;
   elements: ListBoardElements;
   escapeHtml(value: string): string;
@@ -79,6 +80,7 @@ type ListBoardOptions = {
     actionLabel?: string;
     actionAttr?: string;
     actionIcon?: string;
+    secondaryAction?: string;
   }): string;
   renderTicketStatusIcons(ticket: ListBoardTicket): string;
 };
@@ -98,6 +100,7 @@ export function renderListActions<T extends ListActionTicket>(
   selectedTicketIds: number[],
   hasMoveTarget?: boolean,
   showTotal?: boolean,
+  resultCount?: string,
 ): string;
 
 type ListAnchor = { id: number; index: number; offset: number; top: boolean; bottom: boolean };

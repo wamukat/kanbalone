@@ -24,7 +24,6 @@ export function createAppState() {
     filters: normalizeStoredFilters(null),
     filtersByBoardId: storedPreferences.filtersByBoardId,
     viewModeByBoardId: storedPreferences.viewModeByBoardId,
-    filterExpansionByBoardId: storedPreferences.filterExpansionByBoardId,
     editingTicketId: null,
     activeBoardDragId: null,
     activeLaneDragId: null,

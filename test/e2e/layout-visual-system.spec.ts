@@ -36,7 +36,7 @@ test("core typography follows the design system scale", async ({ page }) => {
         html: "html",
         body: "body",
         search: ".toolbar-search input",
-        filter: ".filter-menu-toggle",
+        filter: "#priority-filter-button",
         laneTitle: ".lane-title",
         laneCount: ".lane-count",
         cardTitle: ".ticket-link",
@@ -240,12 +240,12 @@ test("dark mode keeps key controls legible", async ({ browser }) => {
 
     await page.goto(`${baseUrl}/boards/${boardPayload.board.id}`);
     await expect(page.locator(".toolbar-search")).toBeVisible();
-    await expect(page.locator("#priority-filter")).toBeVisible();
+    await expect(page.locator("#priority-filter-button")).toBeVisible();
     await expect(page.locator(".ticket-card")).toBeVisible();
 
     const darkControlStyles = await page.evaluate(() => {
       const search = document.querySelector(".toolbar-search");
-      const filter = document.querySelector("#priority-filter");
+      const filter = document.querySelector("#priority-filter-button");
       const card = document.querySelector(".ticket-card");
       if (!search || !filter || !card) {
         throw new Error("Dark mode fixture is missing");

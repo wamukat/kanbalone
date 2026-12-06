@@ -41,13 +41,14 @@ export type GroupContext = {
     activeBoardId: number | null;
     viewMode: string;
     filters: BoardFilters;
-    boardDetail: { lanes: Array<{ id: number; name: string; isProgressExcludedLane?: boolean }> } | null;
+    boardDetail: { lanes: Array<{ id: number; name: string; isProgressExcludedLane?: boolean }>; tags?: Array<{ id: number; name: string }> } | null;
   };
   elements: { groupBoard: HTMLElement };
   escapeHtml(value: string): string;
   api(url: string, options?: RequestInit): Promise<unknown>;
   buildTicketListUrl(groupSelection?: GroupSelection): string;
   hasActiveTicketFilters(): boolean;
+  clearBoardSearch(): Promise<void>;
   sendJson(
     url: string,
     options: { method: string; body: unknown },
@@ -107,6 +108,10 @@ export type GroupViewState = GroupSearchState & {
   boardIdDigits?: number;
   referenceCount?: number;
   hasFilters?: boolean;
+  filterStatus?: "ready" | "loading" | "error";
+  ticketLoadError?: string;
+  filterDescription?: string;
+  hasSearchTerm?: boolean;
   creating: boolean;
   createName: string;
   nameActionsOpen?: boolean;

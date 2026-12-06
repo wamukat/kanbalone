@@ -7,6 +7,7 @@ import { readTicketPage } from "./app-ticket-pages.js";
 import { loadGroupTicketCollection } from "./app-ticket-collections.js";
 import { captureGroupTicketAnchor, createGroupTicketWindow, groupTicketFocusSelector, findGroupFocusNeighbor, restoreGroupTicketAnchor } from "./app-group-ticket-window.js";
 import { createGroupRowIconRenderer } from "./app-group-row-icons.js";
+import { describeTicketFilters } from "./app-filter-summary.js";
 /**
  * @typedef {import("./app-group-types.js").GroupView} GroupView
  * @typedef {import("./app-group-types.js").GroupSummary} GroupSummary
@@ -41,6 +42,8 @@ export function createGroupBoardModule(ctx) {
   /** @type {Set<number>} */ let matchingIds = new Set();
   let matchKey = "";
   let loadedFilterUrl = "";
+  let ticketLoadError = "";
+  let ticketLoadPending = false;
   let boardIdDigits = 1;
   let referenceCount = 0;
   /** @type {AbortController | null} */ let groupLoadAbort = null;
@@ -223,6 +226,8 @@ export function createGroupBoardModule(ctx) {
     selectedId = null;
     loadedSelection = null;
     loadedFilterUrl = "";
+    ticketLoadError = "";
+    ticketLoadPending = false;
     matchingIds = new Set();
     matchKey = "";
     selected = null;
@@ -246,8 +251,8 @@ export function createGroupBoardModule(ctx) {
     )
       sort = "createdAt:asc";
   }
-  /** @param {{nameSaved?: number}} [options] */
-  async function load({ nameSaved } = {}) {
+  /** @param {{nameSaved?: number, renderPending?: boolean}} [options] */
+  async function load({ nameSaved, renderPending = false } = {}) {
     if (!state.activeBoardId || state.viewMode !== "group") return;
     if (boardId !== state.activeBoardId) reset(state.activeBoardId);
     ctx.syncExternalUpdateScope?.();
@@ -261,6 +266,9 @@ export function createGroupBoardModule(ctx) {
     groupLoadAbort = new AbortController();
     const signal = groupLoadAbort.signal;
     const filterUrl = ctx.buildTicketListUrl();
+    ticketLoadPending = !isCurrentTicketScope() || !!ticketLoadError;
+    ticketLoadError = "";
+    if (renderPending || ticketLoadPending) render();
     const [key, order] = sort.split(":");
     const isCurrent = () => request === generation && currentBoardId === state.activeBoardId
       && state.viewMode === "group" && filterUrl === ctx.buildTicketListUrl();
@@ -321,6 +329,7 @@ export function createGroupBoardModule(ctx) {
         && scopeIds.has(ticket.parentTicketId) && !matchingIds.has(ticket.parentTicketId)).map(ticket => ticket.parentTicketId)).size;
       boardIdDigits = result?.boardIdDigits ?? 1;
       loadedFilterUrl = filterUrl;
+      ticketLoadPending = false;
       groups = nextGroups;
       ungroupedTicketCount = nextUngroupedCount;
       selectedId = loadedSelection = nextSelectedId;
@@ -334,18 +343,19 @@ export function createGroupBoardModule(ctx) {
     } catch (e) {
       if (!isCurrent()) return;
       const reason = e instanceof Error ? e.message : String(e);
+      ticketLoadPending = false;
+      ticketLoadError = reason;
       const saved = pendingNameRefresh?.boardId === currentBoardId && pendingNameRefresh?.groupId === selectedId;
       pendingNameRefresh = null;
       if (saved) {
         ctx.showToast(tr("The name was saved, but the display could not be refreshed: {reason}", { reason }), "error");
-      } else error = reason;
+      }
       render();
     }
   }
   function renderGroupBoard() {
     if (boardId !== state.activeBoardId) reset(state.activeBoardId);
-    render();
-    return load();
+    return load({ renderPending: true });
   }
   function isCurrentTicketScope() {
     return state.viewMode === "group" && boardId === state.activeBoardId && loadedSelection === selectedId
@@ -507,21 +517,14 @@ export function createGroupBoardModule(ctx) {
       renderedTicketKey = "";
     }
     const lanes = state.boardDetail?.lanes ?? [];
+    const filterStatus = ticketLoadError ? "error" : ticketLoadPending || !isCurrentTicketScope() ? "loading" : "ready";
     const ticketKey = JSON.stringify([
-      boardId, loadedSelection, ticketRevision, matchKey, loadedFilterUrl, boardIdDigits, getLocale(), !!groups.length,
+      boardId, loadedSelection, ticketRevision, matchKey, loadedFilterUrl, filterStatus, boardIdDigits, getLocale(), !!groups.length,
       lanes.map((lane) => [lane.id, lane.name, lane.isProgressExcludedLane]),
     ]);
     const updateTickets = ticketKey !== renderedTicketKey;
     const viewScope = JSON.stringify([boardId, loadedSelection]);
     const sameView = renderedViewScope === viewScope;
-    if (state.viewMode === "group" && boardId === state.activeBoardId) {
-      const scope = document.querySelector("#ticket-filter-scope");
-      if (scope instanceof HTMLElement) {
-        scope.dataset.groupScope = "true";
-        scope.textContent = selected ? tr("Search scope: {name}", { name: selected.name })
-          : loadedSelection === "ungrouped" ? tr("Search scope: no Group") : tr("Search scope: selected Group");
-      }
-    }
     const html = renderGroupViewSections(
       {
         groups,
@@ -537,6 +540,11 @@ export function createGroupBoardModule(ctx) {
         boardIdDigits,
         referenceCount,
         hasFilters: ctx.hasActiveTicketFilters(),
+        filterStatus,
+        ticketLoadError,
+        filterDescription: filterStatus === "ready" && matchingIds.size === 0
+          ? describeTicketFilters(state.filters, lanes, state.boardDetail?.tags ?? []) : "",
+        hasSearchTerm: filterStatus === "ready" && !!state.filters.q,
         creating,
         createName,
         nameActionsOpen: selected?.id === nameActionsOpenFor,
@@ -774,6 +782,9 @@ export function createGroupBoardModule(ctx) {
         break;
       case "reset-filters":
         /** @type {HTMLButtonElement | null} */ (document.querySelector("#reset-filters-button"))?.click();
+        return;
+      case "clear-search":
+        void ctx.clearBoardSearch();
         return;
       case "include-archived": {
         const button = /** @type {HTMLButtonElement | null} */ (document.querySelector("#include-archived-filter"));

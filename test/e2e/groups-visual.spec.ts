@@ -193,7 +193,7 @@ test("Group header preserves view context and shares the List search", async ({ 
     await expect(page.locator("#board-title")).toHaveText(board.name);
     await expect(page.locator("#search-input")).toBeVisible();
     await expect(page.locator("#search-input")).toHaveValue("No match for this query");
-    await expect(page.locator("#ticket-filter-scope")).toHaveText("Search scope: A focused piece of work");
+    await expect(page.locator("#group-board .ticket-filter-scope")).toHaveText("Search scope: A focused piece of work");
     await expect(page.locator("[data-group-ticket]")).toHaveCount(0);
     await expect(page.locator(".group-empty")).toContainText("No matching tickets");
     expect(Math.abs((await page.locator("#group-board").boundingBox())!.y - listY)).toBeLessThanOrEqual(2);

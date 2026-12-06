@@ -39,16 +39,19 @@ export function createBoardModule(ctx) {
   const groupModule = createGroupBoardModule({ ...ctx, beforeGroupRender: keyboard.beforeRender, afterGroupRender: keyboard.afterRender });
   const flow = createFlowBoard(ctx);
 
-  function renderEmptyState({ iconName, title, body, actionLabel = "", actionAttr = "", actionIcon = "plus" }) {
+  function renderEmptyState({ iconName, title, body, actionLabel = "", actionAttr = "", actionIcon = "plus", secondaryAction }) {
     const action = actionLabel && actionAttr
       ? `<button type="button" class="empty-state-action action-with-icon" ${actionAttr}>${icon(actionIcon)}<span>${actionLabel}</span></button>`
       : "";
+    const actions = secondaryAction
+      ? `<div class="empty-state-actions">${secondaryAction}${action}</div>`
+      : action;
     return `
       <div class="empty-state">
         <span class="empty-state-icon">${icon(iconName)}</span>
         <strong>${ctx.escapeHtml(title)}</strong>
         <p>${ctx.escapeHtml(body)}</p>
-        ${action}
+        ${actions}
       </div>
     `;
   }
