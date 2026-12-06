@@ -27,6 +27,11 @@ test("ticket editor creates updates archives restores and deletes tickets", asyn
     await expect(page.locator("#ticket-priority")).toHaveValue("2");
     await expect(page.locator("#ticket-tag-summary .ticket-tag-placeholder")).toHaveCount(0);
     await expect(page.locator("#ticket-tag-search")).toHaveAttribute("placeholder", "Add tags");
+    await expect(page.getByRole("textbox", { name: "Title", exact: true })).toBeFocused();
+    await expect(page.locator("#ticket-relation-add-button")).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#editor-downstream")).toContainText("No downstream tickets");
+    await expect(page.locator("#editor-downstream a")).toHaveCount(0);
+    await expect(page.locator("#editor-relation-changes")).toBeHidden();
 
     await page.locator("#ticket-title").fill("Created from editor");
     await page.locator("#ticket-body").fill("Created with **Markdown**");
