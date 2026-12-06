@@ -2,6 +2,7 @@ import { t as tr } from "./app-i18n.js";
 import { createCompletionSettingsModule } from "./app-completion-settings.js";
 import { createInlineTextForm } from "./app-inline-text-form.js";
 import { icon } from "./icons.js";
+import { createBoardSettingsPopover } from "./app-board-settings-popover.js";
 
 export function createBoardSettingsModule(ctx) {
   const { state, elements } = ctx;
@@ -12,6 +13,7 @@ export function createBoardSettingsModule(ctx) {
   const hintSeen = new Set();
   const nameEdits = new Map();
   let mountedNameEdit;
+  const settingsPopover = createBoardSettingsPopover(ctx, toggleBoardSettings);
 
   function currentBoard() {
     const board = state.boardDetail?.board;
@@ -265,6 +267,7 @@ export function createBoardSettingsModule(ctx) {
     elements.sidebar.inert = state.sidebarCollapsed;
     elements.sidebarReopenButton.hidden = !state.sidebarCollapsed;
     elements.sidebarToggleButton.hidden = state.sidebarCollapsed;
+    settingsPopover.sync();
   }
 
   async function onTicketCreated(boardId) {
@@ -305,6 +308,7 @@ export function createBoardSettingsModule(ctx) {
     syncBoardSettingsPanel();
     if (state.boardSettingsExpanded) {
       elements.sidebarBoardSection.scrollIntoView({ block: "nearest", inline: "nearest" });
+      settingsPopover.focus();
     }
   }
 
@@ -320,6 +324,7 @@ export function createBoardSettingsModule(ctx) {
     completionSettings.render();
     progressSettings.render();
     renderCompletionHint();
+    settingsPopover.sync();
   }
 
   return {
@@ -331,5 +336,6 @@ export function createBoardSettingsModule(ctx) {
     syncSidebar,
     toggleBoardSettings,
     syncBoardSettingsPanel,
+    syncSettingsVisibility: settingsPopover.sync,
   };
 }

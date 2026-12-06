@@ -154,6 +154,7 @@ export function createBoardModule(ctx) {
     importRemoteIssue: boardSettingsModule.importRemoteIssue,
     toggleSidebar: boardSettingsModule.toggleSidebar,
     toggleBoardSettings: boardSettingsModule.toggleBoardSettings,
+    syncSettingsVisibility: boardSettingsModule.syncSettingsVisibility,
     syncSidebar: boardSettingsModule.syncSidebar,
   };
 }
