@@ -15,7 +15,7 @@ test("empty board onboarding focuses inline board creation", async ({ page }) =>
     await page.goto(baseUrl);
     await expect(page.locator(".shell")).toHaveClass(/no-boards/);
     await expect(page.locator(".toolbar")).toBeHidden();
-    await expect(page.locator("#sidebar-view-section")).toBeHidden();
+    await expect(page.locator("#view-mode-toggle")).toBeHidden();
     await expect(page.locator("#sidebar-toggle-button")).toBeHidden();
     await expect(page.locator("#new-board-button")).toHaveClass(/is-empty-target/);
     const emptyAddButtonBox = await page
@@ -118,6 +118,9 @@ test("sidebar board settings actions are wired", async ({ page }) => {
     expect(exportedPayloadResponse.status()).toBe(200);
     const exportedPayload = await exportedPayloadResponse.json();
 
+    await page.reload();
+    await expect(page.locator("#board-title")).toHaveText("Operations Renamed");
+    await page.locator("#board-settings-toggle-button").click();
     await page.locator("#delete-board-button").click();
     await expect(page.locator("#ux-dialog")).toHaveJSProperty("open", true);
     await expect(page.locator("#ux-title")).toHaveText("Delete Board");

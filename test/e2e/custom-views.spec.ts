@@ -105,6 +105,11 @@ test("creates a named cross-board view and independently persists display settin
     await settings.locator('button[type="submit"]').click();
 
     await expect(page.locator(heading)).toHaveText(data.definition.name);
+    await expect(page.locator("#view-mode-toggle")).toBeHidden();
+    await page.locator("#sidebar-toggle-button").click();
+    await expect(page.locator("#sidebar-reopen-button")).toBeFocused();
+    await expect(page.locator("#view-mode-toggle")).toBeHidden();
+    await page.locator("#sidebar-reopen-button").click();
     await expect(page.locator(total)).toContainText(/\b3\b/);
     await expect(page.locator(group(data.a))).toContainText("Editorial");
     await expect(page.locator(group(data.b))).toContainText("Publishing");

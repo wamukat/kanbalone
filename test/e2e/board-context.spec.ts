@@ -35,6 +35,9 @@ for (const locale of ['ja','en']) {
         await page.request.patch(`${baseUrl}/api/boards/${board.id}`,{data:{name:longName}});
         await page.reload();
         await expect(page.locator('#board-title')).toHaveAttribute('title',longName.trim());
+        const currentBoard = page.locator('#board-list [aria-current="page"]');
+        await expect(currentBoard).toHaveAttribute('title', longName.trim());
+        await expect(currentBoard).toHaveAccessibleName(longName.trim());
         expect(await page.locator('.board-title-row').evaluate(el=>el.getBoundingClientRect().right)).toBeLessThanOrEqual(1440);
         expect(await page.locator('#board-title').evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
       }

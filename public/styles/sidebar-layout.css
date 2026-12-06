@@ -14,19 +14,14 @@
 .board-title-row {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-2);
   min-width: 0;
   flex: 0 0 100%;
   max-width: 100%;
 }
 
-.shell.sidebar-collapsed .board-title-row {
-  display: flex;
-}
-
-.collapsed-board-title {
-  display: block;
-  max-width: 100%;
+.board-title {
+  min-width: 0;
   margin: 0;
   overflow: hidden;
   font-size: var(--font-size-section-title);
@@ -36,16 +31,9 @@
   white-space: nowrap;
 }
 
-.shell.sidebar-collapsed .collapsed-board-title {
-  display: block;
-}
-
-.board-title-row h2 {
-  margin: 0;
-}
-
 .board-title-row .icon-button {
   flex-shrink: 0;
+  --control-size-icon: 28px;
 }
 
 .sidebar-section {
@@ -58,6 +46,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-2);
   margin-bottom: 0.7rem;
 }
 
@@ -66,29 +55,10 @@
   font-size: var(--font-size-section-title);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
 }
 
 .sidebar-board-control {
   justify-content: flex-end;
   margin-bottom: 0;
-}
-
-.sidebar-toggle {
-  width: 100%;
-}
-
-.sidebar-toggle button {
-  flex: 1 1 0;
-}
-
-#sidebar-reopen-button {
-  margin-right: 0.1rem;
-}
-
-/* Japanese labels fit the same three-way switch without splitting words. */
-:lang(ja) .sidebar-toggle button {
-  padding-inline: 0.3rem;
-  gap: 0.25rem;
-  white-space: nowrap;
-  font-size: var(--font-size-label);
 }

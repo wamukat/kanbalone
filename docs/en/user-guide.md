@@ -20,7 +20,7 @@ Click **＋** in the upper-left sidebar, enter a board name, and press **Enter**
 
 ## 2. Learn The Workspace
 
-Choose a board and switch views in the left sidebar.
+Choose a board in the left sidebar and switch views beside the board title.
 
 Press an information (i) button to read a short explanation in a balloon beside it. Press it again, click outside, or press Escape to close it. Keyboard users can open it with Enter or Space. Opening help does not move the form; upload status and errors remain in the form.
 
@@ -37,7 +37,7 @@ When another tab or an API client updates a visible ticket, its card or row show
 
 ### Follow dependencies in Flow
 
-Choose **Flow** in the sidebar to see the board's work. The diagram reads left to right. Solid lines indicate explicit prerequisites, and dashed lines connect children to their parent's completion. Independent tickets at the same dependency stage appear in the same column. Scroll the diagram to see further stages.
+Choose **Flow** beside the board title to see the board's work. The diagram reads left to right. Solid lines indicate explicit prerequisites, and dashed lines connect children to their parent's completion. Independent tickets at the same dependency stage appear in the same column. Scroll the diagram to see further stages.
 
 Click a ticket title to open its details. Tasks start collapsed; use each ticket's **Task count** button to expand or collapse them. Expanded Tasks appear as smaller nodes branching directly from their ticket, with completion marks and excerpts. Refreshing the flow or changing its filter preserves expansion; reloading the page resets it. Click a Task to open its ticket. Hover over a node or use Tab to focus it to highlight its direct connections. Related completed tickets appear individually. Turn on **Show unfinished only** to hide completed tickets and their branches.
 
@@ -272,7 +272,7 @@ Add tags to classify tickets by type or purpose. In Kanban, List, or Group, clic
 
 ## 12. Review In List View
 
-Open **List** in the sidebar to see ticket priorities and resolved or archived states in a table.
+Open **List** beside the board title to see ticket priorities and resolved or archived states in a table.
 
 Long titles and tags wrap within a row, and the count above the table shows how many tickets match the current filters. The header checkbox selects all matching tickets, including rows farther down the list.
 
@@ -296,7 +296,7 @@ Bring tickets with a shared purpose together in a Group.
 
 ![Group list and member tickets](../assets/user-guide/19-group-view.png)
 
-1. Open **Group** in the sidebar and use **＋** below the Group list to create one.
+1. Open **Group** beside the board title and use **＋** below the Group list to create one.
 2. Choose **Add existing tickets** to add tickets, or **Create ticket** to make a new one.
 3. Select a Group on the left to see its tickets.
 
@@ -322,7 +322,7 @@ Groups belong to a board. Moving a live ticket to another board removes its Grou
 
 ## 14. Settings
 
-Open the sidebar gear to rename the board, set completion lanes, export or import data, or delete the board.
+Open the gear at the bottom of the sidebar to rename the board, set completion lanes, export or import data, or delete the board.
 
 **Rename the board**: click the pencil beside its name, edit it, and press **Enter** to save. Press **Esc** to cancel.
 

@@ -295,12 +295,9 @@ for (const locale of ["en-US", "ja-JP"]) {
       await page.locator("#sidebar-toggle-button").click();
       await settled();
       const collapsedTop = await top("#list-board");
-      // View controls live in the sidebar: open it to choose a view, then
-      // collapse it again before comparing the content at the same width.
-      await page.locator("#sidebar-reopen-button").click();
       await page.locator('[data-view-mode="group"]').click();
       await expect(page.locator(".group-ticket-row")).toHaveCount(2);
-      await page.locator("#sidebar-toggle-button").click();
+      await expect(page.locator("#sidebar-reopen-button")).toBeVisible();
       await expect.poll(async () => Math.abs(await top("#group-board") - collapsedTop)).toBeLessThanOrEqual(2);
       await page.locator("#sidebar-reopen-button").click();
       await page.locator('[data-view-mode="list"]').click();

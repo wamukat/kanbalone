@@ -1,7 +1,8 @@
 .shell {
+  --sidebar-width: 184px;
   position: relative;
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
   min-height: 100vh;
   overflow-x: clip;
   transition: grid-template-columns var(--motion-fast) var(--ease-standard);
@@ -15,10 +16,9 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  width: 280px;
-  max-width: 280px;
+  width: var(--sidebar-width);
   border-right: 1px solid color-mix(in srgb, var(--text-muted) 18%, transparent);
-  padding: var(--space-4);
+  padding: var(--space-3);
   backdrop-filter: blur(6px);
   overflow: hidden;
   transform: translateX(0);
@@ -33,10 +33,10 @@
   pointer-events: none;
 }
 
-.sidebar-edge-toggle {
+.shell.custom-view-active:not(.sidebar-collapsed) .sidebar-close-button {
   position: fixed;
   top: 50%;
-  left: 280px;
+  left: var(--sidebar-width);
   transform: translate(-50%, -50%);
   z-index: 3;
   width: 1.7rem;
@@ -48,28 +48,15 @@
   background: var(--bg);
   color: var(--muted);
   box-shadow: var(--shadow-card);
-  transition: left var(--motion-fast) var(--ease-standard);
 }
 
-.sidebar-edge-toggle:hover {
+.shell.custom-view-active:not(.sidebar-collapsed) .sidebar-close-button:hover {
   border-color: color-mix(in srgb, var(--accent) 28%, transparent);
   background: var(--bg);
   color: var(--text);
 }
 
-.shell.sidebar-collapsed .sidebar-edge-toggle {
-  display: none;
-}
-
 .shell.no-boards .toolbar {
-  display: none;
-}
-
-.shell.no-boards #sidebar-view-section {
-  display: none;
-}
-
-.shell.no-boards .sidebar-edge-toggle {
   display: none;
 }
 

@@ -20,11 +20,11 @@ test("opening the tag editor preserves the surrounding sidebar layout", async ({
     const sidebar = page.locator("#sidebar");
     const measure = () => sidebar.evaluate((element) => {
       const addBoard = element.querySelector("#new-board-button")!.getBoundingClientRect();
-      const viewMode = element.querySelector("#view-mode-toggle")!.getBoundingClientRect();
+      const boardRow = element.querySelector(".board-button")!.getBoundingClientRect();
       return {
         overflowing: element.scrollHeight > element.clientHeight,
         addBoard: { width: addBoard.width, height: addBoard.height },
-        viewMode: { left: viewMode.left, top: viewMode.top + element.scrollTop, width: viewMode.width },
+        boardRow: { left: boardRow.left, top: boardRow.top + element.scrollTop, width: boardRow.width },
       };
     });
 
@@ -39,6 +39,33 @@ test("opening the tag editor preserves the surrounding sidebar layout", async ({
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(badge).toBeVisible();
     expect(await measure()).toEqual(closed);
+  } finally {
+    await close();
+  }
+});
+
+test("opening board settings at the end of a long sidebar reveals its controls", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const { baseUrl, close } = await startTestApp(page);
+
+  try {
+    const { board } = await createBoard(page.request, baseUrl, { name: "Settings board", laneNames: ["todo"] });
+    for (let i = 1; i <= 27; i++) {
+      await createBoard(page.request, baseUrl, { name: `Other board ${i}`, laneNames: ["todo"] });
+    }
+    await page.goto(`${baseUrl}/boards/${board.id}`);
+    const gear = page.getByRole("button", { name: "Board settings" });
+    await gear.scrollIntoViewIfNeeded();
+    const sidebar = page.locator("#sidebar");
+    await sidebar.evaluate(element => { element.scrollTop = element.scrollHeight; });
+    await gear.click();
+    await expect(gear).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("[data-board-rename-start]")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("#language-select")).toBeInViewport({ ratio: 1 });
+    await gear.press("Enter");
+    await expect(gear).toHaveAttribute("aria-expanded", "false");
+    await expect(gear).toBeFocused();
+    await expect(gear).toBeInViewport({ ratio: 1 });
   } finally {
     await close();
   }

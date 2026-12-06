@@ -1,6 +1,6 @@
-.shell.custom-view-active :is(#sidebar-view-section, #sidebar-tag-section, #sidebar-board-section, .toolbar-actions, #board-title, #completion-hint, #lane-board, #list-board, #group-board, #flow-board) { display: none; }
-.shell.custom-view-active:not(.sidebar-collapsed) .toolbar { display: none; }
-.shell.custom-view-active.sidebar-collapsed .toolbar { display: flex; min-height: 0; }
+.shell.custom-view-active :is(#view-mode-toggle, #sidebar-tag-section, #sidebar-board-section, .toolbar-actions, #board-title, #completion-hint, #lane-board, #list-board, #group-board, #flow-board) { display: none; }
+.shell.custom-view-active .toolbar { min-height: 0; }
+.shell.custom-view-active:not(.sidebar-collapsed) .toolbar { position: absolute; padding: 0; }
 .cv-nav-link { display: block; min-width: 0; overflow-wrap: anywhere; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: var(--radius-control); color: var(--text); text-decoration: none; }
 .cv-nav-link:hover, .cv-nav-link[aria-current="page"] { border-color: var(--accent); }
 .cv-nav-link[aria-current="page"] { background: var(--accent-soft); font-weight: var(--font-weight-semibold); }

@@ -19,24 +19,6 @@
           <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#plus"></use></svg>
         </button>
 
-        <section id="sidebar-view-section" class="sidebar-section">
-          <div class="sidebar-section-head">
-            <h3 data-i18n="View">View</h3>
-          </div>
-          <div id="view-mode-toggle" class="filter-toggle sidebar-toggle" role="group" aria-label="View mode" data-i18n-aria-label="View mode">
-            <button type="button" data-view-mode="kanban" class="active">
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#columns-3"></use></svg>
-              <span data-i18n="Kanban">Kanban</span>
-            </button>
-            <button type="button" data-view-mode="list">
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#list"></use></svg>
-              <span data-i18n="List">List</span>
-            </button>
-            <button type="button" data-view-mode="group"><svg class="icon" aria-hidden="true"><use href="/icons.svg#folder-tree"></use></svg><span data-i18n="Group">Group</span></button>
-            <button type="button" data-view-mode="flow"><svg class="icon" aria-hidden="true"><use href="/icons.svg#git-merge"></use></svg><span data-i18n="Flow">Flow</span></button>
-          </div>
-        </section>
-
         <section id="sidebar-tag-section" class="sidebar-section" hidden>
           <div class="sidebar-section-head">
             <h3 data-i18n="Tags">Tags</h3>
@@ -52,59 +34,6 @@
           <div id="sidebar-tag-list" class="sidebar-tag-list"></div>
         </section>
 
-        <section id="sidebar-board-section" class="sidebar-section" hidden>
-          <div class="sidebar-section-head sidebar-board-control">
-            <button id="board-settings-toggle-button" type="button" class="icon-button sidebar-board-settings-toggle" title="Board settings" data-i18n-title="Board settings" aria-label="Board settings" data-i18n-aria-label="Board settings" aria-expanded="false" aria-controls="sidebar-board-actions-panel">
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#settings"></use></svg>
-            </button>
-          </div>
-          <div id="sidebar-board-actions-panel" class="sidebar-board-actions-panel">
-            <section data-board-setting class="sidebar-setting-group"><h3 class="sidebar-setting-label" data-i18n="Board name">Board name</h3><div id="board-rename-inline-host" class="sidebar-board-name"></div></section>
-            <div data-board-setting id="sidebar-lane-settings" class="sidebar-lane-settings sidebar-setting-group"></div>
-            <div data-board-setting id="sidebar-progress-settings" class="sidebar-lane-settings sidebar-setting-group"></div>
-            <div data-board-setting class="sidebar-board-actions sidebar-setting-group">
-              <h3 class="sidebar-setting-label" data-i18n="Data operations">Data operations</h3>
-              <div class="sidebar-board-transfer">
-                <button id="export-board-button" type="button" class="icon-button" title="Export board" data-i18n-title="Export board" aria-label="Export board" data-i18n-aria-label="Export board">
-                  <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#download"></use></svg>
-                </button>
-                <button id="import-board-button" type="button" class="icon-button" title="Import board" data-i18n-title="Import board" aria-label="Import board" data-i18n-aria-label="Import board">
-                  <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#upload"></use></svg>
-                </button>
-                <input id="import-board-input" type="file" accept="application/json" hidden />
-              </div>
-            </div>
-            <div data-board-setting class="sidebar-board-delete">
-              <button id="delete-board-button" type="button" class="danger icon-button" title="Delete Board" data-i18n-title="Delete Board" aria-label="Delete Board" data-i18n-aria-label="Delete Board">
-                <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#trash-2"></use></svg>
-              </button>
-            </div>
-            <section class="sidebar-browser-settings" aria-labelledby="browser-settings-heading">
-              <h3 id="browser-settings-heading" class="sidebar-browser-settings-title" data-i18n="This browser">This browser</h3>
-              <section class="sidebar-setting-group" data-section-help-scope>
-                <div class="sidebar-setting-heading">
-                  <h4 class="sidebar-setting-label" data-i18n="Updater">Updater</h4>
-                  <button type="button" class="ghost icon-button" data-section-help aria-controls="operation-updater-help" aria-expanded="false" title="Updater help" data-i18n-title="Updater help" aria-label="Updater help" data-i18n-aria-label="Updater help">
-                    <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#info"></use></svg>
-                  </button>
-                </div>
-                <p id="operation-updater-help" class="operation-updater-help" data-i18n="Used for future changes in this browser." hidden>Used for future changes in this browser.</p>
-                <div id="operation-updater-host" class="sidebar-board-name">
-                  <div class="sidebar-board-name-row">
-                    <span id="operation-updater-value" class="sidebar-board-name-text"></span>
-                    <button id="edit-operation-updater" type="button" class="ghost icon-button" title="Edit updater" data-i18n-title="Edit updater" aria-label="Edit updater" data-i18n-aria-label="Edit updater">
-                      <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#pencil"></use></svg>
-                    </button>
-                  </div>
-                </div>
-              </section>
-              <section id="language-settings" class="sidebar-setting-group">
-                <label for="language-select" class="sidebar-setting-label" data-i18n="Language">Language</label>
-                <select id="language-select"><option value="ja">日本語</option><option value="en">English</option></select>
-              </section>
-            </section>
-          </div>
-        </section>
         <nav id="custom-view-nav" class="sidebar-section" aria-labelledby="custom-view-nav-title">
           <div class="sidebar-section-head">
             <h3 id="custom-view-nav-title" data-i18n="Custom views">Custom views</h3>
@@ -119,26 +48,90 @@
             <span data-i18n="Press ? to see keyboard shortcuts.">Press ? to see keyboard shortcuts.</span>
             <button id="shortcut-hint-dismiss" class="icon-button ghost" type="button" aria-label="Dismiss tip" data-i18n-aria-label="Dismiss tip" title="Dismiss tip" data-i18n-title="Dismiss tip">×</button>
           </div>
+          <section id="sidebar-board-section" hidden>
+            <div class="sidebar-section-head sidebar-board-control">
+              <button id="board-settings-toggle-button" type="button" class="icon-button sidebar-board-settings-toggle" title="Board settings" data-i18n-title="Board settings" aria-label="Board settings" data-i18n-aria-label="Board settings" aria-expanded="false" aria-controls="sidebar-board-actions-panel">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#settings"></use></svg>
+              </button>
+            </div>
+            <div id="sidebar-board-actions-panel" class="sidebar-board-actions-panel">
+              <section data-board-setting class="sidebar-setting-group"><h3 class="sidebar-setting-label" data-i18n="Board name">Board name</h3><div id="board-rename-inline-host" class="sidebar-board-name"></div></section>
+              <div data-board-setting id="sidebar-lane-settings" class="sidebar-lane-settings sidebar-setting-group"></div>
+              <div data-board-setting id="sidebar-progress-settings" class="sidebar-lane-settings sidebar-setting-group"></div>
+              <div data-board-setting class="sidebar-board-actions sidebar-setting-group">
+                <h3 class="sidebar-setting-label" data-i18n="Data operations">Data operations</h3>
+                <div class="sidebar-board-transfer">
+                  <button id="export-board-button" type="button" class="icon-button" title="Export board" data-i18n-title="Export board" aria-label="Export board" data-i18n-aria-label="Export board">
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#download"></use></svg>
+                  </button>
+                  <button id="import-board-button" type="button" class="icon-button" title="Import board" data-i18n-title="Import board" aria-label="Import board" data-i18n-aria-label="Import board">
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#upload"></use></svg>
+                  </button>
+                  <input id="import-board-input" type="file" accept="application/json" hidden />
+                </div>
+              </div>
+              <div data-board-setting class="sidebar-board-delete">
+                <button id="delete-board-button" type="button" class="danger icon-button" title="Delete Board" data-i18n-title="Delete Board" aria-label="Delete Board" data-i18n-aria-label="Delete Board">
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#trash-2"></use></svg>
+                </button>
+              </div>
+              <section class="sidebar-browser-settings" aria-labelledby="browser-settings-heading">
+                <h3 id="browser-settings-heading" class="sidebar-browser-settings-title" data-i18n="This browser">This browser</h3>
+                <section class="sidebar-setting-group" data-section-help-scope>
+                  <div class="sidebar-setting-heading">
+                    <h4 class="sidebar-setting-label" data-i18n="Updater">Updater</h4>
+                    <button type="button" class="ghost icon-button" data-section-help aria-controls="operation-updater-help" aria-expanded="false" title="Updater help" data-i18n-title="Updater help" aria-label="Updater help" data-i18n-aria-label="Updater help">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#info"></use></svg>
+                    </button>
+                  </div>
+                  <p id="operation-updater-help" class="operation-updater-help" data-i18n="Used for future changes in this browser." hidden>Used for future changes in this browser.</p>
+                  <div id="operation-updater-host" class="sidebar-board-name">
+                    <div class="sidebar-board-name-row">
+                      <span id="operation-updater-value" class="sidebar-board-name-text"></span>
+                      <button id="edit-operation-updater" type="button" class="ghost icon-button" title="Edit updater" data-i18n-title="Edit updater" aria-label="Edit updater" data-i18n-aria-label="Edit updater">
+                        <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#pencil"></use></svg>
+                      </button>
+                    </div>
+                  </div>
+                </section>
+                <section id="language-settings" class="sidebar-setting-group">
+                  <label for="language-select" class="sidebar-setting-label" data-i18n="Language">Language</label>
+                  <select id="language-select"><option value="ja">日本語</option><option value="en">English</option></select>
+                </section>
+              </section>
+            </div>
+          </section>
           <div class="sidebar-footer-actions">
-          <a class="sidebar-github-link" href="https://github.com/wamukat/kanbalone" target="_blank" rel="noreferrer">
-            <svg class="github-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#github"></use></svg>
-            <span id="footer-app-label">Kanbalone</span>
-          </a>
-          <button id="shortcut-help-button" class="icon-button ghost" type="button" aria-label="Keyboard shortcuts (?)" data-i18n-aria-label="Keyboard shortcuts (?)" title="Keyboard shortcuts (?)" data-i18n-title="Keyboard shortcuts (?)" aria-keyshortcuts="?" aria-haspopup="dialog" aria-controls="shortcut-help-dialog"><span aria-hidden="true">?</span></button>
+            <a class="sidebar-github-link" href="https://github.com/wamukat/kanbalone" target="_blank" rel="noreferrer">
+              <svg class="github-icon" aria-hidden="true" focusable="false"><use href="/icons.svg#github"></use></svg>
+              <span id="footer-app-label">Kanbalone</span>
+            </a>
+            <button id="shortcut-help-button" class="icon-button ghost" type="button" aria-label="Keyboard shortcuts (?)" data-i18n-aria-label="Keyboard shortcuts (?)" title="Keyboard shortcuts (?)" data-i18n-title="Keyboard shortcuts (?)" aria-keyshortcuts="?" aria-haspopup="dialog" aria-controls="shortcut-help-dialog"><span aria-hidden="true">?</span></button>
           </div>
         </footer>
       </aside>
-      <button id="sidebar-toggle-button" type="button" class="sidebar-edge-toggle icon-button ghost" title="Toggle sidebar" data-i18n-title="Toggle sidebar" aria-label="Toggle sidebar" data-i18n-aria-label="Toggle sidebar">
-        <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#chevron-left"></use></svg>
-      </button>
-
       <main class="main">
         <header class="toolbar">
           <div class="board-title-row">
-            <button id="sidebar-reopen-button" type="button" class="icon-button ghost" title="Open sidebar" data-i18n-title="Open sidebar" aria-label="Open sidebar" data-i18n-aria-label="Open sidebar" hidden>
+            <button id="sidebar-toggle-button" type="button" class="sidebar-close-button icon-button ghost" title="Toggle sidebar" data-i18n-title="Toggle sidebar" aria-label="Toggle sidebar" data-i18n-aria-label="Toggle sidebar" aria-controls="sidebar" aria-expanded="true">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#chevron-left"></use></svg>
+            </button>
+            <button id="sidebar-reopen-button" type="button" class="icon-button ghost" title="Open sidebar" data-i18n-title="Open sidebar" aria-label="Open sidebar" data-i18n-aria-label="Open sidebar" aria-controls="sidebar" aria-expanded="false" hidden>
               <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#menu"></use></svg>
             </button>
-            <h2 id="board-title" class="collapsed-board-title" data-i18n="No board selected">No board selected</h2>
+            <h2 id="board-title" class="board-title" data-i18n="No board selected">No board selected</h2>
+            <div id="view-mode-toggle" class="filter-toggle board-view-switch" role="group" aria-label="View mode" data-i18n-aria-label="View mode">
+              <button type="button" data-view-mode="kanban" class="active" aria-pressed="true">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#columns-3"></use></svg>
+                <span data-i18n="Kanban">Kanban</span>
+              </button>
+              <button type="button" data-view-mode="list" aria-pressed="false">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#list"></use></svg>
+                <span data-i18n="List">List</span>
+              </button>
+              <button type="button" data-view-mode="group" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/icons.svg#folder-tree"></use></svg><span data-i18n="Group">Group</span></button>
+              <button type="button" data-view-mode="flow" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/icons.svg#git-merge"></use></svg><span data-i18n="Flow">Flow</span></button>
+            </div>
           </div>
           <div class="toolbar-actions">
             <label class="toolbar-search" for="search-input">
