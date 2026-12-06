@@ -105,29 +105,27 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     ? hierarchy().related(id)
     : (candidateHierarchy ?? indexTicketHierarchy(source)).related(id);
   const optionsHtml = () => renderGroupOptions(view, esc);
-  /** @param {GroupSummary} g */
-  const counts = (g) => {
-    if (g.progressExcludedTicketCount) {
-      return g.progressTicketCount ? tr("{open} open · {total} in scope · {excluded} excluded", {
-        open: g.progressOpenTicketCount, total: g.progressTicketCount, excluded: g.progressExcludedTicketCount,
-      }) : tr("No progress tickets · {count} excluded", { count: g.progressExcludedTicketCount });
+  /** @param {GroupSummary} group */
+  const progressCaption = (group) => {
+    if (!group.progressTicketCount) {
+      return tr(group.totalTicketCount ? "No tickets in progress scope" : "No tickets in this Group");
     }
-    if (g.totalTicketCount && !g.progressTicketCount) return tr("No tickets on the board");
-    return tr("{open} open · {total} total", { open: g.progressOpenTicketCount, total: g.progressTicketCount });
+    return tr("Progress: {completed}/{total} complete", {
+      completed: group.progressResolvedTicketCount,
+      total: group.progressTicketCount,
+    });
   };
   /** @param {GroupSummary} group */
   function groupChoice(group) {
-    const { id, name, isActive, progressResolvedTicketCount, progressTicketCount, totalTicketCount } = group;
+    const { id, name, isActive, progressResolvedTicketCount, progressTicketCount } = group;
     const isSelected = id === selectedId;
     const completed = progressTicketCount > 0 && progressResolvedTicketCount === progressTicketCount;
-    const completedLabel = tr("Completed Group");
-    const progressLabel = tr("Completed {resolved} of {total}", { resolved: progressResolvedTicketCount, total: progressTicketCount });
-    const showProgress = progressTicketCount > 0 || totalTicketCount === 0;
+    const completedLabel = tr("Progress scope complete");
+    const caption = esc(progressCaption(group));
     return `<button type="button" class="ghost group-choice ${isSelected ? "selected" : ""}" data-select-group="${id}" aria-current="${isSelected}">
       <span class="group-choice-heading"><span class="group-choice-name">${esc(name)}</span>${completed ? `<span class="ticket-status-icon ticket-status-icon-resolved group-choice-completed" aria-hidden="true" title="${esc(completedLabel)}">${icon("check")}</span><span class="visually-hidden">${esc(completedLabel)}</span>` : ""}</span>
-      ${showProgress ? `<progress class="group-choice-progress" aria-hidden="true" title="${esc(progressLabel)}" value="${progressResolvedTicketCount}" max="${progressTicketCount || 1}"></progress>` : ""}
-      <small>${counts(group)}${isActive ? "" : tr(" · Inactive")}</small>
-      ${showProgress ? `<span class="visually-hidden">${esc(progressLabel)}</span>` : ""}
+      ${progressTicketCount > 0 ? `<progress class="group-choice-progress" aria-hidden="true" title="${caption}" value="${progressResolvedTicketCount}" max="${progressTicketCount}"></progress>` : ""}
+      <small>${caption}${isActive ? "" : tr(" · Inactive")}</small>
     </button>`;
   }
   /** @param {GroupTicket} t @param {boolean} [canRemove] @param {boolean} [context] */
@@ -272,12 +270,29 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
   /** @param {GroupView} group */
   function groupHeading(group) {
     const name = esc(group.name);
+    const detailsLabel = esc(tr("Group progress breakdown"));
+    const detailsId = `group-progress-breakdown-${group.id}`;
     const nameControl = descriptionEditing ? name
       : `<button type="button" class="ticket-inline-title-button" data-group-action="rename-title" title="${tr("Rename Group")}">${name}</button>`;
     return [
       '<div class="group-detail-heading group-editable-heading">',
       `<div class="group-name-slot" data-group-name-slot><h3 class="group-name" title="${name}">${nameControl}</h3></div>`,
-      `<span class="muted group-ticket-count">${counts(group)}</span>`,
+      `<div class="group-progress-summary">
+        <span class="muted group-ticket-count">${esc(progressCaption(group))}</span>
+        <button type="button" id="group-progress-help-${group.id}" class="ghost icon-button" data-section-help aria-controls="${detailsId}" aria-expanded="false" aria-label="${detailsLabel}" title="${detailsLabel}">${icon("info")}</button>
+        <div id="${detailsId}" class="group-progress-breakdown" hidden>
+          <strong>${detailsLabel}</strong>
+          <dl>
+            <dt>${tr("Progress scope")}</dt><dd>${group.progressTicketCount}</dd>
+            <dt class="group-progress-subtotal">${tr("Completed")}</dt><dd>${group.progressResolvedTicketCount}</dd>
+            <dt class="group-progress-subtotal">${tr("Open")}</dt><dd>${group.progressOpenTicketCount}</dd>
+            <dt>${tr("Progress-excluded lanes (unarchived)")}</dt><dd>${group.progressExcludedTicketCount}</dd>
+            <dt>${tr("Archived")}</dt><dd>${group.archivedTicketCount}</dd>
+            <dt class="group-progress-total">${tr("Total Group tickets")}</dt><dd class="group-progress-total">${group.totalTicketCount}</dd>
+          </dl>
+          <p class="muted">${tr("Filters do not affect progress. Parent and child tickets each count once. Tasks are excluded.")}</p>
+        </div>
+      </div>`,
       '<div class="group-name-actions">',
       `<button type="button" class="icon-button action-menu-toggle" data-group-action="rename-actions" aria-expanded="${nameActionsOpen}" title="${tr("Group actions")}" aria-label="${tr("Group actions")}" ${descriptionEditing ? "disabled" : ""}>${icon("ellipsis")}</button>`,
       `<span class="inline-action-menu${nameActionsOpen ? " expanded" : ""}" ${nameActionsOpen ? "" : "hidden inert"}><button type="button" class="icon-button" data-group-action="rename" title="${tr("Rename Group")}" aria-label="${tr("Rename Group")}">${icon("pencil")}</button></span>`,
@@ -293,8 +308,16 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
 
   const createTicket = actionIcon("new-ticket", "Create ticket", "file-plus-2");
   const matchedArchives = matchingIds ? tickets.filter(ticket => ticket.isArchived && matchingIds.has(ticket.id)).length : 0;
-  const resultCount = filterStatus === "ready" && matchingIds && tickets.length
-    ? `<p class="muted group-result-count" role="status">${tr("{count} of {total} tickets match", { count: matchingIds.size, total: showArchived ? tickets.length : tickets.filter(ticket => !ticket.isArchived).length })}${matchedArchives ? ` · ${tr("{count} archived", { count: matchedArchives })}` : ""}${referenceCount ? ` · ${tr(referenceCount === 1 ? "1 reference parent" : "{count} reference parents", { count: referenceCount })}` : ""}</p>`
+  const resultsLabel = filterStatus === "ready" && matchingIds && (selected || showUngrouped)
+    ? [
+      tr("{count} matching", { count: matchingIds.size })
+        + (matchedArchives ? ` ${tr("({count} archived)", { count: matchedArchives })}` : "")
+        + (referenceCount ? ` + ${tr(referenceCount === 1 ? "1 reference parent" : "{count} reference parents", { count: referenceCount })}` : ""),
+      tr("{count} searchable", { count: showArchived ? tickets.length : tickets.filter(ticket => !ticket.isArchived).length }),
+    ].join(" · ")
+    : "";
+  const resultCount = resultsLabel
+    ? `<p class="muted group-result-count" role="status" title="${esc(resultsLabel)}&#10;${esc(tr("The search population includes tickets in this scope before filtering. It includes archived tickets when they are shown."))}">${esc(resultsLabel)}</p>`
     : "";
   const resultStatus = filterStatus === "ready" ? resultCount : `<p class="muted group-result-count" data-group-load-status role="status">${tr(
     filterStatus === "loading" ? "Loading tickets..." : "Could not load tickets",

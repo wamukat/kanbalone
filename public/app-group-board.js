@@ -8,6 +8,7 @@ import { loadGroupTicketCollection } from "./app-ticket-collections.js";
 import { captureGroupTicketAnchor, createGroupTicketWindow, groupTicketFocusSelector, findGroupFocusNeighbor, restoreGroupTicketAnchor } from "./app-group-ticket-window.js";
 import { createGroupRowIconRenderer } from "./app-group-row-icons.js";
 import { describeTicketFilters } from "./app-filter-summary.js";
+import { setSectionHelpExpanded } from "./app-section-help.js";
 /**
  * @typedef {import("./app-group-types.js").GroupView} GroupView
  * @typedef {import("./app-group-types.js").GroupSummary} GroupSummary
@@ -21,6 +22,20 @@ import {
   renderGroupOptions,
   renderGroupViewSections,
 } from "./app-group-view.js";
+
+/** @param {GroupView} group @param {GroupTicket[]} tickets */
+function matchesGroupTotals(group, tickets) {
+  if (group.totalTicketCount !== tickets.length) return false;
+  let archived = 0;
+  let resolved = 0;
+  let open = 0;
+  for (const ticket of tickets) {
+    if (ticket.isArchived) archived += 1;
+    if (ticket.isResolved) resolved += 1;
+    else if (!ticket.isArchived) open += 1;
+  }
+  return group.archivedTicketCount === archived && group.resolvedTicketCount === resolved && group.openTicketCount === open;
+}
 
 // Keep the board sidebar intact: group selection and ticket families share the content area.
 // Existing surface, accent and spacing tokens keep this occasional grouping task quiet.
@@ -274,19 +289,17 @@ export function createGroupBoardModule(ctx) {
       && state.viewMode === "group" && filterUrl === ctx.buildTicketListUrl();
     const loadTickets = (/** @type {number | "ungrouped"} */ scope) =>
       loadGroupTicketCollection(ctx.api, ctx.buildTicketListUrl(scope), { isCurrent, signal });
-    try {
-      const [list, ungroupedPage] = await Promise.all([
-        ctx.api(`/api/boards/${currentBoardId}/groups?status=all&sort=${key}&order=${order}`, { signal }),
-        ctx.api(`/api/boards/${currentBoardId}/tickets?ungrouped=true&limit=1`, { signal }),
-      ]);
+    async function readSnapshot() {
+      // The initial ticket revision brackets both the group list and detail
+      // with the later ticket projection, so sibling counts stay consistent too.
+      const ungrouped = readTicketPage(await ctx.api(
+        `/api/boards/${currentBoardId}/tickets?ungrouped=true&limit=1`, { signal },
+      ));
+      if (!isCurrent()) return;
+      const list = await ctx.api(`/api/boards/${currentBoardId}/groups?status=all&sort=${key}&order=${order}`, { signal });
       if (!isCurrent()) return;
       const nextGroups = /** @type {{groups: GroupSummary[]}} */ (list).groups;
-      for (const edit of nameEdits.values()) {
-        if (edit.boardId === currentBoardId && !nextGroups.some(group => group.id === edit.id)) {
-          discardRemovedNameEdit(edit);
-        }
-      }
-      let nextUngroupedCount = readTicketPage(ungroupedPage).page.total;
+      let nextUngroupedCount = ungrouped.page.total;
       const firstGroupId = nextGroups.find((group) => all || group.isActive)?.id ?? null;
       let nextSelectedId = selectedId;
       const selectionExists = nextSelectedId === "ungrouped"
@@ -308,18 +321,37 @@ export function createGroupBoardModule(ctx) {
         if (!nextUngroupedCount) nextSelectedId = firstGroupId;
       }
       if (typeof nextSelectedId === "number") {
-        const [detail, rows] = await Promise.all([
-          ctx.api(`/api/groups/${nextSelectedId}`, { signal }),
-          // Group renders its own priority/parent order. Fetch by the indexed ID
-          // cursor instead of repeatedly sorting all remaining lane positions.
-          loadTickets(nextSelectedId),
-        ]);
+        // Group detail has no ticket revision. Read it between the two
+        // revisioned reads so all counts describe the same board state.
+        const detail = await ctx.api(`/api/groups/${nextSelectedId}`, { signal });
+        if (!isCurrent()) return;
+        result = await loadTickets(nextSelectedId);
         if (!isCurrent()) return;
         nextSelected = /** @type {GroupView} */ (detail);
-        result = rows;
       }
       if (result && nextSelectedId !== null) {
         nextTickets = /** @type {GroupTicket[]} */ (/** @type {unknown} */ (result.scope.tickets));
+      }
+      const revisions = [ungrouped.ticketRevision, result?.scope.ticketRevision, result?.matchingRevision].filter(Boolean);
+      const consistent = revisions.every(revision => revision === revisions[0])
+        && (!nextSelected || matchesGroupTotals(nextSelected, nextTickets));
+      return { nextGroups, nextUngroupedCount, nextSelectedId, nextSelected, nextTickets, result, consistent };
+    }
+    try {
+      let snapshot = await readSnapshot();
+      if (!snapshot || !isCurrent()) return;
+      if (!snapshot.consistent) {
+        ticketLoadPending = true;
+        render();
+        snapshot = await readSnapshot();
+        if (!snapshot || !isCurrent()) return;
+        if (!snapshot.consistent) throw new Error(tr("Group data changed while loading. Try again."));
+      }
+      const { nextGroups, nextUngroupedCount, nextSelectedId, nextSelected, nextTickets, result } = snapshot;
+      for (const edit of nameEdits.values()) {
+        if (edit.boardId === currentBoardId && !nextGroups.some(group => group.id === edit.id)) {
+          discardRemovedNameEdit(edit);
+        }
       }
       const nextMatches = new Set(result?.matchingIds ?? []);
       matchingIds = new Set(nextTickets.filter(ticket => nextMatches.has(ticket.id)).map(ticket => ticket.id));
@@ -330,7 +362,7 @@ export function createGroupBoardModule(ctx) {
       boardIdDigits = result?.boardIdDigits ?? 1;
       loadedFilterUrl = filterUrl;
       ticketLoadPending = false;
-      groups = nextGroups;
+      groups = nextSelected ? nextGroups.map(group => group.id === nextSelected.id ? nextSelected : group) : nextGroups;
       ungroupedTicketCount = nextUngroupedCount;
       selectedId = loadedSelection = nextSelectedId;
       selected = nextSelected;
@@ -488,6 +520,7 @@ export function createGroupBoardModule(ctx) {
           : submittedForm
             ? `[data-group-form="${submittedForm}"] button[type="submit"]`
             : null;
+    const restoreProgressHelp = focused?.matches(".group-progress-summary [data-section-help][aria-expanded=true]");
     /** @type {[number | null, number | null, "forward" | "backward" | "none" | undefined] | null} */
     const selection =
       focused instanceof HTMLInputElement ||
@@ -614,7 +647,10 @@ export function createGroupBoardModule(ctx) {
         (afterSubmitAction
           ? host.querySelector(`[data-group-action="${afterSubmitAction}"]`)
           : null);
-      if (next instanceof HTMLElement) next.focus({ preventScroll: true });
+      if (next instanceof HTMLElement) {
+        next.focus({ preventScroll: true });
+        if (restoreProgressHelp && next.getAttribute("aria-expanded") === "false") setSectionHelpExpanded(next, true);
+      }
       if (
         selection &&
         (next instanceof HTMLInputElement ||
@@ -862,7 +898,7 @@ export function createGroupBoardModule(ctx) {
   host.addEventListener("click", (e) => {
     if (!(e.target instanceof Element)) return;
     const button = e.target.closest("button");
-    if (button && !(button.type === "submit" && button.closest("form")))
+    if (button && !button.hasAttribute("data-section-help") && !(button.type === "submit" && button.closest("form")))
       void act(button).catch((e) => {
         error = e instanceof Error ? e.message : String(e);
         render();

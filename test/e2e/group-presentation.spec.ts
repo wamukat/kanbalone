@@ -8,51 +8,195 @@ async function createGroup(page: Page, baseUrl: string, boardId: number, name: s
   return response.json();
 }
 
-test("Group progress uses completed members and distinguishes empty and archive-only Groups", async ({ page }) => {
+test("Group separates progress from search counts and explains the current Group totals", async ({ page }) => {
+  test.setTimeout(60_000);
   const { baseUrl, close } = await startTestApp(page);
   try {
-    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Progress", laneNames: ["Todo"] });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const { board, lanes: [todo, backlog] } = await createBoard(page.request, baseUrl, { name: "Progress", laneNames: ["Todo", "Backlog"] });
     const completionLane = await createCompletionLane(page.request, baseUrl, board.id);
-    const mixed = await createGroup(page, baseUrl, board.id, "Mixed");
+    const exclusionApi = `${baseUrl}/api/boards/${board.id}/progress-excluded-lanes`;
+    const exclusion = await page.request.get(exclusionApi);
+    expect((await page.request.put(exclusionApi, { headers: { "If-Match": exclusion.headers().etag }, data: { laneIds: [backlog.id] } })).ok()).toBe(true);
+    const mixed = await createGroup(page, baseUrl, board.id, "Mixed tickets for a Group with a long name that can be truncated in the search scope");
     const complete = await createGroup(page, baseUrl, board.id, "Complete");
     const archiveOnly = await createGroup(page, baseUrl, board.id, "Archive only");
+    const excludedOnly = await createGroup(page, baseUrl, board.id, "Excluded only");
     const empty = await createGroup(page, baseUrl, board.id, "Empty");
-    const open = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, groupId: mixed.id, title: "Open" });
-    const archived = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, groupId: mixed.id, title: "Archived", isArchived: true });
-    await createTicket(page.request, baseUrl, board.id, { laneId: completionLane.id, groupId: mixed.id, title: "Completed and archived", isArchived: true });
+    const parent = await createTicket(page.request, baseUrl, board.id, { laneId: completionLane.id, groupId: mixed.id, title: "Family parent" });
+    const child = await createTicket(page.request, baseUrl, board.id, { laneId: todo.id, parentTicketId: parent.id, title: "Family child" });
+    const open = await createTicket(page.request, baseUrl, board.id, { laneId: todo.id, groupId: mixed.id, title: "Open work" });
+    for (const title of ["Completed work one", "Completed work two"]) {
+      await createTicket(page.request, baseUrl, board.id, { laneId: completionLane.id, groupId: mixed.id, title });
+    }
+    for (const title of ["Candidate one", "Candidate two"]) {
+      await createTicket(page.request, baseUrl, board.id, { laneId: backlog.id, groupId: mixed.id, title });
+    }
+    const archived = await createTicket(page.request, baseUrl, board.id, { laneId: backlog.id, groupId: mixed.id, title: "Archived", isArchived: true });
     await createTicket(page.request, baseUrl, board.id, { laneId: completionLane.id, groupId: complete.id, title: "Completed" });
-    await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, groupId: archiveOnly.id, title: "Archived and still open", isArchived: true });
+    await createTicket(page.request, baseUrl, board.id, { laneId: backlog.id, groupId: complete.id, title: "Still a candidate" });
+    await createTicket(page.request, baseUrl, board.id, { laneId: todo.id, groupId: archiveOnly.id, title: "Archived and still open", isArchived: true });
+    await createTicket(page.request, baseUrl, board.id, { laneId: backlog.id, groupId: excludedOnly.id, title: "Candidate only" });
     await page.goto(`${baseUrl}/boards/${board.id}/group`);
     const choice = (id: number) => page.locator(`[data-select-group="${id}"]`);
-    const checkProgress = async (groupId: number, resolved: number, total: number, checked = false) => {
-      const group = choice(groupId);
-      await expect(group.locator("progress")).toHaveAttribute("value", String(resolved));
-      await expect(group.locator("progress")).toHaveAttribute("max", String(total || 1));
-      await expect(group.locator(".group-choice-completed")).toHaveCount(checked ? 1 : 0);
-      await expect(group).toHaveAccessibleName(new RegExp(`Completed ${resolved} of ${total}`));
+    const result = page.locator(".group-result-count");
+    const progress = page.locator(".group-ticket-count");
+    const help = page.getByRole("button", { name: "Group progress breakdown" });
+    const breakdown = page.locator(".group-progress-breakdown");
+    const search = page.locator("#search-input");
+    const checkProgress = async (completed: number, total: number) => {
+      const caption = `Progress: ${completed}/${total} complete`;
+      await expect(progress).toHaveText(caption);
+      await expect(choice(mixed.id)).toHaveAccessibleName(new RegExp(caption));
+      await expect(choice(mixed.id).locator("progress")).toHaveAttribute("value", String(completed));
+      await expect(choice(mixed.id).locator("progress")).toHaveAttribute("max", String(total));
     };
-    await checkProgress(mixed.id, 0, 1);
-    await expect(choice(mixed.id).locator("small")).toHaveText("1 open · 1 total");
-    await checkProgress(empty.id, 0, 0);
+    await checkProgress(3, 5);
+    await expect(result).toHaveText("7 matching · 7 searchable");
     await expect(choice(complete.id)).toHaveCount(0);
-    await page.getByRole("button", { name: "All", exact: true }).click();
-    await checkProgress(complete.id, 1, 1, true);
-    await expect(choice(archiveOnly.id).locator("progress")).toHaveCount(0);
-    await expect(choice(archiveOnly.id)).toContainText("No tickets on the board");
-    await expect(choice(archiveOnly.id)).toContainText("Inactive");
+    await expect(choice(empty.id).locator("progress")).toHaveCount(0);
+    await help.press("Enter");
+    await expect(help).toHaveAttribute("aria-expanded", "true");
+    await expect(breakdown.locator("dd")).toHaveText(["5", "3", "2", "2", "1", "8"]);
+    await expect(breakdown).toContainText("Filters do not affect progress. Parent and child tickets each count once. Tasks are excluded.");
+    await page.keyboard.press("Escape");
+    await expect(breakdown).toBeHidden();
+    await expect(help).toBeFocused();
+    await help.click();
+    await expect(breakdown).toBeVisible();
+    await page.locator("#open-only-filter").click();
+    await expect(breakdown).toBeHidden();
+    await expect(result).toHaveText("4 matching + 1 reference parent · 7 searchable");
+    await expect(page.locator(".group-ticket-context")).toHaveCount(1);
     await page.locator("#include-archived-filter").click();
     await expect(page.locator(`[data-group-ticket="${archived.id}"]`)).toBeVisible();
-    await checkProgress(mixed.id, 0, 1);
+    await expect(result).toHaveText("5 matching (1 archived) + 1 reference parent · 8 searchable");
+    const toolbar = page.locator(".group-ticket-toolbar");
+    for (const width of [1024, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      expect(await toolbar.evaluate(element => element.getBoundingClientRect().height)).toBe(32);
+      expect(await result.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    }
+    await checkProgress(3, 5);
+    await search.fill(`#${child.id}`);
+    await expect(result).toHaveText("1 matching + 1 reference parent · 8 searchable");
+    await search.fill("No such member");
+    await expect(result).toHaveText("0 matching · 8 searchable");
+    await expect(page.locator(".group-empty")).toContainText("No matching tickets");
+    await page.locator("#reset-filters-button").click();
+    await search.fill("Family");
+    await expect(result).toHaveText("2 matching · 7 searchable");
+    await page.locator("#search-clear-button").click();
 
-    const response = await page.request.patch(`${baseUrl}/api/tickets/${open.id}/transition`, { data: { laneName: completionLane.name } });
-    expect(response.ok()).toBe(true);
-    await checkProgress(mixed.id, 1, 1, true);
-    const saved = await (await page.request.get(`${baseUrl}/api/groups/${mixed.id}`)).json();
-    expect(saved).toMatchObject({ openTicketCount: 0, totalTicketCount: 3, resolvedTicketCount: 2, archivedTicketCount: 2, progressTicketCount: 1, progressResolvedTicketCount: 1 });
-    await page.reload();
     await page.getByRole("button", { name: "All", exact: true }).click();
-    await checkProgress(mixed.id, 1, 1, true);
+    for (const { id, caption, breakdownCounts } of [
+      { id: empty.id, caption: "No tickets in this Group", breakdownCounts: ["0", "0", "0", "0", "0", "0"] },
+      { id: excludedOnly.id, caption: "No tickets in progress scope", breakdownCounts: ["0", "0", "0", "1", "0", "1"] },
+      { id: archiveOnly.id, caption: "No tickets in progress scope", breakdownCounts: ["0", "0", "0", "0", "1", "1"] },
+      { id: complete.id, caption: "Progress: 1/1 complete", breakdownCounts: ["1", "1", "0", "1", "0", "2"] },
+    ]) {
+      await choice(id).click();
+      await expect(choice(id)).toHaveAttribute("aria-current", "true");
+      await expect(choice(id).locator("small")).toContainText(caption);
+      await expect(progress).toHaveText(caption);
+      await help.click();
+      await expect(breakdown.locator("dd")).toHaveText(breakdownCounts);
+    }
+    await expect(choice(complete.id).locator(".group-choice-completed")).toHaveAttribute("title", "Progress scope complete");
+    await expect(choice(excludedOnly.id).locator("progress")).toHaveCount(0);
+    await expect(choice(archiveOnly.id).locator("progress")).toHaveCount(0);
+    await expect(choice(archiveOnly.id)).toContainText("Inactive");
+    await choice(mixed.id).click();
+    await checkProgress(3, 5);
+
+    const transition = async (laneName: string) => {
+      expect((await page.request.patch(`${baseUrl}/api/tickets/${open.id}/transition`, { data: { laneName } })).ok()).toBe(true);
+    };
+    await help.press("Enter");
+    await transition(completionLane.name);
+    await checkProgress(4, 5);
+    await expect(help).toBeFocused();
+    await expect(breakdown).toBeVisible();
+    await expect(breakdown.locator("dd")).toHaveText(["5", "4", "1", "2", "1", "8"]);
+    await transition(todo.name);
+    await checkProgress(3, 5);
+    await transition(backlog.name);
+    await checkProgress(3, 4);
+    await expect(breakdown.locator("dd")).toHaveText(["4", "3", "1", "3", "1", "8"]);
+    await updateTicket(page.request, baseUrl, child.id, { isArchived: true });
+    await checkProgress(3, 3);
+    await expect(breakdown.locator("dd")).toHaveText(["3", "3", "0", "3", "2", "8"]);
+    await updateTicket(page.request, baseUrl, child.id, { isArchived: false });
+    await checkProgress(3, 4);
+    const saved = await (await page.request.get(`${baseUrl}/api/groups/${mixed.id}`)).json();
+    expect(saved).toMatchObject({ totalTicketCount: 8, archivedTicketCount: 1, progressTicketCount: 4, progressResolvedTicketCount: 3, progressOpenTicketCount: 1, progressExcludedTicketCount: 3 });
+    await page.reload();
+    await checkProgress(3, 4);
+    await expect(breakdown).toBeHidden();
+    await expect(result).toHaveText("7 matching · 7 searchable");
   } finally { await close(); }
+});
+
+test("Group retries a concurrent transfer before publishing progress across Groups", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  let release = () => {};
+  const retry = new Promise<void>(resolve => { release = resolve; });
+  try {
+    // The in-flight load must detect the write without an independent SSE refresh.
+    await page.addInitScript(() => Object.defineProperty(window, "EventSource", {
+      value: class { static CLOSED = 2; readyState = 1; addEventListener() {} close() {} },
+    }));
+    const { board, lanes: [todo] } = await createBoard(page.request, baseUrl, { name: "Group snapshot", laneNames: ["Todo"] });
+    const group = await createGroup(page, baseUrl, board.id, "Release");
+    const sibling = await createGroup(page, baseUrl, board.id, "Review");
+    await createTicket(page.request, baseUrl, board.id, { laneId: todo.id, groupId: group.id, title: "Release checklist" });
+    const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: todo.id, groupId: sibling.id, title: "Release notes" });
+    const membership = { ticketIds: [ticket.id], groupId: group.id };
+    const membershipApi = `${baseUrl}/api/boards/${board.id}/group-memberships`;
+    const preview = await page.request.post(`${membershipApi}/preview`, { data: membership });
+    expect(preview.ok()).toBe(true);
+    const { expectedToken } = await preview.json();
+    await page.goto(`${baseUrl}/boards/${board.id}/group`);
+    const progress = page.locator(".group-ticket-count");
+    const result = page.locator(".group-result-count");
+    const sidebarProgress = (id: number) => page.locator(`[data-select-group="${id}"] small`);
+    await expect(result).toHaveText("1 matching · 1 searchable");
+    await expect(progress).toHaveText("Progress: 0/1 complete");
+    await expect(sidebarProgress(sibling.id)).toHaveText("Progress: 0/1 complete");
+
+    let stampReads = 0;
+    const observedStamps: number[] = [];
+    const boardApi = `/api/boards/${board.id}`;
+    await page.route(url => url.pathname === `${boardApi}/tickets` && url.searchParams.has("ungrouped"), async route => {
+      const response = await route.fetch();
+      stampReads += 1;
+      await route.fulfill({ response });
+    });
+    await page.route(url => url.pathname === `${boardApi}/groups`, async route => {
+      observedStamps.push(stampReads);
+      const read = observedStamps.length;
+      const response = await route.fetch();
+      if (read === 1) expect((await page.request.put(membershipApi, { data: { ...membership, expectedToken } })).ok()).toBe(true);
+      if (read === 2) await retry;
+      await route.fulfill({ response });
+    });
+    await page.locator("#search-input").fill("Release");
+    await expect.poll(() => observedStamps).toEqual([1, 2]);
+    await expect(result).toHaveText("Loading tickets... · Showing previous results");
+    await expect(progress).toHaveText("Progress: 0/1 complete");
+    await expect(sidebarProgress(sibling.id)).toHaveText("Progress: 0/1 complete");
+    release();
+    await expect(result).toHaveText("2 matching · 2 searchable");
+    await expect(progress).toHaveText("Progress: 0/2 complete");
+    await expect(sidebarProgress(group.id)).toHaveText("Progress: 0/2 complete");
+    await expect(sidebarProgress(sibling.id)).toHaveText("No tickets in this Group");
+    expect(observedStamps).toEqual([1, 2]);
+    await page.getByRole("button", { name: "Group progress breakdown" }).click();
+    await expect(page.locator(".group-progress-breakdown dd")).toHaveText(["2", "0", "2", "0", "0", "2"]);
+  } finally {
+    release();
+    await close();
+  }
 });
 
 test("Group renders each member's tags and refreshes after tag-only changes", async ({ page }) => {
@@ -166,6 +310,7 @@ test("No Group is a conditional view of unassigned tickets with ordinary ticket 
     await expect(view).toHaveAttribute("aria-current", "true");
     await expect(view).toBeFocused();
     await expect(page.locator(".group-detail-heading")).toContainText("No Group");
+    await expect(page.locator(".group-progress-summary")).toHaveCount(0);
     await expect(page.locator(".group-ticket-context")).toHaveCount(0);
     const ticketTitle = (id: number) => page.locator(`[data-group-ticket="${id}"]`);
     await expect(ticketTitle(child.id)).toBeVisible();

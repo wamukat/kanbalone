@@ -89,6 +89,9 @@ test("priority selections keep the desktop toolbar stable and empty-result recov
 
     const status = groupBoard.locator("[data-group-load-status]");
     const loadError = groupBoard.locator("[data-group-load-error]");
+    const counts = groupBoard.locator(".group-result-count:not([data-group-load-status])");
+    const progress = groupBoard.locator(".group-ticket-count");
+    await expect(progress).toHaveText("Progress: 0/1 complete");
     const failureRequested = new Promise<void>(resolve => { releaseFailure = resolve; });
     await page.route(`**/api/boards/${board.id}/tickets?**`, route => {
       const params = new URL(route.request().url()).searchParams;
@@ -98,19 +101,25 @@ test("priority selections keep the desktop toolbar stable and empty-result recov
     });
     await search.fill("Unavailable result");
     await expect(status).toHaveText("Loading tickets... · Showing previous results");
+    await expect(counts).toHaveCount(0);
     await expect(groupBoard.locator(".group-ticket-row")).toHaveCount(1);
     releaseFailure();
     await expect(status).toHaveText("Could not load tickets · Showing previous results");
     await expect(loadError).toContainText("Injected Group read failure");
+    await expect(counts).toHaveCount(0);
+    await expect(progress).toHaveText("Progress: 0/1 complete");
     await search.fill("Shipping");
     await expect(loadError).toHaveCount(0);
     await expect(status).toHaveCount(0);
+    await expect(counts).toHaveText("1 matching · 1 searchable");
     await expect(groupBoard.locator(".group-ticket-row")).toHaveCount(1);
 
     await search.fill("Nothing will match");
     await expect(groupBoard.locator(".group-empty")).toContainText("No matching tickets");
+    await expect(counts).toHaveText("0 matching · 1 searchable");
     await search.fill("Unavailable result");
     await expect(status).toHaveText("Could not load tickets");
+    await expect(counts).toHaveCount(0);
     await expect(groupBoard.locator(".group-empty")).toHaveCount(0);
     await expect(groupBoard.getByRole("button", { name: "Clear search term only" })).toHaveCount(0);
   } finally {
