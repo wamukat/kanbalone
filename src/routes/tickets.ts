@@ -71,6 +71,7 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
       parent?: string;
       resolved?: string;
       archived?: string;
+      detached?: string;
       q?: string;
       groupId?: number;
       ungrouped?: string;
@@ -98,6 +99,7 @@ export function registerTicketRoutes(app: FastifyInstance, ctx: RegisterTicketRo
       archived:
         query.archived === "true" ? true : query.archived === "false" ? false : undefined,
       includeArchived: query.archived === "all" || (query.archived === undefined && query.includeArchived === "true"),
+      detached: query.detached === "true",
       q: query.q?.trim() || undefined,
     };
     const result = db.listTicketPage(boardId, filters, {

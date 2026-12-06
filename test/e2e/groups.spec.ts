@@ -75,7 +75,7 @@ test("Groups create, describe, search whole parent/child sets and remove with co
   const { baseUrl, close } = await startTestApp(page);
   try {
     const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Group board", laneNames: ["Todo"] });
-    const parent = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Archived parent", isArchived: true });
+    const parent = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Visible parent" });
     const child = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Visible child", parentTicketId: parent.id });
     await page.goto(`${baseUrl}/boards/${board.id}/group`);
     await page.getByRole("button", { name: "Add Group", exact: true }).click();
@@ -92,14 +92,12 @@ test("Groups create, describe, search whole parent/child sets and remove with co
     await page.getByRole("combobox", { name: "Find unassigned tickets" }).fill("Visible child");
     await page.locator(`[data-group-pick="${child.id}"]`).click();
     await page.getByRole("button", { name: "Add 2 tickets", exact: true }).click();
-    await expect(page.locator(".group-ticket-context")).toContainText("Archived parent");
+    await expect(page.locator(`[data-group-ticket="${parent.id}"]`)).toBeVisible();
     await expect(page.locator(`[data-group-ticket="${child.id}"]`)).toBeVisible();
-    await expect(page.locator("[data-group-remove]")).toHaveCount(0);
-    await page.locator("#include-archived-filter").click();
     await expect(page.locator("[data-group-remove]")).toHaveCount(1);
     await page.emulateMedia({ colorScheme: "dark" });
     await page.locator("[data-group-remove]").click();
-    await expect(page.locator("#ux-fields")).toContainText("Archived parent");
+    await expect(page.locator("#ux-fields")).toContainText("Visible parent");
     const textColor = await page.locator("body").evaluate((body) => getComputedStyle(body).color);
     await expect(page.locator("#ux-title")).toHaveCSS("color", textColor);
     await expect(page.locator("#ux-fields .group-impact-list li").first()).toHaveCSS("color", textColor);

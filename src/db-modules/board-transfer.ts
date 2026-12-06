@@ -1,6 +1,9 @@
 import { createGroup, groupError } from "./groups.js";
 import type Database from "better-sqlite3";
-import { createMigratedCompletionLane } from "./lane-completion.js";
+import { assertLaneSettings, createMigratedCompletionLane } from "./lane-completion.js";
+import { saveArchiveOrigin } from "./archive-origin.js";
+import { nextTicketPosition } from "./ordering.js";
+import { recordTicketContentActivity } from "./ticket-content-activity.js";
 import { OperationError } from "./operation-error.js";
 import { PortableImportError } from "./portable-import-error.js";
 import { requireValidUpdater } from "../operation-updater.js";
@@ -9,7 +12,7 @@ import { importTicketTaskState, isTaskBody, isTaskPositiveInteger } from "./tick
 import { insertImplementationRecord, type PortableImplementationRecord } from "./implementation-records.js";
 import { readImplementationPatch } from "./implementation-patch.js";
 
-import { replaceTicketBlockers, replaceTicketRelatedLinks } from "./ticket-writes.js";
+import { addActivity, replaceTicketBlockers, replaceTicketRelatedLinks, replaceTicketTags } from "./ticket-writes.js";
 import type {
   BoardDetailView,
   BoardExport,
@@ -42,16 +45,19 @@ export function toBoardExport(
   taskStates: Map<Id, TicketTaskState>,
   implementationRecords: Map<Id, PortableImplementationRecord[]>,
 ): BoardExport {
+  const archiveFormat = detail.tickets.some(ticket => ticket.isArchived)
+    || detail.lanes.some(lane => lane.isProgressExcludedLane);
   return {
-    formatVersion: implementationRecords.size > 0 ? 5 : taskStates.size > 0 ? 4 : 2,
+    formatVersion: archiveFormat ? 6 : implementationRecords.size > 0 ? 5 : taskStates.size > 0 ? 4 : 2,
     groups: (detail.groups ?? []).map(({ id, name, descriptionMarkdown, createdAt, updatedAt }) => ({ id, name, descriptionMarkdown, createdAt, updatedAt })),
     board: detail.board,
-    lanes: detail.lanes,
+    lanes: detail.lanes.map(({ isProgressExcludedLane, ...lane }) => archiveFormat ? { ...lane, isProgressExcludedLane } : lane),
     tags: detail.tags,
     tickets: detail.tickets.map(({
       group: _group,
       editToken: _editToken,
       archiveVersion: _archiveVersion,
+      archiveOrigin,
       bodyHtml: _bodyHtml,
       blockers: _blockers,
       blockedBy: _blockedBy,
@@ -67,6 +73,7 @@ export function toBoardExport(
       ...ticket
     }) => ({
       ...ticket,
+      ...(archiveOrigin ? { archiveOrigin } : {}),
       comments: ticket.comments.map(({ sync: _sync, ...comment }) => comment),
       ...(taskStates.has(ticket.id) ? { taskState: taskStates.get(ticket.id)! } : {}),
       ...(implementationRecords.has(ticket.id) ? { implementationRecords: implementationRecords.get(ticket.id)! } : {}),
@@ -95,6 +102,13 @@ export function validateBoardImport(payload: unknown): asserts payload is BoardE
   if (!isImportText(payload.board.name)) throw new PortableImportError("Invalid board name in import payload");
   for (const lane of payload.lanes) {
     if (!isRecord(lane) || !isImportText(lane.name)) throw new PortableImportError("Invalid lane in board export");
+    if (Object.hasOwn(lane, "isProgressExcludedLane") &&
+      (payload.formatVersion !== 6 || typeof lane.isProgressExcludedLane !== "boolean")) {
+      throw new PortableImportError("Progress exclusion requires board export format 6");
+    }
+    if (lane.isProgressExcludedLane === true && lane.isCompletionLane === true) {
+      throw new PortableImportError("A lane cannot be both a completion lane and excluded from progress", 409);
+    }
   }
   for (const tag of payload.tags) {
     if (!isRecord(tag) || !isImportText(tag.name) || (tag.color != null && !isImportText(tag.color))) {
@@ -117,6 +131,13 @@ export function validateBoardImport(payload: unknown): asserts payload is BoardE
         (ticket.relatedIds != null && !Array.isArray(ticket.relatedIds))) {
       throw new PortableImportError("Invalid ticket links in board export");
     }
+    if (Object.hasOwn(ticket, "archiveOrigin") && (payload.formatVersion !== 6 || ticket.isArchived !== true || !isArchiveOrigin(ticket.archiveOrigin))) {
+      throw new PortableImportError("Invalid archive origin in board export");
+    }
+    if (payload.formatVersion === 6 && ticket.isArchived === true &&
+      (!isArchiveOrigin(ticket.archiveOrigin) || typeof ticket.isResolved !== "boolean")) {
+      throw new PortableImportError("Archive origin and completion snapshot are required for archived tickets");
+    }
     // An empty legacy comments string was treated as an empty collection.
     if (ticket.comments === "") continue;
     if (!Array.isArray(ticket.comments) || ticket.comments.some(comment => !isRecord(comment) || typeof comment.bodyMarkdown !== "string")) {
@@ -127,13 +148,20 @@ export function validateBoardImport(payload: unknown): asserts payload is BoardE
   validateBoardImplementationRecords(payload as BoardExport);
 }
 
+function isArchiveOrigin(value: unknown): boolean {
+  const reference = (ref: unknown) => ref === null || (isRecord(ref) && isTaskPositiveInteger(ref.id) && typeof ref.name === "string");
+  return isRecord(value) && reference(value.lane) && reference(value.group)
+    && (value.parentTicketId === null || isTaskPositiveInteger(value.parentTicketId))
+    && ["childTicketIds", "blockerIds", "blockedTicketIds", "relatedIds"].every(key => Array.isArray(value[key]) && value[key].every(isTaskPositiveInteger));
+}
+
 function validateBoardImplementationRecords(payload: BoardExport): void {
   let hasRecords = false;
   for (const ticket of payload.tickets) {
     if (!Object.hasOwn(ticket, "implementationRecords")) continue;
     const records = ticket.implementationRecords;
-    if (payload.formatVersion !== 5 || !Array.isArray(records) || !records.length) {
-      throw new PortableImportError("Implementation records require a non-empty collection in board export format 5");
+    if ((payload.formatVersion !== 5 && payload.formatVersion !== 6) || !Array.isArray(records) || !records.length) {
+      throw new PortableImportError("Implementation records require a non-empty collection in board export format 5 or 6");
     }
     hasRecords = true;
     const comments = Array.isArray(ticket.comments) ? ticket.comments : [];
@@ -160,7 +188,7 @@ function validateBoardTaskStates(payload: BoardExport): void {
   for (const ticket of payload.tickets) {
     if (!Object.hasOwn(ticket, "taskState")) continue;
     hasTaskState = true;
-    if (payload.formatVersion !== 4 && payload.formatVersion !== 5) throw new PortableImportError("Task data requires board export format 4 or 5");
+    if (payload.formatVersion !== 4 && payload.formatVersion !== 5 && payload.formatVersion !== 6) throw new PortableImportError("Task data requires board export format 4, 5 or 6");
     const state = ticket.taskState;
     if (!state || !isTaskPositiveInteger(state.lastNumber) || !Array.isArray(state.tasks)) {
       throw new PortableImportError("Invalid Task numbering state in board export");
@@ -199,12 +227,16 @@ export function importBoardPayload(
     for (const ticket of payload.tickets) {
       if (ticket.parentTicketId == null) continue;
       const parent = importedTickets.get(ticket.parentTicketId);
-      if (!positiveId(ticket.parentTicketId) || !parent || parent.id === ticket.id || parent.parentTicketId != null) groupError("Invalid parent/child relationships in export", "INVALID_EXPORT_FORMAT", 400);
+      if (!positiveId(ticket.parentTicketId) || !parent || parent.id === ticket.id) groupError("Invalid parent/child relationships in export", "INVALID_EXPORT_FORMAT", 400);
+      const grandparent = parent.parentTicketId == null ? undefined : importedTickets.get(parent.parentTicketId);
+      if (!ticket.isArchived && !parent.isArchived && grandparent && !grandparent.isArchived) {
+        groupError("Invalid parent/child relationships in export", "INVALID_EXPORT_FORMAT", 400);
+      }
     }
     const version = payload.formatVersion;
-    if (version !== undefined && version !== 2 && version !== 3 && version !== 4 && version !== 5) groupError("Unsupported board export format", "INVALID_EXPORT_FORMAT", 400);
+    if (version !== undefined && version !== 2 && version !== 3 && version !== 4 && version !== 5 && version !== 6) groupError("Unsupported board export format", "INVALID_EXPORT_FORMAT", 400);
     if (version === undefined && (Object.hasOwn(payload, "groups") || payload.tickets.some(t => Object.hasOwn(t, "groupId")))) groupError("Group fields require formatVersion 2", "INVALID_EXPORT_FORMAT", 400);
-    if (version === 2 || version === 3 || version === 4 || version === 5) {
+    if (version !== undefined) {
       if (!Array.isArray(payload.groups) || payload.tickets.some(t => !Object.hasOwn(t, "groupId"))) groupError("Group data missing from board export", "INVALID_EXPORT_FORMAT", 400);
       const validId = (id: unknown) => typeof id === "number" && Number.isSafeInteger(id) && id > 0;
       const validDate = (date: unknown) => typeof date === "string" && Number.isFinite(Date.parse(date));
@@ -216,8 +248,8 @@ export function importBoardPayload(
       for (const ticket of payload.tickets) {
         if (ticket.groupId != null && !groupIds.has(ticket.groupId)) groupError("Unknown Group reference", "INVALID_EXPORT_FORMAT", 400);
         if (ticket.parentTicketId != null) {
-          const parent = payload.tickets.find(t=>t.id===ticket.parentTicketId);
-          if (!parent || parent.id===ticket.id || parent.parentTicketId!=null || parent.groupId!==ticket.groupId) groupError("Invalid parent/child Group data", "INVALID_EXPORT_FORMAT", 400);
+          const parent = importedTickets.get(ticket.parentTicketId)!;
+          if (!ticket.isArchived && !parent.isArchived && parent.groupId !== ticket.groupId) groupError("Invalid parent/child Group data", "INVALID_EXPORT_FORMAT", 400);
         }
       }
     }
@@ -225,6 +257,9 @@ export function importBoardPayload(
       name: payload.board.name,
       laneNames: payload.lanes.map((lane) => lane.name),
     });
+    if (version === 6 && payload.lanes.length === 0) {
+      sqlite.prepare("DELETE FROM lanes WHERE board_id = ?").run(created.board.id);
+    }
     const groupById = new Map<number,number>();
     for (const group of payload.groups ?? []) {
       const imported = createGroup(sqlite, { boardId: created.board.id, name: group.name, descriptionMarkdown: group.descriptionMarkdown }, new Date().toISOString());
@@ -238,8 +273,9 @@ export function importBoardPayload(
         throw new PortableImportError("Invalid lane completion attribute");
       }
       const completion = lane.isCompletionLane ?? false;
-      sqlite.prepare("UPDATE lanes SET is_completion_lane = ? WHERE id = ?")
-        .run(Number(completion), laneById.get(lane.id)!);
+      assertLaneSettings(completion, lane.isProgressExcludedLane ?? false);
+      sqlite.prepare("UPDATE lanes SET is_completion_lane = ?, is_progress_excluded_lane = ? WHERE id = ?")
+        .run(Number(completion), Number(lane.isProgressExcludedLane ?? false), laneById.get(lane.id)!);
     }
     let migratedLaneId: number | undefined;
     const tagByName = new Map<string, Id>();
@@ -255,34 +291,35 @@ export function importBoardPayload(
 
     const sortedTickets = sortPortableItems(payload.tickets, (a, b) => a.position - b.position || a.id - b.id);
     sortedTickets.forEach((ticket) => {
-      const laneName = payload.lanes.find((lane) => lane.id === ticket.laneId)?.name;
-      if (!laneName) {
+      const sourceLane = payload.lanes.find(lane => lane.id === ticket.laneId);
+      const archivedSnapshot = version === 6 && ticket.isArchived;
+      if (!sourceLane && !(archivedSnapshot && ticket.laneId === null)) {
         throw new PortableImportError("Invalid ticket lane in import payload");
       }
       if (typeof ticket.isResolved === "boolean" && typeof ticket.isCompleted === "boolean" && ticket.isResolved !== ticket.isCompleted) {
         throw new PortableImportError("isResolved and isCompleted must agree");
       }
-      const sourceLane = payload.lanes.find((lane) => lane.id === ticket.laneId)!;
       const requestedCompletion = ticket.isResolved ?? ticket.isCompleted;
-      const legacyResolved = sourceLane.isCompletionLane === undefined && requestedCompletion;
-      if (requestedCompletion !== undefined && requestedCompletion !== (Boolean(legacyResolved) || sourceLane.isCompletionLane === true)) {
+      const legacyResolved = !archivedSnapshot && sourceLane?.isCompletionLane === undefined && requestedCompletion;
+      if (!archivedSnapshot && requestedCompletion !== undefined && requestedCompletion !== (Boolean(legacyResolved) || sourceLane?.isCompletionLane === true)) {
         throw new PortableImportError("Completion is determined by the lane; choose a destination lane instead", 409);
       }
       if (ticket.priority !== undefined && (!Number.isInteger(ticket.priority) || ticket.priority < 1 || ticket.priority > 4)) {
         throw new PortableImportError("Priority must be 1, 2, 3, or 4");
       }
       if (legacyResolved && migratedLaneId === undefined) migratedLaneId = createMigratedCompletionLane(sqlite, created.board.id);
-      const createdTicket = ops.createTicket({
+      const targetLaneId = legacyResolved ? migratedLaneId! : ticket.laneId === null ? null : laneById.get(ticket.laneId)!;
+      const tagIds = ticket.tags.map(tag => tagByName.get(tag.name)).filter((id): id is Id => typeof id === "number");
+      const createdTicket = archivedSnapshot ? importArchivedTicket(sqlite, created.board.id, targetLaneId, ticket, tagIds)
+        : ops.createTicket({
         boardId: created.board.id,
-        laneId: legacyResolved ? migratedLaneId! : laneById.get(ticket.laneId)!,
+        laneId: targetLaneId!,
         title: ticket.title,
         bodyMarkdown: ticket.bodyMarkdown,
         isResolved: requestedCompletion,
         isArchived: ticket.isArchived,
         priority: ticket.priority,
-        tagIds: ticket.tags
-          .map((tag) => tagByName.get(tag.name))
-          .filter((value): value is number => typeof value === "number"),
+        tagIds,
       });
       // Older exports have no completion date. Keep that history unknown, rather than
       // treating import time as completion time. Current exports retain their order.
@@ -335,6 +372,7 @@ export function importBoardPayload(
           ticketId,
           (ticket.blockerIds ?? []).map((blockerId) => createdTicketIds.get(blockerId)).filter((value): value is number => typeof value === "number"),
           created.board.id,
+          "import",
         );
       } catch (error) {
         if (error instanceof OperationError && error.statusCode === 400) throw new PortableImportError(error.message);
@@ -345,10 +383,27 @@ export function importBoardPayload(
         ticketId,
         (ticket.relatedIds ?? []).map((relatedId) => createdTicketIds.get(relatedId)).filter((value): value is number => typeof value === "number"),
         created.board.id,
+        "import",
       );
     });
+    if (version !== 6) for (const ticket of sortedTickets) {
+      if (ticket.isArchived) saveArchiveOrigin(sqlite, createdTicketIds.get(ticket.id)!);
+    }
 
     return ops.getBoardDetail(created.board.id);
   });
   return tx();
+}
+
+function importArchivedTicket(sqlite: Database.Database, boardId: Id, laneId: Id | null, ticket: BoardExport["tickets"][number], tagIds: Id[]) {
+  const now = new Date().toISOString();
+  const id = Number(sqlite.prepare(`INSERT INTO tickets (board_id, lane_id, title, body_markdown, is_resolved, is_archived,
+    priority, position, created_at, updated_at, archive_origin) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`)
+    .run(boardId, laneId, ticket.title, ticket.bodyMarkdown ?? "", Number(ticket.isResolved), ticket.priority ?? 2,
+      laneId === null ? ticket.position : nextTicketPosition(sqlite, laneId), now, now,
+      JSON.stringify(ticket.archiveOrigin)).lastInsertRowid);
+  replaceTicketTags(sqlite, id, tagIds);
+  recordTicketContentActivity(sqlite, id, now);
+  addActivity(sqlite, { boardId, ticketId: id, action: "ticket_created", message: "Ticket created", createdAt: now });
+  return { id, isResolved: ticket.isResolved };
 }

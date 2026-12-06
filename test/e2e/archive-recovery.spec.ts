@@ -167,7 +167,7 @@ test('Undo reveals the restored ticket at the end of a virtual lane and late SSE
   } finally { await close(); }
 });
 
-test('Undo respects a List lane filter after an unrelated lane change', async ({ page }) => {
+test('Undo respects the current List lane filter and preserves a concurrent archived content edit', async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {
     const { board, lanes } = await createBoard(page.request, baseUrl, { name: 'Filtered recovery', laneNames: ['Todo', 'Doing'] });
@@ -178,12 +178,18 @@ test('Undo respects a List lane filter after an unrelated lane change', async ({
     await page.locator(`.list-ticket-link[data-open-ticket-id="${item.id}"]`).click();
     await page.locator('#header-edit-button').click(); await page.locator('#archive-ticket-button').click();
     await expect(notice(page, item.id)).toBeVisible();
-    await page.request.patch(`${baseUrl}/api/tickets/${item.id}`, { data: { laneId: lanes[1].id, bodyMarkdown: 'Newer note' } });
+    await page.locator('#lane-filter-button').click();
+    const options = page.locator('#lane-filter-options');
+    await options.getByRole('checkbox', { name: 'Todo', exact: true }).uncheck();
+    await options.getByRole('checkbox', { name: 'Doing', exact: true }).check();
+    await page.keyboard.press('Escape');
+    const edit = await page.request.patch(`${baseUrl}/api/tickets/${item.id}`, { data: { bodyMarkdown: 'Newer note' } });
+    expect(edit.status()).toBe(200);
     await notice(page, item.id).getByRole('button', { name: /^Undo:/ }).click();
     await expect(notice(page, item.id)).toContainText('Restored'); await expect(page.locator('#search-input')).toBeFocused();
     await expect(page.locator(`.list-ticket-link[data-open-ticket-id="${item.id}"]`)).toHaveCount(0);
     const saved = await (await page.request.get(`${baseUrl}/api/tickets/${item.id}`)).json();
-    expect(saved.isArchived).toBe(false); expect(saved.laneId).toBe(lanes[1].id); expect(saved.bodyMarkdown).toBe('Newer note');
+    expect(saved.isArchived).toBe(false); expect(saved.laneId).toBe(lanes[0].id); expect(saved.bodyMarkdown).toBe('Newer note');
   } finally { await close(); }
 });
 

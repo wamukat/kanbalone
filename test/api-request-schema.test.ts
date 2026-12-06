@@ -178,7 +178,7 @@ test("OpenAPI closes registered JSON request objects without closing shared resp
       assert.equal(created.statusCode, 201, created.body);
       const { board, lanes } = created.json<BoardDetailView>();
       const done = lanes.find(lane => lane.name === "Done")!;
-      const setCompletion = await app.inject({ method: "PATCH", url: `/api/lanes/${done.id}`, payload: { isCompletionLane: true } });
+      const setCompletion = await app.inject({ method: "PATCH", url: `/api/lanes/${done.id}`, headers: { "if-match": (await app.inject(`/api/boards/${board.id}/completion-lanes`)).headers.etag! }, payload: { isCompletionLane: true } });
       assert.equal(setCompletion.statusCode, 200, setCompletion.body);
       const ticket = await app.inject({ method: "POST", url: `/api/boards/${board.id}/tickets`, payload: { title: "Completed fixture", laneId: done.id } });
       assert.equal(ticket.statusCode, 201, ticket.body);

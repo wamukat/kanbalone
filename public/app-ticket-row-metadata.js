@@ -15,7 +15,7 @@ export function renderTicketMetadataContent(ticket, options) {
   ].filter(Boolean).join("");
   const blockers = renderBlockerReferences(ticket, options);
   const lane = options.lanes.find((item) => item.id === ticket.laneId);
-  return { tags, remoteReferences, blockers, laneName: escape(lane?.name || tr("Open")), priority: renderPriorityBadge(ticket.priority) };
+  return { tags, remoteReferences, blockers, laneName: escape(lane?.name ?? ticket.archiveOrigin?.lane?.name ?? tr(ticket.isArchived ? "Archived" : "Open")), priority: renderPriorityBadge(ticket.priority) };
 }
 
 export function renderTicketRowMetadata(ticket, options) {
@@ -49,6 +49,6 @@ function renderBlockerReferences(ticket, { boardTickets, escapeHtml, showBlocker
     const tooltip = escapeHtml(tr("{title} ({status})", { title: reference.title, status }));
     const link = `<button type="button" class="ticket-ref-inline list-relation-ticket-link${reference.isResolved ? " ticket-ref-resolved" : ""}" data-open-ticket-id="${id}" title="${tooltip}" aria-label="#${id} ${tooltip}">#${id}</button>`;
     if (!showBlockerStatus) return link;
-    return `<span class="group-blocker-reference">${reference.isResolved ? "" : `<span class="group-blocker-waiting" aria-hidden="true">${tr("Waiting:")}</span>`}${link}<span aria-hidden="true">${escapeHtml(status)}</span></span>`;
+    return `<span class="group-blocker-reference">${reference.isResolved || reference.isArchived || ticket.isArchived ? "" : `<span class="group-blocker-waiting" aria-hidden="true">${tr("Waiting:")}</span>`}${link}<span aria-hidden="true">${escapeHtml(status)}</span></span>`;
   }).join(showBlockerStatus ? "" : ", ");
 }

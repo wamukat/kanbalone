@@ -1,4 +1,5 @@
 import { optionalPositiveIntegerArraySchema, positiveIntegerSchema } from "./common.js";
+import { restoreOptionsSchema } from "./ticket-archive.js";
 
 export const bulkTransitionTicketsBodySchema = {
   type: "object",
@@ -17,6 +18,7 @@ export const bulkArchiveTicketsBodySchema = {
   properties: {
     ticketIds: optionalPositiveIntegerArraySchema,
     isArchived: { type: "boolean" },
+    restore: restoreOptionsSchema,
   },
 } as const;
 

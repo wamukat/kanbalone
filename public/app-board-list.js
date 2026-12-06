@@ -78,7 +78,10 @@ export function createListBoardModule(ctx, options) {
     const contextTickets = detail.contextTickets ?? [];
     const matchedCount = detail.tickets.length;
     const totalCount = state.boardTickets.length;
-    const resultCount = listMatchCount(matchedCount, totalCount, contextTickets.length);
+    const matchedArchives = detail.tickets.filter(ticket => ticket.isArchived).length;
+    const resultCount = matchedArchives
+      ? `${tr("{count} results", { count: matchedCount })} · ${tr("{count} archived", { count: matchedArchives })}`
+      : listMatchCount(matchedCount, totalCount, contextTickets.length);
     const selectedTicketIds = new Set(state.selectedListTicketIds);
     if (detail.tickets.length === 0) {
       elements.listBoard.className = "list-board empty";

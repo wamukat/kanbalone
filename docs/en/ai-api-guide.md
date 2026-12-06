@@ -84,16 +84,18 @@ The bundled API helper accepts repeatable `--header 'Name: Value'` options along
 - Read-only `resolvedAt` records arrival in the current completion lane. Moving to another completion lane updates it; reopening clears it to `null`. Ordinary edits and same-lane reordering preserve it. It is also `null` when the historical completion time is unknown. Omit it from ticket create/update inputs. Kanban sorts completion lanes by this time descending, with existing position as the fallback for unknown times; the API `position` contract is unchanged.
 - API-created boards without a language option have `todo`, `doing`, `Acceptance` (normal lanes), and `done` (completion lane). Optional `defaultLaneLanguage: "en" | "ja"` localizes newly generated defaults; the UI supplies its current language. Explicit `laneNames` take precedence and default to normal lanes; configure completion explicitly. Existing lane names are never translated.
 - For acceptance workflows, hand work off to the board’s review lane and move accepted work to a completion lane. Read the board’s actual lane names and IDs rather than assuming fixed English names.
-- `PATCH /api/lanes/:laneId` with `{ "isCompletionLane": true }` changes completion for every ticket in that lane, including archived tickets. Archive flags do not change.
+- `PATCH /api/lanes/:laneId` changes completion for live tickets only. Send the ETag from the completion settings in `If-Match` when changing the flag.
 
-Read `GET /api/boards/:boardId/completion-lanes` for the current `laneIds` and each lane's `ticketCount`, including archived tickets. Review the affected counts, then send `PUT /api/boards/:boardId/completion-lanes` with the reviewed `ETag` in `If-Match` and the complete `{laneIds}` selection. An empty array clears completion. Substituting tickets at the same count preserves the condition.
+Read `GET /api/boards/:boardId/completion-lanes` for the selected IDs, raw `ticketCount` and `liveTicketCount` affected by completion changes. Review the live count, then PUT the complete `{laneIds}` selection with the response ETag in `If-Match`. An empty array clears the selection.
+
+Read and replace `/api/boards/:boardId/progress-excluded-lanes` with the same GET/PUT and `If-Match` pattern. Both lane flags are mutually exclusive. Clear and save the old flag before setting the other. Its validator covers lane IDs and both flags, so ordinary ticket moves leave the exclusion validator unchanged.
 
 The selection and affected ticket states update in one transaction. Invalid selection IDs return 400. A missing board returns 404. A changed lane set, completion flag or ticket count returns 412 without writes. On 412, read the current settings and review the impact before retrying. See [API examples](./api-examples.md#replace-the-completion-lane-selection).
 
 ### 2. Blockers Are Dependencies Of This Ticket
 
 - `ticket.blockerIds = [6]` means this ticket is blocked by `#6`.
-- Ticket-list summaries include read-only `unresolvedBlockerCount`: the number of unresolved blockers, including archived blockers. Search and filters do not change this count.
+- Ticket-list summaries include `unresolvedBlockerCount`, the number of unresolved live blockers of a live ticket. Archived endpoints pause blocking. A progress-excluded live blocker can still block work.
 - A ticket cannot block itself.
 - Reciprocal blockers are not allowed.
   - If `#1` is blocked by `#2`, then `#2` cannot also be blocked by `#1`.
@@ -243,7 +245,19 @@ Add query parameters to `GET /api/boards/:boardId/tickets`.
 
 General ticket PATCH still accepts `laneId` for moves within the board and `isArchived` for compatibility. Use the guarded archive endpoint in new clients. Resolve or reopen by choosing a completion or regular lane. Ticket writes reject completion flags, and the removed `bulk-complete` endpoint returns 404.
 
-The three bulk commands require nonempty, unique `ticketIds` from the source board and return summaries in input order. Bulk archive processes selected tickets and records their activity in ascending ticket ID order. Bulk and lane-reorder writes apply atomically. Read the current state after a timeout or lost response before trying again. A same-lane transition or an already-applied bulk command can still update timestamps and add activity. Sending `isArchived: true` again can also move selected tickets to the end of the archived order in their lanes. Replaying a successful cross-board bulk move against the original source returns 400 without another write.
+Bulk commands require nonempty and unique `ticketIds` from the source board and return summaries in input order. Archive and restore leave tickets already in the requested state unchanged. Read the current state after a lost response before retrying.
+
+An archived ticket keeps its ID, content and completion snapshot. Its `laneId` can be null after the original lane is deleted. `archiveOrigin` contains history from the original board. Use the top-level lane, Group and relationship IDs for current references.
+
+Ticket summaries and List references report the active `parentTicketId`. Ticket detail and board export retain the stored parent ID for a paused relationship. Editing can retain or remove a paused relationship. Restore archived endpoints before adding a new relationship to them.
+
+Live tickets match the `parent` search filter through active relationships. An explicit archive search can still find archived children by their stored parent ID. Their summaries continue to show no active parent.
+
+A restore uses current lane settings. Completed tickets returning to a completion lane retain their completion date, including an unknown date. Restoring to an open lane clears the date. A newly completed ticket gets the restoration time.
+
+On 409 `RESTORE_DESTINATION_REQUIRED`, choose missing destinations from `details.lanes` and send `restore.destinations: [{ticketId, laneId}]`. On `RESTORE_CONFIRMATION_REQUIRED` or `STALE_RESTORE_CONTEXT`, review `details.tickets`, `conflicts` and `reblocked`. Resend `details.expectedToken` as `restore.expectedToken`. Set `restore.detachConflicts` only with agreement to remove those relationships. A rejected batch leaves all selected tickets unchanged.
+
+Pass the reviewed `expectedArchivedTicketCount` query parameter when deleting a lane or Group to guard against a change in archive impact. A mismatch returns 409. A successful deletion preserves archived tickets and clears their current reference to the deleted origin.
 
 ### Reorder A Ticket Within A Lane
 
@@ -358,7 +372,7 @@ Use `GET /api/tickets/:ticketId/implementation-records` for record metadata, `GE
 
 ## Groups: Single Membership And Atomic Parent Editing
 
-A Group belongs to one board. A ticket can belong to at most one Group. Parents and children, including archived children, must have the same Group. Tags remain the mechanism for overlapping classifications.
+A Group belongs to one board. A ticket can belong to at most one Group. Live parents and children share a Group. Archiving either endpoint pauses that membership constraint. Use tags for overlapping classifications.
 
 `groupId` is a ticket creation input only. Existing ticket PATCH and change-preview reject it, including `null`, with 400 `GROUP_MEMBERSHIP_API_REQUIRED` before any fields are saved. Use the membership PATCH to change the Group of an existing ticket. Parent/child edits can still supply `groupResolution` when resolving a Group conflict.
 
@@ -379,9 +393,9 @@ A Group belongs to one board. A ticket can belong to at most one Group. Parents 
 
 Membership changes use one PATCH to set the destination Group or remove membership with `groupId:null`. Include all tickets whose membership you intend to change. `PUT` is a compatible alias. A repeat that leaves membership unchanged adds no history and still updates the board timestamp and publishes the usual notification.
 
-A Group is active when it is empty or has at least one unresolved, unarchived ticket. There is no manual Group archive/completion. `status=all` includes inactive Groups; it does not change the archive filter on a ticket query. Group creation order defaults to ascending; name/creation sorting is stable, with ID as the tie-breaker.
+A Group is active when it is empty or has an open, live ticket in a progress-included lane. Use `progressTicketCount`, `progressResolvedTicketCount`, `progressOpenTicketCount` and `progressExcludedTicketCount` for live work. Existing raw membership counts remain available. `status=all` includes inactive Groups. Each ticket query has its own archive filter.
 
-**Membership workflow.** Send `{ticketIds:[...],groupId:7}` directly to the membership PATCH. Selecting a child can also affect its parent and siblings, including archived tickets. If any unlisted ticket would change, the server writes nothing and returns `409 GROUP_CONFIRMATION_REQUIRED` with the affected set and `details.expectedToken`. Review the impact, then add that token to the same body. You can also preview the change in advance. Any supplied token is checked, and a stale token returns `409 STALE_GROUP_CONTEXT` without writes. Reconcile membership and parent/child changes before retrying.
+**Membership workflow.** Send `{ticketIds:[...],groupId:7}` to the membership PATCH. Selecting a child can also affect its connected live parent and siblings. If an unlisted ticket would change, the server returns `409 GROUP_CONFIRMATION_REQUIRED` with the affected set and `details.expectedToken`. Review the impact before resending with that token. You can preview the change in advance. A stale token returns `409 STALE_GROUP_CONTEXT` and leaves memberships unchanged.
 
 **Parent/child workflow.** PATCH the child's `parentTicketId` with the child's `If-Match` to attach or detach one child. Use `null` to detach. For full replacement, send the parent's original tag, the complete `childTicketIds` and `expectedSelectedParents` containing `{ticketId,parentTicketId}` for every newly selected child. Send all edits in the same PATCH. On `409 GROUP_CONFLICT`, review `details.candidates` and send the same edit and tag with `groupResolution:{groupId}` and `expectedToken`. If using the optional `change-preview` for full replacement, include the original parent's `editToken` as `expectedEditToken` in both the preview and the applied edit body.
 

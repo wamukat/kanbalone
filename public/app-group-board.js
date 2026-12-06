@@ -264,13 +264,12 @@ export function createGroupBoardModule(ctx) {
     const [key, order] = sort.split(":");
     const isCurrent = () => request === generation && currentBoardId === state.activeBoardId
       && state.viewMode === "group" && filterUrl === ctx.buildTicketListUrl();
-    const ticketUrl = `/api/boards/${currentBoardId}/group-tickets`;
     const loadTickets = (/** @type {number | "ungrouped"} */ scope) =>
       loadGroupTicketCollection(ctx.api, ctx.buildTicketListUrl(scope), { isCurrent, signal });
     try {
       const [list, ungroupedPage] = await Promise.all([
         ctx.api(`/api/boards/${currentBoardId}/groups?status=all&sort=${key}&order=${order}`, { signal }),
-        ctx.api(`${ticketUrl}?limit=1`, { signal }),
+        ctx.api(`/api/boards/${currentBoardId}/tickets?ungrouped=true&limit=1`, { signal }),
       ]);
       if (!isCurrent()) return;
       const nextGroups = /** @type {{groups: GroupSummary[]}} */ (list).groups;
@@ -297,7 +296,7 @@ export function createGroupBoardModule(ctx) {
       if (nextSelectedId === "ungrouped") {
         result = await loadTickets("ungrouped");
         if (!isCurrent()) return;
-        nextUngroupedCount = result.scope.tickets.length;
+        nextUngroupedCount = result.scope.tickets.filter(ticket => !ticket.isArchived).length;
         if (!nextUngroupedCount) nextSelectedId = firstGroupId;
       }
       if (typeof nextSelectedId === "number") {
@@ -510,7 +509,7 @@ export function createGroupBoardModule(ctx) {
     const lanes = state.boardDetail?.lanes ?? [];
     const ticketKey = JSON.stringify([
       boardId, loadedSelection, ticketRevision, matchKey, loadedFilterUrl, boardIdDigits, getLocale(), !!groups.length,
-      lanes.map((lane) => [lane.id, lane.name]),
+      lanes.map((lane) => [lane.id, lane.name, lane.isProgressExcludedLane]),
     ]);
     const updateTickets = ticketKey !== renderedTicketKey;
     const viewScope = JSON.stringify([boardId, loadedSelection]);
@@ -795,7 +794,7 @@ export function createGroupBoardModule(ctx) {
         /** @type {{tickets: GroupTicket[]}} */ let rows;
         try {
           rows = /** @type {{tickets: GroupTicket[]}} */ (await ctx.api(
-            `/api/boards/${targetBoardId}/tickets?ungrouped=true&archived=all`,
+            `/api/boards/${targetBoardId}/tickets?ungrouped=true`,
           ));
         } catch (error) {
           if (isCurrent()) throw error;
@@ -829,10 +828,11 @@ export function createGroupBoardModule(ctx) {
           await ctx.confirmAndRun({
             title: tr("Delete Group"),
             message: tr("Delete Group “{name}”?", { name: deleting.name }),
+            details: deleting.archivedTicketCount ? [tr("{count} archived tickets will be kept and restored without a Group.", { count: deleting.archivedTicketCount })] : [],
             warning: tr("This action cannot be undone."),
             submitLabel: tr("Delete"),
             run: async () => {
-              await ctx.api(`/api/groups/${deleting.id}`, {
+              await ctx.api(`/api/groups/${deleting.id}?expectedArchivedTicketCount=${deleting.archivedTicketCount}`, {
                 method: "DELETE",
                 headers: { "If-Match": `"${deleting.revision}"` },
               });

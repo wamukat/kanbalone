@@ -216,13 +216,14 @@ test("Group header preserves view context and shares the List search", async ({ 
   } finally { await close(); }
 });
 
-test("archived parent keeps its title layout as a reference and as a match", async ({ page }) => {
+test("archived rows keep title layout when shown, while a live child remains independent", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {
     const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Archived parent", laneNames: ["Todo"] });
     const group = await (await page.request.post(`${baseUrl}/api/boards/${board.id}/groups`, { data: { name: "Work" } })).json();
-    const parent = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "初回の案内を整える・長いチケット名でも配置を保つ".repeat(3), groupId: group.id, isArchived: true });
-    await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Active child", parentTicketId: parent.id });
+    const parent = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "初回の案内を整える・長いチケット名でも配置を保つ".repeat(3), groupId: group.id });
+    const child = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Active child", parentTicketId: parent.id });
+    expect((await page.request.patch(baseUrl + `/api/tickets/${parent.id}`, { data: { isArchived: true } })).status()).toBe(200);
     await page.goto(`${baseUrl}/boards/${board.id}/group`);
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 844 });
@@ -237,17 +238,19 @@ test("archived parent keeps its title layout as a reference and as a match", asy
           label: title.textContent };
       });
       const archiveIcon = parentRow.locator(".ticket-status-icon-archived");
-      await expect(parentRow).toContainText("Status: Open · Archived");
-      await expect(parentRow.locator("button, a[href]")).toHaveCount(0);
-      const before = await metrics();
+      await expect(parentRow).toHaveCount(0);
+      await expect(page.locator(`[data-group-ticket="${child.id}"]`)).toBeVisible();
       await page.locator("#include-archived-filter").click();
       await expect(page.locator(`[data-group-ticket="${parent.id}"]`)).toBeVisible();
       await expect(archiveIcon).toHaveAttribute("aria-label", "Archived");
       await expect(archiveIcon.locator(".group-row-icon")).toHaveCSS("mask-image", /\/group-row-icons\/archive\.svg/);
+      const before = await metrics();
+      await page.locator("#include-archived-filter").click();
+      await expect(parentRow).toHaveCount(0);
+      await page.locator("#include-archived-filter").click();
+      await expect(parentRow).toBeVisible();
       expect(await metrics()).toEqual(before);
       await page.locator("#include-archived-filter").click();
-      await expect(parentRow).toHaveClass(/group-ticket-context/);
-      expect(await metrics()).toEqual(before);
     }
   } finally { await close(); }
 });

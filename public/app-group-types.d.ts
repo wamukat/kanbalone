@@ -41,7 +41,7 @@ export type GroupContext = {
     activeBoardId: number | null;
     viewMode: string;
     filters: BoardFilters;
-    boardDetail: { lanes: Array<{ id: number; name: string }> } | null;
+    boardDetail: { lanes: Array<{ id: number; name: string; isProgressExcludedLane?: boolean }> } | null;
   };
   elements: { groupBoard: HTMLElement };
   escapeHtml(value: string): string;
@@ -71,6 +71,7 @@ export type GroupContext = {
   confirmAndRun(options: {
     title: string;
     message: string;
+    details?: string[];
     warning: string;
     submitLabel: string;
     run(): Promise<void>;
@@ -120,5 +121,5 @@ export type GroupViewState = GroupSearchState & {
 export type GroupViewOptions = {
   escapeHtml(value: string): string;
   rowIcon?: (name: string) => string;
-  lanes: Array<{ id: number; name: string }>;
+  lanes: Array<{ id: number; name: string; isProgressExcludedLane?: boolean }>;
 };

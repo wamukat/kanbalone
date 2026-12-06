@@ -22,6 +22,7 @@ import {
 import {
   getTicketRowsForBoard,
   listTicketRows,
+  workParentTicketId,
   type ListTicketsFilters,
 } from "./ticket-queries.js";
 import type {
@@ -167,6 +168,9 @@ export function mapTicketSummaries(
   const blockerIdsByTicket = getBlockerIdsForTicketIds(sqlite, ticketIds);
   const unresolvedBlockerCounts = getUnresolvedBlockerCounts(sqlite, ticketIds);
   const childIdsByTicket = getChildIdsForTicketIds(sqlite, ticketIds);
+  const workParents = new Map(ticketIds.length ? (sqlite.prepare(`SELECT t.id, ${workParentTicketId} AS parent_id
+    FROM tickets t WHERE t.id IN (SELECT value FROM json_each(?)) AND t.parent_ticket_id IS NOT NULL`)
+    .all(JSON.stringify(ticketIds)) as Array<{id: Id; parent_id: Id | null}>).map(row => [row.id, row.parent_id]) : []);
   const relatedIdsByTicket = getRelatedIdsForTicketIds(sqlite, ticketIds);
   const remoteByTicket = getRemoteLinksForTicketIds(sqlite, ticketIds);
   const externalReferencesByTicket = getExternalReferencesForTicketIds(sqlite, ticketIds);
@@ -186,7 +190,7 @@ export function mapTicketSummaries(
     const ticket = mapTicketSummary(
       row,
       board?.name ?? "",
-      children.length > 0,
+      row.is_archived === 0 && children.some(child => !child.isArchived),
       tagsByTicket.get(row.id) ?? [],
       blockerIdsByTicket.get(row.id) ?? [],
       relatedIdsByTicket.get(row.id) ?? [],
@@ -202,25 +206,26 @@ export function mapTicketSummaries(
       unresolvedBlockerCounts.get(row.id) ?? 0,
       taskCounts.get(row.id),
     );
-    return { ...ticket, etag: ticketETag(row, ticket.tags.map(tag => tag.id), [...ticket.blockerIds], [...ticket.relatedIds], children) };
+    return { ...ticket, parentTicketId: workParents.get(row.id) ?? null,
+      etag: ticketETag(row, ticket.tags.map(tag => tag.id), [...ticket.blockerIds], [...ticket.relatedIds], children.map(child => child.id)) };
   });
 }
 
-function getChildIdsForTicketIds(sqlite: Database.Database, ticketIds: Id[]): Map<Id, Id[]> {
-  const childIdsByTicket = new Map<Id, Id[]>();
+function getChildIdsForTicketIds(sqlite: Database.Database, ticketIds: Id[]): Map<Id, Array<{ id: Id; isArchived: boolean }>> {
+  const childIdsByTicket = new Map<Id, Array<{ id: Id; isArchived: boolean }>>();
   if (ticketIds.length === 0) {
     return childIdsByTicket;
   }
   const placeholders = ticketIds.map(() => "?").join(", ");
   const rows = sqlite.prepare(`
-    SELECT parent_ticket_id AS ticket_id, id
+    SELECT parent_ticket_id AS ticket_id, id, is_archived
     FROM tickets
     WHERE parent_ticket_id IN (${placeholders})
-  `).all(...ticketIds) as Array<{ ticket_id: Id; id: Id }>;
+  `).all(...ticketIds) as Array<{ ticket_id: Id; id: Id; is_archived: number }>;
 
   rows.forEach((row) => {
     const children = childIdsByTicket.get(row.ticket_id) ?? [];
-    children.push(row.id);
+    children.push({ id: row.id, isArchived: Boolean(row.is_archived) });
     childIdsByTicket.set(row.ticket_id, children);
   });
   return childIdsByTicket;
@@ -233,7 +238,8 @@ function getUnresolvedBlockerCounts(sqlite: Database.Database, ticketIds: Id[]):
     SELECT tb.ticket_id, COUNT(*) AS count
     FROM ticket_blockers tb
     INNER JOIN tickets blocker ON blocker.id = tb.blocker_ticket_id
-    WHERE tb.ticket_id IN (${placeholders}) AND blocker.is_resolved = 0
+    INNER JOIN tickets subject ON subject.id = tb.ticket_id
+    WHERE tb.ticket_id IN (${placeholders}) AND blocker.is_resolved = 0 AND blocker.is_archived = 0 AND subject.is_archived = 0
     GROUP BY tb.ticket_id
   `).all(...ticketIds) as Array<{ ticket_id: Id; count: number }>;
   return new Map(rows.map((row) => [row.ticket_id, row.count]));

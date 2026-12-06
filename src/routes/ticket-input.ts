@@ -22,7 +22,7 @@ export function ticketUpdateInput(body: TicketMutationBody): UpdateTicketInput {
   return {
     laneId: body.laneId, parentTicketId: body.parentTicketId, title: body.title?.trim(),
     bodyMarkdown: body.bodyMarkdown, appendMarkdown: body.appendMarkdown,
-    isArchived: body.isArchived, priority: body.priority,
+    isArchived: body.isArchived, restore: body.restore, priority: body.priority,
     tagIds: body.tagIds, newTagNames: body.newTagNames, blockerIds: body.blockerIds ?? undefined, relatedIds: body.relatedIds ?? undefined,
     childTicketIds: body.childTicketIds, groupResolution: body.groupResolution,
     expectedToken: body.expectedToken, expectedEditToken: body.expectedEditToken,

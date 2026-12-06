@@ -1,5 +1,7 @@
 import type Database from "better-sqlite3";
 import { missingResource, OperationError, rethrowTagWriteError } from "./operation-error.js";
+import { checkIfMatch, requireVersionCondition, type IfMatch } from "../conditional-request.js";
+import { assertLaneSettings, readCompletionLanes } from "./lane-completion.js";
 
 import { mapBoard, mapLane, mapTag } from "./mappers.js";
 import {
@@ -33,6 +35,7 @@ export type CreateBoardInput = {
 
 export type CreateLaneInput = {
   isCompletionLane?: boolean;
+  isProgressExcludedLane?: boolean;
   boardId: Id;
   name: string;
 };
@@ -104,10 +107,11 @@ export function listLanes(sqlite: Database.Database, boardId: Id): LaneView[] {
 }
 
 export function createLane(sqlite: Database.Database, input: CreateLaneInput): LaneView {
+  assertLaneSettings(Boolean(input.isCompletionLane), Boolean(input.isProgressExcludedLane));
   const position = nextLanePosition(sqlite, input.boardId);
   const result = sqlite
-    .prepare("INSERT INTO lanes (board_id, name, position, is_completion_lane) VALUES (?, ?, ?, ?)")
-    .run(input.boardId, input.name, position, Number(input.isCompletionLane ?? false));
+    .prepare("INSERT INTO lanes (board_id, name, position, is_completion_lane, is_progress_excluded_lane) VALUES (?, ?, ?, ?, ?)")
+    .run(input.boardId, input.name, position, Number(input.isCompletionLane ?? false), Number(input.isProgressExcludedLane ?? false));
   return getLane(sqlite, Number(result.lastInsertRowid))!;
 }
 
@@ -116,13 +120,23 @@ export function getLane(sqlite: Database.Database, laneId: Id): LaneView | null 
   return row ? mapLane(row) : null;
 }
 
-export function updateLane(sqlite: Database.Database, laneId: Id, input: string | { name?: string; isCompletionLane?: boolean }): LaneView {
+export function updateLane(sqlite: Database.Database, laneId: Id, input: string | { name?: string; isCompletionLane?: boolean; isProgressExcludedLane?: boolean }, ifMatch?: IfMatch): LaneView {
   return sqlite.transaction(() => {
     const current = getLane(sqlite, laneId);
     if (!current) throw missingResource("Lane");
     const fields = typeof input === "string" ? { name: input } : input;
-    sqlite.prepare("UPDATE lanes SET name = ?, is_completion_lane = ? WHERE id = ?")
-      .run(fields.name ?? current.name, Number(fields.isCompletionLane ?? current.isCompletionLane), laneId);
+    const completion = fields.isCompletionLane ?? current.isCompletionLane;
+    const excluded = fields.isProgressExcludedLane ?? current.isProgressExcludedLane;
+    assertLaneSettings(completion, excluded);
+    assertLaneSettings(completion, current.isProgressExcludedLane);
+    assertLaneSettings(current.isCompletionLane, excluded);
+    if (fields.isProgressExcludedLane !== undefined) requireVersionCondition(ifMatch);
+    if (ifMatch !== undefined) {
+      const setting = fields.isCompletionLane !== undefined ? "completion" : "progress-excluded";
+      checkIfMatch(ifMatch, readCompletionLanes(sqlite, current.boardId, setting).etag);
+    }
+    sqlite.prepare("UPDATE lanes SET name = ?, is_completion_lane = ?, is_progress_excluded_lane = ? WHERE id = ?")
+      .run(fields.name ?? current.name, Number(completion), Number(excluded), laneId);
     sqlite.prepare("UPDATE boards SET updated_at = ? WHERE id = ?").run(new Date().toISOString(), current.boardId);
     return getLane(sqlite, laneId)!;
   }).immediate();
@@ -151,12 +165,15 @@ export function getLaneTicketCounts(sqlite: Database.Database, laneId: Id): Lane
   return counts ?? null;
 }
 
-export function deleteLane(sqlite: Database.Database, laneId: Id): Id {
+export function deleteLane(sqlite: Database.Database, laneId: Id, expectedArchivedTicketCount?: number): Id {
   return sqlite.transaction(() => {
     const lane = getLane(sqlite, laneId);
     const counts = getLaneTicketCounts(sqlite, laneId);
     if (!lane || !counts) throw missingResource("Lane");
-    if (counts.ticketCount > 0) throw new LaneNotEmptyError(counts);
+    if (counts.ticketCount > counts.archivedTicketCount) throw new LaneNotEmptyError(counts);
+    if (expectedArchivedTicketCount !== undefined && counts.archivedTicketCount !== expectedArchivedTicketCount) {
+      throw new OperationError("Archived ticket count changed. Review the deletion again.", 409, "STALE_LANE_ARCHIVES", counts);
+    }
 
     sqlite.prepare("DELETE FROM lanes WHERE id = ?").run(laneId);
     normalizeLanePositions(sqlite, lane.boardId);

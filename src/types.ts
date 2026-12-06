@@ -1,4 +1,13 @@
 export type Id = number;
+export type ArchiveOrigin = {
+  lane: { id: Id; name: string } | null;
+  group: { id: Id; name: string } | null;
+  parentTicketId: Id | null;
+  childTicketIds: Id[];
+  blockerIds: Id[];
+  blockedTicketIds: Id[];
+  relatedIds: Id[];
+};
 export type TicketMutationTarget = { boardId: Id; ticketId: Id };
 
 export type BoardRow = {
@@ -11,6 +20,7 @@ export type BoardRow = {
 
 export type LaneRow = {
   is_completion_lane: number;
+  is_progress_excluded_lane: number;
   id: Id;
   board_id: Id;
   name: string;
@@ -26,13 +36,18 @@ export type TagRow = {
 
 export type GroupView = {
   id: Id; boardId: Id; name: string; descriptionMarkdown: string; descriptionHtml: string; revision: number; createdAt: string; updatedAt: string; isActive: boolean; totalTicketCount: number; openTicketCount: number; resolvedTicketCount: number; archivedTicketCount: number;
+  progressTicketCount: number;
+  progressResolvedTicketCount: number;
+  progressOpenTicketCount: number;
+  progressExcludedTicketCount: number;
 };
 
 export type TicketRow = {
+  archive_origin: string | null;
   group_id: Id | null;
   id: Id;
   board_id: Id;
-  lane_id: Id;
+  lane_id: Id | null;
   parent_ticket_id: Id | null;
   title: string;
   body_markdown: string;
@@ -186,7 +201,8 @@ export type TicketTagReasonView = {
 export type TicketBlockerView = {
   id: Id;
   title: string;
-  laneId: Id;
+  laneId: Id | null;
+  isArchived: boolean;
   isResolved: boolean;
   priority: number;
   ref: string;
@@ -198,7 +214,8 @@ export type TicketRelationView = {
   group?: { id: Id; name: string } | null;
   id: Id;
   title: string;
-  laneId: Id;
+  laneId: Id | null;
+  isArchived: boolean;
   isResolved: boolean;
   priority: number;
   ref: string;
@@ -232,7 +249,7 @@ export type TicketView = TicketTaskCounts & {
   editToken?: string;
   id: Id;
   boardId: Id;
-  laneId: Id;
+  laneId: Id | null;
   parentTicketId: Id | null;
   hasChildren: boolean;
   title: string;
@@ -241,6 +258,7 @@ export type TicketView = TicketTaskCounts & {
   isResolved: boolean;
   resolvedAt: string | null;
   isArchived: boolean;
+  archiveOrigin: ArchiveOrigin | null;
   archiveVersion: number;
   priority: number;
   position: number;
@@ -274,13 +292,14 @@ export type TicketSummaryView = TicketTaskCounts & {
   group?: { id: Id; name: string } | null;
   id: Id;
   boardId: Id;
-  laneId: Id;
+  laneId: Id | null;
   parentTicketId: Id | null;
   hasChildren: boolean;
   title: string;
   isResolved: boolean;
   resolvedAt: string | null;
   isArchived: boolean;
+  archiveOrigin: ArchiveOrigin | null;
   priority: number;
   position: number;
   createdAt: string;
@@ -394,6 +413,7 @@ export type TicketEventView = {
 
 export type LaneView = {
   isCompletionLane: boolean;
+  isProgressExcludedLane: boolean;
   id: Id;
   boardId: Id;
   name: string;
@@ -427,10 +447,11 @@ export type BoardExport = {
   attachments?: import("./attachments.js").AttachmentExport[];
   groups?: Array<Pick<GroupView, "id" | "name" | "descriptionMarkdown" | "createdAt" | "updatedAt">>;
   board: BoardView;
-  lanes: LaneView[];
+  lanes: Array<Omit<LaneView, "isProgressExcludedLane"> & { isProgressExcludedLane?: boolean }>;
   tags: TagView[];
   tickets: Array<
-    Omit<TicketView, keyof TicketTaskCounts | "bodyHtml" | "blockers" | "blockedBy" | "related" | "parent" | "children" | "ref" | "shortRef" | "remote" | "externalReferences" | "comments" | "group" | "editToken" | "etag" | "archiveVersion" | "resolvedAt"> & {
+    Omit<TicketView, keyof TicketTaskCounts | "bodyHtml" | "blockers" | "blockedBy" | "related" | "parent" | "children" | "ref" | "shortRef" | "remote" | "externalReferences" | "comments" | "group" | "editToken" | "etag" | "archiveVersion" | "archiveOrigin" | "resolvedAt"> & {
+      archiveOrigin?: ArchiveOrigin;
       resolvedAt?: string | null;
       taskState?: TicketTaskState;
       implementationRecords?: import("./db-modules/implementation-records.js").PortableImplementationRecord[];

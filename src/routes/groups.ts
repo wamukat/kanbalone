@@ -5,7 +5,7 @@ import type { KanbanDb } from "../db.js";
 import { parseIfMatch } from "../conditional-request.js";
 import { groupETag } from "../db-modules/groups.js";
 import { getIdParam, sendOperationError } from "../route-helpers.js";
-import { errorSchema, idParamsSchema } from "./schemas/common.js";
+import { archiveDeletionQuerySchema, errorSchema, idParamsSchema } from "./schemas/common.js";
 import { groupCreateSchema, groupErrorSchema, groupListQuerySchema, groupMembershipSchema, groupPreviewSchema, groupSchema, groupSummarySchema, groupUpdateSchema } from "./schemas/group.js";
 
 type Context = { db: KanbanDb; publishBoardEvent: PublishBoardEvent };
@@ -47,9 +47,11 @@ export function registerGroupRoutes(app: FastifyInstance, { db, publishBoardEven
       return reply.header("ETag", groupETag(group)).send({ ...group, etag: groupETag(group) });
     } catch (error) { return sendOperationError(reply, error); }
   });
-  app.delete("/api/groups/:groupId", { schema: { params: idParamsSchema("groupId"), response: { 204: { type: "null" }, ...errors } } }, async (request, reply) => {
+  app.delete<{ Querystring: { expectedArchivedTicketCount?: number } }>("/api/groups/:groupId", {
+    schema: { params: idParamsSchema("groupId"), querystring: archiveDeletionQuerySchema, response: { 204: { type: "null" }, ...errors } },
+  }, async (request, reply) => {
     try {
-      const boardId = db.deleteGroup(getIdParam(request.params, "groupId"), undefined, parseIfMatch(request.headers["if-match"]));
+      const boardId = db.deleteGroup(getIdParam(request.params, "groupId"), undefined, parseIfMatch(request.headers["if-match"]), request.query.expectedArchivedTicketCount);
       publishBoardEvent(boardId);
       return reply.code(204).send();
     } catch (error) { return sendOperationError(reply, error); }

@@ -2,6 +2,7 @@ import { clearGroupForBoardMove } from "./groups.js";
 import type Database from "better-sqlite3";
 import { OperationError } from "./operation-error.js";
 import { laneCompletion } from "./lane-completion.js";
+import { archiveWriteConflict, changeTicketArchive } from "./ticket-archive.js";
 
 import {
   nextTicketPosition,
@@ -24,7 +25,7 @@ import type {
   BulkMoveTicketsInput,
   BulkTransitionTicketsInput,
 } from "./ticket-mutations.js";
-import type { Id, LaneRow, TicketMutationTarget, TicketSummaryView } from "../types.js";
+import type { LaneRow, TicketMutationTarget, TicketSummaryView } from "../types.js";
 
 export function bulkMoveTickets(
   sqlite: Database.Database,
@@ -45,6 +46,7 @@ function bulkMoveTicketsInTransaction(sqlite: Database.Database, input: BulkMove
   if (rows.length === 0) {
     return { tickets: [], peers: [] };
   }
+  if (rows.some(row => row.is_archived)) archiveWriteConflict();
   const { targetBoard, targetLane } = getMoveDestination(sqlite, input, 400);
   const sourceBoardName = getBoardName(sqlite, input.sourceBoardId);
   const rowsById = new Map(rows.map((row) => [row.id, row]));
@@ -112,6 +114,7 @@ function bulkTransitionTicketsInTransaction(sqlite: Database.Database, input: Bu
   if (rows.length === 0) {
     return [];
   }
+  if (rows.some(row => row.is_archived)) archiveWriteConflict();
   const lane = sqlite
     .prepare("SELECT * FROM lanes WHERE board_id = ? AND name = ?")
     .get(input.boardId, input.laneName) as LaneRow | undefined;
@@ -157,40 +160,13 @@ export function bulkArchiveTickets(
   sqlite: Database.Database,
   input: BulkArchiveTicketsInput,
   now: Now,
+  affected?: TicketMutationTarget[],
 ): TicketSummaryView[] {
-  return sqlite.transaction(() => bulkArchiveTicketsInTransaction(sqlite, input, now)).immediate();
-}
-
-function bulkArchiveTicketsInTransaction(sqlite: Database.Database, input: BulkArchiveTicketsInput, now: Now): TicketSummaryView[] {
-  const rows = getTicketRowsForBoard(sqlite, input.boardId, input.ticketIds);
-  if (rows.length !== input.ticketIds.length) {
-    throw new OperationError("Some tickets do not belong to board", 400);
-  }
-  if (rows.length === 0) {
-    return [];
-  }
-  const updatedAt = now();
-  const updateStmt = sqlite.prepare(
-    "UPDATE tickets SET is_archived = ?, position = ?, updated_at = ? WHERE id = ?",
-  );
-  const affectedLaneIds = new Set<Id>();
-  for (const row of rows) {
-    affectedLaneIds.add(row.lane_id);
-    const nextPosition = input.isArchived ? nextTicketPosition(sqlite, row.lane_id) : row.position;
-    updateStmt.run(input.isArchived ? 1 : 0, nextPosition, updatedAt, row.id);
-    addTicketActivity(
-      sqlite,
-      now,
-      input.boardId,
-      row.id,
-      input.isArchived ? "ticket_archived" : "ticket_restored",
-      input.isArchived ? "Ticket archived" : "Ticket restored",
-      historyDetails(Boolean(row.is_archived) === input.isArchived ? {} : {
-        isArchived: { before: Boolean(row.is_archived), after: input.isArchived },
-      }),
-    );
-  }
-  affectedLaneIds.forEach((laneId) => normalizeVisibleAndArchivedTicketPositions(sqlite, laneId));
-  touchBoard(sqlite, input.boardId, now());
-  return listTicketSummariesByIds(sqlite, input.boardId, input.ticketIds);
+  const targets: TicketMutationTarget[] = [];
+  const tickets = sqlite.transaction(() => {
+    changeTicketArchive(sqlite, input.boardId, input.ticketIds, input.isArchived, now, input.restore, targets);
+    return listTicketSummariesByIds(sqlite, input.boardId, input.ticketIds);
+  }).immediate();
+  if (affected) affected.push(...targets);
+  return tickets;
 }

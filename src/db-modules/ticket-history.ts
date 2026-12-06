@@ -24,16 +24,16 @@ export function readTicketHistory(
   const selected = JSON.stringify(ids);
   const rows = sqlite.prepare(`
     SELECT t.id, t.board_id, b.name AS board_name, t.lane_id, l.name AS lane_name, t.title, t.priority, t.is_archived
-    FROM tickets t JOIN boards b ON b.id = t.board_id JOIN lanes l ON l.id = t.lane_id
+    FROM tickets t JOIN boards b ON b.id = t.board_id LEFT JOIN lanes l ON l.id = t.lane_id
     WHERE t.id IN (SELECT value FROM json_each(?))
   `).all(selected) as {
-    id: Id; board_id: Id; board_name: string; lane_id: Id; lane_name: string; title: string; priority: number; is_archived: number;
+    id: Id; board_id: Id; board_name: string; lane_id: Id | null; lane_name: string | null; title: string; priority: number; is_archived: number;
   }[];
   const states = new Map<Id, TicketHistory>(rows.map((row) => [row.id, {
     boardId: row.board_id,
     values: {
       board: { id: row.board_id, label: row.board_name },
-      lane: { id: row.lane_id, label: row.lane_name },
+      lane: row.lane_id === null || row.lane_name === null ? null : { id: row.lane_id, label: row.lane_name },
       title: row.title,
       priority: row.priority,
       isArchived: Boolean(row.is_archived),

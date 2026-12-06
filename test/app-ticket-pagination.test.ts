@@ -190,14 +190,14 @@ test("Group pages keep archived context, child, tag and Task metadata while isol
     assert.equal(next.headers["x-kanbalone-ticket-revision"], revision);
     assert.equal(next.headers["x-kanbalone-max-ticket-id"], String(parent));
     const full = (await f.app.inject(`${f.url}?groupId=${group.id}&archived=all&order=id_asc&limit=200&include_blocker_references=true`)).json();
-    const expected = full.tickets.map(({ id, title, laneId, parentTicketId, isResolved, isArchived, hasChildren, priority, taskCount, doneTaskCount, tags, blockerIds, blockerReferences, remote, externalReferences }: TicketSummaryView) => ({
-      id, title, laneId, parentTicketId, isResolved, isArchived, hasChildren, priority, taskCount, doneTaskCount,
+    const expected = full.tickets.map(({ id, title, laneId, isResolved, isArchived, hasChildren, priority, taskCount, doneTaskCount, tags, blockerIds, blockerReferences, remote, externalReferences }: TicketSummaryView) => ({
+      id, title, laneId, parentTicketId: null, isResolved, isArchived, hasChildren, priority, taskCount, doneTaskCount,
       blockerIds, blockerReferences, remote, externalReferences,
       tags: tags.map(({ id, name, color }) => ({ id, name, color })),
     }));
     assert.deepEqual([...result.tickets, ...next.json().tickets], expected);
     assert.equal(expected[1].isArchived, true);
-    assert.equal(expected[1].hasChildren, true);
+    assert.equal(expected[1].hasChildren, false);
     assert.equal(expected[1].taskCount, 2);
     assert.equal(expected[1].doneTaskCount, 1);
     assert.equal(expected[0].taskCount, 0);
@@ -301,11 +301,12 @@ test("optional blocker references follow paged tickets independently of display 
     const dependencies = f.db.createLane({ boardId, name: "Dependencies" });
     const tag = f.db.createTag({ boardId, name: "Dependent", color: "" });
     const open = f.db.createTicket({ boardId, laneId: dependencies.id, title: "Open dependency" });
-    const archived = f.db.createTicket({ boardId, laneId: done!.id, title: "Archived dependency", isArchived: true });
+    const archived = f.db.createTicket({ boardId, laneId: done!.id, title: "Archived dependency" });
     const createTarget = (title: string, blockerIds: number[]) => f.db.createTicket({
       boardId, laneId: todo!.id, title, blockerIds, tagIds: [tag.id],
     });
     const first = createTarget("Affected first", [archived.id, open.id]);
+    f.db.updateTicket(archived.id, { isArchived: true });
     const next = createTarget("Affected next", [open.id]);
     const independent = createTarget("Affected independent", []);
     const url = `${f.url}?q=Affected&lane_ids=${todo!.id}&tag_ids=${tag.id}&archived=false&limit=1`;
@@ -611,7 +612,7 @@ test("signed cursor survives restart with unchanged data", async () => {
     assert.equal(next.json().tickets[0].id,first.tickets.at(-1).id+1);
     const nextRelation = await restarted.inject(`${relationUrl}?limit=50&cursor=${firstRelation.page.nextCursor}`);
     assert.equal(nextRelation.statusCode, 200, nextRelation.body);
-    assert.equal(nextRelation.json().page.total, 65);
+    assert.equal(nextRelation.json().page.total, 64);
     assert.deepEqual(nextRelation.json().tickets.map((ticket: TicketRelationCandidateView) => ticket.id), f.ids.slice(5, 55));
   } finally {await restarted.close();}
 });
@@ -644,23 +645,22 @@ test("relation candidates page over the board in ID order with only the picker f
     assert.deepEqual(Object.keys(result.page).sort(), ["nextCursor", "total"]);
     const candidates: TicketRelationCandidateView[] = [...result.tickets];
     assert.equal(candidates.length, 1);
-    assert.equal(result.page.total, 65);
-    for (const [limit, expectedLength] of [[17, 17], [200, 47]]) {
+    assert.equal(result.page.total, 64);
+    for (const [limit, expectedLength] of [[17, 17], [200, 46]]) {
       assert.ok(result.page.nextCursor);
       const response = await f.app.inject(`${url}?limit=${limit}&cursor=${result.page.nextCursor}`);
       assert.equal(response.statusCode, 200, response.body);
       assert.equal(response.headers["x-kanbalone-ticket-revision"], revision);
       result = response.json();
-      assert.equal(result.page.total, 65);
+      assert.equal(result.page.total, 64);
       assert.equal(result.tickets.length, expectedLength);
       candidates.push(...result.tickets);
     }
     assert.equal(result.page.nextCursor, null);
-    assert.deepEqual(candidates, legacy.map(({ id, title, parentTicketId, priority, blockerIds, isResolved }) => ({
+    assert.deepEqual(candidates, legacy.filter(ticket => !ticket.isArchived).map(({ id, title, parentTicketId, priority, blockerIds, isResolved }) => ({
       id, title, parentTicketId, priority, blockerIds, isResolved,
     })));
-    assert.deepEqual(candidates.at(-1)?.blockerIds, [parentId, external.id]);
-    assert.equal(candidates.at(-1)?.parentTicketId, childId);
+    assert.ok(!candidates.some(ticket => ticket.id === archivedId));
   } finally { await f.app.close(); f.db.close(); }
 });
 
@@ -678,7 +678,7 @@ test(`${collection} reuse signed totals only at the same revision and accept pre
     const readPage = loaders[collection];
     const expectedIds = collection === "List references"
       ? f.db.listTicketSummaries(boardId, filters).map(ticket => ticket.id)
-      : f.ids;
+      : collection === "relation candidates" ? f.ids.slice(0, -1) : f.ids;
     const { sqlite } = f.db;
     const { secret } = sqlite.prepare("SELECT secret FROM ticket_cursor_secret WHERE id=1").get() as { secret: string };
     const sign = (body: string) => createHmac("sha256", secret).update(body).digest("base64url");
@@ -698,13 +698,13 @@ test(`${collection} reuse signed totals only at the same revision and accept pre
     assert.ok(cursor);
     const [body, signature] = cursor.split(".");
     const { total, ...previousPayload } = JSON.parse(Buffer.from(body!, "base64url").toString("utf8"));
-    assert.equal(total, 65);
+    assert.equal(total, expectedIds.length);
     assert.equal(signature, sign(body!));
     assert.equal(countCalls, 1);
 
     const expected = readPage({ limit: 10, cursor });
     assert.equal(countCalls, 1);
-    assert.equal(expected.page.total, 65);
+    assert.equal(expected.page.total, expectedIds.length);
     assert.deepEqual(expected.tickets.map(ticket => ticket.id), expectedIds.slice(5, 15));
 
     const previousBody = toBody(previousPayload);
@@ -717,7 +717,7 @@ test(`${collection} reuse signed totals only at the same revision and accept pre
     assert.ok(previous.page.nextCursor);
     const last = readPage({ limit: 200, cursor: previous.page.nextCursor });
     assert.equal(countCalls, 2);
-    assert.deepEqual(last.page, { nextCursor: null, total: 65 });
+    assert.deepEqual(last.page, { nextCursor: null, total: expectedIds.length });
     assert.deepEqual(last.tickets.map(ticket => ticket.id), expectedIds.slice(15));
 
     const tamperedBody = toBody({ ...previousPayload, total: 66 });
@@ -733,7 +733,7 @@ test(`${collection} reuse signed totals only at the same revision and accept pre
     f.db.sqlite.prepare("DELETE FROM tickets WHERE id = ?").run(expectedIds.at(-1));
     const changed = readPage({ limit: 200, cursor });
     assert.equal(countCalls, 3);
-    assert.deepEqual(changed.page, { nextCursor: null, total: 64 });
+    assert.deepEqual(changed.page, { nextCursor: null, total: expectedIds.length - 1 });
     assert.deepEqual(changed.tickets.map(ticket => ticket.id), expectedIds.slice(5, -1));
   } finally { await f.app.close(); f.db.close(); }
 });

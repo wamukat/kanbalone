@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
 import { OperationError } from "./operation-error.js";
+import { archiveWriteConflict } from "./ticket-archive.js";
 
 import {
   normalizeVisibleAndArchivedTicketPositions,
@@ -41,6 +42,7 @@ export function positionTicket(
       throw new OperationError("Ticket not found", 404);
     }
     if (guarded && (current.laneId !== input.expectedSourceLaneId || current.position !== input.expectedSourcePosition)) positionConflict();
+    if (current.isArchived) archiveWriteConflict();
     const lane = sqlite
       .prepare("SELECT * FROM lanes WHERE id = ?")
       .get(input.laneId) as LaneRow | undefined;

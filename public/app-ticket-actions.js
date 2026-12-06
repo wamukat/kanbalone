@@ -1,4 +1,5 @@
 import { createArchiveRecovery } from "./app-archive-recovery.js";
+import { requestTicketRestore } from "./app-ticket-restore.js";
 import { t } from "./app-i18n.js";
 import { chooseGroupResolution } from "./app-group-conflict.js";
 import { icon } from "./icons.js";
@@ -76,10 +77,21 @@ export function createTicketActionsModule(ctx, options) {
     let scope = options.captureDialogScope();
     const creationGroup = state.editorCreateGroup;
     if (editingTicketId) {
-      payload.childTicketIds = nextParentTicketId == null ? [...state.editorChildIds] : [];
+      const pausedChildren = new Set(state.dialogTicket?.children.filter(child => child.isArchived).map(child => child.id) ?? []);
+      const currentParent = state.dialogTicket?.parent;
+      const hasActiveParent = nextParentTicketId != null && !(currentParent?.id === nextParentTicketId && currentParent?.isArchived);
+      payload.childTicketIds = state.editorChildIds.filter(id => !hasActiveParent || pausedChildren.has(id));
       payload.expectedSelectedParents = payload.childTicketIds.filter(id => !state.editorOriginalChildIds.includes(id)).map(id => ({ ticketId: id, parentTicketId: state.editorSelectedParents?.[id] ?? null }));
     } else if (creationGroup) {
       payload.groupId = creationGroup.id;
+    }
+    if (state.dialogTicket?.isArchived) {
+      delete payload.laneId;
+      delete payload.parentTicketId;
+      delete payload.childTicketIds;
+      delete payload.expectedSelectedParents;
+      delete payload.blockerIds;
+      delete payload.relatedIds;
     }
     state.editorSaving = true;
     const wasInert = elements.editorForm.inert;
@@ -155,9 +167,14 @@ export function createTicketActionsModule(ctx, options) {
     let savedTicket;
     try {
       setSaveState("saving", intendedArchive ? t("Archiving...") : t("Restoring..."));
-      savedTicket = await ctx.sendJson(`/api/tickets/${ticketId}/archive`, {
+      const url = `/api/tickets/${ticketId}/archive`;
+      const request = {
         method: "PATCH", body: { isArchived: intendedArchive, expectedArchiveVersion, expectedBoardId: boardId },
+      };
+      savedTicket = intendedArchive ? await ctx.sendJson(url, request) : await requestTicketRestore(ctx, url, {
+        ...request, isCurrent: scope, onSaving: saving => saving ? setSaveState("saving", t("Restoring...")) : clearSaveState(),
       });
+      if (!savedTicket) { clearSaveState(); return; }
       saved = true;
       if (intendedArchive) {
         archiveRecovery ??= (options.createArchiveRecovery ?? createArchiveRecovery)(ctx, {

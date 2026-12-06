@@ -1,4 +1,5 @@
 import { createSaveShortcutGuard } from "./app-save-shortcut.js";
+import { requestTicketRestore } from "./app-ticket-restore.js";
 import { t } from "./app-i18n.js";
 import { createTicketActionsModule } from "./app-ticket-actions.js";
 import { createTicketCommentsModule } from "./app-ticket-comments.js";
@@ -286,7 +287,12 @@ export function createEditorModule(ctx) {
       detailModule.syncEditorHeader(state.dialogTicket);
     }
     elements.archiveTicketButton.hidden = mode !== "edit" || !state.editingTicketId;
-    elements.moveTicketButton.hidden = mode !== "edit" || !state.editingTicketId || state.boards.length < 2;
+    const archived = Boolean(state.dialogTicket?.isArchived);
+    elements.moveTicketButton.hidden = archived || mode !== "edit" || !state.editingTicketId || state.boards.length < 2;
+    elements.ticketLane.disabled = archived;
+    for (const field of elements.editorForm.querySelectorAll("#ticket-relation-add, .editor-relations-content")) {
+      field.toggleAttribute("hidden", archived);
+    }
     elements.commentsTabButton.hidden = mode !== "view";
     elements.activityTabButton.hidden = mode !== "view";
     elements.implementationRecordsTabButton.hidden = mode !== "view";
@@ -529,12 +535,18 @@ export function createEditorModule(ctx) {
     for (const input of inlineInputs) input.readOnly = true;
     setSaveState("saving", t("Saving..."));
     try {
-      const updated = await ctx.sendJson(`/api/tickets/${state.editingTicketId}`, {
-        method: "PATCH",
-        body: patch,
-      });
+      const ticketId = state.editingTicketId;
+      const ticket = state.dialogTicket;
+      const path = `/api/tickets/${ticketId}`;
+      const updated = patch.isArchived === false && ticket?.isArchived
+        ? await requestTicketRestore(ctx, `${path}/archive`, { method: "PATCH", body: {
+          isArchived: false, expectedArchiveVersion: ticket.archiveVersion, expectedBoardId: ticket.boardId,
+        }, isCurrent: () => ticketId === state.editingTicketId && elements.editorDialog.open,
+        onSaving: saving => saving ? setSaveState("saving", t("Restoring...")) : clearSaveState() })
+        : await ctx.sendJson(path, { method: "PATCH", body: patch });
+      if (!updated) { clearSaveState(); return null; }
       detailModule.resetInlineEdit();
-      await refreshDialogTicket(state.editingTicketId);
+      await refreshDialogTicket(ticketId);
       await ctx.refreshBoardDetail();
       setSaveState("saved", savedMessage);
       return updated;

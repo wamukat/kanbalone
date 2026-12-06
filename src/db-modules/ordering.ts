@@ -39,7 +39,8 @@ export function normalizeBoardPositions(sqlite: Database.Database): void {
   rows.forEach((row, index) => stmt.run(index, row.id));
 }
 
-export function normalizeVisibleAndArchivedTicketPositions(sqlite: Database.Database, laneId: Id): void {
+export function normalizeVisibleAndArchivedTicketPositions(sqlite: Database.Database, laneId: Id | null): void {
+  if (laneId === null) return;
   sqlite.prepare(`
     WITH ranked AS MATERIALIZED (
       SELECT id, ROW_NUMBER() OVER (ORDER BY is_archived ASC, position ASC, id ASC) - 1 AS new_position

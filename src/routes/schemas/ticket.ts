@@ -3,6 +3,7 @@ import { positiveIntegerSchema, ticketPrioritySchema } from "./common.js";
 import { tagViewSchema } from "./tag.js";
 import { commentViewSchema } from "./ticket-comment.js";
 import { ticketRelationSchema } from "./ticket-relation.js";
+import { archiveOriginSchema } from "./ticket-archive.js";
 
 export const taskCountProperties = {
   taskCount: { type: "integer", minimum: 0 },
@@ -157,7 +158,7 @@ export const ticketSchema = {
     archiveVersion: { type: "integer", minimum: 0 },
     id: positiveIntegerSchema,
     boardId: positiveIntegerSchema,
-    laneId: positiveIntegerSchema,
+    laneId: nullableGroupIdSchema,
     parentTicketId: { anyOf: [positiveIntegerSchema, { type: "null" }] },
     hasChildren: { type: "boolean" },
     title: { type: "string" },
@@ -166,6 +167,7 @@ export const ticketSchema = {
     isResolved: { type: "boolean" },
     resolvedAt: { type: ["string", "null"], readOnly: true },
     isArchived: { type: "boolean" },
+    archiveOrigin: archiveOriginSchema,
     priority: ticketPrioritySchema,
     position: { type: "integer", minimum: 0 },
     createdAt: { type: "string" },
@@ -250,13 +252,14 @@ export const ticketSummarySchema = {
     group: groupReferenceSchema,
     id: positiveIntegerSchema,
     boardId: positiveIntegerSchema,
-    laneId: positiveIntegerSchema,
+    laneId: nullableGroupIdSchema,
     parentTicketId: { anyOf: [positiveIntegerSchema, { type: "null" }] },
     hasChildren: { type: "boolean" },
     title: { type: "string" },
     isResolved: { type: "boolean" },
     resolvedAt: { type: ["string", "null"], readOnly: true },
     isArchived: { type: "boolean" },
+    archiveOrigin: archiveOriginSchema,
     priority: ticketPrioritySchema,
     position: { type: "integer", minimum: 0 },
     createdAt: { type: "string" },
@@ -303,6 +306,7 @@ const ticketPageSchema = {
   properties: {
     nextCursor: { anyOf: [{ type: "string" }, { type: "null" }] },
     total: { type: "integer", minimum: 0 },
+        archivedTotal: { type: "integer", minimum: 0 },
   },
 } as const;
 

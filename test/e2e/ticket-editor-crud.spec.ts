@@ -16,7 +16,7 @@ test("ticket editor creates updates archives restores and deletes tickets", asyn
       laneNames: ["Todo", "Review"],
     });
     const [todoLane, reviewLane] = boardPayload.lanes;
-    await page.request.patch(`${baseUrl}/api/lanes/${todoLane.id}`, { data: { isCompletionLane: true } });
+    await page.request.patch(`${baseUrl}/api/lanes/${todoLane.id}`, { headers: { "If-Match": (await page.request.get(`${baseUrl}/api/boards/${boardPayload.board.id}/completion-lanes`)).headers().etag }, data: { isCompletionLane: true } });
 
     await page.goto(`${baseUrl}/boards/${boardPayload.board.id}`);
     const todoColumn = page.locator(".lane", { has: page.locator(".lane-title", { hasText: "Todo" }) });

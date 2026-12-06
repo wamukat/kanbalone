@@ -1,6 +1,6 @@
 export type TicketPage = {
   tickets: Array<Record<string, unknown>>;
-  page: { nextCursor: string | null; total: number };
+  page: { nextCursor: string | null; total: number; archivedTotal?: number };
   readonly ticketRevision?: string;
   readonly ticketPageLimit?: number;
 };

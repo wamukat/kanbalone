@@ -34,8 +34,10 @@ test("every move path derives completion and preserves archive state", (t) => {
   assert.equal(first.isResolved, false);
   assert.equal(second.isResolved, true);
   assert.equal(db.positionTicket(first.id, { laneId: done.id }).isResolved, true);
-  assert.equal(db.moveTicket(second.id, { boardId: board.board.id, laneId: todo.id }).isResolved, false);
+  assert.throws(() => db.moveTicket(second.id, { boardId: board.board.id, laneId: todo.id }), /Restore the ticket/);
   assert.equal(db.getTicket(second.id)!.isArchived, true);
+  db.updateTicket(second.id, { isArchived: false });
+  assert.equal(db.moveTicket(second.id, { boardId: board.board.id, laneId: todo.id }).isResolved, false);
   db.positionTicket(first.id, { laneId: acceptance.id, position: 0 });
   assert.equal(db.getTicket(first.id)!.isResolved, false);
   db.bulkTransitionTickets({ boardId: board.board.id, ticketIds: [first.id, second.id], laneName: done.name });
@@ -43,22 +45,29 @@ test("every move path derives completion and preserves archive state", (t) => {
   const other = db.createBoard({ name: "Target", laneNames: ["Inbox"] });
   db.bulkMoveTickets({ sourceBoardId: board.board.id, boardId: other.board.id, laneId: other.lanes[0].id, ticketIds: [first.id, second.id] });
   assert.ok([first.id, second.id].every((id) => !db.getTicket(id)!.isResolved));
-  assert.equal(db.getTicket(second.id)!.isArchived, true);
+  assert.equal(db.getTicket(second.id)!.isArchived, false);
 });
 
-test("lane changes update archived tickets, relationships and filtered reads consistently", async (t) => {
+test("lane changes update live tickets and keep archived completion snapshots", async (t) => {
   const { db, app, board, todo } = fixture(t);
   const parent = db.createTicket({ boardId: board.board.id, laneId: todo.id, title: "Parent" });
   const child = db.createTicket({ boardId: board.board.id, laneId: todo.id, title: "Child", parentTicketId: parent.id, blockerIds: [parent.id], isArchived: true });
-  const change = await app.inject({ method: "PATCH", url: `/api/lanes/${todo.id}`, payload: { isCompletionLane: true } });
+  const review = (await app.inject(`/api/boards/${board.board.id}/completion-lanes`)).headers.etag!;
+  const change = await app.inject({ method: "PATCH", url: `/api/lanes/${todo.id}`, headers: { "if-match": review }, payload: { isCompletionLane: true } });
   assert.equal(change.statusCode, 200, change.body);
   assert.equal(change.json().isCompletionLane, true);
   assert.equal(db.getTicket(child.id)!.parent!.isResolved, true);
   assert.equal(db.getTicket(child.id)!.blockers[0].isResolved, true);
-  assert.equal(db.getTicket(parent.id)!.children[0].isResolved, true);
+  assert.equal(db.getTicket(parent.id)!.children[0].isResolved, false);
   const all = await app.inject({ method: "GET", url: `/api/boards/${board.board.id}/tickets?resolved=true&archived=all` });
-  assert.equal(all.json().tickets.length, 2);
-  db.updateTicket(child.id, { isArchived: false });
+  assert.equal(all.json().tickets.length, 1);
+  const restore = { isArchived: false };
+  assert.throws(() => db.updateTicket(child.id, restore), (error: unknown) => {
+    const { details, code } = error as { details: { expectedToken: string }; code: string };
+    assert.equal(code, "RESTORE_CONFIRMATION_REQUIRED");
+    db.updateTicket(child.id, { ...restore, restore: { expectedToken: details.expectedToken } });
+    return true;
+  });
   assert.equal(db.getTicket(child.id)!.isResolved, true);
   db.updateLane(todo.id, { isCompletionLane: false });
   assert.equal(db.getTicket(child.id)!.isResolved, false);
@@ -128,7 +137,9 @@ function makeLegacy(db: KanbanDb) {
   removePaginationSchema(db.sqlite);
   db.sqlite.exec(`DROP TRIGGER ticket_completion_insert; DROP TRIGGER ticket_completion_update; DROP TRIGGER lane_completion_update;
     DROP TRIGGER ticket_completion_time_insert; DROP TRIGGER ticket_completion_time_update;
+    DROP TRIGGER lane_settings_insert; DROP TRIGGER lane_settings_delete; DROP TRIGGER lane_settings_update;
     ALTER TABLE tickets DROP COLUMN resolved_at;
+    ALTER TABLE lanes DROP COLUMN is_progress_excluded_lane;
     ALTER TABLE lanes DROP COLUMN is_completion_lane;`);
 }
 
@@ -209,14 +220,21 @@ test("exports preserve lane attributes; legacy mixed imports migrate and conflic
   assert.equal(imported.tickets.find((ticket) => ticket.title === "Resolved")!.isResolved, true);
   const before = db.listBoards().length;
   const invalid = structuredClone(data);
-  invalid.tickets[1].laneId = todo.id;
+  invalid.tickets[0].laneId = done.id;
   assert.throws(() => db.importBoard(invalid), /Completion is determined/);
   assert.equal(db.listBoards().length, before);
-  for (const lane of invalid.lanes) delete (lane as Partial<typeof lane>).isCompletionLane;
+  invalid.formatVersion = 2;
+  invalid.tickets[0].laneId = todo.id;
+  invalid.tickets[1].laneId = todo.id;
+  for (const lane of invalid.lanes) {
+    delete lane.isProgressExcludedLane;
+    delete (lane as Partial<typeof lane>).isCompletionLane;
+  }
   // Old backup files may contain only isCompleted. Keep this read-only
   // migration path even though new exports and interactive APIs omit it.
   for (const ticket of invalid.tickets) {
     ticket.isCompleted = ticket.isResolved;
+    delete ticket.archiveOrigin;
     delete (ticket as Partial<typeof ticket>).isResolved;
   }
   const legacy = db.importBoard(invalid);
@@ -253,7 +271,7 @@ test("completion selection is atomic and rejects stale counts, settings and fore
   db.sqlite.exec("DROP TRIGGER fail_selection");
   const snapshot = expected();
   assert.equal((await app.inject({ method: "PUT", url, payload: { laneIds: [todo.id], expectedLanes: snapshot } })).statusCode, 200);
-  assert.equal(db.getTicket(ticket.id)!.isResolved, false);
+  assert.equal(db.getTicket(ticket.id)!.isResolved, true);
   assert.equal(db.getTicket(ticket.id)!.isArchived, true);
   assert.equal((await app.inject({ method: "PUT", url, payload: { laneIds: [], expectedLanes: snapshot } })).statusCode, 409);
   assert.equal((await app.inject({ method: "PUT", url, payload: { laneIds: [], expectedLanes: expected() } })).statusCode, 200);

@@ -133,21 +133,30 @@ test("single transition and bulk commands preserve response shapes and replay si
     assert.deepEqual(ids(first), ticketIds);
     assert.deepEqual(ids(repeated), ticketIds);
     assert.ok(repeated.every(ticket => !("bodyMarkdown" in ticket)));
-    assert.ok(repeated.every((ticket, index) => ticket.updatedAt > first[index].updatedAt));
-    assert.deepEqual(f.history().slice(lastCount), writeOrder.map(ticketId => ({ ticketId, action })));
+    if (action === "ticket_archived") {
+      assert.deepEqual(repeated, first);
+      assert.deepEqual(f.history().slice(lastCount), []);
+    } else {
+      assert.ok(repeated.every((ticket, index) => ticket.updatedAt > first[index].updatedAt));
+      assert.deepEqual(f.history().slice(lastCount), writeOrder.map(ticketId => ({ ticketId, action })));
+    }
   }
 
   const archivedInLane = `${f.list}?archived=true&lane_id=${f.done.id}`;
   assert.deepEqual(ids((await f.request(archivedInLane)).json<Page>().tickets), [a.id, b.id]);
   const repeatedArchive = await f.request({ method: "POST", url: archive, payload: { ticketIds: [a.id], isArchived: true } });
   assert.deepEqual(ids(repeatedArchive.json<Page>().tickets), [a.id]);
-  assert.deepEqual(ids((await f.request(archivedInLane)).json<Page>().tickets), [b.id, a.id]);
+  assert.deepEqual(ids((await f.request(archivedInLane)).json<Page>().tickets), [a.id, b.id]);
 
   const destination = { boardId: f.destination.board.id, laneId: f.inbox.id };
   const crossBoard = { method: "POST", url: move, payload: { ticketIds, ...destination } } as const;
+  const beforeMove = f.snapshot();
+  await f.request(crossBoard, 409);
+  assert.deepEqual(f.snapshot(), beforeMove);
+  await f.request({method:"POST",url:archive,payload:{ticketIds,isArchived:false}});
   const moved = (await f.request(crossBoard)).json<Page>().tickets;
   assert.deepEqual(ids(moved), ticketIds);
-  assert.ok(moved.every(ticket => ticket.boardId === destination.boardId && ticket.laneId === destination.laneId && ticket.isArchived && !ticket.isResolved));
+  assert.ok(moved.every(ticket => ticket.boardId === destination.boardId && ticket.laneId === destination.laneId && !ticket.isArchived && !ticket.isResolved));
   const afterMove = f.snapshot();
   await f.request(crossBoard, 400);
   assert.deepEqual(f.snapshot(), afterMove);

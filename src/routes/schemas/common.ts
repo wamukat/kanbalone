@@ -1,4 +1,9 @@
 export const positiveIntegerSchema = { type: "integer", minimum: 1 } as const;
+export const nullablePositiveIntegerSchema = { anyOf: [positiveIntegerSchema, { type: "null" }] } as const;
+export const archiveDeletionQuerySchema = {
+  type: "object", additionalProperties: false,
+  properties: { expectedArchivedTicketCount: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER } },
+} as const;
 
 export const ticketPrioritySchema = {
   type: "integer",

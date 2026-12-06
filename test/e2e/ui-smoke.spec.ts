@@ -47,7 +47,7 @@ test("board renders and ticket dialog actions are wired", async ({ page }) => {
     expect(ticketResponse.status()).toBe(201);
 
     const completedLane = boardPayload.lanes[1];
-    await page.request.patch(`${baseUrl}/api/lanes/${completedLane.id}`, { data: { isCompletionLane: true } });
+    await page.request.patch(`${baseUrl}/api/lanes/${completedLane.id}`, { headers: { "If-Match": (await page.request.get(`${baseUrl}/api/boards/${boardPayload.board.id}/completion-lanes`)).headers().etag }, data: { isCompletionLane: true } });
     const relationTickets = [
       { title: "Parent candidate", priority: 4, isResolved: true },
       { title: "Blocker candidate", priority: 4 },

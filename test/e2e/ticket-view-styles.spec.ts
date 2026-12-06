@@ -93,8 +93,7 @@ test("List and Group share completion tint while archive and context rows retain
       await expect(groupRow(completed.id)).toHaveCSS("background-color", tint);
       await expect(groupRow(completed.id).locator(".ticket-status-icon-resolved")).toBeVisible();
       await expect(groupRow(child.id)).toHaveCSS("background-color", clearBackground);
-      await expect(groupRow(parent.id)).toHaveClass(/\bgroup-ticket-context\b/);
-      await expect(groupRow(parent.id)).toHaveCSS("background-color", tint);
+      await expect(groupRow(parent.id)).toHaveCount(0);
 
       await page.locator("#include-archived-filter").click();
       await expect(groupRow(archived.id)).toHaveCSS("background-color", clearBackground);

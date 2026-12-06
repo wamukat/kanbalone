@@ -65,7 +65,7 @@ test("ticket detail supports focused inline updates", async ({ page }) => {
       laneNames: ["Todo", "Review"],
     });
     const [todoLane, reviewLane] = boardPayload.lanes;
-    await page.request.patch(`${baseUrl}/api/lanes/${todoLane.id}`, { data: { isCompletionLane: true } });
+    await page.request.patch(`${baseUrl}/api/lanes/${todoLane.id}`, { headers: { "If-Match": (await page.request.get(`${baseUrl}/api/boards/${boardPayload.board.id}/completion-lanes`)).headers().etag }, data: { isCompletionLane: true } });
     const ticket = await createTicket(page.request, baseUrl, boardPayload.board.id, {
       laneId: todoLane.id,
       title: "Inline detail ticket",
@@ -202,7 +202,7 @@ test("ticket activity tab renders structured events once", async ({ page }) => {
       laneNames: ["Todo"],
     });
     const [todoLane, reviewLane] = boardPayload.lanes;
-    await page.request.patch(`${baseUrl}/api/lanes/${todoLane.id}`, { data: { isCompletionLane: true } });
+    await page.request.patch(`${baseUrl}/api/lanes/${todoLane.id}`, { headers: { "If-Match": (await page.request.get(`${baseUrl}/api/boards/${boardPayload.board.id}/completion-lanes`)).headers().etag }, data: { isCompletionLane: true } });
     const ticket = await createTicket(page.request, baseUrl, boardPayload.board.id, {
       laneId: todoLane.id,
       title: "Structured event target",

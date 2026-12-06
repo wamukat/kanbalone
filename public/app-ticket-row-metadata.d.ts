@@ -11,7 +11,7 @@ type TicketRowRemoteReference = {
 
 export type TicketRowData = {
   id: number;
-  laneId: number;
+  laneId: number | null;
   parentTicketId?: number | null;
   hasChildren?: boolean;
   title: string;
