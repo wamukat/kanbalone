@@ -486,6 +486,7 @@ function beginBoardOverride() {
   state.boardDetail = null;
   state.boardTickets = [];
   elements.shell.classList.add("custom-view-active");
+  boardModule.syncSettingsVisibility();
   renderBoards();
 }
 
@@ -495,6 +496,7 @@ function endBoardOverride() {
   Object.assign(state, boardBeforeView);
   boardBeforeView = null;
   elements.shell.classList.remove("custom-view-active");
+  boardModule.syncSettingsVisibility();
   renderBoards();
 }
 
