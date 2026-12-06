@@ -159,7 +159,7 @@ test("Group and No Group apply completion and archive filters to the same ordere
       }
       assert.equal(regular.list, baseline.list);
       if (ungrouped) assert.match(regular.header, /1009 tickets/);
-      else assert.match(regular.header, /998 open · 1003 total/);
+      else assert.match(regular.header, /Progress: 5\/1003 complete/);
     }
     const explicitOff = renderGroupViewSections({ ...heading, openOnly: false }, groupFilterOptions, "auto");
     assert.equal(baseline.header, explicitOff.header);

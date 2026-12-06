@@ -11,5 +11,6 @@ export function loadListTicketCollection(api: FetchPage, url:string, options:Loa
 export function loadGroupTicketCollection(api: FetchPage, url:string, options:LoadOptions): Promise<{
   scope: TicketPage;
   matchingIds: number[];
+  matchingRevision?: string;
   boardIdDigits: number;
 }>;

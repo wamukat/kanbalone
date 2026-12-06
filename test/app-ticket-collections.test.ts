@@ -108,6 +108,7 @@ test("Group preserves family and scoped matches across projection revisions with
   assert.equal(calls, 2);
   assert.deepEqual(result.scope.tickets.map(ticket => ticket.id), [1, 2]);
   assert.deepEqual(result.matchingIds, [2]);
+  assert.equal(result.matchingRevision, "2");
   assert.equal(result.boardIdDigits, 3);
 });
 

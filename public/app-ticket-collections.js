@@ -99,5 +99,5 @@ export async function loadGroupTicketCollection(api, url, options) {
     ? matches.tickets.map(ticket => Number(ticket.id))
     : scope.tickets.filter(ticket => (archive || !ticket.isArchived) && (!openOnly || !ticket.isResolved)).map(ticket => Number(ticket.id));
   const boardIdDigits = scope.tickets.reduce((size, ticket) => Math.max(size, String(ticket.id).length), String(maxTicketId).length);
-  return { scope, matchingIds, boardIdDigits };
+  return { scope, matchingIds, matchingRevision: matches?.ticketRevision, boardIdDigits };
 }
