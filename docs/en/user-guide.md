@@ -39,11 +39,11 @@ When another tab or an API client updates a visible ticket, its card or row show
 
 Choose **Flow** in the sidebar to see the board's work. The diagram reads left to right. Solid lines indicate explicit prerequisites, and dashed lines connect children to their parent's completion. Independent tickets at the same dependency stage appear in the same column. Scroll the diagram to see further stages.
 
-Select a ticket to see its prerequisites and Tasks, or choose **Open ticket** for its full details. Related completed tickets appear individually. Turn on **Show unfinished only** to hide completed cards and their lines.
+Click a ticket title to open its details. Tasks start collapsed; use each ticket's **Task count** button to expand or collapse them. Expanded Tasks appear as smaller nodes branching directly from their ticket, with completion marks and excerpts. Refreshing the flow or changing its filter preserves expansion; reloading the page resets it. Click a Task to open its ticket. Hover over a node or use Tab to focus it to highlight its direct connections. Related completed tickets appear individually. Turn on **Show unfinished only** to hide completed tickets and their branches.
 
 The planned order assumes one ticket at a time. Ready tickets take priority from the rightmost eligible lane, then from the top of that lane. The diagram reflects saved progress, and a parent's join is complete once all its children, its own Tasks and its prerequisites are complete.
 
-Tickets in **Progress-excluded lanes** are omitted from the diagram and the planned order. Unfinished prerequisites or children in those lanes can still block work. The card and detail panel identify the tickets it is waiting for.
+Tickets in **Progress-excluded lanes** are omitted from the diagram and the planned order. If an unfinished prerequisite or child from one of those lanes blocks work, its ticket number appears in the waiting ticket's tooltip.
 
 ## 3. Set Up Lanes
 

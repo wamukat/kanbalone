@@ -33,6 +33,9 @@ export function createBoardKeyboardModule(ctx, listModule, {
   function describeOrigin(element) {
     if (!(element instanceof HTMLElement) || !visible(element)) return null;
     if (isBoardTitle(element)) return { id: identity(element) };
+    if (elements.flowBoard.contains(element) && element.matches("[data-flow-open]")) {
+      return { query: `#${CSS.escape(element.id)}`, flowTicketId: Number(element.dataset.flowOpen) };
+    }
     if (elements.listBoard.contains(element) && element.matches(".list-relation-ticket-link[data-open-ticket-id]")) {
       const rowId = Number(element.closest(".list-row")?.dataset.listRowTicketId);
       const blockerId = identity(element);
@@ -76,18 +79,20 @@ export function createBoardKeyboardModule(ctx, listModule, {
     }
     if (target.view === "group" && target.groupTicketId != null && focusGroupEditorTicket?.(target.scroll.groupFocus)) return true;
     if (target.id != null) return focusTitle(target.id, false);
-    const host = target.listRowId != null ? listModule.revealTicket(target.listRowId) :
-      target.view === 'group' ? elements.groupBoard : target.view === 'list' ? elements.listBoard : elements.laneBoard;
-    const element = host?.querySelector(target.query);
+    const host = target.listRowId != null ? listModule.revealTicket(target.listRowId) : ({
+      group: elements.groupBoard, list: elements.listBoard, flow: elements.flowBoard, kanban: elements.laneBoard,
+    })[target.view];
+    const element = host?.querySelector(target.query)
+      ?? (target.flowTicketId != null ? host?.querySelector(`#flow-open-ticket-${target.flowTicketId}`) : null);
     if (!visible(element)) return false;
     element.focus({ preventScroll: true });
     return true;
   }
 
   function focusFallback() {
-    const target = state.viewMode === 'group'
-      ? elements.groupBoard.querySelector('[data-group-action="new-ticket"]') || selectedGroup()
-      : elements.searchInput;
+    const target = state.viewMode === "flow" ? elements.flowBoard.querySelector("#flow-unfinished")
+      : state.viewMode === 'group' ? elements.groupBoard.querySelector('[data-group-action="new-ticket"]') || selectedGroup()
+        : elements.searchInput;
     if (visible(target)) target.focus({ preventScroll: true });
   }
 
@@ -442,7 +447,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
 
   elements.searchInput.addEventListener("input", () => { searchPending = false; });
   function describeCreationShortcut(element) {
-    if (!describeOrigin(element)) return;
+    if (state.viewMode === "flow" || !describeOrigin(element)) return;
     const move = isBoardTitle(element);
     element.setAttribute('aria-keyshortcuts', move ? 'n m' : 'n');
     const description = t(move ? 'N: create a ticket. M: change lane.' : 'N: create a ticket.');
