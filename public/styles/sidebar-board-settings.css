@@ -55,7 +55,7 @@
     position: fixed;
     inset: auto auto var(--space-3) calc(var(--sidebar-width) + var(--space-2));
     width: 320px;
-    max-height: calc(100dvh - var(--space-3) * 2);
+    max-height: calc(100dvh - var(--settings-panel-top, var(--space-3)) - var(--space-3));
     margin: 0;
     padding: var(--space-3);
     overflow: auto;

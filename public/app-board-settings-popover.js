@@ -4,6 +4,13 @@ export function createBoardSettingsPopover({ state, elements }, close) {
   const desktop = matchMedia("(min-width: 901px)");
   const closeButton = panel.querySelector("[data-settings-close]");
   const supported = typeof panel.showPopover === "function" && typeof panel.hidePopover === "function";
+  const toolbar = elements.shell.querySelector(".toolbar");
+
+  function position() {
+    // Search and view controls remain available while the non-modal panel is open.
+    const top = Math.max(12, (toolbar?.getBoundingClientRect().bottom ?? 0) + 8);
+    panel.style.setProperty("--settings-panel-top", `${top}px`);
+  }
 
   function sync() {
     if (!supported) return;
@@ -12,6 +19,7 @@ export function createBoardSettingsPopover({ state, elements }, close) {
     const open = panel.matches(":popover-open");
     if (open && (!desktop.matches || !visible)) panel.hidePopover();
     if (desktop.matches) {
+      position();
       panel.setAttribute("popover", "manual");
       if (visible && !panel.matches(":popover-open")) panel.showPopover();
     } else {
@@ -33,5 +41,6 @@ export function createBoardSettingsPopover({ state, elements }, close) {
     dismiss();
   });
   desktop.addEventListener("change", sync);
+  if (toolbar && supported) new ResizeObserver(position).observe(toolbar);
   return { sync, focus: () => { if (supported && desktop.matches) closeButton.focus({ preventScroll: true }); } };
 }

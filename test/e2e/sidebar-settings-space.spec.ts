@@ -78,6 +78,13 @@ for (const language of ["ja", "en"]) {
       await settings.locator("[data-completion-edit]").click();
       await singleLineLabel(save);
       expect(await sidebar.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await expect.poll(async () => {
+        const bounds = await panel.boundingBox();
+        const toolbar = await page.locator(".toolbar").boundingBox();
+        return bounds!.y >= toolbar!.y + toolbar!.height;
+      }).toBe(true);
+      await page.locator("#search-input").click();
+      await expect(page.locator("#search-input")).toBeFocused();
     } finally { await close(); }
   });
 }

@@ -175,6 +175,7 @@ test("board renders and ticket dialog actions are wired", async ({ page }) => {
         page.evaluate(() => document.documentElement.scrollHeight <= document.documentElement.clientHeight),
       )
       .toBe(true);
+    await page.locator("#delete-board-button").scrollIntoViewIfNeeded();
     await expect
       .poll(async () =>
         page.evaluate(() => {
@@ -187,6 +188,12 @@ test("board renders and ticket dialog actions are wired", async ({ page }) => {
         }),
       )
       .toBe(true);
+    await expect(page.locator("#export-board-button use[href='/icons.svg#download']")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Import board" }).locator("use[href='/icons.svg#upload']")).toHaveCount(1);
+    await expect(page.locator("#board-rename-inline-host")).toContainText("UI Smoke");
+    await expect(page.locator("[data-board-rename-start] use[href='/icons.svg#pencil']")).toHaveCount(1);
+    await expect(page.locator("#delete-board-button use[href='/icons.svg#trash-2']")).toHaveCount(1);
+    await page.locator("[data-settings-close]").click();
     await expect(page.locator("[data-action='rename-lane']").first()).toBeHidden();
     await page.locator("[data-action='toggle-lane-actions']").first().click();
     await expect(page.locator("[data-action='toggle-lane-actions']").first()).toHaveAttribute("aria-expanded", "true");
@@ -253,11 +260,6 @@ test("board renders and ticket dialog actions are wired", async ({ page }) => {
     const resolvedCardStatus = page.getByRole("button", { name: "Parent candidate" }).locator("..").locator(".ticket-status-icon-resolved");
     await expect(resolvedCardStatus).toHaveAttribute("aria-label", "Resolved");
     await expect(resolvedCardStatus.locator(".kanban-card-icon")).toHaveCSS("mask-image", /\/group-row-icons\/check\.svg/);
-    await expect(page.locator("#export-board-button use[href='/icons.svg#download']")).toHaveCount(1);
-    await expect(page.getByRole("button", { name: "Import board" }).locator("use[href='/icons.svg#upload']")).toHaveCount(1);
-    await expect(page.locator("#board-rename-inline-host")).toContainText("UI Smoke");
-    await expect(page.locator("[data-board-rename-start] use[href='/icons.svg#pencil']")).toHaveCount(1);
-    await expect(page.locator("#delete-board-button use[href='/icons.svg#trash-2']")).toHaveCount(1);
     await page.locator("#include-archived-filter").click();
     await expect(page.locator("#include-archived-filter")).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".ticket-card")).toHaveCount(5);
