@@ -7,14 +7,11 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
   let detail = null;
   let boardId = null;
   let signature = "";
-  let rootId = null;
   let selected = null;
-  let trial = [];
   let model;
   let current;
   let loading = false;
   let sourceError = "";
-  let resetNotice = false;
   let onlyOpen = false;
   let taskRequest;
   let taskResult;
@@ -38,11 +35,8 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     current = undefined;
     signature = "";
     boardId = null;
-    rootId = null;
     selected = null;
-    trial = [];
     sourceError = "";
-    resetNotice = false;
     host.replaceChildren();
   }
 
@@ -83,38 +77,41 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     sourceError = "";
     detail = next;
     if (key !== signature) {
-      resetNotice = Boolean(signature && trial.length);
       signature = key;
-      if (!next.tickets.some(ticket => ticket.id === rootId && !ticket.isArchived)) rootId = null;
-      trial = [];
       taskRequest?.abort();
       taskRequest = undefined;
       taskResult = undefined;
-      model = createFlow(detail.tickets, detail.lanes, rootId);
+      model = createFlow(detail.tickets, detail.lanes);
     }
     paint(firstLoad);
   }
 
   function status(ticket) {
     const id = ticket.id;
-    if (current.done.has(id)) return model.isParent(id) ? t("Joined and completed")
-      : ticket.isResolved ? t("Completed") : t("Completed in trial");
-    if (current.run === id) return t("Current trial ticket");
-    const waits = current.waits(id);
-    if (!model.allowed.has(id)) return t("Outside trial scope");
-    if (model.excluded(id) && !model.isParent(id)) return t("Excluded from progress");
-    if (current.cyclic.has(id) && waits.length) return t("Waiting on a dependency cycle");
+    if (model.done.has(id)) return t(model.isParent(id) ? "Join complete" : "Completed");
+    if (model.plan[0] === id) return t("Next ready ticket");
+    const waits = model.waits(id);
+    const excluded = waits.filter(model.excluded);
+    const excludedMessage = excluded.length ? t("Waiting on progress-excluded tickets {refs}", { refs: refs(excluded) }) : "";
+    const cycleMessage = model.cyclic.has(id) ? t("Waiting on a dependency cycle") : "";
     if (model.isParent(id)) {
       const children = model.children.get(id) ?? [];
-      const joined = children.filter(child => current.done.has(child)).length;
+      const joined = children.filter(child => model.done.has(child)).length;
       return [
         children.length ? t("{count}/{total} children complete", { count: joined, total: children.length }) : t("Child data unavailable"),
-        ...(model.taskWait(id) ? [t("Waiting for parent Tasks")] : []),
-        ...(model.blockers.get(id).some(input => !current.done.has(input)) ? [t("Waiting on dependencies")] : []),
-      ].join(" · ");
+        model.taskWait(id) && t("Waiting for parent Tasks"),
+        model.blockers.get(id).some(input => !model.done.has(input) && !model.excluded(input)) && t("Waiting on dependencies"),
+        excludedMessage,
+        cycleMessage,
+      ].filter(Boolean).join(" · ");
     }
-    if (waits.length) return t("Waiting on {refs}", { refs: refs(waits) });
-    return t("Ready, waiting for the slot");
+    const otherWaits = waits.filter(input => !model.excluded(input));
+    if (waits.length) return [
+      otherWaits.length && t("Waiting on {refs}", { refs: refs(otherWaits) }),
+      excludedMessage,
+      cycleMessage,
+    ].filter(Boolean).join(" · ");
+    return t("Ready");
   }
 
   function paint(revealSelected = false) {
@@ -125,17 +122,14 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     const focusedId = previousFocus?.id;
     const focusedNode = previousFocus?.dataset.flowSelect;
     const focusedAction = previousFocus?.dataset.flowAction;
-    current = model.inspect(trial, onlyOpen);
+    current = model.inspect(onlyOpen);
+    const next = model.plan[0];
     const shown = new Set(current.visible.map(ticket => ticket.id));
     if (!shown.has(selected)) {
-      selected = shown.has(current.run) ? current.run : shown.has(rootId) ? rootId : current.visible[0]?.id ?? null;
+      selected = shown.has(next) ? next : current.visible[0]?.id ?? null;
     }
     const names = laneNames();
-    const scopeOptions = detail.tickets.filter(ticket => !ticket.isArchived)
-      .toSorted((a, b) => Number(model.isParent(b.id)) - Number(model.isParent(a.id)) || a.id - b.id)
-      .map(ticket => `<option value="${ticket.id}" ${ticket.id === rootId ? "selected" : ""}>#${ticket.id} ${esc(ticket.title)}</option>`);
-    const plan = onlyOpen ? current.plan : [...trial, ...current.plan];
-    const message = sourceError || (loading ? t("Refreshing flow…") : resetNotice ? t("Board changed. The trial was reset.") : "");
+    const message = sourceError || (loading ? t("Refreshing flow…") : "");
     let firstColumn = Infinity, lastColumn = 0;
     for (const ticket of current.visible) {
       const column = model.columns.get(ticket.id);
@@ -144,19 +138,15 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     }
     host.innerHTML = `
       <div class="flow-toolbar">
-        <label for="flow-scope">${tr("Flow scope")}</label>
-        <select id="flow-scope"><option value="">${tr("Entire board")}</option>${scopeOptions.join("")}</select>
         <label class="flow-check"><input type="checkbox" id="flow-unfinished" ${onlyOpen ? "checked" : ""}> ${tr("Show unfinished only")}</label>
         <button type="button" class="icon-button ghost" data-flow-action="refresh" aria-label="${tr("Refresh flow")}" title="${tr("Refresh flow")}">${icon("rotate-ccw")}</button>
       </div>
       <div class="flow-summary" aria-live="polite">
-        <span>${tr("Trial · one ticket at a time")}</span>
-        <span>${current.run ? tr("Current: {ref}", { ref: refs([current.run]) }) : tr("No ticket ready")}</span>
-        <span class="muted">${tr("{count}/{total} trial steps complete", { count: trial.length, total: model.work.length })}</span>
+        <span>${next ? tr("Next ready ticket: {ref}", { ref: refs([next]) }) : tr("No ticket ready")}</span>
         ${message ? `<span class="flow-notice">${esc(message)}</span>` : ""}
       </div>
-      ${plan.length ? `<ol class="flow-plan" aria-label="${tr("Trial order")}">${plan.map(id =>
-        `<li class="${current.done.has(id) ? "is-done" : ""}" ${id === current.run ? 'aria-current="step"' : ""}>#${id}</li>`).join("")}</ol>` : ""}
+      ${model.plan.length ? `<ol class="flow-plan" aria-label="${tr("Planned order")}">${model.plan.map(id =>
+        `<li ${id === next ? 'aria-current="step"' : ""}>#${id}</li>`).join("")}</ol>` : ""}
       ${current.visible.length ? `
         <div class="flow-legend muted"><span>${tr("Dependency")}</span><span>${tr("Child completion")}</span></div>
         <div class="flow-scroll" role="region" aria-label="${tr("Ticket dependency diagram")}" tabindex="0">
@@ -171,7 +161,7 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
             ${current.visible.map(ticket => {
               const id = ticket.id;
               const parent = model.isParent(id);
-              return `<article class="flow-card ${parent ? "is-parent" : ""} ${current.done.has(id) ? "is-done" : ""} ${current.run === id ? "is-running" : ""}" data-flow-ticket="${id}" style="grid-column:${model.columns.get(id) - firstColumn + 1}">
+              return `<article class="flow-card ${parent ? "is-parent" : ""} ${model.done.has(id) ? "is-done" : ""} ${next === id ? "is-next" : ""}" data-flow-ticket="${id}" style="grid-column:${model.columns.get(id) - firstColumn + 1}">
                 <div class="flow-card-meta"><span>#${id}${parent ? ` · ${tr("Parent join")}` : ticket.parentTicketId != null ? ` · ${tr("Child ticket")}` : ""}</span><span>${esc(names.get(ticket.laneId) ?? "")}</span></div>
                 <button type="button" class="flow-card-title" data-flow-select="${id}" aria-pressed="${id === selected}">${esc(ticket.title)}</button>
                 <div class="flow-card-status">${esc(status(ticket))}</div>
@@ -203,15 +193,11 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     const panel = host.querySelector(".flow-detail");
     if (!panel) return;
     const ticket = model.byId.get(selected);
-    const controls = `<button type="button" class="icon-button ghost" data-flow-action="reset" ${trial.length ? "" : "disabled"} title="${tr("Reset trial")}" aria-label="${tr("Reset trial")}">${icon("rotate-ccw")}</button>`;
-    if (!ticket) {
-      panel.innerHTML = trial.length ? controls : "";
-      return;
-    }
+    if (!ticket) return;
     const parent = model.isParent(ticket.id);
     const inputs = model.blockers.get(ticket.id) ?? [];
     const children = model.children.get(ticket.id) ?? [];
-    const renderRefs = ids => ids.map(id => `<span class="flow-ref">${current.done.has(id) ? "✓ " : ""}#${id}</span>`).join("");
+    const renderRefs = ids => ids.map(id => `<span class="flow-ref">${model.done.has(id) ? "✓ " : ""}#${id}${model.excluded(id) ? ` · ${tr("Excluded from progress")}` : ""}</span>`).join("");
     const tasks = taskResult?.id === ticket.id ? taskResult : null;
     const taskList = tasks?.error ? `<p role="status">${esc(tasks.error)}</p><button type="button" data-flow-action="tasks">${tr("Retry Tasks")}</button>`
       : tasks ? tasks.items.map(task => `<details><summary>${tr("Task {number}", { number: task.number })} · ${tr(task.done ? "Completed" : "Unfinished")}</summary>
@@ -220,11 +206,7 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     panel.innerHTML = `
       <div class="flow-detail-top">
         <div><h3>#${ticket.id} ${esc(ticket.title)}</h3><span>${esc(status(ticket))}</span></div>
-        <div class="flow-detail-actions">
-          <button type="button" data-flow-action="open">${tr("Open ticket")}</button>
-          ${controls}
-          ${current.run === ticket.id ? `<button type="button" class="primary-action" data-flow-action="complete" ${loading || sourceError ? "disabled" : ""}>${tr("Try completion")}</button>` : ""}
-        </div>
+        <button type="button" data-flow-action="open">${tr("Open ticket")}</button>
       </div>
       ${inputs.length ? `<div class="flow-detail-refs"><span>${tr("Dependencies")}</span>${renderRefs(inputs)}</div>` : ""}
       ${parent ? `<div class="flow-detail-refs"><span>${tr("Children")}</span>${renderRefs(children)}</div>` : ""}
@@ -237,8 +219,7 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     const request = Object.assign(new AbortController(), { ticketId: id });
     taskRequest = request;
     const source = signature;
-    const scope = rootId;
-    const accepts = () => request === taskRequest && isCurrent() && source === signature && scope === rootId && selected === id;
+    const accepts = () => request === taskRequest && isCurrent() && source === signature && selected === id;
     try {
       const result = await api(`/api/tickets/${id}/tasks`, { signal: request.signal });
       if (!accepts()) return;
@@ -253,24 +234,11 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
   }
 
   host.addEventListener("change", event => {
-    if (!isCurrent() || !detail) return;
-    if (event.target.id === "flow-unfinished") {
-      onlyOpen = event.target.checked;
-      try { localStorage.setItem(preferenceKey(boardId), String(onlyOpen)); }
-      catch { /* Session-only preference. */ }
-    } else if (event.target.id === "flow-scope") {
-      rootId = Number(event.target.value) || null;
-      trial = [];
-      selected = null;
-      taskRequest?.abort();
-      taskRequest = undefined;
-      taskResult = undefined;
-      resetNotice = false;
-      model = createFlow(detail.tickets, detail.lanes, rootId);
-      const region = host.querySelector(".flow-scroll");
-      if (region) region.scrollTo(0, 0);
-    } else return;
-    paint(event.target.id === "flow-scope");
+    if (!isCurrent() || !detail || event.target.id !== "flow-unfinished") return;
+    onlyOpen = event.target.checked;
+    try { localStorage.setItem(preferenceKey(boardId), String(onlyOpen)); }
+    catch { /* Session-only preference. */ }
+    paint();
   });
 
   host.addEventListener("click", event => {
@@ -289,15 +257,6 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     } else if (action === "tasks") {
       taskResult = undefined;
       paintDetail();
-    } else if (action === "reset") {
-      trial = [];
-      selected = null;
-      resetNotice = false;
-      paint(true);
-    } else if (action === "complete" && !loading && !sourceError && state.boardNavigationReady && current.run === selected) {
-      trial.push(selected);
-      selected = model.inspect(trial, onlyOpen).run ?? rootId ?? model.byId.get(selected).parentTicketId ?? selected;
-      paint(true);
     }
   });
 

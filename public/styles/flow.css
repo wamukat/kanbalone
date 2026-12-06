@@ -26,7 +26,6 @@
 .flow-toolbar,
 .flow-summary,
 .flow-legend,
-.flow-detail-actions,
 .flow-detail-refs {
   display: flex;
   flex-wrap: wrap;
@@ -36,12 +35,6 @@
 
 .flow-toolbar {
   padding-block: var(--space-2) var(--space-4);
-}
-
-.flow-toolbar select {
-  width: auto;
-  max-width: min(28rem, 100%);
-  min-width: 0;
 }
 
 .flow-check {
@@ -82,11 +75,6 @@
   color: var(--accent);
   background: var(--accent-soft);
   font-weight: var(--font-weight-semibold);
-}
-
-.flow-plan li.is-done {
-  color: var(--muted);
-  text-decoration: line-through;
 }
 
 .flow-legend {
@@ -163,7 +151,7 @@
 
 .flow-card.is-done { background: var(--surface-2); }
 .flow-card.is-parent { border-style: double; border-width: 3px; }
-.flow-card.is-running { border-color: var(--accent); }
+.flow-card.is-next { border-color: var(--accent); }
 .flow-card:has([aria-pressed="true"]) { box-shadow: var(--control-focus-ring); }
 .flow-card-meta {
   display: flex;
@@ -189,7 +177,7 @@
   font-size: var(--font-size-meta);
 }
 
-.is-running .flow-card-status { color: var(--accent); }
+.is-next .flow-card-status { color: var(--accent); }
 .flow-task-count { padding-top: var(--space-1); border-top: 1px solid var(--border-soft); }
 .flow-empty { color: var(--muted); padding: var(--space-4); background: var(--surface-inset); }
 
