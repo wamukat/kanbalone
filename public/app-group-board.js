@@ -551,8 +551,10 @@ export function createGroupBoardModule(ctx) {
     }
     const lanes = state.boardDetail?.lanes ?? [];
     const filterStatus = ticketLoadError ? "error" : ticketLoadPending || !isCurrentTicketScope() ? "loading" : "ready";
+    // Populated rows keep showing the accepted matches during a refresh.
+    const emptyStateStatus = matchingIds.size === 0 ? filterStatus : null;
     const ticketKey = JSON.stringify([
-      boardId, loadedSelection, ticketRevision, matchKey, loadedFilterUrl, filterStatus, boardIdDigits, getLocale(), !!groups.length,
+      boardId, loadedSelection, ticketRevision, matchKey, loadedFilterUrl, emptyStateStatus, boardIdDigits, getLocale(), !!groups.length,
       lanes.map((lane) => [lane.id, lane.name, lane.isProgressExcludedLane]),
     ]);
     const updateTickets = ticketKey !== renderedTicketKey;

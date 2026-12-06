@@ -168,6 +168,47 @@ test("retained Group rows update disabled actions during a pending description s
   } finally { release(); await close(); }
 });
 
+test("a Group snapshot retry after a description save retains unaffected ticket rows", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  let releaseRetry = () => {};
+  const retry = new Promise<void>(resolve => { releaseRetry = resolve; });
+  try {
+    // Exercise the description save's explicit refresh without a competing SSE refresh.
+    await page.addInitScript(() => Object.defineProperty(window, "EventSource", {
+      value: class { static CLOSED = 2; readyState = 1; addEventListener() {} close() {} },
+    }));
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Coherent Group refresh", laneNames: ["Todo"] });
+    const group = await (await page.request.post(`${baseUrl}/api/boards/${board.id}/groups`, { data: { name: "Delivery" } })).json();
+    const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Unchanged row", groupId: group.id });
+    await page.goto(`${baseUrl}/boards/${board.id}/group`);
+    await expect(page.locator(".group-ticket-row")).toHaveCount(1);
+    await rememberRows(page);
+    await page.locator('[data-group-action="edit-description"]').click();
+    await page.locator('[name="description"]').fill("Saved description");
+
+    let projectionReads = 0;
+    await page.route(`**/api/boards/${board.id}/group-tickets?**`, async route => {
+      const read = ++projectionReads;
+      if (read === 1) await updateTicket(page.request, baseUrl, ticket.id, { bodyMarkdown: "Background body update" });
+      if (read === 2) await retry;
+      await route.continue();
+    });
+    await page.locator('[data-group-form="description"] button[type="submit"]').click();
+    await expect.poll(() => projectionReads).toBe(2);
+    await expect(page.locator("[data-group-load-status]")).toHaveText("Loading tickets... · Showing previous results");
+    const remove = page.locator(`[data-group-remove="${ticket.id}"]`);
+    await expect(remove).toBeDisabled();
+    expect(await rowsRetained(page)).toBe(true);
+    releaseRetry();
+    await expect(page.locator(".group-description")).toContainText("Saved description");
+    await expect(remove).toBeEnabled();
+    await expect(page.locator("[data-group-load-status]")).toHaveCount(0);
+    expect(projectionReads).toBe(2);
+    expect(await rowsRetained(page)).toBe(true);
+    expect((await (await page.request.get(`${baseUrl}/api/groups/${group.id}`)).json()).descriptionMarkdown).toBe("Saved description");
+  } finally { releaseRetry(); await close(); }
+});
+
 test("Group cached form sections recover from failed saves without losing drafts", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {
