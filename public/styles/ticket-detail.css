@@ -634,11 +634,56 @@ a.ticket-external-reference-ref:hover {
 
 
 
-.ticket-visit-tabs {
+.ticket-visit-controls {
+  display: flex;
   flex: none;
+  align-items: center;
   flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
   margin-inline: var(--space-3);
   margin-bottom: var(--space-3);
+  padding-bottom: 0.2rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--text-muted) 16%, transparent);
+}
+
+.ticket-visit-controls .ticket-visit-tabs {
+  flex-wrap: wrap;
+  min-width: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.ticket-section-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  margin-inline-start: auto;
+  font-size: var(--font-size-label);
+}
+
+.ticket-section-nav a,
+.ticket-child-progress {
+  color: var(--accent);
+  text-underline-offset: 0.16em;
+}
+
+.ticket-section-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--space-6);
+  white-space: nowrap;
+}
+
+#ticket-task-progress {
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-dialog:has(#ticket-visit-controls[hidden]) .ticket-child-progress {
+  display: none;
 }
 
 .ticket-visit-changes {

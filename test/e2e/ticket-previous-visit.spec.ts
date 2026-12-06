@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { createBoard, createTicket, startTestApp } from "./helpers.js";
+import { createBoard, createTicket, startTestApp, updateTicket } from "./helpers.js";
 
 const changes = (page: Page) => page.locator("#ticket-visit-changes");
 const snapshotPath = "**/api/tickets/*/change-snapshot";
@@ -29,6 +29,7 @@ async function savedBody(page: Page, id: number) {
 
 test("the displayed comparison stays fixed while the current ticket updates", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
+  const releaseRefresh = deferred();
   try {
     const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Visits", laneNames: ["Work", "Review"] });
     const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Restore notes", bodyMarkdown: "Revision A" });
@@ -78,7 +79,31 @@ test("the displayed comparison stays fixed while the current ticket updates", as
     await patch("Revision C");
     const comment = await page.request.post(api() + "/comments", { data: { bodyMarkdown: "The attachment checks out", updater: "Ops" } });
     expect(comment.status()).toBe(201);
-    await expect(changes(page)).toContainText("Updated while open");
+    await expect(changes(page).locator("#ticket-visit-update")).toBeVisible();
+    await expect(changes(page)).not.toContainText("Revision C");
+
+    let refreshStarted = false;
+    await page.route(api(), async route => {
+      const response = await route.fetch();
+      refreshStarted = true;
+      await releaseRefresh.promise;
+      await route.fulfill({ response });
+    }, { times: 1 });
+    await page.locator('.ticket-section-nav [data-ticket-jump="body"]').press("Enter");
+    const body = page.locator("#ticket-view-body");
+    await expect(body).toBeFocused();
+    await expect(body).toContainText("Revision B");
+    await expect.poll(() => refreshStarted).toBe(true);
+    const refreshed = page.waitForResponse(response => response.url() === api());
+    releaseRefresh.resolve();
+    await (await refreshed).finished();
+    await page.evaluate(() => new Promise<void>(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    }));
+    await expect(body).toBeFocused();
+    await expect(body).toContainText("Revision B");
+    await page.getByRole("tab", { name: "Changes since last view" }).click();
+    await expect(changes(page)).toContainText("Revision A");
     await expect(changes(page)).not.toContainText("Revision C");
 
     await page.getByRole("tab", { name: "Current ticket" }).click();
@@ -113,9 +138,75 @@ test("the displayed comparison stays fixed while the current ticket updates", as
     await page.reload();
     await expect(changes(page)).toContainText("No changes since last view");
   } finally {
+    releaseRefresh.resolve();
     await close();
   }
 });
+
+for (const language of ["en", "ja"] as const) {
+  test(`section links fit the comparison controls and remain reachable when resized (${language})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.addInitScript(locale => localStorage.setItem("kanbalone:language", locale), language);
+    const { baseUrl, close } = await startTestApp(page);
+    try {
+      const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Reading layout", laneNames: ["Todo"] });
+      const laneId = lanes[0].id;
+      const ticket = await createTicket(page.request, baseUrl, board.id, { laneId, title: "Visit layout", bodyMarkdown: "Before" });
+      await createTicket(page.request, baseUrl, board.id, { laneId, title: "Child work", parentTicketId: ticket.id });
+      expect((await page.request.post(`${baseUrl}/api/tickets/${ticket.id}/tasks`, { data: { bodyMarkdown: "Check layout" } })).status()).toBe(201);
+      await page.goto(`${baseUrl}/tickets/${ticket.id}`);
+      await expect.poll(() => savedBody(page, ticket.id)).toBe("Before");
+      await updateTicket(page.request, baseUrl, ticket.id, { bodyMarkdown: "After" });
+      await page.reload();
+      await expect(changes(page)).toBeVisible();
+      await expect(page.locator("#ticket-task-progress")).toHaveText("0/1");
+      const dialog = page.locator("#editor-dialog");
+      const bar = dialog.locator("#ticket-visit-controls");
+      const links = bar.locator("nav a:not([hidden])");
+      await expect(links).toHaveCount(4);
+      await expect.poll(async () => (await dialog.boundingBox())!.width).toBe(720);
+      const oneRow = () => bar.evaluate(element => {
+        const bounds = element.getBoundingClientRect();
+        const tabs = element.querySelector("#ticket-visit-tabs")!.getBoundingClientRect();
+        return [...element.querySelectorAll("nav a")].every(link => {
+          const rect = link.getBoundingClientRect();
+          return rect.width > 0 && rect.left >= tabs.right && rect.right <= bounds.right
+            && rect.top < tabs.bottom && rect.bottom > tabs.top;
+        });
+      });
+      expect(await oneRow()).toBe(true);
+      await page.addStyleTag({ content: `
+        #ticket-visit-controls :is(button, nav) {
+          font-family: Arial, sans-serif;
+          letter-spacing: 0.04em;
+        }
+      ` });
+      await page.locator("#ticket-visit-normal-tab").click();
+      expect(await oneRow()).toBe(true);
+      await page.locator("#ticket-visit-changes-tab").click();
+      expect(await oneRow()).toBe(true);
+
+      const handle = (await dialog.locator("#editor-dialog-resize-handle").boundingBox())!;
+      const x = handle.x + handle.width / 2;
+      const y = handle.y + handle.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x - 240, y);
+      await page.mouse.up();
+      await expect.poll(async () => (await dialog.boundingBox())!.width).toBeLessThan(720);
+      expect(await bar.evaluate(element => {
+        const bounds = element.getBoundingClientRect();
+        return [...element.querySelectorAll("nav a")].every(link => {
+          const rect = link.getBoundingClientRect();
+          return rect.width > 0 && rect.left >= bounds.left && rect.right <= bounds.right && rect.bottom <= bounds.bottom;
+        });
+      })).toBe(true);
+      await bar.locator('[data-ticket-jump="tasks"]').press("Enter");
+      await expect(page.locator("#ticket-tasks-heading")).toBeFocused();
+      await expect(page.locator("#ticket-visit-normal-tab")).toHaveAttribute("aria-selected", "true");
+    } finally { await close(); }
+  });
+}
 
 test("failed reads and writes do not replace the browser comparison point", async ({ page, context }) => {
   const { baseUrl, close } = await startTestApp(page);

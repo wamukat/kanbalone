@@ -297,6 +297,18 @@ test("remote refresh button updates the open ticket detail", async ({ page }) =>
     await expect(page.locator("#editor-header-title")).toHaveText("Initial remote title");
 
     await showCurrentTicket(page);
+    const jump = (name: string) => page.locator(`.ticket-section-nav [data-ticket-jump="${name}"]`).press("Enter");
+    for (const bodyMode of ["remote", "diff", "local"]) {
+      const tab = page.locator(`#ticket-body-tabs [data-ticket-body-tab="${bodyMode}"]`);
+      await tab.click();
+      const body = page.locator("#ticket-view-body");
+      const content = await body.innerText();
+      await jump("tasks");
+      await jump("body");
+      await expect(tab).toBeFocused();
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      await expect(body).toHaveText(content);
+    }
     await page.locator("[data-refresh-remote-ticket]").click();
     await expect(page.locator("#editor-header-title")).toHaveText("Refreshed remote title");
     await expect(page.getByText("Remote snapshot refreshed")).toBeVisible();

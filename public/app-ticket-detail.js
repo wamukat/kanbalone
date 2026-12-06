@@ -305,6 +305,7 @@ export function createTicketDetailModule(ctx) {
     const relationsHtml = renderers.renderTicketRelations(ticket);
     elements.ticketRelations.innerHTML = relationsHtml;
     elements.ticketRelations.hidden = !relationsHtml;
+    ctx.syncRelationLink(Boolean(relationsHtml));
   }
 
   function startInlineEdit(field) {

@@ -4,7 +4,7 @@ import { icon } from "./icons.js";
 
 /** @typedef {{number: number, bodyMarkdown: string, bodyHtml: string, done: boolean, revision: number}} TicketTask */
 /** @typedef {{number: number | null, originalBody: string, revision: number | null, removed: boolean}} TaskDraft */
-/** @typedef {{ticketId: number, isCurrent: () => boolean, tasks: TicketTask[], loaded: boolean,
+/** @typedef {{ticketId: number, isCurrent: () => boolean, tasks: TicketTask[], loaded: boolean, progressKnown: boolean,
  * loading: boolean, loadVersion: number, refreshQueued: boolean, busy: boolean, draft: TaskDraft | null,
  * error: string, status: string, reloadNeeded: boolean}} TaskSession */
 /** @typedef {{
@@ -14,6 +14,7 @@ import { icon } from "./icons.js";
  * confirmAndRun: (options: {title: string, message: string, submitLabel: string, run: () => Promise<void>}) => Promise<boolean>,
  * captureDialogScope: () => () => boolean,
  * onSaved: (ticketId: number) => Promise<void>,
+ * onProgress: (summary: {done: number, total: number} | null) => void,
  * isSaveShortcut: (event: KeyboardEvent) => boolean,
  * imageAttachments: {
  *   bind: (input: HTMLTextAreaElement, isCurrent: () => boolean) => void,
@@ -32,7 +33,7 @@ export function createTicketTasks(host, ctx) {
   const searchLabel = esc(t("Search Task text"));
   host.innerHTML = `
     <header class="ticket-task-heading">
-      <h3 id="ticket-tasks-heading">${esc(t("Tasks"))}</h3>
+      <h3 id="ticket-tasks-heading" tabindex="-1">${esc(t("Tasks"))}</h3>
       <div class="ticket-task-controls">
         <button id="ticket-task-open-only" type="button" class="ghost group-text-action ticket-task-open-only" aria-pressed="false" hidden>
           ${icon("circle")}<span>${esc(t("Open only"))}</span>
@@ -219,6 +220,8 @@ export function createTicketTasks(host, ctx) {
       if (!current(session) || version !== session.loadVersion) return;
       session.tasks = result.tasks;
       session.loaded = true;
+      session.progressKnown = true;
+      syncProgress(session);
       if (resolveConflict) {
         session.reloadNeeded = false;
         session.error = "";
@@ -242,6 +245,8 @@ export function createTicketTasks(host, ctx) {
       renderList(session);
     } catch {
       if (!current(session) || version !== session.loadVersion) return;
+      session.progressKnown = false;
+      syncProgress(session);
       if (!session.loaded || resolveConflict) {
         session.error = t("Tasks could not be loaded.");
         session.reloadNeeded = true;
@@ -265,6 +270,7 @@ export function createTicketTasks(host, ctx) {
 
   function reset() {
     active = null;
+    ctx.onProgress(null);
     if (list.contains(form)) list.before(form, notice);
     imageAttachments.reset(body);
     body.value = "";
@@ -274,11 +280,18 @@ export function createTicketTasks(host, ctx) {
     host.hidden = true;
   }
 
+  /** @param {TaskSession} session */
+  function syncProgress(session) {
+    ctx.onProgress(session.progressKnown
+      ? { done: session.tasks.filter(task => task.done).length, total: session.tasks.length }
+      : null);
+  }
+
   /** @param {number} ticketId */
   function open(ticketId) {
     if (active?.ticketId === ticketId && current(active)) return;
     reset();
-    active = { ticketId, isCurrent: ctx.captureDialogScope(), tasks: [], loaded: false, loading: false,
+    active = { ticketId, isCurrent: ctx.captureDialogScope(), tasks: [], loaded: false, progressKnown: false, loading: false,
       loadVersion: 0, refreshQueued: false, busy: false, draft: null, error: "", status: "", reloadNeeded: false };
     host.hidden = false;
     void load(active);
@@ -355,6 +368,7 @@ export function createTicketTasks(host, ctx) {
             && draft.originalBody === task.bodyMarkdown) draft.revision = task.revision;
       }
       if (savedDraft) clearDraft(session);
+      syncProgress(session);
       session.status = t(method === "POST" ? "Task added." : method === "DELETE" ? "Task deleted." : "Task updated.");
       // A refresh error must not turn an already successful write into a retry.
       void ctx.onSaved(session.ticketId).catch(() => {});
@@ -363,6 +377,10 @@ export function createTicketTasks(host, ctx) {
       const operationError = /** @type {{status?: number} | null} */ (err);
       session.reloadNeeded = operationError?.status === 409 || operationError?.status === 428
         || (number !== null && operationError?.status === 404);
+      if (session.reloadNeeded) {
+        session.progressKnown = false;
+        syncProgress(session);
+      }
       session.error = session.reloadNeeded
         ? t("The Task changed. Reload Tasks before trying again. Your draft will be kept.")
         : err instanceof Error ? err.message : t("Task could not be saved.");

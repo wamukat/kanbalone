@@ -30,10 +30,17 @@ export function createTicketDetailRenderers(ctx) {
     const groupHistory = archivedGroupLabel && archivedGroup.name !== group?.name
       ? `<span class="muted">${ctx.escapeHtml(archivedGroupLabel)}</span>`
       : "";
+    const children = ticket.children ?? [];
+    const done = children.filter(child => child.isResolved).length;
+    const total = children.length;
+    const childProgress = total
+      ? `<div class="ticket-meta-row"><a class="ticket-child-progress" href="#ticket-child-relations" data-ticket-jump="children" aria-label="${ctx.escapeHtml(t("Children: {done} of {total} completed", { done, total }))}">${t("Children")} ${done}/${total}</a></div>`
+      : "";
     return `
       <div class="ticket-meta-row ticket-lane-meta">${icon("columns-3")}<span class="visually-hidden">${t("Lane:")}</span> <span>${ctx.escapeHtml(laneLabel)}</span></div>
       <div class="ticket-meta-row ticket-group-meta">${icon("folder-tree")}<span class="visually-hidden">${t("Group:")}</span> ${groupLink || groupHistory ? groupLink + groupHistory : `<span class="muted">${t("Unassigned")}</span>`}</div>
       ${tags ? `<div class="ticket-meta-row ticket-tags-meta">${tags}</div>` : ""}
+      ${childProgress}
     `;
   }
 
@@ -103,7 +110,7 @@ export function createTicketDetailRenderers(ctx) {
       parts.push(renderRelationRow(t("Parent"), "folder-up", renderRelationChip(ticket.parent, "parent", ticket.isArchived)));
     }
     if (ticket.children.length) {
-      parts.push(renderRelationRow(t("Children"), "folder-tree", ticket.children.map((child) => renderRelationChip(child, "child", ticket.isArchived)).join("")));
+      parts.push(renderRelationRow(t("Children"), "folder-tree", ticket.children.map((child) => renderRelationChip(child, "child", ticket.isArchived)).join(""), true));
     }
     if (ticket.blockers.length) {
       parts.push(renderRelationRow(t("Blocked By"), "octagon-alert", ticket.blockers.map((blocker) => renderRelationChip(blocker, "blocked-by", ticket.isArchived)).join("")));
@@ -117,10 +124,10 @@ export function createTicketDetailRenderers(ctx) {
     return parts.join("");
   }
 
-  function renderRelationRow(label, iconName, chips) {
+  function renderRelationRow(label, iconName, chips, children = false) {
     return `
-      <div class="ticket-relation-row">
-        <span class="ticket-relation-label muted">${icon(iconName)}<span>${ctx.escapeHtml(label)}</span></span>
+      <div class="ticket-relation-row"${children ? ' id="ticket-child-relations" role="group" aria-labelledby="ticket-child-relations-label" tabindex="-1"' : ''}>
+        <span class="ticket-relation-label muted"${children ? ' id="ticket-child-relations-label"' : ''}>${icon(iconName)}<span>${ctx.escapeHtml(label)}</span></span>
         <span class="ticket-relation-chips">${chips}</span>
       </div>
     `;

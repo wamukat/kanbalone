@@ -27,6 +27,8 @@ test("Task Markdown, filters, counts, attribution and independent completion per
     await expect(card).toBeVisible();
     await showCurrentTicket(page);
     await expect(card.locator(".ticket-task-count")).toHaveCount(0);
+    const progress = page.locator("#ticket-task-progress");
+    await expect(progress).toHaveText("0/0");
 
     const search = page.locator("#ticket-task-search");
     const query = page.locator("#ticket-task-query");
@@ -77,6 +79,7 @@ test("Task Markdown, filters, counts, attribution and independent completion per
     await expect.poll(() => first.locator("img").evaluate(element => (element as HTMLImageElement).naturalWidth)).toBe(1);
     await addTask(page, "Release% checklist");
     await expect(card.locator(".ticket-card-meta-icons .ticket-task-count")).toHaveText("0/2");
+    await expect(progress).toHaveText("0/2");
 
     await expect(query).toBeHidden();
     await search.press("Enter");
@@ -89,6 +92,7 @@ test("Task Markdown, filters, counts, attribution and independent completion per
     await second.locator("[data-task-done]").click();
     await expect(second.locator("[data-task-done]")).toBeChecked();
     await expect(card.locator(".ticket-task-count")).toHaveText("1/2");
+    await expect(progress).toHaveText("1/2");
     await onlyOpen.click();
     await expect(onlyOpen).toHaveAttribute("aria-pressed", "true");
     await expect(second).toHaveCount(0);
@@ -105,6 +109,7 @@ test("Task Markdown, filters, counts, attribution and independent completion per
     await page.locator("#activity-tab-button").click();
     await second.locator("[data-task-done]").click();
     await expect(page.locator("#ticket-activity")).toContainText("Reopened Task #2");
+    await expect(progress).toHaveText("0/2");
     await expect(page.locator("#activity-tab-button")).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#ticket-activity .record-updater").first()).toHaveText("Release team");
 
@@ -112,6 +117,7 @@ test("Task Markdown, filters, counts, attribution and independent completion per
     await expect(page.getByText("Delete Task #2?", { exact: true })).toBeVisible();
     await page.locator("#ux-dialog").getByRole("button", { name: "Delete", exact: true }).click();
     await expect(second).toHaveCount(0);
+    await expect(progress).toHaveText("0/1");
     await addTask(page, "Verify delivery");
     await expect(taskRow(page, 3)).toContainText("Verify delivery");
 
@@ -121,6 +127,7 @@ test("Task Markdown, filters, counts, attribution and independent completion per
     await page.reload();
     await showCurrentTicket(page);
     await expect(taskRow(page, 3)).toContainText("Verify delivery");
+    await expect(progress).toHaveText("0/2");
     await expect(first.locator("img")).toBeVisible();
     const stored = await (await page.request.get(`${baseUrl}/api/tickets/${ticket.id}/tasks`)).json();
     expect(stored).toMatchObject({ taskCount: 2, doneTaskCount: 0, tasks: [{ number: 1, done: false }, { number: 3, done: false }] });
@@ -289,6 +296,7 @@ test("a delayed Task list stays scoped to the ticket that requested it", async (
     const second = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Second ticket" });
     const firstTasks = `${baseUrl}/api/tickets/${first.id}/tasks`;
     expect((await page.request.post(firstTasks, { data: { bodyMarkdown: "First task body" } })).status()).toBe(201);
+    expect((await page.request.post(firstTasks, { data: { bodyMarkdown: "Other first Task" } })).status()).toBe(201);
     expect((await page.request.post(`${baseUrl}/api/tickets/${second.id}/tasks`, { data: { bodyMarkdown: "Second task body" } })).status()).toBe(201);
 
     let received!: (response: APIResponse) => void;
@@ -303,17 +311,21 @@ test("a delayed Task list stays scoped to the ticket that requested it", async (
     await page.goto(`${baseUrl}/boards/${board.id}`);
     await page.getByRole("button", { name: "First ticket", exact: true }).click();
     expect((await initialTasks).status()).toBe(200);
+    const progress = page.locator("#ticket-task-progress");
+    await expect(progress).toBeHidden();
     await page.keyboard.press("Escape");
     await expect(page.locator("#editor-dialog")).toBeHidden();
     await page.getByRole("button", { name: "Second ticket", exact: true }).click();
     await showCurrentTicket(page);
     await expect(taskRow(page, 1)).toContainText("Second task body");
+    await expect(progress).toHaveText("0/1");
     await page.locator("#ticket-task-search").click();
     await page.locator("#ticket-task-query").fill("Second task");
     const delayed = page.waitForResponse(response => response.url() === firstTasks);
     release();
     expect((await delayed).status()).toBe(200);
     await expect(taskRow(page, 1)).toContainText("Second task body");
+    await expect(progress).toHaveText("0/1");
     await expect(page.locator("#ticket-task-query")).toHaveValue("Second task");
     await page.locator("#ticket-task-add").click();
     await expect(page.locator("#ticket-task-save")).toHaveAccessibleName("追加");
