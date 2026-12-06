@@ -14,7 +14,7 @@ Kanbalone is a small personal work board shared by a person and their AI tools. 
 
 ### Follow existing components
 
-- Keep board navigation and Kanban / List / Group in the sidebar. Group contents belong in the content area.
+- Keep board navigation in the sidebar and view switching beside the board title. Group contents belong in the content area.
 - Reuse the existing white panels, subdued borders, green selection/action color, semantic warning colors, typography, icons, and spacing tokens. Do not introduce a second visual system.
 - Use existing metadata rows for lane, Group, priority, and dependency information. Add controls only when they enable a necessary action.
 - Keep frequent actions close to their content. Board configuration stays in the gear area; lane names remain editable on the lane.

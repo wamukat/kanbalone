@@ -25,9 +25,6 @@
   overflow: hidden;
   transform: translateY(-0.3rem);
   transition:
-    max-height var(--motion-slow) var(--ease-standard),
-    margin-top var(--motion-slow) var(--ease-standard),
-    padding var(--motion-slow) var(--ease-standard),
     box-shadow var(--motion-normal) var(--ease-standard),
     opacity var(--motion-fast) var(--ease-standard),
     transform var(--motion-slow) var(--ease-standard);

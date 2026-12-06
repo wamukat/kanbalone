@@ -143,6 +143,11 @@ test('N never reuses a previous board during navigation', async ({ page }) => {
 test('the introductory tip never covers navigation in a short desktop sidebar', async ({ page }) => {
   const f = await fixture(page);
   try {
+    for (let i = 1; i <= 4; i++) {
+      await createBoard(page.request, f.base, { name: `Additional board ${i}`, laneNames: ['Todo'] });
+    }
+    await page.reload();
+    await expect(page.locator('#board-list .board-button')).toHaveCount(5);
     await expect(page.locator('#shortcut-hint')).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 510 });
     await expect(page.locator('#shortcut-hint')).toBeHidden();

@@ -103,7 +103,9 @@ export function createFiltersModule(ctx, options) {
       options.showToast(tr("List selection cleared when changing views."));
     }
     elements.viewModeButtons.forEach((button) => {
-      button.classList.toggle("active", button.dataset.viewMode === state.viewMode);
+      const active = button.dataset.viewMode === state.viewMode;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
     });
     elements.shell.classList.toggle("view-kanban", state.viewMode === "kanban");
     elements.shell.classList.toggle("view-list", state.viewMode === "list");

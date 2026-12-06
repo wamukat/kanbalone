@@ -3,6 +3,11 @@
   gap: 0.5rem;
 }
 
+#board-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+}
+
 .board-add-button {
   position: relative;
   margin-top: 0.6rem;
@@ -49,7 +54,7 @@
   top: calc(100% + 1.2rem);
   left: 0;
   z-index: 1;
-  width: 13.75rem;
+  width: calc(var(--sidebar-width) - var(--space-3) * 3);
   padding: 0.8rem 0.85rem;
   border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
   border-radius: var(--radius-surface);
@@ -80,7 +85,13 @@
 }
 
 .board-button {
+  min-width: 0;
+  overflow: hidden;
+  border-color: transparent;
+  padding: var(--space-2);
   text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: transparent;
   cursor: grab;
 }
@@ -113,7 +124,8 @@
   box-shadow: var(--control-focus-ring);
 }
 
-.board-button.active {
+.board-button[aria-current="page"] {
   background: var(--accent-soft);
-  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: var(--font-weight-semibold);
 }

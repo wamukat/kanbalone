@@ -36,12 +36,27 @@
     flex-shrink: 0;
   }
 
-  .sidebar-edge-toggle {
+  .shell:not(.sidebar-collapsed) .sidebar-close-button {
+    position: fixed;
     top: 16px;
     right: 16px;
     left: auto;
+    z-index: 3;
+    transform: none;
+    background: var(--bg);
+  }
+
+  .shell.custom-view-active:not(.sidebar-collapsed) .sidebar-close-button {
+    top: 16px;
+    left: auto;
     transform: none;
   }
+}
+
+@media (max-width: 480px) {
+  .board-title-row { flex-wrap: wrap; }
+  .board-view-switch { margin-inline-start: 0; }
+  .board-view-switch .icon { display: none; }
 }
 
 @media (max-width: 680px) {

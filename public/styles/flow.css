@@ -6,16 +6,6 @@
   min-height: 0;
 }
 
-#view-mode-toggle {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-#view-mode-toggle button {
-  justify-content: center;
-  white-space: nowrap;
-}
-
 .flow-board {
   flex: 1 1 auto;
   min-height: 0;

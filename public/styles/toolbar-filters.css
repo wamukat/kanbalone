@@ -15,10 +15,10 @@
   display: flex;
   align-content: start;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
   justify-content: space-between;
   flex: 0 0 auto;
-  padding: 0 0 0.85rem;
+  padding: 0 0 var(--space-2);
   background: color-mix(in srgb, var(--surface-canvas) 92%, var(--surface-1));
 }
 
@@ -64,12 +64,6 @@
 }
 
 .toolbar select:hover {
-  border-color: color-mix(in srgb, var(--text-muted) 28%, transparent);
-  background: color-mix(in srgb, var(--surface-1) 98%, transparent);
-  color: var(--text);
-}
-
-.sidebar-toggle button:hover {
   border-color: color-mix(in srgb, var(--text-muted) 28%, transparent);
   background: color-mix(in srgb, var(--surface-1) 98%, transparent);
   color: var(--text);

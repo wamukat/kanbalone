@@ -135,7 +135,10 @@ export function createBoardSettingsModule(ctx) {
     const index = state.boards.findIndex((board) => board.id === boardId);
     if (index !== -1) state.boards[index] = { ...state.boards[index], name, updatedAt };
     const button = elements.boardList.querySelector(`[data-board-id="${boardId}"]`);
-    if (button) button.textContent = name;
+    if (button) {
+      button.textContent = name;
+      button.title = name;
+    }
     const board = currentBoard();
     if (board?.id === boardId) {
       state.boardDetail.board = { ...board, name, updatedAt };
@@ -265,7 +268,7 @@ export function createBoardSettingsModule(ctx) {
     elements.shell.classList.toggle("sidebar-collapsed", state.sidebarCollapsed);
     elements.sidebar.inert = state.sidebarCollapsed;
     elements.sidebarReopenButton.hidden = !state.sidebarCollapsed;
-    elements.sidebarToggleButton.innerHTML = icon(state.sidebarCollapsed ? "menu" : "chevron-left");
+    elements.sidebarToggleButton.hidden = state.sidebarCollapsed;
   }
 
   async function onTicketCreated(boardId) {
@@ -304,6 +307,9 @@ export function createBoardSettingsModule(ctx) {
       progressSettings.cancel();
     }
     syncBoardSettingsPanel();
+    if (state.boardSettingsExpanded) {
+      elements.sidebarBoardSection.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
   }
 
   function syncBoardSettingsPanel() {

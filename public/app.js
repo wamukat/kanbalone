@@ -505,7 +505,7 @@ async function returnToBoard() {
   customViews.leave();
   await refreshBoards();
   syncBoardUrl(true);
-  document.querySelector(".board-button.active, #new-board-button")?.focus();
+  document.querySelector('.board-button[aria-current="page"], #new-board-button')?.focus();
 }
 
 async function applyRouteFromLocation(options) {

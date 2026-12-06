@@ -73,29 +73,17 @@ test("toolbar search aligns with active content edge in kanban and list views", 
       Math.abs(listLayout.contentLeft - kanbanLayout.contentLeft),
     ).toBeLessThan(2);
 
-    const sidebarToggleMetrics = async () =>
-      page.locator("#sidebar-toggle-button").evaluate((button) => {
-        const rect = button.getBoundingClientRect();
-        return {
-          centerY: rect.top + rect.height / 2,
-          viewportCenterY: window.innerHeight / 2,
-        };
-      });
-    const listSidebarToggle = await sidebarToggleMetrics();
-    expect(
-      Math.abs(listSidebarToggle.centerY - listSidebarToggle.viewportCenterY),
-    ).toBeLessThan(1);
+    const headerToggleOffset = () => page.evaluate(() => {
+      const centerY = (selector: string) => {
+        const rect = document.querySelector(selector)!.getBoundingClientRect();
+        return rect.top + rect.height / 2;
+      };
+      return Math.abs(centerY("#sidebar-toggle-button") - centerY("#board-title"));
+    });
+    expect(await headerToggleOffset()).toBeLessThan(1);
     await page.getByRole("button", { name: "Kanban" }).click();
     await expect(page.locator("#lane-board")).toBeVisible();
-    const kanbanSidebarToggle = await sidebarToggleMetrics();
-    expect(
-      Math.abs(
-        kanbanSidebarToggle.centerY - kanbanSidebarToggle.viewportCenterY,
-      ),
-    ).toBeLessThan(1);
-    expect(
-      Math.abs(kanbanSidebarToggle.centerY - listSidebarToggle.centerY),
-    ).toBeLessThan(1);
+    expect(await headerToggleOffset()).toBeLessThan(1);
   } finally {
     await close();
   }
@@ -114,7 +102,7 @@ for (const language of ["en", "ja"] as const) {
       for (const title of ["Focus task", "Other task"]) {
         await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title });
       }
-      const titleRow = page.locator(".board-title-row");
+      const title = page.locator("#board-title");
       const search = page.locator("#search-input");
       const reset = page.locator("#reset-filters-button");
       const geometry = () => page.evaluate(() => {
@@ -122,6 +110,8 @@ for (const language of ["en", "ja"] as const) {
         return {
           searchY: rect(".toolbar-search").y,
           archiveY: rect("#include-archived-filter").y,
+          titleCenter: rect("#board-title").y + rect("#board-title").height / 2,
+          viewCenter: rect("#view-mode-toggle").y + rect("#view-mode-toggle").height / 2,
           reset: rect("#reset-filters-button").toJSON(),
         };
       });
@@ -129,11 +119,13 @@ for (const language of ["en", "ja"] as const) {
       await page.goto(`${baseUrl}/boards/${board.id}`);
       await expect(page.locator(".ticket-card")).toHaveCount(2);
       await expect(page.locator(".kanban-scroll-controls")).toBeVisible();
-      await expect(titleRow).toHaveText(board.name);
+      await expect(title).toHaveText(board.name);
       await expect(reset).toBeVisible();
       await expect(reset).toBeDisabled();
       const disabledColor = await reset.evaluate(button => getComputedStyle(button).color);
       const startingGeometry = await geometry();
+      expect(Math.abs(startingGeometry.titleCenter - startingGeometry.viewCenter)).toBeLessThan(1);
+      expect(startingGeometry.searchY).toBeGreaterThan(startingGeometry.viewCenter);
 
       await search.fill("Focus");
       await expect(page.locator(".ticket-card")).toHaveCount(1);
@@ -146,7 +138,8 @@ for (const language of ["en", "ja"] as const) {
         ["group", "#group-board .group-ticket-row"],
       ]) {
         await page.locator(`button[data-view-mode="${mode}"]`).click();
-        await expect(titleRow).toHaveText(board.name);
+        await expect(title).toHaveText(board.name);
+        await expect(page.locator(`button[data-view-mode="${mode}"]`)).toHaveAttribute("aria-pressed", "true");
         await expect(page.locator(rows)).toHaveCount(1);
         await expect(reset).toBeEnabled();
         expect(await geometry()).toEqual(startingGeometry);
@@ -158,10 +151,19 @@ for (const language of ["en", "ja"] as const) {
       await expect(page.locator("#group-board .group-ticket-row")).toHaveCount(2);
       expect(await geometry()).toEqual(startingGeometry);
       await page.reload();
-      await expect(titleRow).toHaveText(board.name);
+      await expect(title).toHaveText(board.name);
       await expect(page.locator("#group-board .group-ticket-row")).toHaveCount(2);
       await expect(reset).toBeDisabled();
       expect(await geometry()).toEqual(startingGeometry);
+
+      await page.locator("#sidebar-toggle-button").press("Enter");
+      await expect(page.locator("#sidebar-reopen-button")).toBeFocused();
+      const kanban = page.locator('button[data-view-mode="kanban"]');
+      await page.keyboard.press("Tab");
+      await expect(kanban).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".ticket-card")).toHaveCount(2);
+      await expect(kanban).toHaveAttribute("aria-pressed", "true");
     } finally {
       await close();
     }

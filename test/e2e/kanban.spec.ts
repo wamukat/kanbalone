@@ -511,7 +511,7 @@ test("kanban horizontal overflow stays inside the lane board", async ({ page }) 
         transform: styles.transform,
       };
     });
-    expect(collapsedSidebar.width).toBe(280);
+    expect(collapsedSidebar.width).toBe(184);
     expect(collapsedSidebar.paddingLeft).not.toBe("0px");
     expect(collapsedSidebar.transform).not.toBe("none");
     const collapsedOverflow = await readOverflow("#lane-board");

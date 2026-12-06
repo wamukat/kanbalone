@@ -42,7 +42,8 @@ test("core typography follows the design system scale", async ({ page }) => {
         cardTitle: ".ticket-link",
         cardId: ".ticket-card .ticket-id",
         tag: ".ticket-card .tag",
-        button: "button",
+        button: "#new-board-button",
+        selectedBoard: '.board-button[aria-current="page"]',
         icon: ".icon",
       };
 
@@ -73,6 +74,7 @@ test("core typography follows the design system scale", async ({ page }) => {
     expect(typography.search.fontSize).toBe("14px");
     expect(typography.button.fontSize).toBe("14px");
     expect(typography.button.fontWeight).toBe("500");
+    expect(typography.selectedBoard.fontWeight).toBe("600");
     expect(typography.filter.fontSize).toBe("14px");
     expect(typography.laneTitle.fontSize).toBe("14px");
     expect(typography.laneTitle.fontWeight).toBe("600");

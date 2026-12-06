@@ -19,10 +19,13 @@ export function createSidebarBoardsModule(ctx, options) {
     elements.boardList.innerHTML = "";
     for (const board of state.boards) {
       const button = document.createElement("button");
-      button.className = `board-button ${!elements.shell.classList.contains("custom-view-active") && board.id === state.activeBoardId ? "active" : ""}`;
+      const active = !elements.shell.classList.contains("custom-view-active") && board.id === state.activeBoardId;
+      button.className = "board-button";
+      if (active) button.setAttribute("aria-current", "page");
       button.draggable = true;
       button.dataset.boardId = String(board.id);
       button.textContent = board.name;
+      button.title = board.name;
       button.addEventListener("click", async () => {
         cancelBoardCreate();
         options.cancelLaneCreate();
