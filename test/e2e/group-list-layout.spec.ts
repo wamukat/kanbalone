@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
-import { buildApp, closeTestApp, createDbFile, getFreePort, createBoard, createCompletionLane, createTicket, createTag, startTestApp } from './helpers.js';
+import { buildApp, closeTestApp, createDbFile, getFreePort, createBoard, createCompletionLane, createTicket, createTag, startTestApp, updateTicket } from './helpers.js';
 const baseline = Boolean(process.env.EVIDENCE_BASELINE_PUBLIC);
 for (const locale of ['ja', 'en']) test(`${locale}: Group shares List metadata while preserving family actions`, async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -138,7 +138,7 @@ test("Group keeps all ticket metadata readable under its title", async ({ page }
     const group = await (await page.request.post(`${baseUrl}/api/boards/${board.id}/groups`, { data: { name: "Release" } })).json();
     const open = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Open dependency" });
     const resolved = await createTicket(page.request, baseUrl, board.id, { laneId: done.id, title: "Resolved dependency", groupId: group.id });
-    const archived = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Archived dependency", isArchived: true });
+    const archived = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Archived dependency" });
     const archivedDone = await createTicket(page.request, baseUrl, board.id, { laneId: done.id, title: "Archived completed", groupId: group.id, isArchived: true });
     const unavailable = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Dependency with omitted read projection" });
     const short = await createTag(page.request, baseUrl, board.id, { name: "Release", color: "#336699" });
@@ -149,6 +149,7 @@ test("Group keeps all ticket metadata readable under its title", async ({ page }
       laneId: lanes[0].id, title: text, parentTicketId: parent.id, priority: 2,
       tagIds: [short.id, longTag.id], blockerIds: [open.id, resolved.id, archived.id, unavailable.id],
     });
+    await updateTicket(page.request, baseUrl, archived.id, { isArchived: true });
     const empty = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Plain ticket", groupId: group.id });
     const owner = "release-documentation-owner";
     const project = "migration-and-release-notes-review";
@@ -181,7 +182,7 @@ test("Group keeps all ticket metadata readable under its title", async ({ page }
     await expect(row(empty.id).locator(".ticket-hierarchy-notes")).toHaveCount(0);
 
     await expect(blockers.getByRole("button")).toHaveCount(3);
-    await expect(blockers.locator(".group-blocker-waiting")).toHaveCount(2);
+    await expect(blockers.locator(".group-blocker-waiting")).toHaveCount(1);
     await expect(blockers.locator(`[data-open-ticket-id="${open.id}"]`)).toHaveAccessibleName(`#${open.id} Open dependency (Open)`);
     await expect(blockers.locator(`[data-open-ticket-id="${resolved.id}"]`)).toHaveCSS("text-decoration-line", "line-through");
     const archivedLink = blockers.locator(`[data-open-ticket-id="${archived.id}"]`);

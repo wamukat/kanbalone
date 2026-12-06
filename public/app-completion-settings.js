@@ -5,6 +5,7 @@ export function createCompletionSettingsModule(ctx, { completion = true, beforeS
   const host = completion ? elements.sidebarLaneSettings : elements.sidebarProgressSettings;
   const key = completion ? "isCompletionLane" : "isProgressExcludedLane";
   const oppositeKey = completion ? "isProgressExcludedLane" : "isCompletionLane";
+  const editAttribute = completion ? "data-completion-edit" : "data-progress-excluded-edit";
   const path = boardId => `/api/boards/${boardId}/${completion ? "completion" : "progress-excluded"}-lanes`;
   let edit = null;
   async function start() {
@@ -42,8 +43,8 @@ export function createCompletionSettingsModule(ctx, { completion = true, beforeS
     if (!edit) {
       const names = lanes.filter((lane) => lane[key]).map((lane) => lane.name);
       const label = ctx.escapeHtml(tr(completion ? "Edit completion lanes" : "Edit progress-excluded lanes"));
-      host.innerHTML = `${heading}<div class="completion-summary"><span>${ctx.escapeHtml(names.join(", ") || tr("Not configured"))}</span><button type="button" class="ghost icon-button" data-completion-edit aria-label="${label}" title="${label}">${icon("pencil")}</button></div>`;
-      host.querySelector("[data-completion-edit]").addEventListener("click", start);
+      host.innerHTML = `${heading}<div class="completion-summary"><span>${ctx.escapeHtml(names.join(", ") || tr("Not configured"))}</span><button type="button" class="ghost icon-button" ${editAttribute} aria-label="${label}" title="${label}">${icon("pencil")}</button></div>`;
+      host.querySelector(`[${editAttribute}]`).addEventListener("click", start);
       return;
     }
     const current = edit;

@@ -109,13 +109,16 @@ test("shared confirmations keep safe initial focus, ignore close-only notices, a
     await expect(page.locator("#ux-dismiss-button")).toBeFocused();
     expect(await page.locator('#ux-dismiss-button').evaluate(el => !!(el.compareDocumentPosition(document.querySelector('#ux-submit-button')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
     let requests = 0;
-    await page.route(`**/api/lanes/${lanes[1].id}`, async route => {
+    const path = `/api/lanes/${lanes[1].id}`;
+    await page.route(url => url.pathname === path, async route => {
       if (route.request().method() === 'DELETE') { requests++; await new Promise(resolve => setTimeout(resolve, 120)); }
       await route.continue();
     });
+    const deleted = page.waitForResponse(response => new URL(response.url()).pathname === path && response.request().method() === "DELETE");
     await page.keyboard.press("Meta+Enter");
     await page.keyboard.press("Control+Enter");
     await expect(ux(page)).not.toBeVisible();
+    expect((await deleted).status()).toBe(204);
     expect(requests).toBe(1);
     expect((await (await page.request.get(`${baseUrl}/api/boards/${board.id}`)).json()).lanes.map((lane: { id: number }) => lane.id)).toEqual([lanes[0].id]);
   } finally { await close(); }

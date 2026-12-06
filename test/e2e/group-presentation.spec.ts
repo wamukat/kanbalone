@@ -31,28 +31,27 @@ test("Group progress uses completed members and distinguishes empty and archive-
       await expect(group.locator(".group-choice-completed")).toHaveCount(checked ? 1 : 0);
       await expect(group).toHaveAccessibleName(new RegExp(`Completed ${resolved} of ${total}`));
     };
-    await checkProgress(mixed.id, 1, 3);
-    await expect(choice(mixed.id).locator("small")).toHaveText("1 open · 3 total");
+    await checkProgress(mixed.id, 0, 1);
+    await expect(choice(mixed.id).locator("small")).toHaveText("1 open · 1 total");
     await checkProgress(empty.id, 0, 0);
     await expect(choice(complete.id)).toHaveCount(0);
     await page.getByRole("button", { name: "All", exact: true }).click();
     await checkProgress(complete.id, 1, 1, true);
-    await checkProgress(archiveOnly.id, 0, 1);
+    await expect(choice(archiveOnly.id).locator("progress")).toHaveCount(0);
+    await expect(choice(archiveOnly.id)).toContainText("No tickets on the board");
     await expect(choice(archiveOnly.id)).toContainText("Inactive");
     await page.locator("#include-archived-filter").click();
     await expect(page.locator(`[data-group-ticket="${archived.id}"]`)).toBeVisible();
-    await checkProgress(mixed.id, 1, 3);
+    await checkProgress(mixed.id, 0, 1);
 
-    for (const id of [open.id, archived.id]) {
-      const response = await page.request.patch(`${baseUrl}/api/tickets/${id}/transition`, { data: { laneName: completionLane.name } });
-      expect(response.ok()).toBe(true);
-    }
-    await checkProgress(mixed.id, 3, 3, true);
+    const response = await page.request.patch(`${baseUrl}/api/tickets/${open.id}/transition`, { data: { laneName: completionLane.name } });
+    expect(response.ok()).toBe(true);
+    await checkProgress(mixed.id, 1, 1, true);
     const saved = await (await page.request.get(`${baseUrl}/api/groups/${mixed.id}`)).json();
-    expect(saved).toMatchObject({ openTicketCount: 0, totalTicketCount: 3, resolvedTicketCount: 3, archivedTicketCount: 2 });
+    expect(saved).toMatchObject({ openTicketCount: 0, totalTicketCount: 3, resolvedTicketCount: 2, archivedTicketCount: 2, progressTicketCount: 1, progressResolvedTicketCount: 1 });
     await page.reload();
     await page.getByRole("button", { name: "All", exact: true }).click();
-    await checkProgress(mixed.id, 3, 3, true);
+    await checkProgress(mixed.id, 1, 1, true);
   } finally { await close(); }
 });
 
@@ -158,15 +157,16 @@ test("No Group is a conditional view of unassigned tickets with ordinary ticket 
     await expect(page.locator(".group-name")).toHaveText("Delivery");
     await expect(view).toHaveCount(0);
 
-    const parent = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Unassigned parent", isArchived: true });
+    const parent = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Unassigned parent" });
     const child = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, parentTicketId: parent.id, title: "Unassigned child" });
-    await expect(view).toContainText("2 tickets");
+    await updateTicket(page.request, baseUrl, parent.id, { isArchived: true });
+    await expect(view).toContainText("1 ticket");
     await expect(page.locator(".group-choice").last()).toHaveAttribute("data-select-group", "ungrouped");
     await view.press("Enter");
     await expect(view).toHaveAttribute("aria-current", "true");
     await expect(view).toBeFocused();
     await expect(page.locator(".group-detail-heading")).toContainText("No Group");
-    await expect(page.locator(".group-ticket-context")).toContainText("Unassigned parent");
+    await expect(page.locator(".group-ticket-context")).toHaveCount(0);
     const ticketTitle = (id: number) => page.locator(`[data-group-ticket="${id}"]`);
     await expect(ticketTitle(child.id)).toBeVisible();
     await expect(ticketTitle(groupTicket.id)).toHaveCount(0);
@@ -187,7 +187,7 @@ test("No Group is a conditional view of unassigned tickets with ordinary ticket 
     const created = await (await createdResponse).json();
     expect(created.groupId).toBeNull();
     await expect(ticketTitle(created.id)).toBeVisible();
-    await expect(view).toContainText("3 tickets");
+    await expect(view).toContainText("2 tickets");
 
     const url = `${baseUrl}/api/boards/${board.id}/group-memberships`;
     const membership = { ticketIds: [child.id, created.id], groupId: group.id };
@@ -205,6 +205,7 @@ test("No Group is a conditional view of unassigned tickets with ordinary ticket 
     await expect(view).toHaveCount(0);
     const saved = await (await page.request.get(`${baseUrl}/api/tickets/${child.id}`)).json();
     expect(saved).toMatchObject({ parentTicketId: parent.id, groupId: group.id });
+    expect(await (await page.request.get(`${baseUrl}/api/tickets/${parent.id}`)).json()).toMatchObject({ isArchived: true, groupId: null });
     const groups = await (await page.request.get(`${baseUrl}/api/boards/${board.id}/groups?status=all`)).json();
     expect(groups.groups.map((entry: { id: number }) => entry.id)).toEqual([group.id]);
   } finally { await close(); }

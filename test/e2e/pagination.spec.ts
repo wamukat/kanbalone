@@ -273,18 +273,21 @@ test("saving a List ticket comment keeps its archived blocker label with lightwe
     await page.locator("#comment-compose-toggle").click();
     await page.locator("#comment-body").fill("Comment refresh check");
 
-    const archiveReads: string[] = [];
+    const projectionReads: URL[] = [];
+    const boardPath = `/api/boards/${board.id}`;
     page.on("request", request => {
       const url = new URL(request.url());
-      if (url.pathname.startsWith(`/api/boards/${board.id}/`) && url.searchParams.get("archived") === "all") {
-        archiveReads.push(url.pathname);
+      if (url.pathname === `${boardPath}/list-ticket-references` ||
+          (url.pathname.startsWith(`${boardPath}/`) && url.searchParams.get("archived") === "all")) {
+        projectionReads.push(url);
       }
     });
     await page.locator("#save-comment-button").click();
     await expect(page.locator("#comment-save-state")).toHaveText("Comment saved");
     await expect(page.locator("#ticket-comments")).toContainText("Comment refresh check");
     await expect(blockerLink).toHaveAttribute("title", "Archived blocker (Open, Archived)");
-    expect(archiveReads).toEqual([`/api/boards/${board.id}/list-ticket-references`]);
+    expect(projectionReads.map(url => [url.pathname, url.searchParams.get("archived")]))
+      .toEqual([[`${boardPath}/list-ticket-references`, null]]);
     const persisted = await (await page.request.get(`${baseUrl}/api/tickets/${ticket.id}`)).json();
     expect(persisted.comments.map((comment: { bodyMarkdown: string }) => comment.bodyMarkdown)).toContain("Comment refresh check");
     expect(persisted.blockerIds).toEqual([blocker.id]);

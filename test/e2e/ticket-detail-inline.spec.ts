@@ -115,10 +115,22 @@ test("ticket detail supports focused inline updates", async ({ page }) => {
     expect((await priorityResponse).status()).toBe(200);
     await expect(page.locator("#editor-header-priority")).toContainText("Urgent");
 
-    await expect(page.locator("#ticket-view-meta")).toContainText("Lane: Todo");
+    await expect(page.locator("#ticket-view-meta")).toContainText("Lane: Archived from Todo");
     await expect(page.locator("[data-detail-edit='lane']")).toHaveCount(0);
 
     await expect(page.locator("[data-detail-state-action='resolved']")).toHaveCount(0);
+    const restoreResponse = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/api/tickets/${ticket.id}/archive`) &&
+        response.request().method() === "PATCH",
+    );
+    await page.locator("[data-detail-state-pill='archived']").click();
+    await expect(page.locator("[data-detail-state-action='archived']")).toHaveText("Restore");
+    await page.locator("[data-detail-state-action='archived']").click();
+    expect((await restoreResponse).status()).toBe(200);
+    await expect(page.locator("[data-detail-state-pill='archived']")).toHaveCount(0);
+    await expect(page.locator(".ticket-lane-meta")).toContainText("Lane: Todo");
+
     await page.locator("#header-edit-button").click();
     await expect(page.locator("#ticket-view-meta")).toBeHidden();
     await page.locator("#ticket-lane").selectOption(String(reviewLane.id));
@@ -126,17 +138,6 @@ test("ticket detail supports focused inline updates", async ({ page }) => {
     await expect(page.locator(".editor-header #ticket-view-meta")).toBeVisible();
     await expect(page.locator(".ticket-lane-meta")).toContainText("Review");
     await expect(page.locator(".ticket-state-pill-resolved")).toHaveCount(0);
-
-    const archivedResponse = page.waitForResponse(
-      (response) =>
-        response.url().endsWith(`/api/tickets/${ticket.id}`) &&
-        response.request().method() === "PATCH",
-    );
-    await page.locator("[data-detail-state-pill='archived']").click();
-    await expect(page.locator("[data-detail-state-action='archived']")).toHaveText("Restore");
-    await page.locator("[data-detail-state-action='archived']").click();
-    expect((await archivedResponse).status()).toBe(200);
-    await expect(page.locator("[data-detail-state-pill='archived']")).toHaveCount(0);
 
     await page.locator("[data-detail-edit='body']").click();
     await page.locator("[data-detail-body-input]").fill("Updated body\n\n- via detail");

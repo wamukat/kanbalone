@@ -8,13 +8,14 @@ test("filtered List keeps blocker links and their current state across reloads",
     const done = await createCompletionLane(page.request, baseUrl, board.id);
     const filterTag = await createTag(page.request, baseUrl, board.id, { name: "Recovery" });
     const open = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Collect logs" });
-    const archived = await createTicket(page.request, baseUrl, board.id, { laneId: done.id, title: "Check the previous backup", isArchived: true });
+    const archived = await createTicket(page.request, baseUrl, board.id, { laneId: done.id, title: "Check the previous backup" });
     await createTicket(page.request, baseUrl, board.id, {
       laneId: lanes[1].id, title: "Audit the rollback plan", blockerIds: [archived.id],
     });
     const dependent = await createTicket(page.request, baseUrl, board.id, {
       laneId: lanes[1].id, title: "Restore the service", tagIds: [filterTag.id], blockerIds: [open.id, archived.id],
     });
+    await updateTicket(page.request, baseUrl, archived.id, { isArchived: true });
 
     const listUrl = `${baseUrl}/boards/${board.id}/list`;
     const collectionPath = `/api/boards/${board.id}/tickets`;
@@ -43,7 +44,7 @@ test("filtered List keeps blocker links and their current state across reloads",
     expect(dependencyLoads.length).toBeGreaterThan(0);
     for (const url of dependencyLoads) {
       if (url.pathname.endsWith("/list-ticket-references")) {
-        expect(url.searchParams.get("archived")).toBe("all");
+        expect(url.searchParams.has("archived")).toBe(false);
         expect(url.searchParams.has("q")).toBe(false);
         continue;
       }

@@ -92,9 +92,9 @@ test("opening a Group from a ticket starts one Group collection", async ({ page 
     await link.click();
     await expect(page.locator(`[data-group-ticket="${ticket.id}"]`)).toBeVisible();
     await expect(page).toHaveURL(`${baseUrl}/boards/${board.id}/group`);
+    // Loading the selected Group directly skips the former board-wide ticket collection.
     expect(groupRequests.map(url => [url.pathname.split("/").at(-1), url.searchParams.get("groupId")])).toEqual([
       ["groups", null],
-      ["group-tickets", null],
       ["group-tickets", String(group.id)],
     ]);
   } finally { await close(); }

@@ -5,7 +5,7 @@ const title = (page: Page, id: number) => page.locator(`[data-group-ticket="${id
 const remove = (page: Page, id: number) => page.locator(`[data-group-remove="${id}"]`);
 const viewport = (page: Page) => page.locator("#group-board");
 
-async function openGroup(page: Page, baseUrl: string, { giant = true, ungrouped = false } = {}) {
+async function openGroup(page: Page, baseUrl: string, { giant = true, ungrouped = false, activeFamily = false } = {}) {
   const count = giant ? 1201 : 1000;
   const date = "2026-01-01T00:00:00.000Z";
   const imported = await page.request.post(`${baseUrl}/api/boards/import`, { data: {
@@ -21,7 +21,8 @@ async function openGroup(page: Page, baseUrl: string, { giant = true, ungrouped 
         title: [10, 600, 1201].includes(id) ? `Release 2026 ticket ${id}`
           : id % 39 === 0 ? "Wrap this title across narrower Group content. ".repeat(4) + id
           : `Delivery ticket ${id}`,
-        bodyMarkdown: "", isResolved: false, isArchived: giant ? id === 1 : id === count,
+        bodyMarkdown: activeFamily && id > 1 ? "Child workflow" : "",
+        isResolved: false, isArchived: giant ? id === 1 && !activeFamily : id === count,
         parentTicketId: giant && id > 1 ? 1 : null,
         tags: id % 11 === 0 ? [1] : [], comments: [], blockerIds: [],
       };
@@ -54,7 +55,8 @@ test("large Group preserves parent-child geometry and native keyboard order acro
   const shiftTab = browserName === "webkit" ? "Alt+Shift+Tab" : "Shift+Tab";
   try {
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await openGroup(page, baseUrl);
+    await openGroup(page, baseUrl, { activeFamily: true });
+    await page.locator("#search-input").fill("Child workflow");
     await expect(page.locator('[data-group-row-id="1"]')).toHaveClass(/group-ticket-context/);
     await expect(title(page, 1)).toHaveCount(0);
     await expect(title(page, 2).locator("xpath=ancestor::*[contains(@class,'group-ticket-child')]")).toHaveCount(1);
@@ -154,7 +156,7 @@ test("large Group preserves parent-child geometry and native keyboard order acro
 test("Group filters receive SSE, restore search focus after deleting the final match and after a failed membership write", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {
-    const boardId = await openGroup(page, baseUrl);
+    const boardId = await openGroup(page, baseUrl, { activeFamily: true });
     const input = page.locator("#search-input");
     await input.fill("#600");
     await input.press("Enter");
@@ -170,7 +172,6 @@ test("Group filters receive SSE, restore search focus after deleting the final m
     await expect(input).toBeFocused();
 
     await page.locator("#search-clear-button").click();
-    await page.locator("#include-archived-filter").click();
     await scrollToStart(page);
     const removeFamily = remove(page, 1);
     await removeFamily.focus();
@@ -266,7 +267,7 @@ for (const language of ["en", "ja"] as const) {
 test("Group filtering preserves completion tint and keyboard focus in forced colors", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {
-    const boardId = await openGroup(page, baseUrl);
+    const boardId = await openGroup(page, baseUrl, { activeFamily: true });
     const done = await createCompletionLane(page.request, baseUrl, boardId);
     await updateTicket(page.request, baseUrl, 10, { laneId: done.id });
     const completedRow = page.locator('.group-ticket-row[data-group-row-id="10"]');
@@ -324,7 +325,7 @@ test("virtual Group restores blocker focus after reference updates and details",
   const { baseUrl, close } = await startTestApp(page);
   try {
     await page.setViewportSize({ width: 1600, height: 900 });
-    await openGroup(page, baseUrl);
+    await openGroup(page, baseUrl, { activeFamily: true });
     await updateTicket(page.request, baseUrl, 2, { blockerIds: [3] });
     const row = page.locator('[data-group-row-id="2"]');
     const blocker = row.locator('[data-open-ticket-id="3"]');

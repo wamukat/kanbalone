@@ -16,12 +16,12 @@ test("dark ticket details identify the lane with the theme text color", async ({
   } finally { await close(); }
 });
 
-test("Kanban blocker count survives search and archived blockers and clears only on completion", async ({ page }) => {
+test("Kanban blocker count survives search and pauses an archived dependency", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {
     const board = await createBoard(page.request, baseUrl, { name: "Blocker clarity", laneNames: ["Todo"] });
     const laneId = board.lanes[0].id;
-    const blocker = await createTicket(page.request, baseUrl, board.board.id, { laneId, title: "Hidden dependency", isArchived: true });
+    const blocker = await createTicket(page.request, baseUrl, board.board.id, { laneId, title: "Hidden dependency" });
     const completedLane = await createCompletionLane(page.request, baseUrl, board.board.id);
     const complete = await createTicket(page.request, baseUrl, board.board.id, { laneId: completedLane.id, title: "Completed dependency" });
     const ticket = await createTicket(page.request, baseUrl, board.board.id, { laneId, title: "Visible task", blockerIds: [blocker.id, complete.id] });
@@ -31,10 +31,12 @@ test("Kanban blocker count survives search and archived blockers and clears only
     await expect(page.locator(".ticket-blocker-indicator")).toHaveAttribute("aria-label", "Blocked by 1 unresolved ticket");
     const filtered = await (await page.request.get(`${baseUrl}/api/boards/${board.board.id}/tickets?q=Visible`)).json();
     expect(filtered.tickets[0].unresolvedBlockerCount).toBe(1);
-    await updateTicket(page.request, baseUrl, blocker.id, { laneId: completedLane.id });
+    await updateTicket(page.request, baseUrl, blocker.id, { isArchived: true });
     await page.reload();
     await expect(page.locator(`.ticket-card[data-ticket-id="${ticket.id}"]`)).toBeVisible();
     await expect(page.locator(".ticket-blocker-indicator")).toHaveCount(0);
+    const archived = await (await page.request.get(`${baseUrl}/api/boards/${board.board.id}/tickets?q=Visible`)).json();
+    expect(archived.tickets[0].unresolvedBlockerCount).toBe(0);
   } finally { await close(); }
 });
 

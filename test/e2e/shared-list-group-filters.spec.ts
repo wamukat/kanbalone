@@ -70,10 +70,9 @@ test("List select all writes exactly the server matches, including offscreen row
     const listUrl = `${baseUrl}/boards/${board.id}/list`;
     await page.goto(listUrl);
     await search(page).fill("body keyword");
-    await expect(page.locator(".list-result-count")).toHaveText("132 of 135 tickets match · 1 reference parent");
-    await expect(listRow(page, 1)).toHaveAttribute("data-reference-parent", "true");
-    await expect(listRow(page, 1).locator("button, a[href], input")).toHaveCount(0);
-    await expect(listRow(page, 1)).toContainText("Status: Open · Archived");
+    await expect(page.locator(".list-result-count")).toHaveText("132 of 134 tickets match");
+    await expect(listRow(page, 1)).toHaveCount(0);
+    await expect(listRow(page, 2)).not.toHaveAttribute("data-reference-parent");
     await expect(listRow(page, 3)).toHaveCount(0);
     await expect(listRow(page, 4)).toContainText("1 hidden child ticket");
     await expect(listRow(page, 135)).toHaveCount(0);
