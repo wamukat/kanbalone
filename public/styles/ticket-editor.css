@@ -202,12 +202,12 @@
 
 .editor-inline-row {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
   gap: 0.7rem;
-  align-items: center;
+  align-items: start;
 }
 
-.editor-inline-row > label {
+.editor-inline-row > * {
   min-width: 0;
 }
 
@@ -218,7 +218,12 @@
   gap: 0.45rem;
 }
 
-.editor-form .editor-compact-label > span {
+.editor-attribute-tags {
+  gap: 0.45rem;
+}
+
+.editor-form .editor-compact-label > span,
+.editor-form .editor-attribute-tags > label {
   color: var(--muted);
   font-size: var(--font-size-body);
   font-weight: var(--font-weight-medium);
@@ -410,7 +415,8 @@
 .editor-title-field input {
   width: 100%;
   padding: 0.72rem 0.8rem;
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-app-title);
+  font-weight: var(--font-weight-semibold);
 }
 
 .remote-import-create-button {
@@ -464,6 +470,35 @@
   gap: var(--space-3);
   justify-content: space-between;
   margin-top: 0.15rem;
+}
+
+#editor-form {
+  container: ticket-editor / inline-size;
+}
+
+#editor-form .editor-actions {
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+}
+
+#editor-form .editor-actions > button,
+#editor-form .editor-actions-right {
+  flex-shrink: 0;
+}
+
+.editor-relation-changes {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-control);
+}
+
+@container ticket-editor (max-width: 660px) {
+  .editor-relation-changes {
+    flex-basis: 100%;
+    order: 1;
+    text-align: end;
+  }
 }
 
 #editor-form-purpose {

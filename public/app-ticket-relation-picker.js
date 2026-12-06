@@ -1,21 +1,33 @@
 import { t } from "./app-i18n.js";
 export function createTicketRelationPicker(ctx) {
   const { elements } = ctx;
+  const removals = elements.toggle.querySelector(".ticket-relation-removals");
   let activeOptionIndex = 0;
 
-  function getSelectedTickets() {
-    return ctx.getSelectedTicketIds().map(ctx.getTicketById).filter(Boolean);
+  function getDraftChanges(selectedIds = ctx.getSelectedTicketIds()) {
+    const saved = ctx.getSavedTicketIds();
+    const savedIds = new Set(saved);
+    const draftIds = new Set(selectedIds);
+    return {
+      added: selectedIds.filter(id => !savedIds.has(id)),
+      removed: saved.filter(id => !draftIds.has(id)),
+    };
   }
 
   function syncOptions(refreshSummary = true) {
     const selectedIds = ctx.getSelectedTicketIds();
-    const selectedTickets = getSelectedTickets();
-    const placeholder = ctx.getPlaceholder();
-    if (refreshSummary) elements.summary.innerHTML = selectedTickets.length
-      ? selectedTickets.map((ticket) => ctx.renderSummaryChip(ticket, ctx.removeAttr)).join("")
-      : placeholder
-        ? `<span class="ticket-tag-placeholder">${ctx.escapeHtml(placeholder)}</span>`
-        : "";
+    if (refreshSummary) {
+      const { added, removed } = getDraftChanges(selectedIds);
+      const addedIds = new Set(added);
+      const selectedTickets = selectedIds.map(ctx.getTicketById).filter(Boolean);
+      const removedTickets = removed.map(ctx.getTicketById).filter(Boolean);
+      const placeholder = ctx.getPlaceholder();
+      elements.summary.innerHTML = selectedTickets.length
+        ? selectedTickets.map(ticket => ctx.renderSummaryChip(ticket, ctx.removeAttr, addedIds.has(ticket.id) ? "added" : "")).join("")
+        : placeholder ? `<span class="ticket-tag-placeholder">${ctx.escapeHtml(placeholder)}</span>` : "";
+      removals.innerHTML = removedTickets.map(ticket => ctx.renderSummaryChip(ticket, ctx.removeAttr, "removed")).join("");
+      removals.hidden = !removedTickets.length;
+    }
 
     if (ctx.getUnavailableMessage) {
       const message = ctx.getUnavailableMessage();
@@ -78,6 +90,13 @@ export function createTicketRelationPicker(ctx) {
     if (removeButton) {
       event.preventDefault();
       ctx.removeTicket(Number(removeButton.getAttribute(ctx.removeAttr)));
+      return;
+    }
+    const undoButton = event.target.closest("[data-undo-relation-id]");
+    if (undoButton) {
+      event.preventDefault();
+      ctx.selectTicket(Number(undoButton.dataset.undoRelationId));
+      closeOptions();
       return;
     }
     ctx.closePeerOptions();
@@ -195,6 +214,7 @@ export function createTicketRelationPicker(ctx) {
 
   return {
     closeOptions,
+    getDraftChanges,
     handleFieldClick,
     handleOptionClick,
     handleSearchInput,

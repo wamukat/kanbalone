@@ -112,6 +112,8 @@ export function getAppElements() {
     ticketTagSearch: document.querySelector("#ticket-tag-search"),
     ticketTagOptions: document.querySelector("#ticket-tag-options"),
     ticketBlockerToggle: document.querySelector("#ticket-blocker-toggle"),
+    editorDownstream: document.querySelector("#editor-downstream"),
+    editorRelationChanges: document.querySelector("#editor-relation-changes"),
     ticketBlockerRow: document.querySelector("#ticket-blocker-row"),
     ticketBlockerSummary: document.querySelector("#ticket-blocker-summary"),
     ticketBlockerSearch: document.querySelector("#ticket-blocker-search"),

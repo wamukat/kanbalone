@@ -88,6 +88,7 @@ export function createTicketRelationsModule(ctx, options) {
     matchTicketQuery,
     renderTicketOption,
     renderTicketSummaryChip,
+    renderDownstream,
   } = createTicketRelationRenderers(ctx);
 
   function getAvailableBlockerTickets() {
@@ -217,6 +218,7 @@ export function createTicketRelationsModule(ctx, options) {
     blockerPicker.syncOptions();
     blockerPicker.openOptions();
     elements.ticketBlockerSearch.focus();
+    syncRelationChanges();
   }
 
   function getAvailableRelatedTickets() {
@@ -237,6 +239,7 @@ export function createTicketRelationsModule(ctx, options) {
     relatedPicker.syncOptions();
     relatedPicker.openOptions();
     elements.ticketRelatedSearch.focus();
+    syncRelationChanges();
   }
 
   function getAvailableChildTickets() {
@@ -279,12 +282,14 @@ export function createTicketRelationsModule(ctx, options) {
     childPicker.syncOptions();
     childPicker.openOptions();
     elements.ticketChildSearch.focus();
+    syncRelationChanges();
   }
 
   function handleParentChange() {
     syncChildPickerAvailability();
     childPicker.syncOptions();
     syncRelationRows();
+    syncRelationChanges();
   }
 
   const relationPickerContext = {
@@ -316,6 +321,7 @@ export function createTicketRelationsModule(ctx, options) {
     getAvailableTickets: getAvailableParentTickets,
     getPlaceholder: () => "",
     getQuery: () => state.parentQuery,
+    getSavedTicketIds: () => state.dialogTicket?.parentTicketId == null ? [] : [state.dialogTicket.parentTicketId],
     getSelectedTicketIds: () => {
       const selectedParentId = getSelectedParentId();
       return selectedParentId == null ? [] : [selectedParentId];
@@ -346,6 +352,7 @@ export function createTicketRelationsModule(ctx, options) {
     getAvailableTickets: getAvailableBlockerTickets,
     getPlaceholder: () => "",
     getQuery: () => state.blockerQuery,
+    getSavedTicketIds: () => state.dialogTicket?.blockerIds ?? [],
     getSelectedTicketIds: () => [...state.editorBlockerIds],
     removeTicket: toggleBlocker,
     selectTicket: toggleBlocker,
@@ -374,6 +381,7 @@ export function createTicketRelationsModule(ctx, options) {
     getAvailableTickets: getAvailableChildTickets,
     getPlaceholder: () => (state.editingTicketId ? (hasSelectedParent() ? t("Clear parent to edit children") : "") : t("Save ticket first")),
     getQuery: () => state.childQuery,
+    getSavedTicketIds: () => state.editorOriginalChildIds,
     getSelectedTicketIds: () => [...state.editorChildIds],
     getUnavailableMessage: () => (!state.editingTicketId || hasSelectedParent() ? t("Children cannot be edited while this ticket has a parent") : ""),
     removeTicket: toggleChild,
@@ -402,6 +410,7 @@ export function createTicketRelationsModule(ctx, options) {
     getAvailableTickets: getAvailableRelatedTickets,
     getPlaceholder: () => "",
     getQuery: () => state.relatedQuery,
+    getSavedTicketIds: () => state.dialogTicket?.relatedIds ?? [],
     getSelectedTicketIds: () => [...state.editorRelatedIds],
     removeTicket: toggleRelated,
     selectTicket: toggleRelated,
@@ -417,6 +426,30 @@ export function createTicketRelationsModule(ctx, options) {
     relatedPicker.syncOptions();
     syncChildPickerAvailability();
     childPicker.syncOptions();
+    elements.editorDownstream.innerHTML = renderDownstream(state.dialogTicket);
+    syncRelationChanges();
+  }
+
+  function syncRelationChanges() {
+    let added = 0;
+    let removed = 0;
+    if (!state.dialogTicket?.isArchived) {
+      for (const picker of [parentPicker, blockerPicker, relatedPicker, childPicker]) {
+        const changes = picker.getDraftChanges();
+        added += changes.added.length;
+        removed += changes.removed.length;
+      }
+    }
+    const counts = { added, removed };
+    const label = added || removed ? t("Unsaved relations: {added} to add · {removed} to remove", counts) : "";
+    const text = label ? t("Relations +{added} / −{removed}", counts) : "";
+    const status = elements.editorRelationChanges;
+    if (status.textContent !== text) {
+      status.setAttribute("aria-label", label);
+      status.title = label;
+      status.textContent = text;
+    }
+    status.hidden = !label;
   }
 
   function closeOptions() {
