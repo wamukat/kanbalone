@@ -329,7 +329,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
   const allArchived = tickets.length > 0 && !showArchived && tickets.every(ticket => ticket.isArchived);
   function emptyTicketMessage() {
     if (!tickets.length) return tr("Add or create tickets to get started.");
-    if (allArchived && !hasFilters) return tr("All tickets are archived.");
+    if (allArchived) return tr("All tickets are archived.");
     if (matchingIds) return tr("No matching tickets");
     if (openOnly) return tickets.every(ticket => ticket.isResolved)
       ? tr("All tickets are resolved. Turn off Open only to see them.")
