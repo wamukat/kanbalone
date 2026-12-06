@@ -643,6 +643,7 @@ export function createEditorModule(ctx) {
     clearSaveState();
     commentsModule.clearCommentState();
     tagPicker.syncOptions();
+    relationsModule.closeOptions();
     relationsModule.syncOptions();
     syncEditorBodyPresentation(ticket);
     setDialogMode(ticketId ? mode : "edit");

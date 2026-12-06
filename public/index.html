@@ -338,7 +338,7 @@
         <form id="editor-form" method="dialog" class="editor-mode" hidden>
           <div class="editor-title-field">
             <h2 id="editor-form-purpose" class="editor-group-context" hidden></h2>
-            <input id="ticket-title" name="title" required placeholder="Title" data-i18n-placeholder="Title" />
+            <input id="ticket-title" name="title" required aria-label="Title" data-i18n-aria-label="Title" placeholder="Title" data-i18n-placeholder="Title" />
             <button id="remote-import-create-button" type="button" class="ghost icon-button remote-import-create-button" title="Import remote issue" data-i18n-title="Import remote issue" aria-label="Import remote issue" data-i18n-aria-label="Import remote issue" hidden>
               <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#link-plus"></use></svg>
             </button>
@@ -353,12 +353,12 @@
           <div id="ticket-remote-body-panel" class="ticket-remote-body-panel" hidden></div>
 
           <div class="editor-inline-row">
-             <label class="editor-compact-label">
+            <label class="editor-compact-label">
               <span data-i18n="Lane">Lane</span>
               <select id="ticket-lane" name="laneId"></select>
             </label>
 
-             <label class="editor-compact-label">
+            <label class="editor-compact-label">
               <span data-i18n="Priority">Priority</span>
               <select id="ticket-priority" name="priority">
                 <option value="1" data-i18n="Low">Low</option>
@@ -367,25 +367,21 @@
                 <option value="4" data-i18n="Urgent">Urgent</option>
               </select>
             </label>
-
-
-
-          </div>
-
-          <div class="editor-field">
-            <div class="editor-field-label" data-i18n="Tags">Tags</div>
-            <div class="ticket-tag-field">
-              <div id="ticket-tag-toggle" class="ticket-tag-input" aria-expanded="false" role="combobox" aria-haspopup="listbox" aria-expanded="false">
-                <div id="ticket-tag-summary" class="ticket-tag-summary"></div>
-                <input id="ticket-tag-search" type="text" class="ticket-tag-search" placeholder="Add tags" data-i18n-placeholder="Add tags" autocomplete="off" />
+            <div class="editor-field editor-attribute-tags">
+              <label for="ticket-tag-search" class="editor-field-label" data-i18n="Tags">Tags</label>
+              <div class="ticket-tag-field">
+                <div id="ticket-tag-toggle" class="ticket-tag-input" role="combobox" aria-haspopup="listbox" aria-expanded="false">
+                  <div id="ticket-tag-summary" class="ticket-tag-summary"></div>
+                  <input id="ticket-tag-search" type="text" class="ticket-tag-search" placeholder="Add tags" data-i18n-placeholder="Add tags" autocomplete="off" />
+                </div>
+                <div id="ticket-tag-options" class="ticket-tag-options" hidden></div>
               </div>
-              <div id="ticket-tag-options" class="ticket-tag-options" hidden></div>
-            </div>
-            <p id="ticket-tag-draft-help" class="ticket-tag-draft-help muted" data-i18n="New tags are added to the board when you save the ticket." hidden>New tags are added to the board when you save the ticket.</p>
-            <div id="ticket-tag-repair" hidden>
-              <p class="ticket-tag-draft-help"><span data-i18n="Tags from other boards">Tags from other boards</span> <strong id="ticket-tag-foreign-names"></strong></p>
-              <p id="ticket-tag-repair-help" class="ticket-tag-draft-help muted" role="status"></p>
-              <button id="ticket-tag-repair-button" class="ghost" type="button" aria-describedby="ticket-tag-repair-help"></button>
+              <p id="ticket-tag-draft-help" class="ticket-tag-draft-help muted" data-i18n="New tags are added to the board when you save the ticket." hidden>New tags are added to the board when you save the ticket.</p>
+              <div id="ticket-tag-repair" hidden>
+                <p class="ticket-tag-draft-help"><span data-i18n="Tags from other boards">Tags from other boards</span> <strong id="ticket-tag-foreign-names"></strong></p>
+                <p id="ticket-tag-repair-help" class="ticket-tag-draft-help muted" role="status"></p>
+                <button id="ticket-tag-repair-button" class="ghost" type="button" aria-describedby="ticket-tag-repair-help"></button>
+              </div>
             </div>
           </div>
 
@@ -397,7 +393,7 @@
             <div id="ticket-relation-add-options" class="editor-relation-add-options" aria-label="Relation type" data-i18n-aria-label="Relation type">
               <button type="button" class="ghost editor-relation-type-button action-with-icon" data-relation-add-type="blocker">
                 <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#octagon-alert"></use></svg>
-                <span data-i18n="Blocked by">Blocked by</span>
+                <span data-i18n="Blockers">Blockers</span>
               </button>
               <button type="button" class="ghost editor-relation-type-button action-with-icon" data-relation-add-type="related">
                 <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#link-plus"></use></svg>
@@ -418,10 +414,11 @@
             <div id="ticket-blocker-row" class="ticket-tag-field editor-relation-row" hidden>
               <div class="editor-relation-row-label">
                 <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#octagon-alert"></use></svg>
-                <span data-i18n="Blocked by">Blocked by</span>
+                <span data-i18n="Blockers">Blockers</span>
               </div>
               <div id="ticket-blocker-toggle" class="ticket-tag-input" role="combobox" aria-haspopup="listbox" aria-expanded="false">
                 <div id="ticket-blocker-summary" class="ticket-tag-summary"></div>
+                <div class="ticket-tag-summary ticket-relation-removals" hidden></div>
                 <input id="ticket-blocker-search" type="text" class="ticket-tag-search" placeholder="Add blockers by ID or title" data-i18n-placeholder="Add blockers by ID or title" autocomplete="off" />
               </div>
               <div id="ticket-blocker-options" class="ticket-tag-options" hidden></div>
@@ -434,6 +431,7 @@
               </div>
               <div id="ticket-related-toggle" class="ticket-tag-input" role="combobox" aria-haspopup="listbox" aria-expanded="false">
                 <div id="ticket-related-summary" class="ticket-tag-summary"></div>
+                <div class="ticket-tag-summary ticket-relation-removals" hidden></div>
                 <input id="ticket-related-search" type="text" class="ticket-tag-search" placeholder="Add related tickets by ID or title" data-i18n-placeholder="Add related tickets by ID or title" autocomplete="off" />
               </div>
               <div id="ticket-related-options" class="ticket-tag-options" hidden></div>
@@ -446,6 +444,7 @@
               </div>
               <div id="ticket-parent-toggle" class="ticket-tag-input" role="combobox" aria-haspopup="listbox" aria-expanded="false">
                 <div id="ticket-parent-summary" class="ticket-tag-summary"></div>
+                <div class="ticket-tag-summary ticket-relation-removals" hidden></div>
                 <input id="ticket-parent-search" type="text" class="ticket-tag-search" placeholder="Set parent by ID or title" data-i18n-placeholder="Set parent by ID or title" autocomplete="off" />
               </div>
               <div id="ticket-parent-options" class="ticket-tag-options" hidden></div>
@@ -459,12 +458,14 @@
               </div>
               <div id="ticket-child-toggle" class="ticket-tag-input" role="combobox" aria-haspopup="listbox" aria-expanded="false">
                 <div id="ticket-child-summary" class="ticket-tag-summary"></div>
+                <div class="ticket-tag-summary ticket-relation-removals" hidden></div>
                 <input id="ticket-child-search" type="text" class="ticket-tag-search" aria-label="Add children by ID or title" data-i18n-aria-label="Add children by ID or title" title="Add children by ID or title" data-i18n-title="Add children by ID or title" placeholder="Title or #123" data-i18n-placeholder="Title or #123" autocomplete="off" />
               </div>
               <div id="ticket-child-options" class="ticket-tag-options" hidden></div>
             </div>
           </div>
 
+          <section id="editor-downstream" class="editor-downstream" aria-labelledby="editor-downstream-heading"></section>
           <div class="editor-actions">
             <button id="delete-ticket-button" type="button" class="danger action-with-icon">
               <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#trash-2"></use></svg>
@@ -478,6 +479,7 @@
               <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#chevron-right"></use></svg>
               <span data-i18n="Move to another board">Move to another board</span>
             </button>
+            <span id="editor-relation-changes" class="muted editor-relation-changes" role="status" hidden></span>
             <div class="editor-actions-right">
               <button id="cancel-edit-button" type="button" class="ghost" data-i18n="Cancel">Cancel</button>
               <button id="save-ticket-button" type="submit" class="primary-action" aria-keyshortcuts="Control+Enter Meta+Enter" title="Save (Ctrl/Cmd+Enter)" data-i18n-title="Save (Ctrl/Cmd+Enter)" data-i18n="Save">Save</button>
