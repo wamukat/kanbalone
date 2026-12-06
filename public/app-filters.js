@@ -108,10 +108,12 @@ export function createFiltersModule(ctx, options) {
     elements.shell.classList.toggle("view-kanban", state.viewMode === "kanban");
     elements.shell.classList.toggle("view-list", state.viewMode === "list");
     elements.shell.classList.toggle("view-group", state.viewMode === "group");
+    elements.shell.classList.toggle("view-flow", state.viewMode === "flow");
+    elements.flowBoard.hidden = state.viewMode !== "flow";
     elements.groupBoard.hidden = state.viewMode !== "group";
     elements.laneBoard.hidden = state.viewMode !== "kanban";
     elements.listBoard.hidden = state.viewMode !== "list";
-    const shared = state.viewMode !== "kanban";
+    const shared = state.viewMode === "list" || state.viewMode === "group";
     elements.laneFilter.hidden = !shared;
     elements.openOnlyButton.hidden = !shared;
     elements.filterScope.hidden = !shared;

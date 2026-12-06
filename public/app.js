@@ -2,6 +2,7 @@ import { initializeShortcutHelp } from "./app-shortcut-help.js";
 import { bindSectionHelp } from "./app-section-help.js";
 import { getLocale, initializeLanguage, saveLocale, t } from "./app-i18n.js";
 import { loadKanbanTicketCollections, loadListTicketCollection } from "./app-ticket-collections.js";
+import { loadFlowSnapshot } from "./app-flow-snapshot.js";
 import { readTicketPage, ticketPageUrl } from "./app-ticket-pages.js";
 import { api, createSendJson } from "./app-api.js";
 import { createBoardEventsModule } from "./app-board-events.js";
@@ -367,6 +368,10 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
   boardRefreshAbort?.abort();
   boardRefreshAbort = new AbortController();
   const signal = boardRefreshAbort.signal;
+  if (state.viewMode === "flow") {
+    syncViewMode();
+    boardModule.flowLoading(state.activeBoardId);
+  } else boardModule.leaveFlow();
   state.boardNavigationLoading = true;
   state.boardNavigationReady = false;
   let groupLoad;
@@ -389,6 +394,9 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
     const detail = await api(`/api/boards/${boardId}`, { signal });
     if (generation !== boardRefreshGeneration || boardId !== state.activeBoardId || viewMode !== state.viewMode) return;
     normalizeBoardFiltersForDetail(detail);
+    const isCurrent = () => generation === boardRefreshGeneration && boardId === state.activeBoardId && viewMode === state.viewMode;
+    const flow = viewMode === "flow" ? await loadFlowSnapshot(api, detail, { isCurrent, signal }) : null;
+    if (!isCurrent()) return;
     const url = buildTicketListUrl();
     // Keep cache cleanup tied to the request that produced this board detail.
     const hasDefaultKanbanTickets = viewMode === "kanban" && !url.includes("?");
@@ -396,14 +404,13 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
       completionRequested.clear();
       completionQueryKey = url;
     }
-    const isCurrent = () => generation === boardRefreshGeneration && boardId === state.activeBoardId && viewMode === state.viewMode;
-    const allTickets = viewMode === "group"
+    const allTickets = flow ?? (viewMode === "group"
       ? { tickets: [], completionPages: {} }
       : viewMode === "kanban"
         ? await loadKanbanTicketCollections(api, detail.lanes, url, { limits: completionRequested, isCurrent, signal })
-        : await loadListTicketCollection(api, url, { isCurrent, signal });
+        : await loadListTicketCollection(api, url, { isCurrent, signal }));
     if (generation !== boardRefreshGeneration || boardId !== state.activeBoardId || viewMode !== state.viewMode) return;
-    const nextDetail = {
+    const nextDetail = flow ?? {
       board: detail.board,
       lanes: detail.lanes,
       tags: detail.tags,
@@ -426,12 +433,14 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
   } catch (error) {
     if (generation === boardRefreshGeneration) {
       state.boardNavigationReady = successfulBoardContext === boardRequestContext();
+      if (state.viewMode === "flow") boardModule.flowFailure(error.message);
       throw error;
     }
   } finally {
     if (generation === boardRefreshGeneration) {
       state.boardNavigationLoading = false;
       boardModule.afterKeyboardRender();
+      flushFlowCatchup();
     }
   }
   const accepted = (!(awaitGroupLoad || externalUpdateRefresh?.hasUpdates) || !groupLoad || await groupLoad)
@@ -580,6 +589,7 @@ const {
   closeBoardEvents,
   deferBoardUpdatesDuringCreationRefresh,
   flushPendingBoardRefreshAfterDialogClose,
+  flushFlowCatchup,
   syncBoardEvents,
 } = createBoardEventsModule(
   { state, elements },
@@ -590,6 +600,10 @@ const {
     clearExternalUpdates: () => ticketUpdateHighlights.clear(),
     refreshTicketTasks: () => editorModule.refreshTicketTasks(),
     checkTicketVisitUpdate: () => editorModule.checkTicketVisitUpdate(),
+    flowNeedsRefresh: () => {
+      if (state.viewMode === "flow" && !customViews.active) boardModule.flowLoading(state.activeBoardId);
+    },
+    isFlowActive: () => state.viewMode === "flow" && !customViews.active,
   },
 );
 

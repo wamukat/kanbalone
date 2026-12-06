@@ -1,4 +1,4 @@
-.shell.custom-view-active :is(#sidebar-view-section, #sidebar-tag-section, #sidebar-board-section, .toolbar-actions, #board-title, #completion-hint, #lane-board, #list-board, #group-board) { display: none; }
+.shell.custom-view-active :is(#sidebar-view-section, #sidebar-tag-section, #sidebar-board-section, .toolbar-actions, #board-title, #completion-hint, #lane-board, #list-board, #group-board, #flow-board) { display: none; }
 .shell.custom-view-active:not(.sidebar-collapsed) .toolbar { display: none; }
 .shell.custom-view-active.sidebar-collapsed .toolbar { display: flex; min-height: 0; }
 .cv-nav-link { display: block; min-width: 0; overflow-wrap: anywhere; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: var(--radius-control); color: var(--text); text-decoration: none; }

@@ -7,7 +7,7 @@ export function createRouterModule(ctx, options) {
     const [kind, rawId, rawView] = parts;
     const id = Number(rawId);
     if (kind === "boards" && Number.isInteger(id) && id > 0) {
-      return { kind: "board", id, viewMode: rawView === "group" ? "group" : rawView === "list" ? "list" : "kanban" };
+      return { kind: "board", id, viewMode: ["group", "list", "flow"].includes(rawView) ? rawView : "kanban" };
     }
     if (kind === "tickets" && Number.isInteger(id) && id > 0) {
       return { kind: "ticket", id };
@@ -107,13 +107,8 @@ export function createRouterModule(ctx, options) {
 
   function syncBoardUrl(replace = false) {
     options.saveBoardViewMode();
-    const pathname = !state.activeBoardId
-      ? "/"
-      : state.viewMode === "group"
-        ? `/boards/${state.activeBoardId}/group`
-        : state.viewMode === "list"
-        ? `/boards/${state.activeBoardId}/list`
-        : `/boards/${state.activeBoardId}`;
+    const suffix = state.viewMode === "kanban" ? "" : `/${state.viewMode}`;
+    const pathname = state.activeBoardId ? `/boards/${state.activeBoardId}${suffix}` : "/";
     setUrl(pathname, { replace });
     options.persistUiPreferences();
   }
