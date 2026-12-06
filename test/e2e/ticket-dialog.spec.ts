@@ -269,12 +269,35 @@ test("remote refresh button updates the open ticket detail", async ({ page }) =>
     expect(importResponse.status()).toBe(201);
     const ticket = await importResponse.json();
 
+    for (const issueKey of ["7", "8"]) {
+      const response = await page.request.put(`${baseUrl}/api/tickets/${ticket.id}/external-references/pr-${issueKey}`, {
+        data: {
+          provider: "github", instanceUrl: "https://github.com", resourceType: "pull_request",
+          projectKey: "acme/kanbalone", issueKey, displayRef: `acme/kanbalone#${issueKey}`,
+          url: `https://github.com/acme/kanbalone/pull/${issueKey}`,
+        },
+      });
+      expect(response.status()).toBe(200);
+    }
+    await page.goto(`${baseUrl}/boards/${boardPayload.board.id}`);
+    const card = page.locator(`.ticket-card[data-ticket-id="${ticket.id}"]`);
+    await expect(card.locator(".ticket-remote-card-ref")).toContainText("acme/kanbalone#42");
+    await expect(card.locator(".ticket-external-card-ref")).toHaveCount(2);
+    for (const badge of await card.locator(".ticket-remote-card-ref, .ticket-external-card-ref").all()) {
+      expect(await badge.evaluate(element => element.tagName)).toBe("SPAN");
+      await expect(badge).toBeVisible();
+      const box = (await badge.boundingBox())!;
+      const cardBox = (await card.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(cardBox.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+    }
+
     await page.goto(`${baseUrl}/tickets/${ticket.id}`);
     await expect(page.locator("#editor-dialog")).toHaveJSProperty("open", true);
     await expect(page.locator("#editor-header-title")).toHaveText("Initial remote title");
 
     await showCurrentTicket(page);
-    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+    await page.locator("[data-refresh-remote-ticket]").click();
     await expect(page.locator("#editor-header-title")).toHaveText("Refreshed remote title");
     await expect(page.getByText("Remote snapshot refreshed")).toBeVisible();
   } finally {

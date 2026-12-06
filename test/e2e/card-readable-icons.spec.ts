@@ -1,6 +1,88 @@
 import { expect, test } from "@playwright/test";
 import { createBoard, createCompletionLane, createTicket, startTestApp, updateTicket } from "./helpers.js";
 
+test("card titles use the former ID column and only resolved priority loses its color", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Title width", laneNames: ["Todo"] });
+    const done = await createCompletionLane(page.request, baseUrl, board.id);
+    const tickets = [];
+    for (const priority of [1, 2, 3, 4]) {
+      for (const resolved of [false, true]) {
+        tickets.push(await createTicket(page.request, baseUrl, board.id, {
+          laneId: resolved ? done.id : lanes[0].id, priority,
+          title: `Priority ${priority}: a long title that uses the available card width without reducing its text size or hiding the status`,
+        }));
+      }
+    }
+    const archived = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id, title: "Archived open urgent", priority: 4, isArchived: true,
+    });
+    const archivedResolved = await createTicket(page.request, baseUrl, board.id, {
+      laneId: done.id, title: "Archived resolved urgent", priority: 4, isArchived: true,
+    });
+    await page.goto(`${baseUrl}/boards/${board.id}`);
+    await page.getByRole("button", { name: "Include archived tickets", exact: true }).click();
+    const shapes = ["priority-low", "priority-medium", "priority-high", "circle-alert"];
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      for (const ticket of [...tickets, archived, archivedResolved]) {
+        const card = page.locator(`.ticket-card[data-ticket-id="${ticket.id}"]`);
+        await expect(card).toBeVisible();
+        await expect(card).toHaveJSProperty("draggable", !ticket.isArchived);
+        await expect(card.locator(".ticket-priority-icon .icon")).toHaveAttribute("data-kanban-card-icon", shapes[ticket.priority - 1]);
+        await expect(card.locator(".ticket-priority-icon")).toHaveCSS("filter", ticket.isResolved ? "grayscale(1)" : "none");
+        await expect(card.locator(".ticket-id")).toHaveText(`#${ticket.id}`);
+        const bounds = await card.evaluate(c => {
+          const title = c.querySelector(".ticket-link")!;
+          const id = c.querySelector(".ticket-id")!;
+          const style = getComputedStyle(c);
+          const titleStyle = getComputedStyle(title);
+          return {
+            titleLeft: title.getBoundingClientRect().left,
+            contentLeft: c.getBoundingClientRect().left + parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth),
+            idLeft: id.getBoundingClientRect().left,
+            idTop: id.getBoundingClientRect().top,
+            titleBottom: title.getBoundingClientRect().bottom,
+            clamp: titleStyle.webkitLineClamp,
+            height: title.getBoundingClientRect().height,
+            lineHeight: parseFloat(titleStyle.lineHeight),
+          };
+        });
+        expect(bounds.titleLeft).toBe(bounds.contentLeft);
+        expect(bounds.idLeft).toBe(bounds.contentLeft);
+        expect(bounds.idTop).toBeGreaterThan(bounds.titleBottom);
+        expect(bounds.clamp).toBe("3");
+        expect(bounds.height).toBeLessThanOrEqual(bounds.lineHeight * 3 + 1);
+      }
+      const archivedCard = page.locator(`.ticket-card[data-ticket-id="${archivedResolved.id}"]`);
+      if (colorScheme === "light") {
+        await archivedCard.hover();
+        await expect(archivedCard).toHaveCSS("background-color", "rgb(251, 252, 251)");
+        const contrast = await archivedCard.evaluate(c => {
+          const rgb = (value: string) => value.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+          const style = getComputedStyle(c);
+          const opacity = Number(style.opacity);
+          const foreground = rgb(getComputedStyle(c.querySelector(".ticket-priority-icon")!).color);
+          const gray = foreground[0] * .2126 + foreground[1] * .7152 + foreground[2] * .0722;
+          const surface = rgb(style.backgroundColor);
+          const luminance = (channels: number[]) => channels.map(value => {
+            value /= 255;
+            return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+          }).reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index], 0);
+          // Include archive opacity against the surface; the icon's filter
+          // affects only its color, not the card or the other metadata.
+          const ink = surface.map(value => gray * opacity + value * (1 - opacity));
+          const values = [luminance(ink), luminance(surface)].sort((a, b) => b - a);
+          return (values[0] + .05) / (values[1] + .05);
+        });
+        expect(contrast).toBeGreaterThanOrEqual(3);
+      }
+    }
+  } finally { await close(); }
+});
+
 test("card metadata separates urgency, blockers and Tasks without moving titles", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {

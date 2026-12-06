@@ -88,15 +88,6 @@
   line-height: var(--line-height-control);
 }
 
-.ticket-id-stack {
-  display: inline-flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.28rem;
-  min-width: 2.75rem;
-}
-
 .ticket-card-meta-icons {
   display: inline-flex;
   align-items: center;
@@ -268,13 +259,9 @@
   box-shadow: inset 3px 0 var(--accent);
 }
 
-/* Keep title positions independent of metadata counts. */
-.ticket-card .ticket-id-stack {
-  min-width: 3.1rem;
-  max-width: 3.1rem;
-}
 .ticket-card .ticket-id {
   max-width: 100%;
+  padding-top: 0;
   overflow-wrap: anywhere;
   font-size: var(--font-size-meta);
   color: var(--text-muted);
@@ -308,6 +295,13 @@
 }
 .ticket-card-meta-icons .ticket-hierarchy-icon {
   color: var(--text-muted);
+}
+.ticket-card.resolved .ticket-priority-icon {
+  color: var(--text-muted);
+  filter: grayscale(1);
+}
+.ticket-card.resolved.archived .ticket-priority-icon {
+  color: var(--text-strong);
 }
 .ticket-card-meta-icons .icon {
   width: var(--icon-size-default);
