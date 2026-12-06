@@ -14,9 +14,6 @@ export function createKanbanTicketCard(ctx, ticket, renderIcon = ticketInlineIco
   card.dataset.ticketId = String(ticket.id);
   card.innerHTML = `
     <div class="ticket-head">
-      <span class="ticket-id-stack">
-        <span class="ticket-id">#${ticket.id}</span>
-      </span>
       <button type="button" class="ticket-link">${ctx.escapeHtml(ticket.title)}</button>
       <span class="ticket-status-icons">${renderTicketStatusIcons(ticket, { renderIcon })}</span>
     </div>
@@ -24,6 +21,7 @@ export function createKanbanTicketCard(ctx, ticket, renderIcon = ticketInlineIco
     ${(ticket.externalReferences ?? []).map((reference) => renderRemoteRefBadge(reference, ctx.escapeHtml, "ticket-external-card-ref")).join("")}
     <div class="ticket-card-footer">
       <div class="ticket-card-meta-icons">
+        <span class="ticket-id">#${ticket.id}</span>
         ${renderTicketHierarchyIcon(ticket, state.boardTickets ?? [], { renderIcon })}
         ${renderPriorityIcon(ticket.priority, renderIcon)}
         ${renderBlockerIndicator(ticket, renderIcon)}
