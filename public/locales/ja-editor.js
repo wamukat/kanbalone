@@ -362,6 +362,7 @@ export default {
   "Pending addition": "追加予定",
   "Pending removal": "解除予定",
   "Unsaved relations: {added} to add · {removed} to remove": "未保存の関係：追加 {added}件・解除 {removed}件",
+  "Relations +{added} / −{removed}": "関係 +{added} / −{removed}",
   "Downstream (blocked by this ticket)": "後続（このチケットがブロック）",
   "No downstream tickets": "後続チケットなし",
   "Remove tag: {name}": "タグを解除：{name}",

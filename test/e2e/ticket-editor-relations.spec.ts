@@ -147,7 +147,7 @@ test("ticket editor manages parent blocker and child relations", async ({ page }
     await parentSearch.press("Enter");
     await expect(page.locator("#ticket-parent-summary")).toContainText("Parent relation alternate");
     await expect(page.locator("#ticket-parent-toggle .ticket-relation-removals")).toContainText("Parent relation candidate");
-    await expect(pending).toHaveText("Unsaved relations: 1 to add · 1 to remove");
+    await expect(pending).toHaveText("Relations +1 / −1");
     await page.locator("#ticket-parent-toggle [data-undo-relation-id]").click();
     await expect(page.locator("#ticket-parent-summary")).toContainText("Parent relation candidate");
     await expect(pending).toBeHidden();
@@ -284,12 +284,30 @@ test("staged blockers and the body draft survive opening a saved downstream tick
         }),
       };
     });
-    const cleanFooter = await footerGeometry();
-    expect(cleanFooter.actions).toHaveLength(5);
-    await remove.press("Enter");
-    await expect(removed).toContainText("Pending removal");
-    await expect(changeCount).toHaveText("Unsaved relations: 0 to add · 1 to remove");
-    expect(await footerGeometry()).toEqual(cleanFooter);
+    const verifyRemovalFooter = async () => {
+      const cleanFooter = await footerGeometry();
+      expect(cleanFooter.actions).toHaveLength(5);
+      await remove.press("Enter");
+      await expect(removed).toContainText("Pending removal");
+      await expect(changeCount).toHaveText("Relations +0 / −1");
+      const fullLabel = "Unsaved relations: 0 to add · 1 to remove";
+      await expect(changeCount).toHaveAccessibleName(fullLabel);
+      await expect(changeCount).toHaveAttribute("title", fullLabel);
+      expect(await changeCount.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      expect(await footerGeometry()).toEqual(cleanFooter);
+    };
+    await verifyRemovalFooter();
+    await undo.press("Enter");
+    await expect(changeCount).toBeHidden();
+    // Exercise a different system font and a tighter residual gap on every OS.
+    const alternateFooterFont = await page.addStyleTag({ content: `
+      #editor-form .editor-actions :is(button, .editor-relation-changes) {
+        font-family: Arial, sans-serif;
+        letter-spacing: 0.045em;
+      }
+    ` });
+    await verifyRemovalFooter();
+    await alternateFooterFont.evaluate(style => style.parentNode?.removeChild(style));
     const popup = page.waitForEvent("popup");
     await downstreamLink.press("Enter");
     const target = await popup;
@@ -312,7 +330,7 @@ test("staged blockers and the body draft survive opening a saved downstream tick
     await expect(page.locator(`[data-blocker-id="${newBlocker.id}"]`)).toBeVisible();
     await search.press("Enter");
     await expect(selected).toContainText("Pending addition");
-    await expect(changeCount).toHaveText("Unsaved relations: 1 to add · 1 to remove");
+    await expect(changeCount).toHaveText("Relations +1 / −1");
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
       const contrast = await page.locator("#ticket-blocker-toggle .ticket-relation-draft-status").evaluateAll(labels => {
@@ -343,7 +361,7 @@ test("staged blockers and the body draft survive opening a saved downstream tick
     await page.locator("#cancel-edit-button").click();
     await expect(page.locator("#ux-title")).toHaveText("Discard changes?");
     await page.locator("#ux-cancel-button").click();
-    await expect(changeCount).toHaveText("Unsaved relations: 1 to add · 1 to remove");
+    await expect(changeCount).toHaveText("Relations +1 / −1");
 
     await page.route(endpoint, route => route.request().method() === "PATCH"
       ? route.fulfill({ status: 503, json: { error: "Injected relation save failure" } })
@@ -352,7 +370,7 @@ test("staged blockers and the body draft survive opening a saved downstream tick
     await save.click();
     await expect(page.locator("#toast")).toContainText("Injected relation save failure");
     await expect(body).toHaveValue("Unsaved release notes");
-    await expect(changeCount).toHaveText("Unsaved relations: 1 to add · 1 to remove");
+    await expect(changeCount).toHaveText("Relations +1 / −1");
     expect(await getTicket()).toMatchObject({ bodyMarkdown: "Saved content", blockerIds: [oldBlocker.id, keptBlocker.id], relatedIds: [related.id] });
     await page.unroute(endpoint);
 

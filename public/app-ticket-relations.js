@@ -440,9 +440,16 @@ export function createTicketRelationsModule(ctx, options) {
         removed += changes.removed.length;
       }
     }
-    const label = added || removed ? t("Unsaved relations: {added} to add · {removed} to remove", { added, removed }) : "";
-    if (elements.editorRelationChanges.textContent !== label) elements.editorRelationChanges.textContent = label;
-    elements.editorRelationChanges.hidden = !label;
+    const counts = { added, removed };
+    const label = added || removed ? t("Unsaved relations: {added} to add · {removed} to remove", counts) : "";
+    const text = label ? t("Relations +{added} / −{removed}", counts) : "";
+    const status = elements.editorRelationChanges;
+    if (status.textContent !== text) {
+      status.setAttribute("aria-label", label);
+      status.title = label;
+      status.textContent = text;
+    }
+    status.hidden = !label;
   }
 
   function closeOptions() {
