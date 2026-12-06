@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { startTestApp, updateTicket } from "./helpers.js";
+import { expect, test, type Locator } from "@playwright/test";
+import { createBoard, createCompletionLane, createTicket, startTestApp, updateTicket } from "./helpers.js";
 
 test("List measures complex rows without clipping and preserves a deep anchor", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
@@ -35,6 +35,16 @@ test("List measures complex rows without clipping and preserves a deep anchor", 
     await expect(page.getByRole("table", { name: "Ticket list" })).toHaveAttribute("aria-rowcount", "181");
     await expect(page.getByRole("checkbox", { name: "Select all matching tickets" })).toBeVisible();
     await expect(page.locator(".list-result-count")).toHaveText("180 tickets");
+    const short = await row(3).evaluate(element => {
+      const style = getComputedStyle(element);
+      const title = getComputedStyle(element.querySelector(".list-ticket-title")!);
+      return {
+        height: element.getBoundingClientRect().height,
+        verticalPadding: [style.paddingTop, style.paddingBottom],
+        title: [title.fontSize, title.lineHeight, title.fontWeight],
+      };
+    });
+    expect(short).toEqual({ height: 52, verticalPadding: ["8px", "8px"], title: ["14px", "21px", "600"] });
     for (const ordinal of [1, 2]) {
       const element = row(ordinal);
       await expect(element.locator(".tag")).toHaveCount(8);
@@ -76,6 +86,9 @@ test("List measures complex rows without clipping and preserves a deep anchor", 
     await checkbox.check();
     await expect(checkbox).toBeFocused();
     await expect(page.locator(".list-selection-count").first()).toHaveText("1 selected");
+    await page.setViewportSize({ width: 930, height: 768 });
+    await expect(checkbox).toBeFocused();
+    await expect(checkbox).toBeChecked();
     await page.setViewportSize({ width: 1180, height: 768 });
     await expect(checkbox).toBeFocused();
     await expect(checkbox).toBeChecked();
@@ -86,9 +99,120 @@ test("List measures complex rows without clipping and preserves a deep anchor", 
     await expect(row(180)).toBeAttached();
     await expect.poll(() => viewport.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeLessThan(2);
     expect(await visibleCount()).toBeLessThan(50);
+    await expect.poll(() => viewport.evaluate(element => {
+      const { top, bottom } = element.getBoundingClientRect();
+      const rows = Array.from(element.querySelectorAll(".list-row"), row => ({
+        index: Number(row.getAttribute("aria-rowindex")),
+        rect: row.getBoundingClientRect(),
+      })).filter(({ rect }) => rect.bottom > top && rect.top < bottom);
+      return rows.length > 1 && rows.every(({ index, rect }, i) => {
+        const previous = rows[i - 1];
+        return !previous || (index === previous.index + 1 && Math.abs(rect.top - previous.rect.bottom) <= 1);
+      });
+    })).toBe(true);
     const kept = await page.request.get(`${baseUrl}/api/tickets/${ids[87]}`);
     expect((await kept.json()).title).toBe(replacement);
   } finally {
     await close();
   }
 });
+
+function priorityColors(badge: Locator) {
+  return badge.evaluate(element => {
+    const style = getComputedStyle(element);
+    const opacity = Number(getComputedStyle(element.closest(".list-row")!).opacity);
+    const canvas = document.createElement("canvas");
+    canvas.width = 3;
+    canvas.height = 1;
+    const ctx = canvas.getContext("2d")!;
+    ctx.filter = style.filter;
+    ctx.fillStyle = style.color;
+    ctx.fillRect(0, 0, 1, 1);
+    ctx.fillStyle = style.backgroundColor;
+    ctx.fillRect(1, 0, 1, 1);
+    ctx.filter = "none";
+    ctx.fillStyle = getComputedStyle(element.closest(".list-board")!).backgroundColor;
+    ctx.fillRect(2, 0, 1, 1);
+    const pixels = ctx.getImageData(0, 0, 3, 1).data;
+    const gray = pixels[0] === pixels[1] && pixels[1] === pixels[2]
+      && pixels[4] === pixels[5] && pixels[5] === pixels[6];
+    const linear = (value: number) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    const luminance = (offset: number) => [0.2126, 0.7152, 0.0722].reduce((sum, weight, channel) => {
+      const value = (pixels[offset + channel] * opacity + pixels[8 + channel] * (1 - opacity)) / 255;
+      return sum + weight * linear(value);
+    }, 0);
+    const [darkest, lightest] = [luminance(0), luminance(4)].sort((a, b) => a - b);
+    return { gray, contrast: (lightest + 0.05) / (darkest + 0.05) };
+  });
+}
+
+for (const [language, theme] of [["en", "light"], ["ja", "dark"]] as const) {
+  test(`List uses neutral resolved priority badges with readable labels (${language}, ${theme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.addInitScript(locale => localStorage.setItem("kanbalone:language", locale), language);
+    await page.emulateMedia({ colorScheme: theme });
+    const { baseUrl, close } = await startTestApp(page);
+    try {
+      const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Priority reading", laneNames: ["Done"] });
+      const completion = await createCompletionLane(page.request, baseUrl, board.id);
+      const groupResponse = await page.request.post(`${baseUrl}/api/boards/${board.id}/groups`, {
+        data: { name: "Comparison group" },
+      });
+      expect(groupResponse.status()).toBe(201);
+      const group = await groupResponse.json();
+      const fixtures = [];
+      for (const [index, icon] of ["priority-low", "priority-medium", "priority-high", "circle-alert"].entries()) {
+        const priority = index + 1;
+        const open = await createTicket(page.request, baseUrl, board.id, {
+          laneId: lanes[0].id, groupId: group.id, title: `Open priority ${priority}`, priority,
+        });
+        const done = await createTicket(page.request, baseUrl, board.id, {
+          laneId: completion.id, groupId: group.id, title: `Resolved priority ${priority}`, priority,
+        });
+        expect(open.isResolved).toBe(false);
+        expect(done.isResolved).toBe(true);
+        fixtures.push({ open, done, icon });
+      }
+      const list = `${baseUrl}/boards/${board.id}/list`;
+      const badge = (id: number) => page.locator(`.list-row[data-list-row-ticket-id="${id}"] .ticket-priority-badge`);
+      await page.goto(list);
+      for (const { open, done, icon } of fixtures) {
+        const resolvedBadge = badge(done.id);
+        const label = await badge(open.id).textContent();
+        expect(label?.trim()).toBeTruthy();
+        await expect(resolvedBadge).toHaveText(label!);
+        await expect(resolvedBadge.locator("use")).toHaveAttribute("href", `/icons.svg#${icon}`);
+        await expect(badge(open.id)).toHaveCSS("filter", "none");
+        const visual = await priorityColors(resolvedBadge);
+        expect(visual.gray).toBe(true);
+        expect(visual.contrast).toBeGreaterThanOrEqual(4.5);
+      }
+      const urgent = fixtures[3];
+      if (language === "en") {
+        await page.locator('[data-view-mode="group"]').click();
+        const groupRow = page.locator(`.group-ticket-row[data-group-row-id="${urgent.done.id}"]`);
+        await expect(groupRow.locator(".ticket-priority-badge")).toHaveCSS("filter", "none");
+        expect((await groupRow.boundingBox())!.height).toBeGreaterThanOrEqual(76);
+        await page.locator('[data-view-mode="list"]').click();
+        const saved = await updateTicket(page.request, baseUrl, urgent.open.id, { laneId: completion.id });
+        expect(saved.isResolved).toBe(true);
+        await expect(badge(urgent.open.id)).toHaveCSS("filter", "grayscale(1)");
+        const reopened = await updateTicket(page.request, baseUrl, urgent.open.id, { laneId: lanes[0].id });
+        expect(reopened.isResolved).toBe(false);
+        await expect(badge(urgent.open.id)).toHaveCSS("filter", "none");
+        await page.reload();
+        await expect(badge(urgent.open.id)).toHaveCSS("filter", "none");
+      }
+      const archived = await updateTicket(page.request, baseUrl, urgent.done.id, { isArchived: true });
+      expect(archived).toMatchObject({ isResolved: true, isArchived: true });
+      await page.locator("#include-archived-filter").click();
+      const archivedBadge = page.locator(`.list-row.archived[data-list-row-ticket-id="${urgent.done.id}"] .ticket-priority-badge`);
+      await expect(archivedBadge.locator("use")).toHaveAttribute("href", "/icons.svg#circle-alert");
+      const visual = await priorityColors(archivedBadge);
+      expect(visual.gray).toBe(true);
+      expect(visual.contrast).toBeGreaterThanOrEqual(4.5);
+    } finally {
+      await close();
+    }
+  });
+}

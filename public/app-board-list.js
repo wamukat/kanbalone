@@ -11,7 +11,7 @@ import { icon } from "./icons.js";
 
 export { renderListActions } from "./app-board-list-actions.js";
 
-export const LIST_ROW_HEIGHT = 76;
+export const LIST_ROW_HEIGHT = 52;
 export const LIST_OVERSCAN = 12;
 export function getListTickets(tickets, sort = null) {
   const compareTickets = getListTicketComparator(sort);
@@ -170,7 +170,7 @@ export function createListBoardModule(ctx, options) {
       canvas: viewport.querySelector(".list-window"),
       spacer: viewport.querySelector(".list-spacer"),
       entries: orderedTickets,
-      estimate: LIST_ROW_HEIGHT,
+      estimate: () => Number.parseFloat(getComputedStyle(viewport).getPropertyValue("--list-row-estimate")) || LIST_ROW_HEIGHT,
       overscan: LIST_OVERSCAN,
       measurements,
       layoutKey: ({ ticket, indent }) => JSON.stringify([
