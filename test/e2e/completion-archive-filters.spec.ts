@@ -53,7 +53,7 @@ for (const locale of ["en-US", "ja-JP"]) {
       await expect(page.locator("#status-filter")).toHaveCount(0);
       await expect(page.locator("#search-input")).toHaveValue("Focus");
       await expect(page.locator("#tag-filter .board-filter-names")).toHaveText("focus");
-      await expect(page.locator('[data-priority-filter="high"]')).toHaveClass(/active/);
+      await expect(page.locator("#priority-filter .board-filter-names")).toHaveText(locale === "ja-JP" ? "高" : "High");
       await expect(archived).toHaveAccessibleName(locale === "ja-JP" ? "アーカイブを含める" : "Include archived tickets");
       if (process.env.EVIDENCE_DIR) await page.screenshot({animations: "disabled", path: `${process.env.EVIDENCE_DIR}/${locale}-list.png`});
       await expect(archived).toHaveAttribute("aria-pressed", "true");
@@ -141,11 +141,11 @@ test("old completion selections are ignored while legacy archive inclusion still
       await expect(page.locator("#list-board")).toContainText("Focus open visible");
       await expect(page.locator("#list-board")).toContainText("Focus done visible");
       await expect(page.locator("#include-archived-filter")).toHaveAttribute("aria-pressed", String(archived));
-      await expect(page.locator("#priority-filter")).toHaveClass(/is-expanded/);
+      await expect(page.locator("#priority-filter-button")).toHaveAttribute("aria-expanded", "false");
       const saved = await page.evaluate(boardId =>
         JSON.parse(localStorage.getItem("kanbalone:ui-preferences")!).boards[String(boardId)], f.board.id);
       expect(saved.filters).not.toHaveProperty("status");
-      expect(saved.filterExpansion).toEqual({ priority: true });
+      expect(saved).not.toHaveProperty("filterExpansion");
       expect(saved.filters.includeArchived).toBe(archived);
     }
   } finally { await f.close(); }
@@ -197,7 +197,7 @@ for (const width of [1280, 980, 390]) for (const locale of ["en-US", "ja-JP"]) {
       await page.locator("#search-input").fill("Focus"); // Keep reset visible for both measurements.
       await expect(page.locator("#list-board .list-row")).toHaveCount(2);
       if (width <= 900) await page.locator(".toolbar-filters").evaluate(el => { el.scrollLeft = el.scrollWidth; });
-      const geometry = () => page.evaluate(() => ["#priority-filter", "#include-archived-filter", "#reset-filters-button"].map(selector => {
+      const geometry = () => page.evaluate(() => ["#priority-filter-button", "#include-archived-filter", "#reset-filters-button"].map(selector => {
         const r = document.querySelector(selector)!.getBoundingClientRect(); const scroll = document.querySelector(".toolbar-filters")!.scrollLeft; return { x: r.x + scroll, y: r.y, width: r.width, height: r.height };
       }));
       const before = await geometry();
@@ -208,7 +208,7 @@ for (const width of [1280, 980, 390]) for (const locale of ["en-US", "ja-JP"]) {
       expect(overflow.scroll).toBeLessThanOrEqual(overflow.width + 1);
       // Scroll the compact toolbar to the end to verify the entire action is reachable.
       if (width <= 900) await page.locator(".toolbar-filters").evaluate(el => { el.scrollLeft = el.scrollWidth; });
-      for (const selector of width <= 900 ? ["#include-archived-filter"] : ["#priority-filter", "#include-archived-filter"]) {
+      for (const selector of width <= 900 ? ["#include-archived-filter"] : ["#priority-filter-button", "#include-archived-filter"]) {
         const r = await page.locator(selector).boundingBox();
         expect(r!.x).toBeGreaterThanOrEqual(0);
         expect(r!.x + r!.width).toBeLessThanOrEqual(width);
@@ -277,12 +277,13 @@ for (const locale of ["en-US", "ja-JP"]) {
         await page.setViewportSize({ width, height: 900 });
         await page.locator('[data-view-mode="list"]').click();
         await expect(page.locator("#list-board .list-row")).toHaveCount(2);
-        // Keep priority expansion constant through the three views.
-        const edge = page.locator("#priority-filter .filter-menu-edge-toggle");
+        const closedTop = await top("#list-board");
+        const edge = page.locator("#priority-filter-button");
         if (await edge.getAttribute("aria-expanded") !== "true") await edge.click();
-        await expect(page.locator("#priority-filter .filter-menu-options")).toBeVisible();
+        await expect(page.locator("#priority-filter-options")).toBeVisible();
         await settled();
         const listTop = await top("#list-board");
+        expect(listTop).toBeCloseTo(closedTop, 0);
         await page.locator('[data-view-mode="group"]').click();
         await expect(page.locator(".group-ticket-row")).toHaveCount(2);
         await expect.poll(async () => Math.abs(await top("#group-board") - listTop)).toBeLessThanOrEqual(2);

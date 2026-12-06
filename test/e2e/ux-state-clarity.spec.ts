@@ -57,7 +57,7 @@ test("the empty List describes active filters and resets to unarchived tickets",
     await expect(empty).toContainText("Search: “does not exist <text>”");
     await expect(empty).toContainText("Lane: Todo");
     await expect(empty).not.toContainText("Completion");
-    await empty.getByRole("button", { name: "Reset filters", exact: true }).click();
+    await empty.getByRole("button", { name: "Clear search and filters", exact: true }).click();
     await expect(page.locator("#search-input")).toHaveValue("");
     await expect(page.locator("#lane-filter .board-filter-names")).toHaveText("All");
     await expect(page.locator("#include-archived-filter")).toHaveAttribute("aria-pressed", "false");

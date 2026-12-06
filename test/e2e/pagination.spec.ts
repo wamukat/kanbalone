@@ -84,8 +84,8 @@ test("completion pages preserve expansion and scroll on updates, and priority fi
     await expect(lane(page, doneId).locator(".ticket-card")).toHaveCount(55);
     await expect.poll(() => lane(page, doneId).evaluate(el => el.scrollTop)).toBe(scroll);
     await expect(lane(page, doneId).locator('[data-ticket-id="140"]')).not.toHaveAttribute("data-external-ticket-update", /.+/);
-    await page.locator('[data-filter-expand="priority"]').first().click();
-    await page.locator('[data-priority-filter="urgent"]').click();
+    await page.locator('#priority-filter-button').first().click();
+    await page.locator('#priority-filter-options input[value="4"]').click();
     await expect(lane(page, doneId).locator(".ticket-card")).toHaveCount(5);
     const ids = await lane(page, doneId).locator(".ticket-card").evaluateAll(cards => cards.map(c => Number((c as HTMLElement).dataset.ticketId)));
     expect(ids.every(id => id % 7 === 0)).toBe(true);
@@ -235,19 +235,22 @@ test("priority-filtered List preserves the label and link of a blocker outside t
     await updateTicket(page.request, baseUrl, 240, { priority: 1 });
     await page.goto(`${baseUrl}/boards/${fixture.board.id}/list`);
     await expect(page.locator(".list-row").first()).toBeVisible();
-    await page.locator('[data-filter-expand="priority"]').first().click();
+    await page.locator('#priority-filter-button').first().click();
     const referenceRequests: URL[] = [];
     page.on("request", request => {
       const url = new URL(request.url());
       if (url.pathname === `/api/boards/${fixture.board.id}/list-ticket-references`) referenceRequests.push(url);
     });
-    await page.locator('[data-priority-filter="high"]').click();
+    await page.locator('#priority-filter-options input[value="3"]').click();
     await expect(page.locator(".list-row")).toHaveCount(1);
     await expect(page.locator(".list-row")).toContainText("Ticket 002");
     expect(referenceRequests.map(url => url.searchParams.get("limit"))).toEqual(["200", "800"]);
     expect(referenceRequests[1]!.searchParams.has("cursor")).toBe(true);
     await expect(page.locator('.list-row [data-open-ticket-id="240"]')).toHaveText("#240");
     await expect(page.locator('.list-row [data-open-ticket-id="240"]')).toHaveAttribute("title", "Ticket 240 (Resolved)");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#priority-filter-options")).toBeHidden();
+    await expect(page.locator("#priority-filter-button")).toBeFocused();
     await page.locator('.list-row [data-open-ticket-id="240"]').click();
     await expect(page.locator("#editor-header-title")).toHaveText("Ticket 240");
     await page.keyboard.press("Escape");

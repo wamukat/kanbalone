@@ -96,22 +96,20 @@ test("ticket filters combine results and active styling", async ({ page }) => {
     await expect(page.locator("#search-clear-button")).toBeHidden();
 
     const priorityLabelResponse = waitForTicketQuery({ priority: "3" });
-    await page.locator("#priority-filter .filter-menu-edge-toggle").click();
-    if (!await page.locator("#priority-filter [data-priority-filter='high']").isVisible()) await page.locator("#priority-filter .filter-menu-edge-toggle").click();
+    await page.locator("#priority-filter-button").click();
     await page
-      .locator("#priority-filter [data-priority-filter='high']")
+      .locator("#priority-filter-options input[value='3']")
       .click();
     await priorityLabelResponse;
-    await expect(page.locator("#priority-filter")).toHaveClass(
+    await expect(page.locator("#priority-filter-button")).toHaveClass(
       /is-filter-active/,
     );
     await expect(page.locator(".ticket-card")).toHaveCount(2);
     await expect(page.locator(".ticket-card")).toContainText(["Focus open", "Focus resolved"]);
 
     const priorityUrgentResponse = waitForTicketQuery({ priority: "3,4" });
-    if (!await page.locator("#priority-filter [data-priority-filter='urgent']").isVisible()) await page.locator("#priority-filter .filter-menu-edge-toggle").click();
     await page
-      .locator("#priority-filter [data-priority-filter='urgent']")
+      .locator("#priority-filter-options input[value='4']")
       .click();
     await priorityUrgentResponse;
     await expect(page.locator(".ticket-card")).toHaveCount(3);
@@ -119,35 +117,30 @@ test("ticket filters combine results and active styling", async ({ page }) => {
     await expect(page.locator("#lane-board")).toContainText("Plain open");
 
     const priorityHighOnlyResponse = waitForTicketQuery({ priority: "3" });
-    if (!await page.locator("#priority-filter [data-priority-filter='urgent']").isVisible()) await page.locator("#priority-filter .filter-menu-edge-toggle").click();
     await page
-      .locator("#priority-filter [data-priority-filter='urgent']")
+      .locator("#priority-filter-options input[value='4']")
       .click();
     await priorityHighOnlyResponse;
 
     const priorityClearResponse = waitForTicketQuery({ priority: null });
-    if (!await page.locator("#priority-filter [data-priority-clear]").isVisible()) await page.locator("#priority-filter .filter-menu-edge-toggle").click();
-    await page.locator("#priority-filter [data-priority-clear]").click();
+    await page.locator("#priority-filter-options .board-filter-clear").click();
     await priorityClearResponse;
-    await expect(page.locator("#priority-filter")).not.toHaveClass(
+    await expect(page.locator("#priority-filter-button")).not.toHaveClass(
       /is-filter-active/,
     );
-    await expect(page.locator("#priority-filter")).not.toHaveClass(
-      /is-expanded/,
-    );
-    await expect(
-      page.locator("#priority-filter [data-priority-filter='high']"),
-    ).toBeHidden();
+    await expect(page.locator("#priority-filter-options input[value='1']")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#priority-filter-options")).toBeHidden();
+    await expect(page.locator("#priority-filter-button")).toBeFocused();
     await expect(page.locator(".ticket-card")).toHaveCount(3);
 
     const priorityHighResponse = waitForTicketQuery({ priority: "3" });
-    await page.locator("#priority-filter .filter-menu-edge-toggle").click();
-    if (!await page.locator("#priority-filter [data-priority-filter='high']").isVisible()) await page.locator("#priority-filter .filter-menu-edge-toggle").click();
+    await page.locator("#priority-filter-button").click();
     await page
-      .locator("#priority-filter [data-priority-filter='high']")
+      .locator("#priority-filter-options input[value='3']")
       .click();
     await priorityHighResponse;
-    await expect(page.locator("#priority-filter")).toHaveClass(
+    await expect(page.locator("#priority-filter-button")).toHaveClass(
       /is-filter-active/,
     );
 
@@ -203,7 +196,7 @@ test("ticket filters combine results and active styling", async ({ page }) => {
     const activeFilterStyles = await page.evaluate(() =>
       [
         ".toolbar-search",
-        "#priority-filter",
+        "#priority-filter-button",
         "#tag-filter-button",
         "#lane-filter-button",
       ].map((selector) => {
@@ -287,15 +280,14 @@ test("ticket filters are preserved per board during the session", async ({ page 
     await expect(page.locator(".ticket-card")).toHaveCount(3);
 
     await page.locator("#search-input").fill("Alpha");
-    await page.locator("#priority-filter .filter-menu-edge-toggle").click();
-    if (!await page.locator("#priority-filter [data-priority-filter='high']").isVisible()) await page.locator("#priority-filter .filter-menu-edge-toggle").click();
-    await page.locator("#priority-filter [data-priority-filter='high']").click();
+    await page.locator("#priority-filter-button").click();
+    await page.locator("#priority-filter-options input[value='3']").click();
     await selectBoardFilter(page, "tag", "focus");
     await expect(page.locator(".ticket-card")).toHaveCount(2);
     await expect(page.locator("#lane-board")).toContainText("Alpha focus todo");
     await expect(page.locator("#lane-board")).toContainText("Alpha focus review");
     await expect(page.locator(".toolbar-search")).toHaveClass(/is-filter-active/);
-    await expect(page.locator("#priority-filter")).toHaveClass(/is-filter-active/);
+    await expect(page.locator("#priority-filter-button")).toHaveClass(/is-filter-active/);
     await expect(page.locator("#tag-filter-button")).toHaveClass(/is-filter-active/);
 
     await page.getByRole("button", { name: "List", exact: true }).click();
@@ -314,7 +306,7 @@ test("ticket filters are preserved per board during the session", async ({ page 
     await page.locator("#board-list").getByRole("button", { name: "Saved Filter B" }).click();
     await expect(page).toHaveURL(`${baseUrl}/boards/${secondBoard.board.id}`);
     await expect(page.locator("#search-input")).toHaveValue("");
-    await expect(page.locator("#priority-filter")).not.toHaveClass(/is-filter-active/);
+    await expect(page.locator("#priority-filter-button")).not.toHaveClass(/is-filter-active/);
     await expect(page.locator("#tag-filter-button")).not.toHaveClass(/is-filter-active/);
     await expect(page.locator(".ticket-card")).toHaveCount(1);
     await expect(page.locator(".ticket-card")).toContainText("Second board ticket");
@@ -324,13 +316,13 @@ test("ticket filters are preserved per board during the session", async ({ page 
     await page.getByRole("button", { name: "List", exact: true }).click();
     await selectBoardFilter(page, "lane", secondLane.name);
     await expect(page.locator("#lane-filter-button")).toHaveClass(/is-filter-active/);
-    await expect(page.getByRole("button", { name: "Reset filters" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Clear all" })).toBeVisible();
     await page.getByRole("button", { name: "Kanban", exact: true }).click();
 
     await page.locator("#board-list").getByRole("button", { name: "Saved Filter A" }).click();
     await expect(page).toHaveURL(`${baseUrl}/boards/${firstBoard.board.id}`);
     await expect(page.locator("#search-input")).toHaveValue("Alpha");
-    await expect(page.locator("#priority-filter")).toHaveClass(/is-filter-active/);
+    await expect(page.locator("#priority-filter-button")).toHaveClass(/is-filter-active/);
     await expect(page.locator("#tag-filter-button")).toHaveClass(/is-filter-active/);
     await expect(page.locator("#tag-filter .board-filter-names")).toHaveText("focus");
     await expect(page.locator("#lane-filter")).toBeHidden();
@@ -342,13 +334,13 @@ test("ticket filters are preserved per board during the session", async ({ page 
     await expect(page.locator("#lane-filter .board-filter-names")).toHaveText(firstLane.name);
     await expect(page.locator("#list-board .list-row")).toHaveCount(1);
     await expect(page.locator("#list-board")).toContainText("Alpha focus todo");
-    await expect(page.getByRole("button", { name: "Reset filters" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Clear all" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Reset filters" }).click();
-    await expect(page.getByRole("button", { name: "Reset filters" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Reset filters" })).toBeDisabled();
+    await page.getByRole("button", { name: "Clear all" }).click();
+    await expect(page.getByRole("button", { name: "Clear all" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Clear all" })).toBeDisabled();
     await expect(page.locator("#search-input")).toHaveValue("");
-    await expect(page.locator("#priority-filter")).not.toHaveClass(/is-filter-active/);
+    await expect(page.locator("#priority-filter-button")).not.toHaveClass(/is-filter-active/);
     await expect(page.locator("#tag-filter-button")).not.toHaveClass(/is-filter-active/);
     await expect(page.locator("#tag-filter .board-filter-names")).toHaveText("All");
     await expect(page.locator("#lane-filter .board-filter-names")).toHaveText("All");

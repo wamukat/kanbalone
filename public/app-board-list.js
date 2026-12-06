@@ -86,22 +86,30 @@ export function createListBoardModule(ctx, options) {
     if (detail.tickets.length === 0) {
       elements.listBoard.className = "list-board empty";
       const firstLaneId = state.boardDetail?.lanes?.[0]?.id;
-      elements.listBoard.innerHTML = hasActiveTicketFilters()
-        ? `<p class="list-result-count" role="status">${resultCount}</p>` + renderEmptyState({
+      const filtering = hasActiveTicketFilters();
+      elements.listBoard.innerHTML = renderListActions([], [], false, true, resultCount) + (filtering && totalCount > 0
+        ? renderEmptyState({
           iconName: "search",
           title: tr("No matching tickets"),
           body: describeTicketFilters(state.filters, detail.lanes, detail.tags),
-          actionLabel: tr("Reset filters"),
+          actionLabel: tr("Clear search and filters"),
           actionAttr: "data-empty-reset-filters",
           actionIcon: "rotate-ccw",
+          secondaryAction: state.filters.q
+            ? `<button type="button" class="ghost empty-state-action" data-empty-clear-search>${tr("Clear search term only")}</button>`
+            : "",
         })
         : renderEmptyState({
           iconName: "list",
-          title: tr("No tickets yet"),
-          body: tr("Create the first ticket, then switch between Kanban and List as it grows."),
+          title: tr(filtering ? "No tickets to show" : "No tickets yet"),
+          body: tr(filtering
+            ? state.filters.includeArchived
+              ? "Create a ticket or adjust the search and filters."
+              : "Use Include archived tickets to find archived tickets."
+            : "Create the first ticket, then switch between Kanban and List as it grows."),
           actionLabel: firstLaneId ? tr("Create ticket") : "",
           actionAttr: firstLaneId ? `data-empty-create-ticket="${firstLaneId}"` : "",
-        });
+        }));
       listModel = null;
       return;
     }
@@ -236,6 +244,10 @@ export function createListBoardModule(ctx, options) {
     }
     if (event.target.closest("[data-empty-reset-filters]")) {
       document.querySelector("#reset-filters-button")?.click();
+      return;
+    }
+    if (event.target.closest("[data-empty-clear-search]")) {
+      void ctx.clearBoardSearch();
       return;
     }
     const createTicketButton = event.target.closest("[data-empty-create-ticket]");

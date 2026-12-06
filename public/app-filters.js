@@ -2,24 +2,32 @@ import { createBoardFilterPickers } from "./app-board-filter-pickers.js";
 import { t as tr } from "./app-i18n.js";
 import { normalizeStoredFilters } from "./app-preferences.js";
 import { renderTag } from "./app-tags.js";
+import { getPriorityLevel } from "./app-priority.js";
+import { icon } from "./icons.js";
+
 export function createFiltersModule(ctx, options) {
   const { state, elements } = ctx;
-  const PRIORITY_LABELS = {
-    low: tr("Low"),
-    medium: tr("Medium"),
-    high: tr("High"),
-    urgent: tr("Urgent"),
-  };
+  const priorities = [1, 2, 3, 4].map((id) => {
+    const level = getPriorityLevel(id);
+    return { id, key: level.key, name: level.label, icon: level.icon };
+  });
+  const priorityIds = new Map(priorities.map(({ key, id }) => [key, id]));
 
   let filterBoardId = null;
   let lanes = [];
   let tags = [];
-  const { pickers: [lanePicker, tagPicker], close: closeBoardFilterPickers, position: positionFilterPicker } = createBoardFilterPickers([
+  const { pickers: [lanePicker, priorityPicker, tagPicker], close: closeBoardFilterPickers, position: positionFilterPicker } = createBoardFilterPickers([
     {
       root: elements.laneFilter,
       label: "Lane: {value}",
       emptyLabel: tr("No lanes"),
       onChange: (ids) => updateSelection("laneIds", ids),
+    },
+    {
+      root: elements.priorityFilter,
+      label: "Priority: {value}",
+      renderName: (priority) => `<span class="priority-filter-choice ticket-priority-${priority.key}">${icon(priority.icon)}<span>${ctx.escapeHtml(priority.name)}</span></span>`,
+      onChange: (ids) => updateSelection("priority", priorities.filter(({ id }) => ids.includes(id)).map(({ key }) => key)),
     },
     {
       root: elements.tagFilter,
@@ -31,7 +39,7 @@ export function createFiltersModule(ctx, options) {
   ]);
 
   function updateSelection(key, ids) {
-    state.filters[key] = ids.sort((left, right) => left - right);
+    state.filters[key] = key === "priority" ? ids : ids.sort((left, right) => left - right);
     saveBoardFilters();
     syncActiveFilterStyles();
     options.refreshBoardDetail().catch(error => options.showToast(error.message, "error"));
@@ -71,7 +79,6 @@ export function createFiltersModule(ctx, options) {
     const savedClasses = viewClasses.filter((name) => elements.shell.classList.contains(name));
     const laneHidden = elements.laneFilter.hidden;
     const openOnlyHidden = elements.openOnlyButton.hidden;
-    const scopeHidden = elements.filterScope.hidden;
     const minHeight = toolbar.style.minHeight;
     const filters = toolbar.querySelector(".toolbar-filters");
     const scrollLeft = filters.scrollLeft;
@@ -82,14 +89,12 @@ export function createFiltersModule(ctx, options) {
       elements.shell.classList.add("view-list");
       elements.laneFilter.hidden = false;
       elements.openOnlyButton.hidden = false;
-      elements.filterScope.hidden = false;
       height = toolbar.getBoundingClientRect().height;
     } finally {
       elements.shell.classList.remove(...viewClasses);
       elements.shell.classList.add(...savedClasses);
       elements.laneFilter.hidden = laneHidden;
       elements.openOnlyButton.hidden = openOnlyHidden;
-      elements.filterScope.hidden = scopeHidden;
       toolbar.style.minHeight = minHeight;
       filters.scrollLeft = scrollLeft;
     }
@@ -118,13 +123,6 @@ export function createFiltersModule(ctx, options) {
     const shared = state.viewMode === "list" || state.viewMode === "group";
     elements.laneFilter.hidden = !shared;
     elements.openOnlyButton.hidden = !shared;
-    elements.filterScope.hidden = !shared;
-    if (state.viewMode === "list") {
-      delete elements.filterScope.dataset.groupScope;
-      elements.filterScope.textContent = tr("Search scope: entire board");
-    } else if (state.viewMode === "group" && !elements.filterScope.dataset.groupScope) {
-      elements.filterScope.textContent = tr("Search scope: selected Group");
-    }
     syncSharedToolbarHeight();
   }
 
@@ -151,23 +149,7 @@ export function createFiltersModule(ctx, options) {
       state.filtersByBoardId[String(boardId)] = savedFilters;
       options.persistUiPreferences?.();
     }
-    delete elements.filterScope.dataset.groupScope;
     applyBoardFilters(savedFilters);
-  }
-
-  function saveBoardFilterExpansion(boardId = state.activeBoardId) {
-    if (!boardId) {
-      return;
-    }
-    state.filterExpansionByBoardId[String(boardId)] = {
-      priority: isPriorityExpanded(),
-    };
-    options.persistUiPreferences?.();
-  }
-
-  function restoreBoardFilterExpansion(boardId = state.activeBoardId) {
-    const expansion = boardId ? state.filterExpansionByBoardId[String(boardId)] : null;
-    syncPriorityExpansion(expansion?.priority === true);
   }
 
   function normalizeBoardFiltersForDetail(detail) {
@@ -198,7 +180,6 @@ export function createFiltersModule(ctx, options) {
   function syncFilterControls() {
     elements.searchInput.value = state.filters.q;
     syncSearchClearButton();
-    syncPriorityFilter();
     syncActiveFilterStyles();
   }
 
@@ -218,8 +199,7 @@ export function createFiltersModule(ctx, options) {
       params.set("q", q);
     }
     if (priority.length) {
-      const values = { low: 1, medium: 2, high: 3, urgent: 4 };
-      params.set("priority", priority.map((value) => values[value]).sort().join(","));
+      params.set("priority", priority.map((value) => priorityIds.get(value)).sort().join(","));
     }
     if (state.viewMode !== "kanban" && openOnly) params.set("resolved", "false");
     if (typeof groupSelection === "number") params.set("groupId", String(groupSelection));
@@ -239,6 +219,18 @@ export function createFiltersModule(ctx, options) {
   function filterTicketsForDisplay(tickets) {
     return tickets
       .filter((ticket) => (state.filters.includeArchived || !ticket.isArchived) && matchesPriorityFilter(ticket));
+  }
+
+  async function clearBoardSearch() {
+    elements.searchInput.value = "";
+    elements.searchInput.focus({ preventScroll: true });
+    if (!state.filters.q) return;
+    state.filters.q = "";
+    saveBoardFilters();
+    syncSearchClearButton();
+    syncActiveFilterStyles();
+    try { await options.refreshBoardDetail(); }
+    catch (error) { options.showToast(error.message, "error"); }
   }
 
   function bindFilterEvents() {
@@ -271,21 +263,12 @@ export function createFiltersModule(ctx, options) {
     elements.searchInput.addEventListener("input", (event) => {
       if (!event.isComposing && !composingSearch) void updateSearch();
     });
-    elements.searchClearButton.addEventListener("click", async () => {
-      state.filters.q = "";
-      elements.searchInput.value = "";
-      saveBoardFilters();
-      syncSearchClearButton();
-      syncActiveFilterStyles();
-      elements.searchInput.focus();
-      try { await options.refreshBoardDetail(); }
-      catch (error) { options.showToast(error.message, "error"); }
-    });
-    elements.includeArchivedButton.addEventListener("click", async () => {
+    elements.searchClearButton.addEventListener("click", clearBoardSearch);
+    elements.includeArchivedButton.addEventListener("click", () => {
       state.filters.includeArchived = !state.filters.includeArchived;
       saveBoardFilters();
       syncActiveFilterStyles();
-      await options.refreshBoardDetail();
+      options.refreshBoardDetail().catch(error => options.showToast(error.message, "error"));
     });
     elements.openOnlyButton.addEventListener("click", () => {
       state.filters.openOnly = !state.filters.openOnly;
@@ -293,82 +276,12 @@ export function createFiltersModule(ctx, options) {
       syncActiveFilterStyles();
       options.refreshBoardDetail().catch(error => options.showToast(error.message, "error"));
     });
-    elements.priorityFilterToggles.forEach((toggle) => {
-      toggle.addEventListener("click", () => {
-        syncPriorityExpansion(!isPriorityExpanded());
-        saveBoardFilterExpansion();
-      });
-    });
-    elements.priorityFilterButtons.forEach((button) => {
-      button.addEventListener("click", async () => {
-        const value = button.dataset.priorityFilter;
-        if (!value) {
-          return;
-        }
-        state.filters.priority = state.filters.priority.includes(value)
-          ? state.filters.priority.filter((item) => item !== value)
-          : [...state.filters.priority, value];
-        saveBoardFilters();
-        syncPriorityFilter();
-        syncActiveFilterStyles();
-        collapsePriorityWhenToolbarIsTight();
-        await options.refreshBoardDetail();
-      });
-    });
-    elements.priorityFilterClearButton.addEventListener("click", async () => {
-      state.filters.priority = [];
-      saveBoardFilters();
-      syncPriorityFilter();
-      syncActiveFilterStyles();
-      syncPriorityExpansion(false);
-      saveBoardFilterExpansion();
-      await options.refreshBoardDetail();
-    });
-    elements.resetFiltersButton.addEventListener("click", async () => {
+    elements.resetFiltersButton.addEventListener("click", () => {
       closeBoardFilterPickers();
       resetBoardFilters();
       saveBoardFilters();
-      syncPriorityExpansion(false);
-      saveBoardFilterExpansion();
-      await options.refreshBoardDetail();
+      options.refreshBoardDetail().catch(error => options.showToast(error.message, "error"));
     });
-  }
-
-  function syncPriorityFilter() {
-    elements.priorityFilterButtons.forEach((button) => {
-      button.classList.toggle("active", state.filters.priority.includes(button.dataset.priorityFilter ?? ""));
-    });
-    elements.priorityFilterSummary.textContent = summarizeFilter(state.filters.priority, PRIORITY_LABELS, tr("Any"));
-    elements.priorityFilterClearButton.hidden = state.filters.priority.length === 0;
-  }
-
-  function collapsePriorityWhenToolbarIsTight() {
-    const toolbarFilters = elements.priorityFilter.closest(".toolbar-filters");
-    if (!toolbarFilters) return;
-    const width = toolbarFilters.getBoundingClientRect().width;
-    const controls = [...toolbarFilters.children].filter(control => control.getBoundingClientRect().width > 0);
-    const gap = parseFloat(getComputedStyle(toolbarFilters).columnGap) || 0;
-    const requiredWidth = controls.reduce((total, control) => total + control.getBoundingClientRect().width, 0)
-      + gap * Math.max(0, controls.length - 1);
-    const compact = toolbarFilters.parentElement.getBoundingClientRect().width <= 620;
-    if (!compact && requiredWidth <= width + 1) return;
-    syncPriorityExpansion(false);
-    saveBoardFilterExpansion();
-  }
-
-  function isPriorityExpanded() {
-    return elements.priorityFilterToggles[0]?.getAttribute("aria-expanded") === "true";
-  }
-
-  function syncPriorityExpansion(expanded) {
-    const { priorityFilter, priorityFilterToggles, priorityFilterOptions } = elements;
-    priorityFilterToggles.forEach((toggle) => {
-      toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
-    });
-    priorityFilter.classList.toggle("is-expanded", expanded);
-    priorityFilterOptions.hidden = !expanded;
-    priorityFilter.querySelector(".filter-menu-edge-toggle use")?.setAttribute("href", expanded ? "/icons.svg#chevron-left" : "/icons.svg#chevron-right");
-    syncSharedToolbarHeight();
   }
 
   function syncSearchClearButton() {
@@ -382,53 +295,31 @@ export function createFiltersModule(ctx, options) {
     elements.includeArchivedButton.setAttribute("aria-pressed", String(state.filters.includeArchived));
     elements.openOnlyButton.classList.toggle("active", state.filters.openOnly === true);
     elements.openOnlyButton.setAttribute("aria-pressed", String(state.filters.openOnly === true));
-    elements.priorityFilter.classList.toggle("is-filter-active", state.filters.priority.length > 0);
+    priorityPicker.update(priorities, state.filters.priority.map((key) => priorityIds.get(key)));
     tagPicker.update(tags, state.filters.tagIds);
     options.syncSidebarTagControls();
     elements.resetFiltersButton.disabled = !hasActiveTicketFilters();
     syncSharedToolbarHeight();
   }
 
-  function summarizeFilter(values, labels, fallback) {
-    if (!values.length) {
-      return fallback;
-    }
-    if (values.length === 1) {
-      return labels[values[0]] ?? values[0];
-    }
-    return tr("{count} selected", { count: values.length });
-  }
-
   function matchesPriorityFilter(ticket) {
     if (state.filters.priority.length === 0) {
       return true;
     }
-    return state.filters.priority.some((item) => {
-      if (item === "urgent") {
-        return ticket.priority === 4;
-      }
-      if (item === "high") {
-        return ticket.priority === 3;
-      }
-      if (item === "medium") {
-        return ticket.priority === 2;
-      }
-      return ticket.priority === 1;
-    });
+    return state.filters.priority.some((item) => priorityIds.get(item) === ticket.priority);
   }
 
   return {
     bindFilterEvents,
     buildTicketListUrl,
     clearBoardFilterChoices,
+    clearBoardSearch,
     closeBoardFilterPickers,
     filterTicketsForDisplay,
     hasActiveTicketFilters,
     normalizeBoardFiltersForDetail,
     resetBoardFilters,
-    restoreBoardFilterExpansion,
     restoreBoardFilters,
-    saveBoardFilterExpansion,
     saveBoardFilters,
     syncActiveFilterStyles,
     syncViewMode,

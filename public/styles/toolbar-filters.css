@@ -32,8 +32,11 @@
 }
 
 .ticket-filter-scope {
-  flex-basis: 100%;
-  margin: 0;
+  min-width: 0;
+  margin-inline-start: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--font-size-meta);
 }
 
@@ -72,7 +75,6 @@
 .toolbar-search.is-filter-active,
 .toolbar select.is-filter-active,
 .board-filter-trigger.is-filter-active,
-.filter-menu.is-filter-active,
 .filter-toggle.is-filter-active,
 .toolbar-utility-button.is-filter-active {
   border-color: color-mix(in srgb, var(--accent) 48%, transparent);
@@ -101,6 +103,7 @@
 
 .toolbar-filters > .filter-text-action {
   flex: 0 0 auto;
+  min-height: 2.45rem;
   white-space: nowrap;
 }
 
@@ -143,12 +146,8 @@
 
 /* The options use the top layer so the compact toolbar can scroll underneath. */
 .board-filter-picker {
-  flex: 0 0 180px;
+  flex: 0 0 136px;
   min-width: 0;
-}
-
-.shell:is(.view-list, .view-group) .board-filter-picker {
-  flex-basis: 136px;
 }
 
 .board-filter-trigger {
@@ -235,6 +234,18 @@
   overflow-wrap: anywhere;
 }
 
+.board-filter-choices .priority-filter-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  background: transparent;
+}
+
+.priority-filter-choice .icon {
+  width: var(--icon-size-meta);
+  height: var(--icon-size-meta);
+}
+
 .board-filter-clear {
   width: 100%;
   margin-top: var(--space-1);
@@ -252,8 +263,8 @@
   cursor: default;
 }
 
-@container toolbar-filter-bar (max-width: 620px) {
+@container toolbar-filter-bar (max-width: 760px) {
   .board-filter-picker {
-    flex-basis: 138px;
+    flex-basis: 112px;
   }
 }

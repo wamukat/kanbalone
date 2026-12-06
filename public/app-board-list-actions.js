@@ -10,10 +10,11 @@ export function listMatchCount(count, total, references) {
 
 export function renderListActions(tickets, selectedTicketIds, hasMoveTarget = false, showTotal = false, resultCount = listMatchCount(tickets.length, tickets.length, 0)) {
   const total = showTotal ? `<span class="list-result-count" role="status">${resultCount}</span>` : "";
+  const scope = showTotal ? `<span class="ticket-filter-scope muted">${tr("Search scope: entire board")}</span>` : "";
   const selectedIds = new Set(selectedTicketIds);
   const selectedTickets = tickets.filter((ticket) => selectedIds.has(ticket.id));
   if (selectedTickets.length === 0) {
-    return `<div class="list-actions">${total}</div>`;
+    return `<div class="list-actions">${total}${scope}</div>`;
   }
   const buttons = [];
   if (hasMoveTarget && selectedTickets.every(ticket => !ticket.isArchived)) {
@@ -31,6 +32,7 @@ export function renderListActions(tickets, selectedTicketIds, hasMoveTarget = fa
         ${total}
         <span class="list-selection-count">${tr("{count} selected", { count: selectedTickets.length })}</span>
         ${buttons.join("")}
+        ${scope}
       </div>
     `;
 }

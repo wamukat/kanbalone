@@ -69,7 +69,7 @@ test("last board, view, and filters restore from localStorage", async ({ page })
   }
 });
 
-test("board view mode and filter menus restore per board", async ({ page }) => {
+test("board view mode restores per board while filter popovers close", async ({ page }) => {
   const app = buildApp({
     dbFile: createDbFile(),
     staticDir: path.join(process.cwd(), "public"),
@@ -94,32 +94,32 @@ test("board view mode and filter menus restore per board", async ({ page }) => {
     await page.goto(`${baseUrl}/boards/${firstBoard.board.id}`);
     await expect(page.locator("#lane-board")).toBeVisible();
     await expect(page.locator("#list-board")).toBeHidden();
-    await page.locator("#priority-filter .filter-menu-edge-toggle").click();
-    await expect(page.locator("#priority-filter")).toHaveClass(/is-expanded/);
+    await page.locator("#priority-filter-button").click();
+    await expect(page.locator("#priority-filter-button")).toHaveAttribute("aria-expanded", "true");
 
     await page.locator("#board-list").getByRole("button", { name: "View Mode B" }).click();
-    await expect(page.locator("#priority-filter")).not.toHaveClass(/is-expanded/);
+    await expect(page.locator("#priority-filter-button")).toHaveAttribute("aria-expanded", "false");
     await page.getByRole("button", { name: "List", exact: true }).click();
     await expect(page).toHaveURL(`${baseUrl}/boards/${secondBoard.board.id}/list`);
     await expect(page.locator("#list-board")).toBeVisible();
-    await expect(page.locator("#priority-filter")).not.toHaveClass(/is-expanded/);
+    await expect(page.locator("#priority-filter-button")).toHaveAttribute("aria-expanded", "false");
 
     await page.locator("#board-list").getByRole("button", { name: "View Mode A" }).click();
     await expect(page).toHaveURL(`${baseUrl}/boards/${firstBoard.board.id}`);
     await expect(page.locator("#lane-board")).toBeVisible();
     await expect(page.locator("#list-board")).toBeHidden();
-    await expect(page.locator("#priority-filter")).toHaveClass(/is-expanded/);
+    await expect(page.locator("#priority-filter-button")).toHaveAttribute("aria-expanded", "false");
 
     await page.locator("#board-list").getByRole("button", { name: "View Mode B" }).click();
     await expect(page).toHaveURL(`${baseUrl}/boards/${secondBoard.board.id}/list`);
     await expect(page.locator("#list-board")).toBeVisible();
-    await expect(page.locator("#priority-filter")).not.toHaveClass(/is-expanded/);
+    await expect(page.locator("#priority-filter-button")).toHaveAttribute("aria-expanded", "false");
 
     await page.goto("about:blank");
     await page.goto(baseUrl);
     await expect(page).toHaveURL(`${baseUrl}/boards/${secondBoard.board.id}/list`);
     await expect(page.locator("#board-title")).toHaveText("View Mode B");
-    await expect(page.locator("#priority-filter")).not.toHaveClass(/is-expanded/);
+    await expect(page.locator("#priority-filter-button")).toHaveAttribute("aria-expanded", "false");
   } finally {
     await page.close();
     await closeTestApp(app);

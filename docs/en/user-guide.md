@@ -233,15 +233,15 @@ Completion lanes in Kanban show the five most recently completed tickets. Use **
 
 ## 10. Find Tickets
 
-Use the search field above Kanban, List, or Group to narrow down tickets. In List, the scope is the entire board. In Group, it is the selected Group or **No Group**.
+Use the search field above Kanban, List, or Group to narrow down tickets. The scope appears beside the result count in List and Group. List searches the entire board. Group searches the selected Group or **No Group**.
 
 - **Keywords**: search titles and bodies, for example `login`.
 - **Ticket numbers**: `#123` or `123`.
 - **External issue numbers**: `gh#123`, `github#123`, `ext#123`, or the reference shown on the ticket.
 
-Use **Priority >** to select Low, Medium, High, or Urgent. You can choose more than one.
+Open **Priority** to select Low, Medium, High, or Urgent. You can choose more than one and clear just those choices inside the popup.
 
-Click **×** at the right of the search field to clear your search and return focus to the field. Your other filters stay selected.
+Click **×** at the right of the search field to clear the search term and return focus to the field. **Clear all** clears the search term and filters without changing the board or Group. If List or Group finds no matches, the results explain the active conditions and let you clear the search term alone or clear everything.
 
 ![Clearing a search](../assets/user-guide/14-search-clear.png)
 
@@ -280,7 +280,7 @@ The **Blockers** column keeps showing a blocker when filters hide its row. Selec
 
 Open **Lane** and select one or more lanes. A ticket must be in a selected lane and have any selected tag when both filters are active.
 
-An empty selection includes all lanes or tags. Use **Clear selection** inside a filter to clear that selection, or **Reset filters** in the toolbar to clear all conditions. List and Group share the board's saved filters in this browser. If a selected lane or tag is deleted, its choice is removed and any other choices stay selected.
+An empty selection includes all lanes, tags, or priorities for that filter. Use **Clear selection** inside a filter or **Clear all** in the toolbar. List and Group share the board's saved filters in this browser. If a selected lane or tag is deleted, its choice is removed and any other choices stay selected.
 
 Check tickets to reveal bulk actions. When filters exclude a selected ticket, the selection drops that ticket and shows a notice. Switching to Kanban or Group clears the List selection. The family icon selects the matching tickets in that family.
 

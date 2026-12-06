@@ -38,3 +38,13 @@
 .empty-state-action {
   margin-top: 0.2rem;
 }
+
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.empty-state .empty-state-actions {
+  justify-content: center;
+}

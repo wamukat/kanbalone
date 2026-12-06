@@ -23,12 +23,10 @@ export function createRouterModule(ctx, options) {
         const ticket = await api(`/api/tickets/${route.id}`);
         if (!isCurrent()) return;
         options.saveBoardFilters();
-        options.saveBoardFilterExpansion();
         options.saveBoardViewMode();
         state.activeBoardId = ticket.boardId;
         options.restoreBoardViewMode(ticket.boardId);
         options.restoreBoardFilters(ticket.boardId);
-        options.restoreBoardFilterExpansion(ticket.boardId);
         await options.refreshBoardDetail();
         if (!isCurrent()) return;
         await options.openEditor(ticket.id, "view", null, null, isCurrent);
@@ -47,13 +45,11 @@ export function createRouterModule(ctx, options) {
     if (route.kind === "board") {
       if (state.boards.some((board) => board.id === route.id)) {
         options.saveBoardFilters();
-        options.saveBoardFilterExpansion();
         options.saveBoardViewMode();
         state.activeBoardId = route.id;
         state.viewMode = route.viewMode;
         options.saveBoardViewMode(route.id, route.viewMode);
         options.restoreBoardFilters(route.id);
-        options.restoreBoardFilterExpansion(route.id);
         await options.refreshBoardDetail();
         if (!isCurrent()) return;
         options.persistUiPreferences();
@@ -71,7 +67,6 @@ export function createRouterModule(ctx, options) {
 
     if (state.boards.length > 0) {
       options.saveBoardFilters();
-      options.saveBoardFilterExpansion();
       options.saveBoardViewMode();
       state.activeBoardId =
         state.activeBoardId && state.boards.some((board) => board.id === state.activeBoardId)
@@ -79,7 +74,6 @@ export function createRouterModule(ctx, options) {
           : state.boards[0].id;
       options.restoreBoardViewMode(state.activeBoardId);
       options.restoreBoardFilters(state.activeBoardId);
-      options.restoreBoardFilterExpansion(state.activeBoardId);
       await options.refreshBoardDetail();
       if (!isCurrent()) return;
       options.persistUiPreferences();

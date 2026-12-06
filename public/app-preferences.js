@@ -7,12 +7,10 @@ const EDITOR_DIALOG_SIZE_KEY = "kanbalone:editor-dialog-size";
 /**
  * @typedef {"kanban" | "list" | "group" | "flow"} BoardViewMode
  * @typedef {{ q: string; laneIds: number[]; includeArchived: boolean; priority: string[]; tagIds: number[]; openOnly?: boolean; legacyTagName?: string }} BoardFilters
- * @typedef {{ priority: boolean }} FilterExpansion
  * @typedef {{
  *   activeBoardId: number | null;
  *   filtersByBoardId: Record<string, BoardFilters>;
  *   viewModeByBoardId: Record<string, BoardViewMode>;
- *   filterExpansionByBoardId: Record<string, FilterExpansion>;
  * }} UiPreferences
  * @typedef {{
  *   id: number;
@@ -98,7 +96,6 @@ export function createUiPreferencesController(state) {
     const boardIds = new Set([
       ...Object.keys(state.filtersByBoardId),
       ...Object.keys(state.viewModeByBoardId),
-      ...Object.keys(state.filterExpansionByBoardId),
     ]);
 
     return Object.fromEntries(
@@ -107,7 +104,6 @@ export function createUiPreferencesController(state) {
         .map((boardId) => [boardId, {
           filters: normalizeStoredFilters(state.filtersByBoardId[boardId]),
           viewMode: normalizeViewMode(state.viewModeByBoardId[boardId]),
-          filterExpansion: normalizeStoredFilterExpansion(state.filterExpansionByBoardId[boardId]),
         }]),
     );
   }
@@ -119,9 +115,6 @@ export function createUiPreferencesController(state) {
     );
     state.viewModeByBoardId = Object.fromEntries(
       Object.entries(state.viewModeByBoardId).filter(([boardId]) => boardIds.has(boardId)),
-    );
-    state.filterExpansionByBoardId = Object.fromEntries(
-      Object.entries(state.filterExpansionByBoardId).filter(([boardId]) => boardIds.has(boardId)),
     );
   }
 
@@ -156,7 +149,6 @@ function createDefaultUiPreferences() {
     activeBoardId: null,
     filtersByBoardId: {},
     viewModeByBoardId: {},
-    filterExpansionByBoardId: {},
   };
 }
 
@@ -172,7 +164,6 @@ function readVersionedUiPreferences(parsed) {
     const normalizedBoardId = String(boardId);
     preferences.filtersByBoardId[normalizedBoardId] = normalizeStoredFilters(boardPreferences?.filters);
     preferences.viewModeByBoardId[normalizedBoardId] = normalizeViewMode(boardPreferences?.viewMode);
-    preferences.filterExpansionByBoardId[normalizedBoardId] = normalizeStoredFilterExpansion(boardPreferences?.filterExpansion);
   }
 
   return preferences;
@@ -189,7 +180,6 @@ function readLegacyUiPreferences(parsed) {
     activeBoardId,
     filtersByBoardId: normalizeStoredFiltersByBoard(parsed?.filtersByBoardId),
     viewModeByBoardId,
-    filterExpansionByBoardId: normalizeStoredFilterExpansionByBoard(parsed?.filterExpansionByBoardId),
   };
 }
 
@@ -211,22 +201,6 @@ function normalizeStoredViewModesByBoard(value) {
       .filter(([boardId, viewMode]) => normalizeBoardId(boardId) && ["kanban", "list", "group", "flow"].includes(viewMode))
       .map(([boardId, viewMode]) => [String(boardId), viewMode]),
   );
-}
-
-/** @param {unknown} value @returns {Record<string, FilterExpansion>} */
-function normalizeStoredFilterExpansionByBoard(value) {
-  return Object.fromEntries(
-    Object.entries(normalizeObject(value))
-      .filter(([boardId, expansion]) => normalizeBoardId(boardId) && expansion && typeof expansion === "object" && !Array.isArray(expansion))
-      .map(([boardId, expansion]) => [String(boardId), normalizeStoredFilterExpansion(expansion)]),
-  );
-}
-
-/** @param {any} expansion @returns {FilterExpansion} */
-function normalizeStoredFilterExpansion(expansion) {
-  return {
-    priority: expansion?.priority === true,
-  };
 }
 
 /** @param {unknown} value @returns {Record<string, BoardFilters>} */

@@ -157,35 +157,19 @@
                     <button type="button" class="ghost board-filter-clear" data-i18n="Clear selection" disabled>Clear selection</button>
                   </div>
                 </div>
-                <div id="priority-filter" class="filter-menu priority-filter">
-                  <button type="button" class="filter-menu-toggle" data-filter-expand="priority" aria-expanded="false">
-                    <span data-i18n="Priority">Priority</span>
-                  </button>
-                  <div class="filter-menu-options" role="group" aria-label="Priority filter" data-i18n-aria-label="Priority filter" hidden>
-                    <button type="button" data-priority-filter="low">
-                      <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#priority-low"></use></svg>
-                      <span data-i18n="Low">Low</span>
-                    </button>
-                    <button type="button" data-priority-filter="medium">
-                      <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#priority-medium"></use></svg>
-                      <span data-i18n="Medium">Medium</span>
-                    </button>
-                    <button type="button" data-priority-filter="high">
-                      <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#priority-high"></use></svg>
-                      <span data-i18n="High">High</span>
-                    </button>
-                    <button type="button" data-priority-filter="urgent">
-                      <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#circle-alert"></use></svg>
-                      <span data-i18n="Urgent">Urgent</span>
-                    </button>
-                  </div>
-                  <span id="priority-filter-summary" class="filter-menu-summary" data-i18n="Any">Any</span>
-                  <button type="button" class="filter-clear-button" data-priority-clear aria-label="Clear priority filter" data-i18n-aria-label="Clear priority filter" hidden>
-                    <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#x"></use></svg>
-                  </button>
-                  <button type="button" class="filter-menu-edge-toggle" data-filter-expand="priority" aria-expanded="false" aria-label="Expand priority filter" data-i18n-aria-label="Expand priority filter">
+                <div id="priority-filter" class="board-filter-picker">
+                  <button id="priority-filter-button" class="board-filter-trigger" type="button" aria-expanded="false" aria-controls="priority-filter-options">
+                    <span id="priority-filter-label" data-i18n="Priority">Priority</span>
+                    <span class="board-filter-summary">
+                      <span class="board-filter-names" data-i18n="All">All</span>
+                      <span class="board-filter-more" hidden></span>
+                    </span>
                     <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#chevron-right"></use></svg>
                   </button>
+                  <div id="priority-filter-options" class="board-filter-options" role="group" aria-labelledby="priority-filter-label" popover="manual" tabindex="-1" hidden>
+                    <div class="board-filter-choices"></div>
+                    <button type="button" class="ghost board-filter-clear" data-i18n="Clear selection" disabled>Clear selection</button>
+                  </div>
                 </div>
                 <div id="tag-filter" class="board-filter-picker">
                   <button id="tag-filter-button" class="board-filter-trigger" type="button" aria-expanded="false" aria-controls="tag-filter-options">
@@ -210,13 +194,12 @@
                   <span data-i18n="Include archived tickets">Include archived tickets</span>
                 </button>
               </div>
-              <button id="reset-filters-button" type="button" class="toolbar-reset-filters action-with-icon" disabled>
+              <button id="reset-filters-button" type="button" class="toolbar-reset-filters action-with-icon" title="Clear the search term and all filters" data-i18n-title="Clear the search term and all filters" disabled>
                 <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#rotate-ccw"></use></svg>
-                <span data-i18n="Reset filters">Reset filters</span>
+                <span data-i18n="Clear all">Clear all</span>
               </button>
             </div>
           </div>
-          <p id="ticket-filter-scope" class="ticket-filter-scope muted" hidden></p>
         </header>
 
         <aside id="completion-hint" class="completion-hint" role="status" hidden></aside>
