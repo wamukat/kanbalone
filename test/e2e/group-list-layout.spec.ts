@@ -69,7 +69,7 @@ for (const locale of ['ja', 'en']) test(`${locale}: Group shares List metadata w
       cells: Array.from(row.children, cell => ({ left: cell.getBoundingClientRect().left, width: cell.getBoundingClientRect().width })),
     })));
     for (const item of listGeometry.slice(1)) {
-      expect(item.height).toBeGreaterThanOrEqual(76);
+      expect(item.height).toBeGreaterThanOrEqual(52);
       item.cells.forEach((cell, index) => expect(cell.left).toBeCloseTo(listGeometry[0].cells[index].left, 1));
       expect(item.cells[1].width).toBeGreaterThan(item.cells[3].width);
     }

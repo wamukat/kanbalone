@@ -1,4 +1,5 @@
 .list-grid {
+  --list-row-min-height: 52px;
   --list-columns:
     20px minmax(0, 2.8fr) minmax(85px, 0.8fr) minmax(120px, 1.1fr)
     80px 88px 48px;
@@ -15,7 +16,12 @@
 }
 
 .list-grid .list-row {
-  min-height: 76px;
+  min-height: var(--list-row-min-height);
+  padding-block: var(--space-2);
+}
+
+.list-viewport {
+  --list-row-estimate: var(--list-row-min-height);
 }
 
 .list-header {
@@ -199,6 +205,18 @@
   max-width: 100%;
 }
 
+.list-grid .list-row.resolved .list-priority-cell .ticket-priority-badge {
+  color: color-mix(in srgb, var(--text-muted) 80%, var(--text-strong));
+  background: var(--surface-inset);
+  border-color: var(--border-strong);
+  filter: grayscale(1);
+}
+
+.list-grid .list-row.resolved.archived .list-priority-cell .ticket-priority-badge {
+  /* Keep the label legible through the archived row's opacity. */
+  color: var(--text-strong);
+}
+
 .list-status-cell {
   display: inline-flex;
   flex-wrap: wrap;
@@ -254,6 +272,11 @@
 }
 
 @container list-grid (max-width: 760px) {
+  .list-viewport {
+    /* Compact rows stack metadata on separate tracks. */
+    --list-row-estimate: 155px;
+  }
+
   .list-header,
   .ticket-table-row {
     grid-template-columns: 1.5rem minmax(0, 1fr) minmax(0, 1fr);

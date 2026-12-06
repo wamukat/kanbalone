@@ -21,10 +21,11 @@ export function createListRowWindow({
   }
 
   function resetHeights() {
+    const estimatedHeight = estimate();
     for (let index = 0; index < entries.length; index++) {
       const entry = entries[index];
       const cached = measurements.get(entry.ticket.id);
-      heights[index] = cached?.width === width && cached.key === layoutKey(entry) ? cached.height : estimate;
+      heights[index] = cached?.width === width && cached.key === layoutKey(entry) ? cached.height : estimatedHeight;
     }
   }
 
