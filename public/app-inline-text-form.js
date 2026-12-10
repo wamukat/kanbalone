@@ -12,12 +12,17 @@ export function hasPendingInlineNameSave() {
   return savingNames.size > 0;
 }
 
+/** @param {EventTarget | null} target */
+function isBrowserDisplaySetting(target) {
+  return target instanceof Element && target.closest("#language-select, #appearance-select, label[for='language-select'], label[for='appearance-select']") !== null;
+}
+
 function watchNameClicks() {
   if (watchingNameClicks) return;
   watchingNameClicks = true;
   document.addEventListener("click", (event) => {
     const target = event.target;
-    if (!(target instanceof Node) || (target instanceof Element && target.closest("#language-select, #ux-dialog"))) return;
+    if (!(target instanceof Node) || isBrowserDisplaySetting(target) || (target instanceof Element && target.closest("#ux-dialog"))) return;
     for (const form of document.querySelectorAll("form[data-inline-name-edit]")) {
       if (form instanceof HTMLFormElement) {
         const edit = nameEdits.get(form);
@@ -78,7 +83,7 @@ function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate, vali
   /** @param {Event} event */
   function handleFocusOut(event) {
     if (!(event instanceof FocusEvent)) return;
-    if ((event.relatedTarget instanceof Element && event.relatedTarget.id === "language-select") || savingNames.has(form)) return;
+    if (isBrowserDisplaySetting(event.relatedTarget) || savingNames.has(form)) return;
     window.setTimeout(() => {
       if (!scope.contains(document.activeElement)) cancel();
     });
@@ -163,9 +168,9 @@ export function createInlineTextForm({
       onCancel();
     });
     form.addEventListener("focusout", (event) => {
-      // Language selection may open a discard confirmation. Keep this draft until
-      // that choice is made, rather than cancelling it as the selector takes focus.
-      if (event.relatedTarget === document.querySelector("#language-select")) return;
+      // Language selection can ask about discarding this draft. Appearance is
+      // applied in place. Both controls need to be reachable with the draft open.
+      if (isBrowserDisplaySetting(event.relatedTarget)) return;
       window.setTimeout(() => {
         if (
           !form.contains(document.activeElement)

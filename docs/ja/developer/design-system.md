@@ -36,7 +36,7 @@ Kanbalone は派手な SaaS ダッシュボードではなく、毎日開き続�
 
 ### Dark Mode
 
-Dark mode は `prefers-color-scheme: dark` に連動して自動適用します。アプリ内の Light / Dark 切り替えボタンは持たず、OS / ブラウザの外観設定に従います。
+外観は初期設定で `prefers-color-scheme` に連動し、OS やブラウザの外観設定に従います。設定パネルではライトまたはダークも選べます。配色とネイティブの入力部品には同じ外観を適用します。
 
 配色は濃い青や紫に寄せず、墨色に近いニュートラルと teal を使います。
 
@@ -209,4 +209,4 @@ Feedback placement:
 2. Button、input、tag、ticket card、dialog、toast を token ベースにする。
 3. Kanban column と sidebar の surface/border を整理する。
 4. E2E と agent-browser で、kanban/list/dialog/tag/empty state を確認する。
-5. Dark mode は `prefers-color-scheme` 連動を維持し、Light / Dark 両方で token から外れた固定色を増やさない。
+5. 外観に依存するスタイルは適用中の配色に連動させ、ライトとダークの両方でトークンから外れた固定色を増やさない。

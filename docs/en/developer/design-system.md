@@ -36,7 +36,7 @@ Kanbalone is not a loud SaaS dashboard. It is a work surface that should stay co
 
 ### Dark Mode
 
-Dark mode is applied automatically through `prefers-color-scheme: dark`. Kanbalone does not provide an in-app Light / Dark toggle; it follows the OS or browser appearance setting.
+Kanbalone defaults to the OS or browser appearance through `prefers-color-scheme`. The browser settings also offer explicit Light and Dark choices. Both the palette and native controls use the resulting color scheme.
 
 Keep the palette neutral and ink-like instead of leaning into dark blue or purple.
 
@@ -209,4 +209,4 @@ Feedback placement:
 2. Move buttons, inputs, tags, ticket cards, dialogs, and toasts to token-based styling.
 3. Normalize kanban column and sidebar surface/border treatment.
 4. Verify kanban, list, dialogs, tags, and empty states with E2E and agent-browser.
-5. Keep dark mode tied to `prefers-color-scheme` and avoid fixed colors outside the token system in both Light and Dark.
+5. Apply new appearance styles to the resolved color scheme and avoid fixed colors outside the token system in both Light and Dark.

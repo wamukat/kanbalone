@@ -338,7 +338,7 @@ Under **This browser**, **Updater** and **Language** apply to this browser rathe
 
 ## 15. Dark Mode
 
-Set your OS or browser appearance to dark mode, and Kanbalone switches automatically.
+Open the board settings from the sidebar gear. Under **This browser**, choose **Match system**, **Light**, or **Dark** in **Appearance**. The default, **Match system**, follows your OS or browser appearance. Kanbalone applies the change immediately and saves it in this browser.
 
 ![Dark mode](../assets/user-guide/13-dark-mode.png)
 

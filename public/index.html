@@ -4,11 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#1f6f5f" />
+    <meta name="color-scheme" content="light dark" />
     <title>Kanbalone</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
+    <script src="/app-appearance.js"></script>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
@@ -100,9 +102,21 @@
                     </div>
                   </div>
                 </section>
-                <section id="language-settings" class="sidebar-setting-group">
-                  <label for="language-select" class="sidebar-setting-label" data-i18n="Language">Language</label>
-                  <select id="language-select"><option value="ja">日本語</option><option value="en">English</option></select>
+                <section class="sidebar-setting-group sidebar-display-settings">
+                  <div>
+                    <label for="language-select" class="sidebar-setting-label" data-i18n="Language">Language</label>
+                    <select id="language-select"><option value="ja">日本語</option><option value="en">English</option></select>
+                  </div>
+                  <div class="sidebar-appearance-setting">
+                    <label for="appearance-select" class="sidebar-setting-label" data-i18n="Appearance">Appearance</label>
+                    <select id="appearance-select" aria-describedby="appearance-save-notice" disabled>
+                      <option value="system" data-i18n="Match system">Match system</option>
+                      <option value="light" data-i18n="Light">Light</option>
+                      <option value="dark" data-i18n="Dark">Dark</option>
+                    </select>
+                    <p id="appearance-save-notice" role="status"></p>
+                    <span id="appearance-save-message" data-i18n="Appearance could not be saved. It applies to this tab only." hidden>Appearance could not be saved. It applies to this tab only.</span>
+                  </div>
                 </section>
               </section>
             </div>
