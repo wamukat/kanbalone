@@ -82,7 +82,6 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     hasSearchTerm = false,
     creating,
     createName,
-    nameActionsOpen = false,
     descriptionEditing,
     descriptionDraft,
     descriptionPreview,
@@ -293,10 +292,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
           <p class="muted">${tr("Filters do not affect progress. Parent and child tickets each count once. Tasks are excluded.")}</p>
         </div>
       </div>`,
-      '<div class="group-name-actions">',
-      `<button type="button" class="icon-button action-menu-toggle" data-group-action="rename-actions" aria-expanded="${nameActionsOpen}" title="${tr("Group actions")}" aria-label="${tr("Group actions")}" ${descriptionEditing ? "disabled" : ""}>${icon("ellipsis")}</button>`,
-      `<span class="inline-action-menu${nameActionsOpen ? " expanded" : ""}" ${nameActionsOpen ? "" : "hidden inert"}><button type="button" class="icon-button" data-group-action="rename" title="${tr("Rename Group")}" aria-label="${tr("Rename Group")}">${icon("pencil")}</button></span>`,
-      '</div></div>',
+      '</div>',
     ].join("");
   }
 

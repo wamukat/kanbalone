@@ -114,7 +114,6 @@ export type GroupViewState = GroupSearchState & {
   hasSearchTerm?: boolean;
   creating: boolean;
   createName: string;
-  nameActionsOpen?: boolean;
   descriptionEditing: boolean;
   descriptionDraft: string;
   descriptionPreview: string | null;
