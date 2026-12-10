@@ -82,7 +82,7 @@ If the tested tree differs or successful CI evidence is unavailable (including o
 
 After the run succeeds, download the `release-image-VERSION-attempt-N` artifact. Copy its numeric artifact ID from the run summary or the `/artifacts/ID` segment of the artifact URL. Record it alongside the dry-run URL. The artifact contains the tested image and `manifest.json` with its commit SHA, image ID and archive checksum. Dry-run creates no tag, GitHub Release or GHCR image.
 
-The image job also verifies upgrades from v0.9.35, v0.10.0 and v0.11.0, including backup restoration, on isolated fixtures before packaging the image. Review the `upgrade-restore-RUN_ATTEMPT` artifact, then complete local candidate verification and any checks specific to your deployment. See the [migration verification procedure](../migration-guide.md#automated-upgrade-verification).
+The image job also verifies upgrades from v0.9.35, v0.10.0, v0.11.0 and v1.9.3, including backup restoration, on isolated fixtures before packaging the image. Review the `upgrade-restore-RUN_ATTEMPT` artifact, then complete local candidate verification and any checks specific to your deployment. See the [migration verification procedure](../migration-guide.md#automated-upgrade-verification).
 
 ### Load the artifact locally
 

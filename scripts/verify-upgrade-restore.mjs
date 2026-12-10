@@ -9,20 +9,49 @@ import {
   imageOptionsFromEnvironment,
 } from "./smoke-image.mjs";
 
-export const SOURCE_VERSIONS = ["0.9.35", "0.10.0", "0.11.0"];
+const sourceCapabilities = {
+  "0.9.35": { legacyCompletion: true },
+  "0.10.0": {},
+  "0.11.0": { groups: true, candidateImageBackup: true },
+  "1.9.3": { groups: true, sourceAttachment: true, ticketSequenceGap: true },
+};
+export const SOURCE_VERSIONS = Object.keys(sourceCapabilities);
+const fixturePng = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aUa8AAAAASUVORK5CYII=", "base64");
 const dbPrelude = `const Database = require('better-sqlite3'); const db = new Database('/app/data/kanbalone.sqlite'); db.pragma('foreign_keys=ON');`;
 const dumpCode = `${dbPrelude}
 const tables = {}; const schema = db.prepare("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name").all();
 for(const {name} of schema.filter(x=>x.type==='table')) tables[name]=db.prepare('SELECT * FROM "'+name+'"').all().sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
-console.log(JSON.stringify({schema,tables,integrity:db.pragma('integrity_check'),foreignKeys:db.pragma('foreign_key_check')})); db.close();`;
+const ticketSequence=db.prepare("SELECT seq FROM sqlite_sequence WHERE name='tickets'").pluck().get();
+console.log(JSON.stringify({schema,tables,ticketSequence,integrity:db.pragma('integrity_check'),foreignKeys:db.pragma('foreign_key_check')})); db.close();`;
 function healthy(snapshot) {
   assert.deepEqual(snapshot.integrity, [{ integrity_check: "ok" }]);
   assert.deepEqual(snapshot.foreignKeys, []);
 }
+
+function expectedArchiveOrigin(tables, ticket, lane) {
+  const reference = (row) => row ? { id: row.id, name: row.name } : null;
+  const sorted = (ids) => ids.sort((a, b) => a - b);
+  const blockers = tables.ticket_blockers ?? [];
+  return {
+    lane: reference(lane),
+    group: reference(tables.groups?.find((g) => g.id === ticket.group_id)),
+    parentTicketId: ticket.parent_ticket_id ?? null,
+    childTicketIds: sorted(tables.tickets.filter((t) => t.parent_ticket_id === ticket.id).map((t) => t.id)),
+    blockerIds: sorted(blockers.filter((b) => b.ticket_id === ticket.id).map((b) => b.blocker_ticket_id)),
+    blockedTicketIds: sorted(blockers.filter((b) => b.blocker_ticket_id === ticket.id).map((b) => b.ticket_id)),
+    relatedIds: sorted((tables.ticket_related_links ?? []).flatMap((link) => {
+      if (link.ticket_id === ticket.id) return [link.related_ticket_id];
+      if (link.related_ticket_id === ticket.id) return [link.ticket_id];
+      return [];
+    })),
+  };
+}
+
 /** Compare every old stored field. Only documented migration changes are allowed. */
 export function compareUpgrade(before, after, legacy) {
   healthy(before);
   healthy(after);
+  assert.equal(after.ticketSequence, before.ticketSequence, "Ticket ID high-water mark");
   const migratedBoards = new Set(
     before.tables.tickets.filter((t) => t.is_resolved).map((t) => t.board_id),
   );
@@ -84,9 +113,11 @@ export function compareUpgrade(before, after, legacy) {
       actual.is_completion_lane,
       legacy ? 0 : lane.is_completion_lane,
     );
+    assert.equal(actual.is_progress_excluded_lane, lane.is_progress_excluded_lane ?? 0, "Progress exclusion default");
   }
   for (const lane of added) {
     assert.equal(lane.is_completion_lane, 1);
+    assert.equal(lane.is_progress_excluded_lane, 0);
     assert.ok(migratedBoards.has(lane.board_id));
     const names = new Set(
       before.tables.lanes
@@ -107,9 +138,12 @@ export function compareUpgrade(before, after, legacy) {
       );
     else assert.equal(found.lane_id, t.lane_id);
     assert.equal(found.group_id, t.group_id ?? null);
-    assert.equal(
-      found.is_resolved,
-      after.tables.lanes.find((x) => x.id === found.lane_id).is_completion_lane,
+    const lane = after.tables.lanes.find((x) => x.id === found.lane_id);
+    assert.equal(found.is_resolved, lane.is_completion_lane);
+    assert.deepEqual(
+      found.archive_origin === null ? null : JSON.parse(found.archive_origin),
+      t.is_archived ? expectedArchiveOrigin(before.tables, t, lane) : null,
+      `Archive origin (${t.id})`,
     );
   }
   // Preserve relative ordering within every original lane and archive partition.
@@ -144,8 +178,9 @@ export function compareUpgrade(before, after, legacy) {
   if (!before.tables.groups) assert.deepEqual(after.tables.groups, []);
 }
 
-async function seed(api, version) {
-  const legacy = version.startsWith("0.9.");
+export async function seedUpgradeFixture(api, version) {
+  assert.ok(Object.hasOwn(sourceCapabilities, version), `Unsupported source version: ${version}`);
+  const { legacyCompletion: legacy, groups, sourceAttachment, ticketSequenceGap } = sourceCapabilities[version];
   const board = await api("/api/boards", "POST", {
     name: "Upgrade fixture 日本語",
     laneNames: ["Inbox", "Done", "Completed (migration)"],
@@ -169,7 +204,7 @@ async function seed(api, version) {
       ...extra,
     });
   const parent = await create("Open parent", { tagIds: [tag.id] });
-  await create("Archived child", {
+  const archivedChild = await create("Archived child", {
     parentTicketId: parent.id,
     isArchived: true,
     blockerIds: [parent.id],
@@ -215,7 +250,7 @@ async function seed(api, version) {
     displayRef: "example/fixture#123",
     url: "https://github.com/example/fixture/pull/123",
   });
-  if (version === "0.11.0") {
+  if (groups) {
     const g = await api(`/api/boards/${board.board.id}/groups`, "POST", {
       name: "Fixture Group",
       descriptionMarkdown: "**説明**",
@@ -230,49 +265,77 @@ async function seed(api, version) {
       ...change,
       expectedToken: p.expectedToken,
     });
+    const groupedChild = await api(`/api/tickets/${archivedChild.id}`);
+    assert.equal(groupedChild.groupId, g.id);
+    assert.equal(groupedChild.isArchived, true);
     await api(`/api/boards/${board.board.id}/groups`, "POST", {
       name: "Empty Group",
     });
   }
-  return { parentId: parent.id, commentId: comment.id };
+  let attachment;
+  if (sourceAttachment) {
+    const image = await uploadFixtureAttachment(api, fixturePng, "image/png");
+    const bodyMarkdown = `**日本語**\n- [ ] keep\n\n![Source fixture](${image.url})`;
+    await api(`/api/tickets/${parent.id}`, "PATCH", { bodyMarkdown });
+    attachment = { image, bodyMarkdown };
+    await verifyFixtureAttachment(api, parent.id, attachment, fixturePng);
+  }
+  let retiredTicketId;
+  if (ticketSequenceGap) {
+    const retired = await create("Retired fixture ticket ID");
+    const ticketPath = `/api/tickets/${retired.id}`;
+    const current = await api.request(ticketPath);
+    assert.equal(current.status, 200);
+    const etag = current.headers.get("etag");
+    assert.ok(etag, "Missing ETag for temporary ticket");
+    await current.arrayBuffer();
+    const removed = await api.request(ticketPath, { method: "DELETE", headers: { "If-Match": etag } });
+    assert.equal(removed.status, 204, await removed.text());
+    retiredTicketId = retired.id;
+  }
+  return { parentId: parent.id, commentId: comment.id, attachment, retiredTicketId };
+}
+
+async function uploadFixtureAttachment(api, bytes, mediaType) {
+  const response = await api.request("/api/attachments", {
+    method: "POST",
+    headers: { "content-type": mediaType },
+    body: bytes,
+  });
+  assert.equal(response.status, 201, await response.clone().text());
+  const image = await response.json();
+  assert.equal(image.id, createHash("sha256").update(bytes).digest("hex"));
+  assert.equal(image.url, `/api/attachments/${image.id}`);
+  assert.equal(image.byteSize, bytes.length);
+  assert.equal(image.mediaType, mediaType);
+  return image;
+}
+
+async function verifyFixtureAttachment(api, ticketId, { image, bodyMarkdown }, bytes) {
+  const ticket = await api(`/api/tickets/${ticketId}`);
+  assert.equal(ticket.bodyMarkdown, bodyMarkdown);
+  assert.ok(ticket.bodyHtml.includes(`src="${image.url}"`));
+  const response = await api.request(image.url);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), image.mediaType);
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
 }
 
 async function verifyAttachmentRestore({ api, ticketId, backup, restore, startRestored }) {
-  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aUa8AAAAASUVORK5CYII=", "base64");
   const gif = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
-  const upload = async (bytes, mediaType) => {
-    const response = await api.request("/api/attachments", {
-      method: "POST",
-      headers: { "content-type": mediaType },
-      body: bytes,
-    });
-    assert.equal(response.status, 201, await response.clone().text());
-    const image = await response.json();
-    assert.equal(image.id, createHash("sha256").update(bytes).digest("hex"));
-    assert.equal(image.url, `/api/attachments/${image.id}`);
-    assert.equal(image.byteSize, bytes.length);
-    assert.equal(image.mediaType, mediaType);
-    return image;
-  };
-  const first = await upload(png, "image/png");
+  const first = await uploadFixtureAttachment(api, fixturePng, "image/png");
   const ticketPath = `/api/tickets/${ticketId}`;
   const bodyMarkdown = `![Backup fixture](${first.url})`;
   await api(ticketPath, "PATCH", { bodyMarkdown });
   // Run the snapshot command while the app is up and using WAL.
   const manifest = await backup();
   assert.equal(manifest.attachmentCount, 1);
-  const later = await upload(gif, "image/gif");
+  const later = await uploadFixtureAttachment(api, gif, "image/gif");
   const laterMarkdown = `![Post-backup write](${later.url})`;
   await api(ticketPath, "PATCH", { bodyMarkdown: laterMarkdown });
   assert.deepEqual(await restore(), manifest);
   const recovered = await startRestored(manifest.database.name);
-  const restored = await recovered(ticketPath);
-  assert.equal(restored.bodyMarkdown, bodyMarkdown);
-  assert.ok(restored.bodyHtml.includes(`src="${first.url}"`));
-  const image = await recovered.request(first.url);
-  assert.equal(image.status, 200);
-  assert.equal(image.headers.get("content-type"), "image/png");
-  assert.deepEqual(Buffer.from(await image.arrayBuffer()), png);
+  await verifyFixtureAttachment(recovered, ticketId, { image: first, bodyMarkdown }, fixturePng);
   assert.equal((await recovered.request(later.url)).status, 404);
   assert.equal((await api(ticketPath)).bodyMarkdown, laterMarkdown);
   assert.equal((await api.request(later.url)).status, 200);
@@ -302,6 +365,7 @@ export async function verifyUpgradeRestore(
   try {
     for (const version of versions) {
       assert.ok(SOURCE_VERSIONS.includes(version));
+      const { legacyCompletion: legacy, candidateImageBackup } = sourceCapabilities[version];
       const reference = `ghcr.io/wamukat/kanbalone:v${version}`;
       await runCommand("docker", [
         "pull",
@@ -437,7 +501,7 @@ export async function verifyUpgradeRestore(
           const old = await start(source.Id);
           const api = await connect(old);
           assert.equal((await api("/api/meta")).version, version);
-          const fixture = await seed(api, version);
+          const fixture = await seedUpgradeFixture(api, version);
           await runCommand("docker", ["stop", old]);
           // Synthetic tracked provenance: no credentials and no external service calls.
           await maintain(`${dbPrelude} const now='2026-01-01T00:00:00.000Z';
@@ -445,10 +509,18 @@ export async function verifyUpgradeRestore(
             db.prepare('INSERT OR REPLACE INTO comment_remote_sync (comment_id,status,remote_comment_id,pushed_at,last_error,created_at,updated_at) VALUES (?,?,?,?,?,?,?)').run(${fixture.commentId},'pushed','fixture-comment',now,null,now,now); process.exit(0);`);
           // The stopped writer deliberately leaves committed data in WAL. Copy before
           // opening the source again, since closing SQLite can checkpoint that WAL.
+          const attachmentPath = fixture.attachment ? `attachments/${fixture.attachment.image.id}` : null;
           item.backupFiles = JSON.parse(
             await maintain(`const fs=require('fs'), crypto=require('crypto'); fs.mkdirSync('/app/data/backup');
             const files=fs.readdirSync('/app/data').filter(f=>f.startsWith('kanbalone.sqlite'));
-            const manifest=files.map(name=>{const bytes=fs.readFileSync('/app/data/'+name);fs.writeFileSync('/app/data/backup/'+name,bytes);return {name,size:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex')};});
+            const attachmentPath=${JSON.stringify(attachmentPath)};
+            if (attachmentPath) { fs.mkdirSync('/app/data/backup/attachments',{mode:0o700}); files.push(attachmentPath); }
+            const manifest=files.map(name=>{
+              const source='/app/data/'+name, destination='/app/data/backup/'+name;
+              fs.copyFileSync(source,destination);
+              const bytes=fs.readFileSync(destination);
+              return {name,size:bytes.length,sha256:crypto.createHash('sha256').update(bytes).digest('hex')};
+            });
             console.log(JSON.stringify(manifest));
             const Database=require('better-sqlite3'); const db=new Database('/app/data/backup/kanbalone.sqlite',{readonly:true,fileMustExist:true}); if(db.pragma('integrity_check',{simple:true})!=='ok') throw Error('Bad backup'); db.close();`),
           );
@@ -457,13 +529,23 @@ export async function verifyUpgradeRestore(
             "Exercise a nonempty WAL backup",
           );
           check("stopped_backup_with_wal_integrity");
+          if (attachmentPath) {
+            assert.deepEqual(item.backupFiles.find((file) => file.name === attachmentPath), {
+              name: attachmentPath, size: fixturePng.length, sha256: fixture.attachment.image.id,
+            });
+            check("stopped_backup_contains_source_attachment");
+          }
           const before = await snapshot();
           healthy(before);
+          if (fixture.retiredTicketId !== undefined) {
+            assert.equal(before.ticketSequence, fixture.retiredTicketId);
+            assert.ok(before.tables.tickets.every((ticket) => ticket.id < before.ticketSequence));
+          }
           await writeFile(
             path.join(directory, `${version}-${storage}-before.json`),
             JSON.stringify(before, null, 2),
           );
-          if (version === "0.9.35") {
+          if (legacy) {
             await maintain(
               `${dbPrelude} db.exec("CREATE TRIGGER fail_upgrade BEFORE INSERT ON lanes WHEN NEW.name LIKE 'Completed (migration)%' BEGIN SELECT RAISE(ABORT,'injected migration failure'); END");db.close();`,
             );
@@ -497,10 +579,23 @@ export async function verifyUpgradeRestore(
             assert.equal(actual.isArchived, Boolean(t.is_archived));
             assert.equal(actual.parentTicketId, t.parent_ticket_id);
             assert.equal(actual.groupId, t.group_id ?? null);
+            // The completion migration may move legacy resolved tickets to a new lane.
+            if (!legacy || !t.is_resolved || !t.is_archived) {
+              const lane = before.tables.lanes.find((x) => x.id === t.lane_id);
+              assert.deepEqual(
+                actual.archiveOrigin,
+                t.is_archived ? expectedArchiveOrigin(before.tables, t, lane) : null,
+                `API archive origin (${t.id})`,
+              );
+            }
+          }
+          if (fixture.attachment) {
+            await verifyFixtureAttachment(current, fixture.parentId, fixture.attachment, fixturePng);
+            check("source_attachment_survived_upgrade");
           }
           await runCommand("docker", ["stop", candidate]);
           const after = await snapshot();
-          compareUpgrade(before, after, version === "0.9.35");
+          compareUpgrade(before, after, legacy);
           check("all_tables_and_api_preserved");
           await writeFile(
             path.join(directory, `${version}-${storage}-after.json`),
@@ -511,6 +606,7 @@ export async function verifyUpgradeRestore(
           await runCommand("docker", ["stop", candidate]);
           assert.deepEqual(await snapshot(), after);
           check("restart_idempotent");
+          if (fixture.retiredTicketId !== undefined) check("deleted_ticket_id_high_water_mark_preserved");
           await runCommand("docker", ["start", candidate]);
           current = await connect(candidate);
           const untracked = before.tables.tickets.find(
@@ -528,7 +624,7 @@ export async function verifyUpgradeRestore(
             "Post-upgrade write (not present in old backup)",
           );
           check("post_upgrade_write");
-          if (version === "0.11.0") {
+          if (candidateImageBackup) {
             await runCommand("docker", ["start", candidate]);
             current = await connect(candidate);
             let restoredContainer;
@@ -549,7 +645,17 @@ export async function verifyUpgradeRestore(
           }
           // Preserve the post-upgrade data set before restoring the older database set.
           await maintain(
-            `const fs=require('fs');fs.mkdirSync('/app/data/after-upgrade');for(const f of fs.readdirSync('/app/data').filter(f=>f.startsWith('kanbalone.sqlite')||f==='attachments')) fs.renameSync('/app/data/'+f,'/app/data/after-upgrade/'+f);for(const f of fs.readdirSync('/app/data/backup')) {fs.copyFileSync('/app/data/backup/'+f,'/app/data/'+f);${storage === "volume" ? "fs.chownSync('/app/data/'+f,1000,1000);" : ""}}`,
+            `const fs=require('fs'), path=require('path'), root='/app/data';
+            fs.mkdirSync(root+'/after-upgrade');
+            for(const name of fs.readdirSync(root).filter(f=>f.startsWith('kanbalone.sqlite')||f==='attachments')) {
+              fs.renameSync(root+'/'+name,root+'/after-upgrade/'+name);
+            }
+            for(const name of ${JSON.stringify(item.backupFiles.map((file) => file.name))}) {
+              const destination=root+'/'+name, directory=path.dirname(destination);
+              fs.mkdirSync(directory,{recursive:true,mode:0o700});
+              fs.copyFileSync(root+'/backup/'+name,destination);
+              ${storage === "volume" ? "fs.chownSync(directory,1000,1000); fs.chownSync(destination,1000,1000);" : ""}
+            }`,
           );
           await runCommand("docker", ["start", old]);
           const restoredApi = await connect(old);
@@ -558,6 +664,10 @@ export async function verifyUpgradeRestore(
             (await restoredApi(`/api/tickets/${untracked.id}`)).bodyMarkdown,
             untracked.body_markdown,
           );
+          if (fixture.attachment) {
+            await verifyFixtureAttachment(restoredApi, fixture.parentId, fixture.attachment, fixturePng);
+            check("old_image_attachment_exact_restore");
+          }
           await runCommand("docker", ["stop", old]);
           const restored = await snapshot();
           assert.deepEqual(restored, before);
