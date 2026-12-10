@@ -22,6 +22,10 @@
   gap: 0.55rem;
 }
 
+.editor-relations-content:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
 .ticket-tag-chip.ticket-relation-draft-chip {
   border-color: var(--line);
   background: var(--surface-1);

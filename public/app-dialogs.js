@@ -17,10 +17,11 @@ const EDITOR_DIALOG_TOP = 48;
 /**
  * @typedef {{ left: number; top: number }} DialogPosition
  * @typedef {{ width: number; height: number }} DialogSize
+ * @typedef {import("./app-preferences.js").EditorDialogSize} EditorDialogSize
  * @typedef {{ pointerId: number; startX: number; startY: number; left: number; top: number }} DialogDragState
  * @typedef {{ pointerId: number; startX: number; startY: number; width: number; height: number }} DialogResizeState
  * @typedef {{
- *   editorDialogSize: DialogSize | null;
+ *   editorDialogSize: EditorDialogSize | null;
  *   editorDialogPosition: DialogPosition | null;
  *   editorDialogDrag: DialogDragState | null;
  *   editorDialogResize: DialogResizeState | null;
@@ -38,7 +39,7 @@ const EDITOR_DIALOG_TOP = 48;
  *   elements: DialogElements;
  * }} DialogContext
  * @typedef {{
- *   saveEditorDialogSize(size: DialogSize): void;
+ *   saveEditorDialogSize(changes: EditorDialogSize, previous: EditorDialogSize | null): EditorDialogSize;
  * }} DialogOptions
  */
 
@@ -60,21 +61,29 @@ export function createDialogModule(ctx, options) {
     };
   }
 
-  /** @param {DialogSize} size @param {{ persist?: boolean }} [settings] */
-  function applyEditorDialogSize({ width, height }, { persist = false } = {}) {
+  function editorHeightKey() {
+    return elements.editorDialog.classList.contains("editor-view-mode") ? "height" : "writingHeight";
+  }
+
+  /** @param {"height" | "writingHeight"} key @param {number} [height] */
+  function applyEditorDialogHeight(key, height) {
+    const property = key === "height" ? "--editor-detail-height" : "--editor-writing-height";
+    elements.editorDialog.style.setProperty(property, height === undefined ? "" : `${Math.max(EDITOR_DIALOG_MIN_HEIGHT, height)}px`);
+  }
+
+  function restoreEditorDialogHeights() {
+    applyEditorDialogHeight("height", state.editorDialogSize?.height);
+    applyEditorDialogHeight("writingHeight", state.editorDialogSize?.writingHeight);
+  }
+
+  /** @param {DialogSize} size @param {boolean} vertically */
+  function applyEditorDialogSize({ width, height }, vertically) {
     const { left, top } = state.editorDialogPosition ?? { left: EDITOR_DIALOG_EDGE, top: EDITOR_DIALOG_TOP };
     const maxWidth = window.innerWidth - left - EDITOR_DIALOG_EDGE;
     const maxHeight = window.innerHeight - top - EDITOR_DIALOG_EDGE;
-    const clamped = {
-      width: Math.min(Math.max(EDITOR_DIALOG_MIN_WIDTH, width), maxWidth),
-      height: Math.min(Math.max(EDITOR_DIALOG_MIN_HEIGHT, height), maxHeight),
-    };
-    elements.editorDialog.style.width = `${clamped.width}px`;
-    elements.editorDialog.style.height = `${clamped.height}px`;
-    if (persist) {
-      state.editorDialogSize = clamped;
-      options.saveEditorDialogSize(clamped);
-    }
+    elements.editorDialog.style.width = `${Math.min(Math.max(EDITOR_DIALOG_MIN_WIDTH, width), maxWidth)}px`;
+    const key = editorHeightKey();
+    applyEditorDialogHeight(key, vertically ? Math.min(height, maxHeight) : state.editorDialogSize?.[key]);
   }
 
   /** @param {DialogPosition} position */
@@ -88,15 +97,15 @@ export function createDialogModule(ctx, options) {
 
   function prepareEditorDialogPosition() {
     const maxWidth = document.documentElement.clientWidth - 2 * EDITOR_DIALOG_EDGE;
-    const width = Math.min(state.editorDialogSize?.width ?? EDITOR_DIALOG_WIDTH, maxWidth);
+    const size = state.editorDialogSize;
+    const width = Math.min(Math.max(EDITOR_DIALOG_MIN_WIDTH, size?.width ?? EDITOR_DIALOG_WIDTH), maxWidth);
     const left = (document.documentElement.clientWidth - width) / 2;
     state.editorDialogPosition = { left, top: EDITOR_DIALOG_TOP };
     elements.editorDialog.style.left = `${left}px`;
     elements.editorDialog.style.top = `${EDITOR_DIALOG_TOP}px`;
     elements.editorDialog.style.setProperty("--editor-top", `${EDITOR_DIALOG_TOP}px`);
-    elements.editorDialog.style.width = "";
-    elements.editorDialog.style.height = "";
-    if (state.editorDialogSize) applyEditorDialogSize(state.editorDialogSize);
+    elements.editorDialog.style.width = size ? `${width}px` : "";
+    restoreEditorDialogHeights();
   }
 
   function fitEditorDialogToViewport() {
@@ -172,10 +181,11 @@ export function createDialogModule(ctx, options) {
     if (!resize || resize.pointerId !== event.pointerId) {
       return;
     }
+    const verticalDelta = event.clientY - resize.startY;
     applyEditorDialogSize({
       width: resize.width + (event.clientX - resize.startX),
-      height: resize.height + (event.clientY - resize.startY),
-    });
+      height: resize.height + verticalDelta,
+    }, verticalDelta !== 0);
   }
 
   /** @param {PointerEvent} event */
@@ -191,7 +201,12 @@ export function createDialogModule(ctx, options) {
     }
     if (event.type === "pointerup") {
       const { width, height } = elements.editorDialog.getBoundingClientRect();
-      applyEditorDialogSize({ width, height }, { persist: true });
+      const resizedHeight = event.clientY !== resize.startY && Math.abs(height - resize.height) >= 1;
+      if (resizedHeight || Math.abs(width - resize.width) >= 1) {
+        const changes = resizedHeight ? { width, [editorHeightKey()]: height } : { width };
+        state.editorDialogSize = options.saveEditorDialogSize(changes, state.editorDialogSize);
+      }
+      restoreEditorDialogHeights();
     }
   }
 

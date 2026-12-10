@@ -19,7 +19,7 @@ const EDITOR_DIALOG_SIZE_KEY = "kanbalone:editor-dialog-size";
  *   boards: BoardSummary[];
  *   viewMode: BoardViewMode;
  * }} UiPreferencesState
- * @typedef {{ width: number; height: number }} EditorDialogSize
+ * @typedef {{ width: number; height?: number; writingHeight?: number }} EditorDialogSize
  */
 
 /** Initial layout follows screen width until the user explicitly toggles the sidebar.
@@ -51,6 +51,12 @@ export function readUiPreferences() {
   }
 }
 
+/** @param {unknown} value */
+function readDialogDimension(value) {
+  const dimension = typeof value === "number" || typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(dimension) && dimension > 0 ? dimension : undefined;
+}
+
 /** @returns {EditorDialogSize | null} */
 export function readEditorDialogSize() {
   try {
@@ -59,23 +65,28 @@ export function readEditorDialogSize() {
       return null;
     }
     const parsed = JSON.parse(raw);
-    const width = Number(parsed?.width);
-    const height = Number(parsed?.height);
-    return Number.isFinite(width) && Number.isFinite(height)
-      ? { width, height }
-      : null;
+    const width = readDialogDimension(parsed?.width);
+    if (width === undefined) return null;
+    return {
+      width,
+      height: readDialogDimension(parsed?.height),
+      writingHeight: readDialogDimension(parsed?.writingHeight),
+    };
   } catch {
     return null;
   }
 }
 
-/** @param {EditorDialogSize} size */
-export function saveEditorDialogSize(size) {
+/** @param {EditorDialogSize} changes @param {EditorDialogSize | null} previous */
+export function saveEditorDialogSize(changes, previous) {
+  // Another open tab may have changed the other mode's height.
+  const size = { ...(readEditorDialogSize() ?? previous), ...changes };
   try {
     localStorage.setItem(EDITOR_DIALOG_SIZE_KEY, JSON.stringify(size));
   } catch {
     // Ignore storage failures; resizing should remain usable for this session.
   }
+  return size;
 }
 
 /** @param {UiPreferencesState} state */

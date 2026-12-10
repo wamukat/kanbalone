@@ -426,7 +426,8 @@ export function createTicketRelationsModule(ctx, options) {
     relatedPicker.syncOptions();
     syncChildPickerAvailability();
     childPicker.syncOptions();
-    elements.editorDownstream.innerHTML = renderDownstream(state.dialogTicket);
+    elements.editorDownstream.hidden = !state.dialogTicket;
+    elements.editorDownstream.innerHTML = state.dialogTicket ? renderDownstream(state.dialogTicket) : "";
     syncRelationChanges();
   }
 

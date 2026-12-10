@@ -17,6 +17,10 @@
   scrollbar-gutter: stable;
 }
 
+.editor-dialog:is(.editor-create-mode, .editor-edit-mode) .editor-scroll {
+  flex: 1;
+}
+
 .editor-dialog.remote-import-open .editor-mode,
 .editor-dialog.remote-import-open .ticket-view,
 .editor-dialog.remote-import-open .editor-header {
@@ -474,6 +478,24 @@
 
 #editor-form {
   container: ticket-editor / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+/* Use any height added by resizing for writing space. */
+#editor-form > .image-attachment-editor,
+#ticket-remote-body-panel {
+  flex: 1 0 auto;
+}
+
+#editor-form > .image-attachment-editor {
+  display: flex;
+  flex-direction: column;
+}
+
+#editor-form > .image-attachment-editor > textarea {
+  flex: 1 0 auto;
 }
 
 #editor-form .editor-actions {
