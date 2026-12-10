@@ -10,7 +10,7 @@ curl -s -X PATCH http://127.0.0.1:3000/api/lanes/11 \
   --data '{"isCompletionLane":true}'
 ```
 
-This changes completion for all tickets in the lane, including archived tickets. For human acceptance, hand AI work off to the normal `Acceptance` lane before a human moves it to Done.
+This changes completion for unarchived tickets in the lane. Archived tickets keep their stored completion state until restored. For human acceptance, hand AI work off to the normal `Acceptance` lane before a human moves it to Done.
 
 
 For reviewed board configuration, prefer the [atomic selection endpoint](#replace-the-completion-lane-selection), which rejects stale expectations. The PATCH example above does not perform that check.
@@ -262,6 +262,8 @@ curl -s -X PATCH http://127.0.0.1:3000/api/tickets/6 \
   }'
 ```
 
+For new clients, prefer `PATCH /api/tickets/:ticketId/archive` with the ticket's `ETag` in `If-Match`. Restore with `isArchived: false`; an archived ticket whose lane was deleted needs a destination, and restored relationships can reactivate blockers or require confirmation. Follow the [restoration contract](./migration-guide.md#upgrade-v1-10) for the 409 response details and `restore` fields; do not automatically detach conflicting relationships.
+
 ## Filter Ticket Summaries
 
 ```bash
@@ -448,7 +450,7 @@ curl -sS --fail-with-body -X PUT "$URL" \
   --data '{"laneIds":[12]}'
 ```
 
-An empty selection clears all completion lanes. Each lane count includes archived tickets. A changed lane set, completion flags or counts returns 412 without writes.
+An empty selection clears all completion lanes. `ticketCount` includes archived tickets for review and concurrency checks; `liveTicketCount` counts the unarchived tickets affected by the setting. A changed lane set, completion flags or counts returns 412 without writes.
 
 <a id="groups"></a>
 ## Groups
@@ -484,7 +486,7 @@ curl -sS -X PATCH "$BASE/api/boards/$BOARD_ID/group-memberships" \
 cat "$WORK_DIR/membership-result.json"
 ```
 
-If the response is `409 GROUP_CONFIRMATION_REQUIRED`, review `details.changedTicketIds` and `details.tickets`, including archived members. After confirming the impact, use `jq` to attach `details.expectedToken` to the same request.
+If the response is `409 GROUP_CONFIRMATION_REQUIRED`, review `details.changedTicketIds` and `details.tickets`. Related archived parent/child tickets are excluded when expanding a live selection. Explicitly selecting an archived ticket returns `TICKET_ARCHIVED`; restore it before changing its membership. After confirming the impact, use `jq` to attach `details.expectedToken` to the same request.
 
 ```bash
 jq --slurpfile result "$WORK_DIR/membership-result.json" \
@@ -549,13 +551,13 @@ curl -sS --fail-with-body -X PATCH "$BASE/api/groups/$GROUP_ID" \
   --data '{"name":"First-use improvements"}'
 ```
 
-Delete only after reviewing that the Group has zero members, including archived tickets. After an edit, use the new tag from the response or re-read the Group for the deletion decision.
+Delete only after reviewing that the Group has no unarchived members, including completed tickets. Archived-only Groups can be deleted: their tickets remain archived and become ungrouped. After an edit, use the new tag from the response or re-read the Group for the deletion decision. Pass the reviewed archive count to detect changes before deletion.
 
 ```bash
 curl -sS --fail-with-body "$BASE/api/groups/$GROUP_ID" > "$WORK_DIR/group.json"
 GROUP_ETAG=$(jq -r '.etag' "$WORK_DIR/group.json")
 python3 "${CODEX_HOME:-$HOME/.codex}/skills/kanbalone-api/scripts/kanbalone_api.py" \
-  --base "$BASE" DELETE "/api/groups/$GROUP_ID" --header "If-Match: $GROUP_ETAG"
+  --base "$BASE" DELETE "/api/groups/$GROUP_ID?expectedArchivedTicketCount=$(jq -r '.archivedTicketCount' "$WORK_DIR/group.json")" --header "If-Match: $GROUP_ETAG"
 ```
 
 ## Saved cross-board views

@@ -10,7 +10,7 @@ curl -s -X PATCH http://127.0.0.1:3000/api/lanes/11 \
   --data '{"isCompletionLane":true}'
 ```
 
-この設定はアーカイブ済みを含む全所属チケットの完了状態を変更します。人間の受入を行う場合、AIは通常レーンの `Acceptance` に渡し、人間がDoneへ移します。
+この設定はレーン内の非アーカイブ票の完了状態を変更します。アーカイブ票は復元まで保存された完了状態を保持します。人間の受入を行う場合、AIは通常レーンの `Acceptance` に渡し、人間がDoneへ移します。
 
 
 影響を確認してボード設定を変更する場合は、期待値の不一致を拒否する[一括設定API](#完了レーンの選択を一括設定)を優先してください。上記PATCHにはその検査はありません。
@@ -263,6 +263,8 @@ curl -s -X PATCH http://127.0.0.1:3000/api/tickets/6 \
   }'
 ```
 
+新しいクライアントでは、チケットの `ETag` を `If-Match` に指定する `PATCH /api/tickets/:ticketId/archive` を優先してください。復元は `isArchived: false` です。元レーンを削除した票は復元先指定が必要になり、関係の復元でブロッカーの再有効化や確認が必要になる場合があります。409の詳細と `restore` の各項目は[復元時の契約](./migration-guide.md#upgrade-v1-10)に従い、競合する関係を自動的に解除しないでください。
+
 ## チケット summary を絞り込む
 
 ```bash
@@ -449,7 +451,7 @@ curl -sS --fail-with-body -X PUT "$URL" \
   --data '{"laneIds":[12]}'
 ```
 
-空配列は完了レーンをすべて解除します。各レーンの件数にはアーカイブ済みを含みます。レーン集合、完了属性、件数の不一致は無変更で412です。
+空配列は完了レーンをすべて解除します。`ticketCount` は確認・競合検知のためアーカイブ票も含み、`liveTicketCount` は設定変更の対象になる非アーカイブ票の件数です。レーン集合、完了属性、件数の不一致は無変更で412です。
 
 <a id="groups"></a>
 ## Group
@@ -485,7 +487,7 @@ curl -sS -X PATCH "$BASE/api/boards/$BOARD_ID/group-memberships" \
 cat "$WORK_DIR/membership-result.json"
 ```
 
-`409 GROUP_CONFIRMATION_REQUIRED` が返ったら、アーカイブ済みも含めて `details.changedTicketIds` と `details.tickets` を確認します。影響対象を確認した後、`jq` で同じ要求に `details.expectedToken` を加えます。
+`409 GROUP_CONFIRMATION_REQUIRED` が返ったら、`details.changedTicketIds` と `details.tickets` を確認します。非アーカイブ票の選択を親子へ広げる際、アーカイブ済みの親子は対象外です。アーカイブ票を直接指定すると `TICKET_ARCHIVED` になるため、所属を変えるには先に復元してください。影響対象を確認した後、`jq` で同じ要求に `details.expectedToken` を加えます。
 
 ```bash
 jq --slurpfile result "$WORK_DIR/membership-result.json" \
@@ -550,13 +552,13 @@ curl -sS --fail-with-body -X PATCH "$BASE/api/groups/$GROUP_ID" \
   --data '{"name":"First-use improvements"}'
 ```
 
-削除はアーカイブ済みを含む所属が0件の場合に実行できます。編集後は新しい応答のタグを使うか、Groupを読み直して削除を判断します。
+完了票も含め、非アーカイブの所属票が0件であることを確認して削除します。アーカイブ票だけのGroupは削除でき、その票はアーカイブのまま所属なしになります。編集後は新しい応答のタグを使うか、Groupを読み直して削除を判断します。確認したアーカイブ件数も送ると、削除前の件数変化を検知できます。
 
 ```bash
 curl -sS --fail-with-body "$BASE/api/groups/$GROUP_ID" > "$WORK_DIR/group.json"
 GROUP_ETAG=$(jq -r '.etag' "$WORK_DIR/group.json")
 python3 "${CODEX_HOME:-$HOME/.codex}/skills/kanbalone-api/scripts/kanbalone_api.py" \
-  --base "$BASE" DELETE "/api/groups/$GROUP_ID" --header "If-Match: $GROUP_ETAG"
+  --base "$BASE" DELETE "/api/groups/$GROUP_ID?expectedArchivedTicketCount=$(jq -r '.archivedTicketCount' "$WORK_DIR/group.json")" --header "If-Match: $GROUP_ETAG"
 ```
 
 ## 保存した横断ビュー
