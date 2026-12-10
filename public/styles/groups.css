@@ -145,11 +145,6 @@
   width: min(100%, 22rem);
   height: var(--control-size-icon);
 }
-.group-name-actions {
-  display: flex;
-  align-items: center;
-  flex: none;
-}
 .group-description {
   margin-top: var(--space-2);
   padding-bottom: var(--space-3);

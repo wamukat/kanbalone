@@ -82,6 +82,7 @@ test("Groups create, describe, search whole parent/child sets and remove with co
     await page.getByLabel("Group name", { exact: true }).fill("Release");
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await expect(page.locator(".group-name")).toHaveText("Release");
+    await expect(page.locator('[data-group-action="rename-title"]')).toBeFocused();
     await page.getByRole("button", { name: "Add description", exact: true }).click();
     await page.locator('[name="description"]').fill("**Scope** and [reference](https://example.com)");
     await page.getByRole("button", { name: "Preview", exact: true }).click();
@@ -343,7 +344,7 @@ test("live Group updates retain draft caret and reject outdated description save
     await expect(draft).toBeFocused();
     expect(await draft.evaluate((e: HTMLTextAreaElement) => e.selectionStart)).toBe(3);
     // Name editing must not replace or upgrade the older description draft.
-    await expect(page.locator('[data-group-action="rename-actions"]')).toBeDisabled();
+    await expect(page.locator('[data-group-action="rename-title"]')).toHaveCount(0);
     await expect(page.locator('[data-group-form="rename"]')).toHaveCount(0);
     await draft.press("Meta+Enter");
     await expect(page.locator(".group-error")).not.toBeEmpty();

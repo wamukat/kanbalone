@@ -264,7 +264,7 @@ test("Group description and Markdown preview use the same theme-aware link style
       await expect(body).toHaveCSS("text-decoration-line", "underline");
       await body.hover();
       await expect(body).toHaveCSS("color", hover);
-      await page.locator('[data-group-action="rename-actions"]').press("Tab");
+      await page.locator('[data-section-help][aria-label="Group progress breakdown"]').press("Tab");
       await expect(body).toBeFocused();
       await expect(body).toHaveCSS("outline-color", accent);
       await expect(body).toHaveCSS("outline-style", "solid");
@@ -315,7 +315,7 @@ test("No Group is a conditional view of unassigned tickets with ordinary ticket 
     const ticketTitle = (id: number) => page.locator(`[data-group-ticket="${id}"]`);
     await expect(ticketTitle(child.id)).toBeVisible();
     await expect(ticketTitle(groupTicket.id)).toHaveCount(0);
-    await expect(page.locator('[data-group-action="rename"], [data-group-action="add"], [data-group-remove]')).toHaveCount(0);
+    await expect(page.locator('[data-group-action="rename-title"], [data-group-action="add"], [data-group-remove]')).toHaveCount(0);
     await page.locator("#include-archived-filter").click();
     await expect(ticketTitle(parent.id)).toBeVisible();
     await page.getByRole("button", { name: "All", exact: true }).click();

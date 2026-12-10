@@ -82,7 +82,7 @@ for (const locale of ['ja','en']) {
       const remove=page.locator(`[data-group-remove="${parent.id}"]`);await expect(remove).toBeVisible();
       if(!before) await expect(remove.locator('[data-group-row-icon="folder-minus"], svg')).toHaveCount(1);
       await capture(page,`${locale}-group`);
-      await page.locator('[data-group-action="rename-actions"]').click();await page.locator('[data-group-action="rename"]').click();
+      await page.locator('[data-group-action="rename-title"]').click();
       await page.locator('#group-rename-input').fill('Release review');
       await page.locator('#group-rename-input').press('Enter');await expect(page.locator('.group-name')).toContainText('Release review');
       await remove.focus();await page.keyboard.press('Enter');await page.locator('#ux-submit-button').click();

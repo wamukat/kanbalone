@@ -10,8 +10,7 @@ async function createGroup(request: APIRequestContext, base: string, boardId: nu
 }
 
 async function openName(page: Page) {
-  await page.locator('[data-group-action="rename-actions"]').click();
-  await page.locator('[data-group-action="rename"]').click();
+  await page.locator('[data-group-action="rename-title"]').click();
   const input = page.locator("#group-rename-input");
   await expect(input).toBeFocused();
   return input;
@@ -71,7 +70,14 @@ test("the Group heading opens name editing directly and receives focus back", as
   const { baseUrl, close } = await startTestApp(page);
   try {
     const { board } = await createBoard(page.request, baseUrl, { name: "Direct Group rename", laneNames: ["Todo"] });
-    const group = await createGroup(page.request, baseUrl, board.id, "Original Group");
+    await page.goto(`${baseUrl}/boards/${board.id}/group`);
+    await page.getByRole("button", { name: "Add Group", exact: true }).click();
+    const createInput = page.getByLabel("Group name", { exact: true });
+    await createInput.fill("Original Group");
+    await createInput.press("Enter");
+    await expect(page.locator('[data-group-action="rename-title"]')).toBeFocused();
+    const { groups } = await (await page.request.get(`${baseUrl}/api/boards/${board.id}/groups`)).json();
+    const group = groups[0];
     const groupUrl = `${baseUrl}/api/groups/${group.id}`;
     const writes: unknown[] = [];
     page.on("request", request => {
@@ -124,13 +130,8 @@ test("Group name edits in place and confirms only on Enter", async ({ page }) =>
       selector => document.querySelector(selector)?.getBoundingClientRect().top,
     ));
     const before = await positions();
-    const trigger = page.locator('[data-group-action="rename-actions"]');
+    const trigger = page.locator('[data-group-action="rename-title"]');
     await trigger.press("Enter");
-    await expect(trigger).toHaveAttribute("aria-expanded", "true");
-    await trigger.press("Tab");
-    const rename = page.locator('[data-group-action="rename"]');
-    await expect(rename).toBeFocused();
-    await rename.press("Enter");
     const input = page.locator("#group-rename-input");
     await expect(input).toBeFocused();
     expect(await positions()).toEqual(before);

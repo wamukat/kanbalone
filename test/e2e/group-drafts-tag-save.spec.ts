@@ -55,14 +55,12 @@ for (const locale of ['ja', 'en']) {
       await page.locator('[data-group-action="edit-description"]').click(); await expect(input).toHaveValue('');
       await page.locator('[data-group-action="cancel-description"]').click();
       await page.locator(`[data-select-group="${group.id}"]`).click();
-      await page.locator('[data-group-action="rename-actions"]').click();
-      await page.locator('[data-group-action="rename"]').click();
+      await page.locator('[data-group-action="rename-title"]').click();
       const name = page.locator('[data-group-form="rename"] input'); await name.fill('Release renamed');
       await page.locator(`[data-select-group="${other.id}"]`).click(); await page.locator(`[data-select-group="${group.id}"]`).click();
       await expect(name).toHaveCount(0);
       expect((await (await page.request.get(api)).json()).name).toBe(group.name);
-      await page.locator('[data-group-action="rename-actions"]').click();
-      await page.locator('[data-group-action="rename"]').click();
+      await page.locator('[data-group-action="rename-title"]').click();
       await name.fill('Release renamed');
       await name.press('Enter');
       await expect(name).toBeHidden(); expect((await (await page.request.get(api)).json()).name).toBe('Release renamed');
