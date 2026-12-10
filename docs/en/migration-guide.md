@@ -354,15 +354,16 @@ Do not use a format-2 JSON import into an old release as a rollback path. Older 
 <a id="automated-upgrade-verification"></a>
 ## Automated upgrade and restore verification
 
-CI and the release workflow test published v0.9.35, v0.10.0 and v0.11.0 images against the candidate image on Linux/amd64. Each source runs with a Docker volume and a bind mount. All boards, tickets and external references in these tests are synthetic; the test never mounts an existing user database or contacts an issue provider.
+CI and the release workflow test published v0.9.35, v0.10.0, v0.11.0 and v1.9.3 images against the candidate image on Linux/amd64. Each source runs with a Docker volume and a bind mount. All boards, tickets and external references in these tests are synthetic; the test never mounts an existing user database or contacts an issue provider.
 
 The checks cover:
 
 - Stopped backups containing a nonempty SQLite WAL, with file sizes and SHA-256 hashes recorded.
-- Completion migration, lane-name collisions, archived tickets, parent/child links, relationships, tags, comments, events and stored remote references. v0.11.0 fixtures also include populated and empty Groups.
+- Completion migration, lane-name collisions, archived tickets and their migrated origins, parent/child links, relationships, tags, comments, events and stored remote references. v0.11.0 and v1.9.3 fixtures also include populated and empty Groups.
 - Every pre-existing stored field, allowing only documented migration changes; integrity and foreign-key checks; API reads; unchanged data after restart.
 - An injected completion-migration failure, verifying that schema and data changes roll back together.
 - A write after upgrading, followed by restoration of the original database set and original image. Restored data must exactly match the baseline; the later write must be absent.
+- For v1.9.3, the test checks the Markdown and bytes of an image embedded before upgrading, both after the upgrade and after restoring the original image and backup. It also checks that the last issued ticket ID stays reserved after deleting that ticket.
 - On the candidate upgraded from v0.11.0, a live backup with an embedded image followed by restore to a new directory. The restored app returns identical ticket Markdown and image bytes over HTTP. The post-backup image remains in the original app and is absent from the restored app.
 
 To test a locally built candidate:

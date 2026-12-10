@@ -82,7 +82,7 @@ App未設定の場合、Prepare releaseは`GITHUB_TOKEN`を使用します。準
 
 実行が成功したら`release-image-VERSION-attempt-N` artifactをダウンロードします。実行概要またはartifact URLの`/artifacts/ID`部分から数値IDを控え、dry-runのURLとともに記録します。artifactには検証済みイメージと、コミットSHA、イメージID、アーカイブのチェックサムを含む`manifest.json`が入っています。dry-runではタグ・GitHub Release・GHCRイメージを公開しません。
 
-イメージの保存前に、v0.9.35・v0.10.0・v0.11.0からの更新とバックアップ復元を検証専用データで確認します。`upgrade-restore-RUN_ATTEMPT` artifactも確認し、候補版のローカル確認と、必要に応じて利用者固有の構成の確認を行ってください。[更新検証の手順](../migration-guide.md#automated-upgrade-verification)を参照してください。
+イメージの保存前に、v0.9.35・v0.10.0・v0.11.0・v1.9.3からの更新とバックアップ復元を検証専用データで確認します。`upgrade-restore-RUN_ATTEMPT` artifactも確認し、候補版のローカル確認と、必要に応じて利用者固有の構成の確認を行ってください。[更新検証の手順](../migration-guide.md#automated-upgrade-verification)を参照してください。
 
 ### ローカルへ成果物を読み込む
 
