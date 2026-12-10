@@ -20,6 +20,13 @@
   font-weight: var(--font-weight-semibold);
 }
 
+.list-selected-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .list-result-count {
   flex: 0 0 auto;
   color: var(--muted);

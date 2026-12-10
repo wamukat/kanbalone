@@ -56,6 +56,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
   function describeListRepaintFocus(element) {
     if (state.viewMode !== "list" || !elements.listBoard.contains(element)) return null;
     if (element.matches("#list-select-all")) return { query: "#list-select-all" };
+    if (element.matches(".list-action-button[id]")) return { query: `#${element.id}`, fallbackQuery: "#list-select-all" };
     if (element.matches("[data-list-sort-key]")) return { query: `[data-list-sort-key="${element.dataset.listSortKey}"]` };
     const row = element.closest(".list-row");
     if (!row) return null;
@@ -83,6 +84,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
       group: elements.groupBoard, list: elements.listBoard, flow: elements.flowBoard, kanban: elements.laneBoard,
     })[target.view];
     const element = host?.querySelector(target.query)
+      ?? (target.fallbackQuery ? host?.querySelector(target.fallbackQuery) : null)
       ?? (target.flowTicketId != null ? host?.querySelector(`#flow-open-ticket-${target.flowTicketId}`) : null);
     if (!visible(element)) return false;
     element.focus({ preventScroll: true });

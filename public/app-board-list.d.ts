@@ -99,7 +99,6 @@ export function renderListActions<T extends ListActionTicket>(
   tickets: T[],
   selectedTicketIds: number[],
   hasMoveTarget?: boolean,
-  showTotal?: boolean,
   resultCount?: string,
 ): string;
 

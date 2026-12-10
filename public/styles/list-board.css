@@ -1,7 +1,7 @@
 .list-board {
   flex: 1 1 auto;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 0;
   align-content: start;
   border: 1px solid color-mix(in srgb, var(--text-muted) 16%, transparent);
@@ -18,7 +18,6 @@
 }
 
 .list-board.empty:has(> .list-actions) {
-  grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
 }
 

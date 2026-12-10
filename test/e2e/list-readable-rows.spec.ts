@@ -146,6 +146,31 @@ function priorityColors(badge: Locator) {
   });
 }
 
+function selectedTextContrast(text: Locator) {
+  return text.evaluate(element => {
+    const row = getComputedStyle(element.closest(".list-row")!);
+    const canvas = document.createElement("canvas");
+    canvas.width = 2;
+    canvas.height = 1;
+    const ctx = canvas.getContext("2d")!;
+    const tint = row.backgroundImage.match(/color\(srgb[^)]+\)/)![0];
+    for (const color of [getComputedStyle(element.closest(".list-board")!).backgroundColor, row.backgroundColor, tint]) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 2, 1);
+    }
+    ctx.fillStyle = getComputedStyle(element).color;
+    ctx.fillRect(0, 0, 1, 1);
+    const pixels = ctx.getImageData(0, 0, 2, 1).data;
+    const luminance = (offset: number) => [0.2126, 0.7152, 0.0722].reduce((sum, weight, channel) => {
+      const value = pixels[offset + channel] / 255;
+      const linear = value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      return sum + weight * linear;
+    }, 0);
+    const [darkest, lightest] = [luminance(0), luminance(4)].sort((a, b) => a - b);
+    return (lightest + 0.05) / (darkest + 0.05);
+  });
+}
+
 for (const [language, theme] of [["en", "light"], ["ja", "dark"]] as const) {
   test(`List uses neutral resolved priority badges with readable labels (${language}, ${theme})`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -188,6 +213,23 @@ for (const [language, theme] of [["en", "light"], ["ja", "dark"]] as const) {
         expect(visual.contrast).toBeGreaterThanOrEqual(4.5);
       }
       const urgent = fixtures[3];
+      const openRow = page.locator(`.list-row[data-list-row-ticket-id="${urgent.open.id}"]`);
+      const resolvedRow = page.locator(`.list-row[data-list-row-ticket-id="${urgent.done.id}"]`);
+      const contrastLabels = [".list-ticket-title", ".ticket-hierarchy-id", ".list-lane-cell"];
+      for (const row of [openRow, resolvedRow]) {
+        await row.locator("input").press("Space");
+        await expect(row).toHaveCSS("background-image", /linear-gradient/);
+        for (const label of contrastLabels) {
+          expect(await selectedTextContrast(row.locator(label))).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+      await expect(resolvedRow.locator("input")).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(resolvedRow.locator(".list-ticket-link")).toBeFocused();
+      await expect(resolvedRow).toHaveCSS("background-image", /linear-gradient/);
+      for (const label of contrastLabels) {
+        expect(await selectedTextContrast(resolvedRow.locator(label))).toBeGreaterThanOrEqual(4.5);
+      }
       if (language === "en") {
         await page.locator('[data-view-mode="group"]').click();
         const groupRow = page.locator(`.group-ticket-row[data-group-row-id="${urgent.done.id}"]`);

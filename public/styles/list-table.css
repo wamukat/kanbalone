@@ -1,5 +1,6 @@
 .list-grid {
   --list-row-min-height: 52px;
+  --list-selection-muted: color-mix(in srgb, var(--text-muted) 80%, var(--text-strong));
   --list-columns:
     20px minmax(0, 2.8fr) minmax(85px, 0.8fr) minmax(120px, 1.1fr)
     80px 88px 48px;
@@ -261,9 +262,20 @@
   overflow-wrap: anywhere;
 }
 
+.list-grid .list-row.is-selected {
+  --list-selection-tint: color-mix(in srgb, var(--accent) 9%, transparent);
+  background-image: linear-gradient(var(--list-selection-tint), var(--list-selection-tint));
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+:where(:root[data-color-scheme="light"]) .list-grid .list-row.is-selected {
+  --text-muted: var(--list-selection-muted);
+  --muted: var(--list-selection-muted);
+}
+
 /* Focus is distinct from the checkboxes used for bulk selection. */
 .ticket-table-row:has(.list-ticket-link:focus-visible) {
-  background: var(--accent-soft);
+  background-color: var(--accent-soft);
   box-shadow: inset 3px 0 var(--accent);
 }
 
