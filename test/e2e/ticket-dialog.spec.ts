@@ -200,6 +200,102 @@ test("ticket detail dialog can be resized and keeps markdown tables and code rea
   }
 });
 
+test("ticket writing fits the form until it is resized independently of the detail dialog", async ({ page }) => {
+  const viewport = { width: 1440, height: 1000 };
+  await page.setViewportSize(viewport);
+  await page.addInitScript(() => {
+    // The old size preference was shared across create, edit, and detail.
+    const key = "kanbalone:editor-dialog-size";
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ width: 1000, height: 860 }));
+  });
+  const { baseUrl, close } = await startTestApp(page);
+  const other = await page.context().newPage();
+
+  try {
+    await other.setViewportSize(viewport);
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Writing Space", laneNames: ["Todo"] });
+    const ticket = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id,
+      title: "Write the next step",
+      bodyMarkdown: "Before editing",
+    });
+    const downstream = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id,
+      title: "Review the next step",
+      blockerIds: [ticket.id],
+    });
+    const dialog = page.locator("#editor-dialog:modal");
+    const body = page.locator("#ticket-body");
+    const edit = page.locator("#header-edit-button");
+    const saveGap = () => dialog.evaluate(element => {
+      const save = element.querySelector("#save-ticket-button")!;
+      return element.getBoundingClientRect().bottom - save.getBoundingClientRect().bottom;
+    });
+    const size = async () => {
+      const { width, height } = (await dialog.boundingBox())!;
+      return { width, height };
+    };
+    const resizeHeight = async (by: number, tab = page) => {
+      const handle = (await tab.locator("#editor-dialog-resize-handle").boundingBox())!;
+      const x = handle.x + handle.width / 2;
+      const y = handle.y + handle.height / 2;
+      await tab.mouse.move(x, y);
+      await tab.mouse.down();
+      await tab.mouse.move(x, y + by);
+      await tab.mouse.up();
+    };
+
+    const url = `${baseUrl}/tickets/${ticket.id}`;
+    await page.goto(url);
+    await expect(edit).toBeFocused();
+    expect(await size()).toEqual({ width: 1000, height: 860 });
+    await other.goto(url);
+    await expect(other.locator("#header-edit-button")).toBeFocused();
+    expect((await other.locator("#editor-dialog:modal").boundingBox())!.height).toBe(860);
+    await edit.click();
+    await expect(page.locator("#ticket-title")).toBeFocused();
+    await expect(body).toHaveValue("Before editing");
+    await expect(page.locator("#editor-downstream a")).toHaveAttribute("href", `/tickets/${downstream.id}`);
+    const initial = await size();
+    const bodyHeight = (await body.boundingBox())!.height;
+    expect(initial.width).toBe(1000);
+    expect(initial.height).toBeLessThan(780);
+    expect(await saveGap()).toBeLessThan(20);
+    await page.locator("#editor-dialog-resize-handle").click();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("kanbalone:editor-dialog-size")!)))
+      .toEqual({ width: 1000, height: 860 });
+    expect(await size()).toEqual(initial);
+
+    await resizeHeight(100);
+    const resized = await size();
+    expect(resized.height).toBeGreaterThan(initial.height + 90);
+    expect((await body.boundingBox())!.height).toBeGreaterThan(bodyHeight + 90);
+    expect(await saveGap()).toBeLessThan(20);
+    await page.locator("#cancel-edit-button").click();
+    await expect(edit).toBeVisible();
+    expect((await size()).height).toBe(860);
+
+    // The detail tab still has the old preferences in memory.
+    await resizeHeight(-80, other);
+    await page.reload();
+    await expect(edit).toBeVisible();
+    expect((await size()).height).toBe(780);
+    await edit.click();
+    await expect(body).toBeVisible();
+    expect((await size()).height).toBeCloseTo(resized.height, 0);
+
+    await page.goto(`${baseUrl}/boards/${board.id}`);
+    await page.getByRole("button", { name: "New ticket" }).click();
+    await expect(page.locator("#ticket-title")).toBeFocused();
+    await expect(page.locator("#editor-downstream")).toBeHidden();
+    expect((await size()).height).toBeCloseTo(resized.height, 0);
+    expect(await saveGap()).toBeLessThan(20);
+  } finally {
+    await other.close();
+    await close();
+  }
+});
+
 test("remote refresh button updates the open ticket detail", async ({ page }) => {
   const app = buildApp({
     dbFile: createDbFile(),

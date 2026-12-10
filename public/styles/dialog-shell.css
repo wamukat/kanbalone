@@ -19,6 +19,7 @@
   inset: auto;
   margin: 0;
   width: min(720px, calc(100% - 24px));
+  height: var(--editor-detail-height, auto);
   max-width: calc(100% - 24px);
   min-height: min(360px, calc(100dvh - 60px));
   max-height: calc(100dvh - var(--editor-top, 48px) - 12px);
@@ -34,6 +35,10 @@
 
 .editor-dialog[open] {
   display: flex;
+}
+
+.editor-dialog:is(.editor-create-mode, .editor-edit-mode) {
+  height: var(--editor-writing-height, auto);
 }
 
 .editor-dialog::backdrop {
