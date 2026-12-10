@@ -488,7 +488,7 @@ test("list bulk move can move selected tickets to another lane on the same board
 
     await page.locator("[data-bulk-move-board='true']").first().click();
     await expect(page.locator("#ux-dialog")).toBeVisible();
-    await expect(page.locator("#ux-title")).toHaveText("Move Tickets");
+    await expect(page.locator("#ux-title")).toHaveText("Move 2 tickets");
     await expect(page.locator("[data-bulk-move-board-select]")).toContainText("Bulk Lane Move Board");
     await page.locator("[data-bulk-move-board-select]").selectOption(String(boardPayload.board.id));
     await expect(page.locator("[data-bulk-move-lane-select] option")).toHaveCount(2);

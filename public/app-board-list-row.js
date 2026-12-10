@@ -7,8 +7,8 @@ export function renderListRow(entry, options) {
   const { ticket } = entry;
   const escape = options.escapeHtml;
   const context = !options.matchedIds.has(ticket.id);
-  const isSelected = options.selectedTicketIds instanceof Set
-    ? options.selectedTicketIds.has(ticket.id) : options.selectedTicketIds.includes(ticket.id);
+  const isSelected = !context && (options.selectedTicketIds instanceof Set
+    ? options.selectedTicketIds.has(ticket.id) : options.selectedTicketIds.includes(ticket.id));
   const checkbox = escape(tr("Select ticket #{id} {title}", { id: ticket.id, title: ticket.title }));
   const hiddenChildren = (options.fullHierarchy.childrenByParent.get(ticket.id) ?? []).filter(child => !options.matchedIds.has(child.id)).length;
   const title = renderTicketHierarchyTitle(ticket, {
@@ -17,7 +17,7 @@ export function renderListRow(entry, options) {
     parentOutside: ticket.parentTicketId !== null && !options.fullHierarchy.byId.has(ticket.parentTicketId),
   });
   return `
-    <div class="ticket-table-row list-row ${ticket.isResolved ? "resolved" : ""} ${ticket.isArchived ? "archived" : ""}" role="row" data-list-row-ticket-id="${ticket.id}"${context ? ' data-reference-parent="true"' : ""}>
+    <div class="ticket-table-row list-row${ticket.isResolved ? " resolved" : ""}${ticket.isArchived ? " archived" : ""}${isSelected ? " is-selected" : ""}" role="row" data-list-row-ticket-id="${ticket.id}"${context ? ' data-reference-parent="true"' : ""}>
       <div class="list-checkbox-cell" role="cell">${context ? "" : `<input type="checkbox" data-list-ticket-id="${ticket.id}" aria-label="${checkbox}" ${isSelected ? "checked" : ""} />`}</div>
       ${title}
       ${context ? '<div role="cell"></div>'.repeat(5) : renderTicketRowMetadata(ticket, options)}

@@ -80,7 +80,7 @@ export function createListSelectionModule(ctx) {
     const initialTargetLanes = getMoveTargetLanes(initialBoard.lanes, initialBoardId, selectedLaneIds);
     const initialLaneId = getDefaultTargetLaneId(initialTargetLanes, sourceLaneName);
     const dialogPromise = ctx.openFormDialog({
-      title: tr("Move Tickets"),
+      title: tr(ticketIds.length === 1 ? "Move {count} ticket" : "Move {count} tickets", { count: ticketIds.length }),
       message: tr("Move selected tickets to another lane or board."),
       fields: renderMoveFields(targetBoards, initialBoardId, initialBoard.lanes, initialLaneId, selectedLaneIds),
       submitLabel: tr("Move"),
@@ -251,6 +251,10 @@ export function createListSelectionModule(ctx) {
   }
 
   return {
+    clearSelection() {
+      state.selectedListTicketIds = [];
+      ctx.renderBoardDetail();
+    },
     deleteSelectedListTickets,
     handleListFamilySelection,
     handleListSelectAll,

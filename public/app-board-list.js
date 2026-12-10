@@ -87,7 +87,7 @@ export function createListBoardModule(ctx, options) {
       elements.listBoard.className = "list-board empty";
       const firstLaneId = state.boardDetail?.lanes?.[0]?.id;
       const filtering = hasActiveTicketFilters();
-      elements.listBoard.innerHTML = renderListActions([], [], false, true, resultCount) + (filtering && totalCount > 0
+      elements.listBoard.innerHTML = renderListActions([], [], false, resultCount) + (filtering && totalCount > 0
         ? renderEmptyState({
           iconName: "search",
           title: tr("No matching tickets"),
@@ -127,13 +127,8 @@ export function createListBoardModule(ctx, options) {
     const allSelected = visibleTicketIds.length > 0 && visibleTicketIds.every((ticketId) => selectedTicketIds.has(ticketId));
     const escape = ctx.escapeHtml;
     const move = state.boards.length > 1 || detail.lanes.length > 1;
-    const actions = renderListActions(
-      detail.tickets,
-      state.selectedListTicketIds,
-      move,
-    );
     elements.listBoard.innerHTML = `
-      ${renderListActions(detail.tickets, state.selectedListTicketIds, move, true, resultCount)}
+      ${renderListActions(detail.tickets, state.selectedListTicketIds, move, resultCount)}
       <div class="list-grid" role="table" aria-label="${escape(tr("Ticket list"))}" aria-rowcount="${orderedTickets.length + 1}">
         <div class="list-header" role="row" aria-rowindex="1">
           <div role="columnheader"><input type="checkbox" id="list-select-all" aria-label="${escape(tr("Select all matching tickets"))}" ${allSelected ? "checked" : ""} /></div>
@@ -150,7 +145,6 @@ export function createListBoardModule(ctx, options) {
           </div>
         </div>
       </div>
-      ${actions}
     `;
     listModel = { visibleTicketIds };
     const viewport = elements.listBoard.querySelector(".list-viewport");
@@ -268,21 +262,29 @@ export function createListBoardModule(ctx, options) {
       updateListSort(sortButton.dataset.listSortKey, sortButton.dataset.listSortDirection);
       return;
     }
-    const bulkButton = event.target.closest(".list-action-button");
-    if (bulkButton && elements.listBoard.contains(bulkButton) && !bulkButton.disabled) {
-      if (bulkButton.dataset.bulkDelete) {
-        listSelection.deleteSelectedListTickets();
-        return;
-      }
-      if (bulkButton.dataset.bulkMoveBoard) {
-        listSelection.moveSelectedListTickets();
-        return;
-      }
-      if (bulkButton.dataset.bulkArchive) {
-        listSelection.updateSelectedListArchive(bulkButton.dataset.bulkArchive === "true");
-        return;
-      }
+    const action = event.target.closest(".list-action-button");
+    if (action && elements.listBoard.contains(action) && !action.disabled) {
+      void runListAction(action);
+    }
+  }
 
+  async function runListAction(action) {
+    const boardId = state.activeBoardId;
+    const wasFocused = document.activeElement === action;
+    try {
+      if (action.id === "list-clear-selection") listSelection.clearSelection();
+      else if (action.dataset.bulkDelete) await listSelection.deleteSelectedListTickets();
+      else if (action.dataset.bulkMoveBoard) await listSelection.moveSelectedListTickets();
+      else if (action.dataset.bulkArchive) await listSelection.updateSelectedListArchive(action.dataset.bulkArchive === "true");
+    } finally {
+      // A dialog may have outlived the action button that opened it.
+      const active = document.activeElement;
+      if (wasFocused && (active === document.body || elements.uxDialog.contains(active)) && state.activeBoardId === boardId
+        && state.viewMode === "list" && !elements.uxDialog.open && !elements.editorDialog.open) {
+        const target = elements.listBoard.querySelector(`#${action.id}`)
+          ?? elements.listBoard.querySelector("#list-select-all") ?? elements.searchInput;
+        target.focus({ preventScroll: true });
+      }
     }
   }
 

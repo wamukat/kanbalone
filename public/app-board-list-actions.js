@@ -8,36 +8,41 @@ export function listMatchCount(count, total, references) {
   return references ? `${matching} · ${tr(references === 1 ? "1 reference parent" : "{count} reference parents", { count: references })}` : matching;
 }
 
-export function renderListActions(tickets, selectedTicketIds, hasMoveTarget = false, showTotal = false, resultCount = listMatchCount(tickets.length, tickets.length, 0)) {
-  const total = showTotal ? `<span class="list-result-count" role="status">${resultCount}</span>` : "";
-  const scope = showTotal ? `<span class="ticket-filter-scope muted">${tr("Search scope: entire board")}</span>` : "";
+export function renderListActions(tickets, selectedTicketIds, hasMoveTarget = false, resultCount = listMatchCount(tickets.length, tickets.length, 0)) {
+  return `<div class="list-actions">
+    <span class="list-result-count" role="status">${resultCount}</span>
+    <span class="ticket-filter-scope muted">${tr("Search scope: entire board")}</span>
+    ${selectedTicketIds.length ? renderSelectedActions(tickets, selectedTicketIds, hasMoveTarget) : ""}
+  </div>`;
+}
+
+function renderSelectedActions(tickets, selectedTicketIds, hasMoveTarget) {
   const selectedIds = new Set(selectedTicketIds);
   const selectedTickets = tickets.filter((ticket) => selectedIds.has(ticket.id));
-  if (selectedTickets.length === 0) {
-    return `<div class="list-actions">${total}${scope}</div>`;
+  if (selectedTickets.length === 0) return "";
+  const archivedCount = selectedTickets.filter(ticket => ticket.isArchived).length;
+  const openCount = selectedTickets.length - archivedCount;
+  const buttons = [actionIcon("list-clear-selection", "", tr("Clear selection"), "x")];
+  if (hasMoveTarget && !archivedCount) {
+    buttons.push(actionIcon("list-bulk-move", 'data-bulk-move-board="true"', tr("Move"), "columns-3"));
   }
-  const buttons = [];
-  if (hasMoveTarget && selectedTickets.every(ticket => !ticket.isArchived)) {
-    buttons.push(actionIcon('data-bulk-move-board="true"', "Move", "columns-3"));
+  if (openCount) {
+    const label = tr(openCount === 1 ? "Archive {count} ticket" : "Archive {count} tickets", { count: openCount });
+    buttons.push(actionIcon("list-bulk-archive", 'data-bulk-archive="true"', label, "archive"));
   }
-  if (selectedTickets.some((ticket) => !ticket.isArchived)) {
-    buttons.push(actionIcon('data-bulk-archive="true"', "Archive", "archive"));
+  if (archivedCount) {
+    const label = tr(archivedCount === 1 ? "Restore {count} ticket" : "Restore {count} tickets", { count: archivedCount });
+    buttons.push(actionIcon("list-bulk-restore", 'data-bulk-archive="false"', label, "rotate-ccw"));
   }
-  if (selectedTickets.some((ticket) => ticket.isArchived)) {
-    buttons.push(actionIcon('data-bulk-archive="false"', "Restore", "rotate-ccw"));
-  }
-  buttons.push(actionIcon('data-bulk-delete="true"', "Delete", "trash-2", " danger"));
+  buttons.push(actionIcon("list-bulk-delete", 'data-bulk-delete="true"', tr("Delete"), "trash-2", " danger"));
   return `
-      <div class="list-actions">
-        ${total}
+      <div class="list-selected-actions">
         <span class="list-selection-count">${tr("{count} selected", { count: selectedTickets.length })}</span>
         ${buttons.join("")}
-        ${scope}
       </div>
     `;
 }
 
-function actionIcon(attribute, wording, glyph, extraClass = "") {
-  const label = tr(wording);
-  return `<button type="button" class="list-action-button icon-button${extraClass}" ${attribute} aria-label="${label}" title="${label}">${icon(glyph)}</button>`;
+function actionIcon(id, attribute, label, glyph, extraClass = "") {
+  return `<button type="button" id="${id}" class="list-action-button icon-button${extraClass}" ${attribute} aria-label="${label}" title="${label}">${icon(glyph)}</button>`;
 }
