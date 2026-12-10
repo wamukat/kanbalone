@@ -352,7 +352,7 @@ GitHub Issues・GitLab・RedmineのIssueを取り込み、Kanbaloneで作業を�
 docker run --rm \
   -p 3000:3000 \
   -v kanbalone-data:/app/data \
-  ghcr.io/wamukat/kanbalone:v1.9.3
+  ghcr.io/wamukat/kanbalone:v1.10.0
 ```
 
 ブラウザで開きます。

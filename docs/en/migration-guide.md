@@ -1,5 +1,29 @@
 # Migrating Completion State To Lanes
 
+<a id="upgrade-v1-10"></a>
+## Upgrading v1.9.3 to v1.10.0
+
+The first startup automatically adds progress-excluded lane settings and archive restoration context. The ticket table is rebuilt so that an archived ticket can survive deletion of its former lane. Existing IDs, content, relationships and completion/archive states are retained; existing archived tickets receive origin information from the data available at upgrade time. No board re-import or manual data conversion is needed.
+
+1. Save drafts, stop writers and retain the v1.9.3 image and runtime configuration.
+2. Back up the database with its attachment files using the [backup procedure](#database-and-image-backup). Verify the backup and rehearse the upgrade on an isolated copy when possible.
+3. Start v1.10.0 on the intended storage. Verify startup, ticket IDs and contents, Groups, archived tickets, attachments and a save followed by restart.
+4. If rollback is required, stop v1.10.0 and restore the complete pre-upgrade database-and-attachments backup before starting v1.9.3. Do not point v1.9.3 at the migrated database. Writes made after the backup are not part of that recovery point.
+
+For API clients:
+
+- An archived ticket can have `laneId: null` after its former lane is deleted. `archiveOrigin` records restoration context. Live tickets still require a lane.
+- New archives keep their completion snapshot when lane settings change. Existing archived tickets keep the state stored immediately before upgrading, which may differ from their historical state at archival time. Restoring uses the destination lane's current completion setting and may require confirmation or a destination choice. Re-read and reconcile stale restoration context before retrying.
+- Group progress excludes archived tickets and tickets in progress-excluded lanes. A lane cannot be both a completion lane and a progress-excluded lane.
+- Deleting a lane or Group is allowed when no unarchived tickets remain, including completed tickets. Archived tickets survive; deleting their Group clears current membership while the archive origin remains available for restoration. Pass the reviewed `expectedArchivedTicketCount` query parameter to detect changes in archive impact. Board deletion still deletes all of that board's tickets.
+- Exports containing archived tickets or progress-excluded lanes use format 6. This version imports formats 2–6; v1.9.3 rejects format 6. Do not rewrite its format number or round-trip it through older software, which can discard new fields. Full-instance rollback uses a backup, not board JSON import.
+
+Archived relationship effects are paused; restoration can reactivate blockers or reveal conflicts. On `409 RESTORE_DESTINATION_REQUIRED`, choose from `details.lanes` and send `restore.destinations: [{ticketId, laneId}]`. On `RESTORE_CONFIRMATION_REQUIRED` or `STALE_RESTORE_CONTEXT`, review `details.tickets`, `conflicts` and `reblocked` before sending `details.expectedToken` as `restore.expectedToken`. Set `restore.detachConflicts` only after explicitly reviewing and agreeing to remove the conflicting relationships. Rejected batches leave all selected tickets unchanged.
+
+Keep the selected `restore.destinations` when adding or refreshing `restore.expectedToken`; do not replace the entire `restore` object with the token alone. If conflicts are present, send `restore.detachConflicts: true` only after consent to remove them.
+
+After board import, use the top-level lane, Group and relationship IDs for current references. IDs inside `archiveOrigin` describe the original board's historical context and are not remapped current references.
+
 For v1.8.0 installations, start with [upgrading to v1.9.0](#upgrade-v1-9).
 
 For adopting optional conditional comment writes, see [comment preconditions](#comment-preconditions-migration).
