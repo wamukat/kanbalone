@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { buildApp } from "../src/app.js";
@@ -7,6 +9,29 @@ import { KanbanDb } from "../src/db.js";
 import type { RemoteIssueSnapshot } from "../src/remote/adapters.js";
 import packageJson from "../package.json" with { type: "json" };
 import { createDbFile, createMockGithubAdapter, createMockRemoteAdapter } from "./app-test-helpers.js";
+
+test("the content-hashed appearance script is cached as immutable", async t => {
+  const staticDir = await mkdtemp(path.join(tmpdir(), "kanbalone-asset-cache-"));
+  await mkdir(path.join(staticDir, "generated"));
+  const app = buildApp({ dbFile: ":memory:", staticDir });
+  t.after(async () => {
+    await app.close();
+    await rm(staticDir, { recursive: true, force: true });
+  });
+
+  for (const [file, immutable] of [
+    ["generated/app-appearance-ABCD1234.js", true],
+    ["generated/app-ABCD1234.js", true],
+    ["app-appearance.js", false],
+    ["generated/app-appearance.js", false],
+  ] as const) {
+    await writeFile(path.join(staticDir, file), "// browser asset");
+    const response = await app.inject(`/${file}`);
+    assert.equal(response.statusCode, 200, file);
+    if (immutable) assert.equal(response.headers["cache-control"], "public, max-age=31536000, immutable", file);
+    else assert.doesNotMatch(response.headers["cache-control"] ?? "", /immutable/, file);
+  }
+});
 
 test("migration creates archive-aware ticket indexes", () => {
   const db = new KanbanDb(createDbFile());

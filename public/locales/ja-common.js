@@ -69,6 +69,8 @@ export default {
   "Updater": "更新者",
   "Edit updater": "更新者を編集",
   "This browser": "このブラウザの設定",
+  "Appearance": "外観", "Match system": "システムに合わせる", "Light": "ライト", "Dark": "ダーク",
+  "Appearance could not be saved. It applies to this tab only.": "外観を保存できなかったため、このタブにのみ適用します。",
   "Unrecorded": "未記録",
   "Used for future changes in this browser.": "このブラウザーで以降の操作に使います。",
   "Updater help": "更新者の説明",

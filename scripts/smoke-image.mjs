@@ -92,8 +92,10 @@ export async function smokeImage(options, dependencies = {}) {
         throw new Error(`Missing application shell at ${endpoint}`);
       }
       const html = await shell.text();
+      const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="(\/(?!\/)[^"]+\.js)"/gi)];
+      if (!scripts.length) throw new Error(`Missing javascript reference in ${endpoint}`);
       const entries = [
-        [html.match(/<script\b[^>]*\bsrc="(\/(?!\/)[^"]+\.js)"/i)?.[1], "javascript"],
+        ...scripts.map(match => [match[1], "javascript"]),
         [html.match(/<link\b[^>]*\bhref="(\/(?!\/)[^"]+\.css)"/i)?.[1], "text/css"],
       ];
       for (const [file, contentType] of entries) {

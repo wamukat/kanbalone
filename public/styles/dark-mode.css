@@ -1,195 +1,192 @@
-@media (prefers-color-scheme: dark) {
-  button {
-    border-color: var(--border-soft);
-    background: var(--surface-inset);
-    color: var(--text-strong);
-  }
+:where(:root[data-color-scheme="dark"]) button {
+  border-color: var(--border-soft);
+  background: var(--surface-inset);
+  color: var(--text-strong);
+}
 
-  .toolbar-search {
-    border-color: var(--border-soft);
-    background: var(--surface-inset);
-    color: var(--text-strong);
-  }
+:where(:root[data-color-scheme="dark"]) .toolbar-search {
+  border-color: var(--border-soft);
+  background: var(--surface-inset);
+  color: var(--text-strong);
+}
 
-  .filter-toggle {
-    border-color: var(--border-soft);
-    background: var(--surface-inset);
-    color: var(--text-strong);
-  }
+:where(:root[data-color-scheme="dark"]) .filter-toggle {
+  border-color: var(--border-soft);
+  background: var(--surface-inset);
+  color: var(--text-strong);
+}
 
-  .toolbar input:where([type="search" i]) {
-    border-color: var(--border-soft);
-    background: var(--surface-inset);
-    color: var(--text-strong);
-  }
+:where(:root[data-color-scheme="dark"]) .toolbar input:where([type="search" i]) {
+  border-color: var(--border-soft);
+  background: var(--surface-inset);
+  color: var(--text-strong);
+}
 
-  .toolbar select {
-    border-color: var(--border-soft);
-    background: var(--surface-inset);
-    color: var(--text-strong);
-  }
+:where(:root[data-color-scheme="dark"]) .toolbar select {
+  border-color: var(--border-soft);
+  background: var(--surface-inset);
+  color: var(--text-strong);
+}
 
-  .editor-form input:where(:not([type]), [type="text" i], [type="search" i], [type="url" i]) {
-    border-color: var(--border-soft);
-    background: var(--surface-inset);
-    color: var(--text-strong);
-  }
+:where(:root[data-color-scheme="dark"]) .editor-form input:where(:not([type]), [type="text" i], [type="search" i], [type="url" i]) {
+  border-color: var(--border-soft);
+  background: var(--surface-inset);
+  color: var(--text-strong);
+}
 
-  .editor-form select {
-    border-color: var(--border-soft);
-    background: var(--surface-inset);
-    color: var(--text-strong);
-  }
+:where(:root[data-color-scheme="dark"]) .editor-form select {
+  border-color: var(--border-soft);
+  background: var(--surface-inset);
+  color: var(--text-strong);
+}
 
-  .editor-form textarea {
-    border-color: var(--border-soft);
-    background: var(--surface-inset);
-    color: var(--text-strong);
-  }
+:where(:root[data-color-scheme="dark"]) .editor-form textarea {
+  border-color: var(--border-soft);
+  background: var(--surface-inset);
+  color: var(--text-strong);
+}
 
-  .ticket-tag-input {
-    border-color: var(--border-soft);
-    background: var(--surface-inset);
-    color: var(--text-strong);
-  }
+:where(:root[data-color-scheme="dark"]) .ticket-tag-input {
+  border-color: var(--border-soft);
+  background: var(--surface-inset);
+  color: var(--text-strong);
+}
 
-  .markdown .hljs-keyword,
-  .markdown .hljs-selector-tag,
-  .markdown .hljs-subst {
-    color: #c4b5fd;
-  }
+:where(:root[data-color-scheme="dark"]) .markdown .hljs-keyword,
+:where(:root[data-color-scheme="dark"]) .markdown .hljs-selector-tag,
+:where(:root[data-color-scheme="dark"]) .markdown .hljs-subst {
+  color: #c4b5fd;
+}
 
-  .markdown .hljs-string,
-  .markdown .hljs-regexp,
-  .markdown .hljs-attr {
-    color: #5eead4;
-  }
+:where(:root[data-color-scheme="dark"]) .markdown .hljs-string,
+:where(:root[data-color-scheme="dark"]) .markdown .hljs-regexp,
+:where(:root[data-color-scheme="dark"]) .markdown .hljs-attr {
+  color: #5eead4;
+}
 
-  .markdown .hljs-title,
-  .markdown .hljs-name,
-  .markdown .hljs-section {
-    color: #7dd3fc;
-  }
+:where(:root[data-color-scheme="dark"]) .markdown .hljs-title,
+:where(:root[data-color-scheme="dark"]) .markdown .hljs-name,
+:where(:root[data-color-scheme="dark"]) .markdown .hljs-section {
+  color: #7dd3fc;
+}
 
-  .markdown .hljs-number,
-  .markdown .hljs-literal,
-  .markdown .hljs-type {
-    color: #fbbf24;
-  }
+:where(:root[data-color-scheme="dark"]) .markdown .hljs-number,
+:where(:root[data-color-scheme="dark"]) .markdown .hljs-literal,
+:where(:root[data-color-scheme="dark"]) .markdown .hljs-type {
+  color: #fbbf24;
+}
 
-  .tag-manager-row input[type="text"] {
-    border-color: var(--border-soft);
-    background: var(--surface-inset);
-    color: var(--text-strong);
-  }
+:where(:root[data-color-scheme="dark"]) .tag-manager-row input[type="text"] {
+  border-color: var(--border-soft);
+  background: var(--surface-inset);
+  color: var(--text-strong);
+}
 
-  .tag-manager-row input[type="color"] {
-    border-color: var(--border-soft);
-    background: var(--surface-inset);
-    color: var(--text-strong);
-  }
+:where(:root[data-color-scheme="dark"]) .tag-manager-row input[type="color"] {
+  border-color: var(--border-soft);
+  background: var(--surface-inset);
+  color: var(--text-strong);
+}
 
-  button:hover {
-    border-color: var(--border-strong);
-    background: var(--surface-2);
-  }
+:where(:root[data-color-scheme="dark"]) button:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
 
-  .primary-action {
-    border-color: color-mix(in srgb, var(--accent) 74%, transparent);
-    background: var(--accent);
-    color: var(--on-accent);
-  }
+:where(:root[data-color-scheme="dark"]) .primary-action {
+  border-color: color-mix(in srgb, var(--accent) 74%, transparent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
 
-  .primary-action:hover:where(:enabled) {
-    border-color: var(--accent-hover);
-    background: var(--accent-hover);
-    color: var(--on-accent);
-  }
+:where(:root[data-color-scheme="dark"]) .primary-action:hover:where(:enabled) {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+  color: var(--on-accent);
+}
 
-  .toolbar .toolbar-search input {
-    background: transparent;
-  }
+:where(:root[data-color-scheme="dark"]) .toolbar .toolbar-search input {
+  background: transparent;
+}
 
-  .ticket-tag-search {
-    background: transparent;
-  }
+:where(:root[data-color-scheme="dark"]) .ticket-tag-search {
+  background: transparent;
+}
 
-  .filter-toggle button {
-    border-color: var(--border-soft);
-    background: transparent;
-  }
+:where(:root[data-color-scheme="dark"]) .filter-toggle button {
+  border-color: var(--border-soft);
+  background: transparent;
+}
 
-  .filter-toggle button.active {
-    border-color: color-mix(in srgb, var(--accent) 42%, transparent);
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
+:where(:root[data-color-scheme="dark"]) .filter-toggle button.active {
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
 
-  .ghost.active,
-  .ghost[data-section-help][aria-expanded="true"] {
-    border-color: color-mix(in srgb, var(--accent) 42%, transparent);
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
+:where(:root[data-color-scheme="dark"]) .ghost.active,
+:where(:root[data-color-scheme="dark"]) .ghost[data-section-help][aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
 
-  .toolbar-search.is-filter-active,
-  .toolbar select.is-filter-active,
-  .board-filter-trigger.is-filter-active,
-  .filter-toggle.is-filter-active,
-  .toolbar-utility-button.is-filter-active {
-    border-color: color-mix(in srgb, var(--accent) 42%, transparent);
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
+:where(:root[data-color-scheme="dark"]) .toolbar-search.is-filter-active,
+:where(:root[data-color-scheme="dark"]) .toolbar select.is-filter-active,
+:where(:root[data-color-scheme="dark"]) .board-filter-trigger.is-filter-active,
+:where(:root[data-color-scheme="dark"]) .filter-toggle.is-filter-active,
+:where(:root[data-color-scheme="dark"]) .toolbar-utility-button.is-filter-active {
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
 
-  .sidebar {
-    border-right-color: var(--border-soft);
-  }
+:where(:root[data-color-scheme="dark"]) .sidebar {
+  border-right-color: var(--border-soft);
+}
 
-  .list-board {
-    border-color: var(--border-soft);
-    background: var(--surface-1);
-  }
+:where(:root[data-color-scheme="dark"]) .list-board {
+  border-color: var(--border-soft);
+  background: var(--surface-1);
+}
 
-  .lane {
-    border-color: var(--border-soft);
-    background: color-mix(in srgb, var(--surface-1) 72%, var(--surface-canvas));
-  }
+:where(:root[data-color-scheme="dark"]) .lane {
+  border-color: var(--border-soft);
+  background: color-mix(in srgb, var(--surface-1) 72%, var(--surface-canvas));
+}
 
-  .lane-header {
-    border-bottom-color: var(--border-soft);
-    background: color-mix(in srgb, var(--surface-2) 84%, var(--surface-canvas));
-    color: var(--text-strong);
-  }
+:where(:root[data-color-scheme="dark"]) .lane-header {
+  border-bottom-color: var(--border-soft);
+  background: color-mix(in srgb, var(--surface-2) 84%, var(--surface-canvas));
+  color: var(--text-strong);
+}
 
-  .ticket-card {
-    border-color: var(--border-soft);
-    background: var(--surface-2);
-    color: var(--text-strong);
-  }
+:where(:root[data-color-scheme="dark"]) .ticket-card {
+  border-color: var(--border-soft);
+  background: var(--surface-2);
+  color: var(--text-strong);
+}
 
-  .ticket-card:hover {
-    border-color: var(--border-strong);
-    background: color-mix(in srgb, var(--surface-2) 82%, var(--accent-soft));
-  }
+:where(:root[data-color-scheme="dark"]) .ticket-card:hover {
+  border-color: var(--border-strong);
+  background: color-mix(in srgb, var(--surface-2) 82%, var(--accent-soft));
+}
 
-  .ticket-link {
-    background: transparent;
-    color: var(--text-strong);
-  }
+:where(:root[data-color-scheme="dark"]) .ticket-link {
+  background: transparent;
+  color: var(--text-strong);
+}
 
-  .ticket-link:hover {
-    background: transparent;
-    color: var(--accent-hover);
-  }
+:where(:root[data-color-scheme="dark"]) .ticket-link:hover {
+  background: transparent;
+  color: var(--accent-hover);
+}
 
-  .ticket-card.resolved .ticket-link {
-    color: var(--text-muted);
-  }
+:where(:root[data-color-scheme="dark"]) .ticket-card.resolved .ticket-link {
+  color: var(--text-muted);
+}
 
-  .editor-form {
-    border-color: var(--border-soft);
-    background: var(--surface-1);
-  }
-
+:where(:root[data-color-scheme="dark"]) .editor-form {
+  border-color: var(--border-soft);
+  background: var(--surface-1);
 }

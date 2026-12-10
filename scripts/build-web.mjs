@@ -6,7 +6,7 @@ const root = path.join(import.meta.dirname, "..");
 const source = path.join(root, "public");
 const output = path.join(root, "dist", "public");
 const sourceIndex = path.join(source, "index.html");
-const entryPoints = ["app.js", "styles.css"];
+const entryPoints = ["app.js", "app-appearance.js", "styles.css"];
 const { metafile } = await build({
   absWorkingDir: source,
   assetNames: "[name]-[hash]",

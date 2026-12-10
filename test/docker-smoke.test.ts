@@ -15,6 +15,7 @@ const options = { image: "kanbalone:release-check", version: "1.0.0-rc.1", sha }
 function fixture({ loseData = false, failRun = false, wrongRevision = false, missingAssets = false, legacyAssets = false, missingOpenApi = false } = {}) {
   const commands: string[][] = [];
   const js = legacyAssets ? "/app.js" : "/generated/app-ABCD1234.js";
+  const appearance = "/generated/app-appearance-1234ABCD.js";
   const css = legacyAssets ? "/styles.css" : "/generated/styles-ABCD1234.css";
   let body = "";
   let restarted = false;
@@ -42,10 +43,11 @@ function fixture({ loseData = false, failRun = false, wrongRevision = false, mis
     if (endpoint === "/api/boards") return Response.json({ board: { id: 1 }, lanes: [{ id: 2 }] });
     if (endpoint === "/api/boards/1/tickets") return Response.json({ id: 3 });
     if (endpoint === "/tickets/3") return new Response(
-      `<link rel="stylesheet" href="${css}"><script type="module" src="${js}"></script>`,
+      `${legacyAssets ? "" : `<script src="${appearance}"></script>`}<link rel="stylesheet" href="${css}"><script type="module" src="${js}"></script>`,
       { headers: { "content-type": "text/html" } },
     );
     if (endpoint === css) return new Response("body{}", { headers: { "content-type": "text/css" } });
+    if (endpoint === appearance) return new Response("(() => {})();", { headers: { "content-type": "text/javascript" } });
     if (endpoint === js) return new Response("export {};", {
       status: missingAssets ? 404 : 200,
       headers: { "content-type": "text/javascript" },
