@@ -46,6 +46,8 @@ test("board name cancels without saving and preserves the intended focus", async
     await search.click();
     await expect(input).toHaveCount(0);
     await expect(search).toBeFocused();
+    await expect(page.locator("#sidebar-board-actions-panel")).toBeHidden();
+    await page.locator("#board-settings-toggle-button").click();
 
     await start.click();
     await input.fill("Old edit");
@@ -100,6 +102,8 @@ test("a pending board rename blocks duplicate submission and language reload, th
     await input.press("Enter");
     await input.press("Escape");
     await page.locator("#search-input").click();
+    await expect(page.locator("#sidebar-board-actions-panel")).toBeHidden();
+    await page.locator("#board-settings-toggle-button").click();
     await page.locator("#language-select").selectOption("ja");
     await expect(page.locator("#language-select")).toHaveValue("en");
     await expect(page.getByText("Wait for the name to finish saving before changing language.")).toBeVisible();
@@ -162,6 +166,8 @@ test("a delayed board rename changes only the board that initiated it", async ({
 
     await page.locator(`[data-board-id="${second.id}"]`).click();
     await expect(page.locator("#board-title")).toHaveText("Second board");
+    await expect(page.locator("#sidebar-board-actions-panel")).toBeHidden();
+    await page.locator("#board-settings-toggle-button").click();
     await start.click();
     await input.fill("Unsaved second board");
     release.resolve();

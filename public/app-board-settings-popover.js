@@ -32,6 +32,14 @@ export function createBoardSettingsPopover({ state, elements }, close) {
     elements.boardSettingsToggleButton.focus();
   }
   closeButton.addEventListener("click", dismiss);
+  document.addEventListener("click", event => {
+    if (!supported || !desktop.matches || !state.boardSettingsExpanded || !panel.matches(":popover-open")) return;
+    const target = event.target;
+    if (!(target instanceof Node) || panel.contains(target) || elements.boardSettingsToggleButton.contains(target)) return;
+    // Confirmations opened from settings own their interaction until dismissed.
+    if (document.querySelector("dialog[open]")) return;
+    close();
+  }, true);
   panel.addEventListener("keydown", event => {
     if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229 || !supported || !desktop.matches) return;
     // The shared help listener closes its balloon at the document level first.
