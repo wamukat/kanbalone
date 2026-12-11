@@ -72,6 +72,8 @@ for (const language of ["ja", "en"]) {
       await expect(page.locator(".shell")).toHaveClass(/sidebar-collapsed/);
       await page.locator("#sidebar-reopen-button").click();
       await expect(sidebar).toHaveCSS("width", "184px");
+      await expect(panel).toBeHidden();
+      await toggle.click();
       await expect(panel).toBeVisible();
       // A desktop near the responsive breakpoint must keep the form usable too.
       await page.setViewportSize({ width: 1024, height: 768 });
@@ -85,6 +87,8 @@ for (const language of ["ja", "en"]) {
       }).toBe(true);
       await page.locator("#search-input").click();
       await expect(page.locator("#search-input")).toBeFocused();
+      await expect(panel).toBeHidden();
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
     } finally { await close(); }
   });
 }
@@ -127,6 +131,8 @@ test("settings overlay follows view/sidebar visibility and respects nested Escap
     await expect(panel).toBeHidden();
     expect(await panel.evaluate(element => element.matches(":popover-open"))).toBe(false);
     await page.getByRole("button", { name: "Settings board", exact: true }).click();
+    await expect(panel).toBeHidden();
+    await toggle.click();
     await expect(panel).toBeVisible();
     await expect(page.locator("#sidebar")).toHaveCSS("width", "184px");
     await page.setViewportSize({ width: 800, height: 700 });
@@ -162,5 +168,40 @@ test("settings retain the inline fallback without native popovers", async ({ pag
     await expect(panel.getByRole("checkbox", { name: "Todo", exact: true })).toBeVisible();
     await page.locator("#board-settings-toggle-button").click();
     await expect(panel).toHaveAttribute("inert", "");
+  } finally { await close(); }
+});
+
+test("outside dismissal cancels unsaved names and preserves nested confirmation ownership", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board } = await createBoard(page.request, baseUrl, { name: "Settings draft", laneNames: ["Todo"] });
+    await page.goto(`${baseUrl}/boards/${board.id}`);
+    const panel = page.locator("#sidebar-board-actions-panel");
+    const toggle = page.locator("#board-settings-toggle-button");
+    await toggle.click();
+    await panel.locator("[data-board-rename-start]").click();
+    await page.locator("#board-rename-input").fill("Unsaved draft");
+    await page.locator("#search-input").click();
+    await expect(panel).toBeHidden();
+    await expect(page.locator("#search-input")).toBeFocused();
+    expect((await (await page.request.get(`${baseUrl}/api/boards/${board.id}`)).json()).board.name).toBe("Settings draft");
+    await toggle.click();
+    await expect(page.locator("#board-rename-input")).toHaveCount(0);
+    await expect(panel.locator(".sidebar-board-name-text")).toHaveText("Settings draft");
+    await expect(panel).toBeVisible();
+    await page.locator("#delete-board-button").click();
+    await expect(page.locator("#ux-dialog")).toBeVisible();
+    await page.locator("#confirm-board-name").fill("Do not delete");
+    await page.locator("#ux-cancel-button").click();
+    await expect(page.locator("#ux-dialog")).toBeHidden();
+    await expect(panel).toBeVisible();
+    await panel.locator("[data-settings-close]").click();
+    await expect(panel).toBeHidden();
+    await expect(toggle).toBeFocused();
+    await toggle.click();
+    await page.mouse.click(900, 500);
+    await expect(panel).toBeHidden();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
   } finally { await close(); }
 });
