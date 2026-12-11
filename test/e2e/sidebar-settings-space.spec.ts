@@ -188,7 +188,7 @@ test("outside dismissal cancels unsaved names and preserves nested confirmation 
     expect((await (await page.request.get(`${baseUrl}/api/boards/${board.id}`)).json()).board.name).toBe("Settings draft");
     await toggle.click();
     await expect(page.locator("#board-rename-input")).toHaveCount(0);
-    await expect(panel.locator(".sidebar-board-name-text")).toHaveText("Settings draft");
+    await expect(panel.locator("#board-rename-inline-host .sidebar-board-name-text")).toHaveText("Settings draft");
     await expect(panel).toBeVisible();
     await page.locator("#delete-board-button").click();
     await expect(page.locator("#ux-dialog")).toBeVisible();
