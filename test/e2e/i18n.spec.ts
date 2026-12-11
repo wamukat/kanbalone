@@ -161,6 +161,8 @@ test("cancelling a language change preserves Group and board-name drafts", async
     await expect(page.locator("#language-select")).toHaveValue("ja");
     await expect(page.locator('[name="description"]')).toHaveValue("Unsaved 日本語 description");
     await page.locator('[data-group-action="cancel-description"]').click();
+    await expect(page.locator("#sidebar-board-actions-panel")).toBeHidden();
+    await page.locator("#board-settings-toggle-button").click();
     await page.locator('[data-board-rename-start]').click();
     await page.locator('#board-rename-input').fill("Unsaved board name");
     await page.locator("#language-select").focus();
