@@ -178,7 +178,7 @@ test('edited collection text has rendered pairs and deleted text stays folded', 
 });
 
 test("inline Japanese comparisons keep the live DOM and narrow the rendered pair", async ({ page }) => {
-  const body = (day: string) => "## 公開準備\n\n公開日は **" + day + "** です。\n\n- [ ] [手順](https://example.org)を確認";
+  const body = (day: string) => "## 公開準備\n\n準備中です。公開日は **" + day + "** です。広報チームに共有してください。\n\n- [ ] [手順](https://example.org)を確認";
   const f = await fixture(page, body("木曜日"));
   try {
     const patch = async (bodyMarkdown: string) => {
@@ -200,6 +200,7 @@ test("inline Japanese comparisons keep the live DOM and narrow the rendered pair
     const initial = await live.innerHTML();
     await marker.click();
     await expect(preview.locator("mark")).toHaveText(["木曜日", "金曜日"]);
+    await expect(preview.locator(".visit-inline .markdown")).toHaveText(["公開日は 木曜日 です。", "公開日は 金曜日 です。"]);
     await expect(preview.locator("h2, ul")).toHaveCount(0);
     await expect(live.locator("h2, ul")).toHaveCount(2);
     await page.keyboard.press("Escape");
@@ -211,6 +212,15 @@ test("inline Japanese comparisons keep the live DOM and narrow the rendered pair
     await expect(preview.locator("code")).toHaveText(["https://example.org", "https://example.com"]);
     await expect(preview.locator("a")).toHaveCount(2);
     expect(await highlighted()).toEqual([]);
+    await patch("今年度の新しい方針をメールでご連絡します。");
+    await patch("今年度の新しい方針を文書でご連絡します。");
+    await marker.click();
+    await expect(preview.locator(".visit-inline")).toBeVisible();
+    await page.setViewportSize({ width: 550, height: 900 });
+    await expect(preview.locator(".visit-inline")).toHaveCount(0);
+    expect(await preview.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(preview.locator(".visit-inline")).toBeVisible();
     await patch("- 最初\n- 最後");
     await patch("- 最後\n- 最初");
     await marker.click();
