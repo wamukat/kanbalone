@@ -176,3 +176,102 @@ test('edited collection text has rendered pairs and deleted text stays folded', 
     await expect(tasks).toContainText('完了');
   } finally { await page.close(); await closeTestApp(f.app); }
 });
+
+test("inline Japanese comparisons keep the live DOM and narrow the rendered pair", async ({ page }) => {
+  const body = (day: string) => "## 公開準備\n\n公開日は **" + day + "** です。\n\n- [ ] [手順](https://example.org)を確認";
+  const f = await fixture(page, body("木曜日"));
+  try {
+    const patch = async (bodyMarkdown: string) => {
+      await page.goto("about:blank");
+      expect((await page.request.patch(f.api, { data: { bodyMarkdown } })).ok()).toBe(true);
+      await page.goto(f.base + "/tickets/" + f.ticket.id);
+      await expect.poll(() => savedBody(page, f.ticket.id)).toBe(bodyMarkdown);
+    };
+    const marker = page.locator(".visit-rail .visit-marker").first();
+    const preview = page.locator("#visit-preview");
+    const live = page.locator(".ticket-detail-body-content");
+    const highlighted = () => page.evaluate(() => {
+      const css = CSS as unknown as { highlights: Map<string, Set<Range>> };
+      return Array.from(css.highlights.get("visit-edit") ?? [], range => range.toString());
+    });
+    await patch(body("金曜日"));
+    await expect.poll(highlighted).toEqual(["金曜日"]);
+    await expect(live.getByRole("checkbox")).toBeEnabled();
+    const initial = await live.innerHTML();
+    await marker.click();
+    await expect(preview.locator("mark")).toHaveText(["木曜日", "金曜日"]);
+    await expect(preview.locator("h2, ul")).toHaveCount(0);
+    await expect(live.locator("h2, ul")).toHaveCount(2);
+    await page.keyboard.press("Escape");
+    expect(await live.innerHTML()).toBe(initial);
+    await page.locator("#ticket-visit-toggle").click();
+    await expect(changes(page).locator(".markdown h2")).toHaveCount(2);
+    await patch(body("金曜日").replace("example.org", "example.com"));
+    await marker.click();
+    await expect(preview.locator("code")).toHaveText(["https://example.org", "https://example.com"]);
+    await expect(preview.locator("a")).toHaveCount(2);
+    expect(await highlighted()).toEqual([]);
+    await patch("- 最初\n- 最後");
+    await patch("- 最後\n- 最初");
+    await marker.click();
+    await expect(preview.locator(".markdown li")).toHaveText(["最初", "最後", "最後", "最初"]);
+    await expect(preview.locator("mark")).toHaveCount(0);
+  } finally { await page.close(); await closeTestApp(f.app); }
+});
+
+test("edited comment comparisons retain lists, table cells, emoji, negation and code", async ({ page }) => {
+  const f = await fixture(page, "Notes");
+  try {
+    const text = (changed: boolean) => [
+      "- " + (changed ? "公開しない" : "公開する"),
+      "  - " + (changed ? "👩🏽‍💻" : "👨‍💻"),
+      "", "| 項目 | 値 |", "| --- | --- |", "| 数 | " + (changed ? "12" : "10") + " |",
+      "", "```js", "const ready = " + (changed ? "false" : "true") + ";", "```",
+    ].join("\n");
+    const comment = await (await page.request.post(f.api + "/comments", { data: { bodyMarkdown: text(false) } })).json();
+    await page.reload();
+    await expect.poll(() => page.evaluate(id => new Promise<number>(resolve => {
+      const r = indexedDB.open("kanbalone-previous-visit");
+      r.onsuccess = () => {
+        const db = r.result;
+        const get = db.transaction("tickets").objectStore("tickets").get(id);
+        get.onsuccess = () => resolve(get.result.state.comments.length);
+        db.close();
+      };
+    }), f.ticket.id)).toBe(1);
+    expect((await page.request.patch(f.base + "/api/comments/" + comment.id, { data: { bodyMarkdown: text(true) } })).ok()).toBe(true);
+    await page.reload();
+    await page.locator(".visit-rail .visit-marker").click();
+    const preview = page.locator("#visit-preview");
+    await expect(preview.locator(".markdown li li mark")).toHaveText(["👨‍💻", "👩🏽‍💻"]);
+    await expect(preview.locator("td mark")).toHaveText(["10", "12"]);
+    await expect(preview.locator("pre code mark")).toHaveText(["true", "false"]);
+    await expect(preview.locator(".markdown").last()).toContainText("公開しない");
+    await expect(preview.locator(".markdown").last().locator("li mark").first()).toContainText("ない");
+  } finally { await page.close(); await closeTestApp(f.app); }
+});
+
+test("a delayed second side preserves focus on an unchanged link", async ({ page }) => {
+  const link = "[手順書](https://example.org)";
+  const f = await fixture(page, link + "\n\n木曜日");
+  let release = () => {};
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  try {
+    const bodyMarkdown = link + "\n\n金曜日";
+    expect((await page.request.patch(f.api, { data: { bodyMarkdown } })).ok()).toBe(true);
+    await page.route("**/api/markdown/preview", async route => {
+      if (route.request().postDataJSON().bodyMarkdown === bodyMarkdown) await pending;
+      await route.continue();
+    });
+    await page.reload();
+    await page.locator(".visit-rail .visit-marker").click();
+    const preview = page.locator("#visit-preview");
+    const previous = preview.locator("a").first();
+    await previous.focus();
+    await expect(previous).toBeFocused();
+    release();
+    await expect(preview.locator(".markdown")).toHaveCount(2);
+    await expect(previous).toBeFocused();
+    await expect(preview.locator("a")).toHaveCount(2);
+  } finally { release(); await page.close(); await closeTestApp(f.app); }
+});

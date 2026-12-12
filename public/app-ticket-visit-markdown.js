@@ -2,7 +2,7 @@ import { t } from "./app-i18n.js";
 
 // Render complete Markdown through the same sanitizer as the current ticket.
 // Only visible previews enter the two-request queue; closed details stay lazy.
-export function createVisitMarkdown({ content, scroll, api }) {
+export function createVisitMarkdown({ content, scroll, api, onRendered }) {
   let observer;
   let generation = 0;
   function reset() {
@@ -79,6 +79,7 @@ export function createVisitMarkdown({ content, scroll, api }) {
         showMore(node, text, true);
       } finally {
         box.removeAttribute('aria-busy');
+        if (valid() && node.isConnected && box.classList.contains("markdown")) onRendered?.();
       }
     }
     function pump() {

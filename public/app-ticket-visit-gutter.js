@@ -1,3 +1,4 @@
+import { createVisitHighlights, focusPreview } from "./app-ticket-visit-phrases.js";
 import { t } from "./app-i18n.js";
 import { createVisitMarkdown } from "./app-ticket-visit-markdown.js";
 
@@ -16,7 +17,8 @@ export function createVisitGutter({ dialog, normal, controls, scroll, api }) {
   popup.setAttribute("role", "region");
   popup.tabIndex = 0;
   dialog.append(popup);
-  const markdown = createVisitMarkdown({ content: popup, scroll: popup, api });
+  const markdown = createVisitMarkdown({ content: popup, scroll: popup, api, onRendered: () => focusPreview(popup) });
+  const highlights = createVisitHighlights(api, scroll);
   const markers = [];
   let active;
   let frame;
@@ -85,6 +87,7 @@ export function createVisitGutter({ dialog, normal, controls, scroll, api }) {
       if (button.hidden === Boolean(rect)) button.hidden = !rect;
       if (rect && rail.contains(button)) button.style.top = Math.max(0, rect.top - top + Math.min(5, (rect.height - 28) / 2)) + "px";
     }
+    highlights.paint();
     position();
   }
 
@@ -113,6 +116,9 @@ export function createVisitGutter({ dialog, normal, controls, scroll, api }) {
         }
         return copy;
       });
+      const pair = originals[0].matches(".ticket-visit-pair") ? originals[0] : originals[0].querySelector(".ticket-visit-pair");
+      const previous = pair?.querySelector("[data-visit-markdown]");
+      if (previous) highlights.watch(marker, view, texts[Number(previous.dataset.visitMarkdown)]);
       markers.push(marker);
       const highlight = () => marker.target?.classList.toggle("visit-pointed", button.matches(":hover, :focus-visible"));
       for (const type of ["mouseenter", "mouseleave", "focus", "blur"]) button.addEventListener(type, highlight);
@@ -182,6 +188,7 @@ export function createVisitGutter({ dialog, normal, controls, scroll, api }) {
 
   function invalidate() {
     show(false);
+    highlights.reset();
     for (const { button } of markers) button.remove();
     markers.length = 0;
   }
