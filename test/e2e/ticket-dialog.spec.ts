@@ -125,6 +125,8 @@ test("long ticket details scroll below the title while the list stays in place",
     await expect(dialog).toBeVisible();
     await titleField.dispatchEvent("compositionend");
     await page.keyboard.press("Escape");
+    await expect(edit).toBeFocused();
+    await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await expect(origin).toBeFocused();
     expect(await page.evaluate(() => window.scrollY)).toBe(listScroll);

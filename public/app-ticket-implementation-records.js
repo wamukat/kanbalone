@@ -413,6 +413,11 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     }
   }
 
+  function focusPatch() {
+    patchInput.focus({ preventScroll: true });
+    elements.commentForm.scrollIntoView({ block: "nearest" });
+  }
+
   function handleRecordClick(event, view) {
     const button = event.target.closest("button");
     if (!button || !isCurrent()) return;
@@ -421,8 +426,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
       openComposer();
       fields.hidden = false;
       syncComposerControls();
-      patchInput.focus({ preventScroll: true });
-      elements.commentForm.scrollIntoView({ block: "nearest" });
+      focusPatch();
       return;
     }
     if (button.matches("[data-open-record], [data-comment-record]")) {
@@ -464,7 +468,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
   attachToggle.addEventListener("click", () => {
     fields.hidden = !fields.hidden;
     syncComposerControls();
-    if (!fields.hidden) patchInput.focus();
+    if (!fields.hidden) focusPatch();
   });
   chooseFile.addEventListener("click", () => fileInput.click());
   fields.addEventListener("input", syncComposerControls);

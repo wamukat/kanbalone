@@ -204,6 +204,9 @@ test("keyboard-opened detail retains a cancelled body draft and restores navigat
     await input.press("Escape");
     await expect(confirmation).toBeVisible();
     await page.locator("#ux-submit-button").click();
+    await expect(input).toBeHidden();
+    await expect(page.locator('[data-detail-edit="body"]')).toBeFocused();
+    await page.keyboard.press("Escape");
     await expect(page.locator("#editor-dialog:modal")).toHaveCount(0);
     await expect(title(page, ticket.id)).toBeFocused();
     expect((await (await page.request.get(`${baseUrl}/api/tickets/${ticket.id}`)).json()).bodyMarkdown).toBe("Original");

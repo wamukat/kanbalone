@@ -47,10 +47,20 @@ test("adding an implementation record keeps patch and submit in reach", async ({
     await expect(patch).toBeFocused();
     await expect(patch).toBeInViewport({ ratio: 1 });
     await expect(send).toBeInViewport({ ratio: 1 });
+    await page.locator("[data-implementation-close]").click();
+    const comment = page.locator("#comment-body");
+    await comment.fill("Ready to review");
+    await page.locator(".implementation-attach-toggle").click();
+    await expect(patch).toBeFocused();
+    await expect(comment).toHaveValue("Ready to review");
+    await expect(comment).toBeInViewport({ ratio: 1 });
+    await expect(send).toBeInViewport({ ratio: 1 });
     const scroll = page.locator(".editor-scroll");
     const top = await scroll.evaluate(el => el.scrollTop);
+    const sendPosition = await send.boundingBox();
     await patch.fill("--- a/sample.txt\n+++ b/sample.txt\n@@ -1 +1 @@\n-before\n+after\n");
     expect(await scroll.evaluate(el => el.scrollTop)).toBe(top);
+    expect(await send.boundingBox()).toEqual(sendPosition);
     await send.click();
     await expect(page.locator("#comment-save-state")).toContainText("Implementation record saved");
   } finally { await close(); }

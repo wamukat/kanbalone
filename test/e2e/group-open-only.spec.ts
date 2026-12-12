@@ -188,6 +188,8 @@ test("completing tickets updates focus, No Group remains selected when filtered 
     expect(await draft.evaluate(element => (element as HTMLTextAreaElement).selectionStart)).toBe(caret);
     await draft.press("Escape");
     await page.locator("#ux-submit-button").click();
+    await expect(page.locator("#header-edit-button")).toBeFocused();
+    await page.keyboard.press("Escape");
     await expect(page).toHaveURL(url);
     await expect(title(page, 2)).toBeFocused();
     await expect(title(page, 1)).toHaveCount(0);
