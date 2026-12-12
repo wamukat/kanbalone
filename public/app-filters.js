@@ -289,6 +289,10 @@ export function createFiltersModule(ctx, options) {
   }
 
   function syncActiveFilterStyles() {
+    if (elements.toast.dataset.filterContext &&
+        elements.toast.dataset.filterContext !== JSON.stringify([state.activeBoardId, state.viewMode, state.filters])) {
+      elements.toast.hidden = true;
+    }
     elements.searchInput.closest(".toolbar-search")?.classList.toggle("is-filter-active", state.filters.q !== "");
     lanePicker.update(lanes, state.filters.laneIds);
     elements.includeArchivedButton.classList.toggle("active", state.filters.includeArchived);

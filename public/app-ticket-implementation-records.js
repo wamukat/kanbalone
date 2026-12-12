@@ -13,6 +13,8 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
   const status = host.querySelector("[data-implementation-status]");
   const commentStatus = elements.commentsSection.querySelector("[data-comment-implementation-status]");
   const fields = document.querySelector("#comment-implementation-fields");
+  const title = elements.commentForm.querySelector("[data-implementation-composer-title]");
+  const commentLabel = elements.commentForm.querySelector('label[for="comment-body"]');
   const attachToggle = elements.commentForm.querySelector(".implementation-attach-toggle");
   const closeFields = fields.querySelector("[data-implementation-close]");
   const fileInput = fields.querySelector("[data-implementation-file]");
@@ -98,7 +100,11 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
 
   function syncComposerControls() {
     const draft = hasDraft();
-    const label = t(isComposing() ? "Post implementation record" : "Post comment");
+    const composing = isComposing();
+    const label = t(composing ? "Post implementation record" : "Post comment");
+    title.hidden = !composing;
+    elements.commentBody.rows = composing ? 2 : 5;
+    commentLabel.textContent = t(composing ? "Comment (optional)" : "Comment");
     elements.saveCommentButton.setAttribute("aria-label", label);
     elements.saveCommentButton.title = t("{action} (Ctrl/Cmd+Enter)", { action: label });
     const attachment = Boolean(fileInput.value || patchInput.value.trim());
@@ -407,6 +413,11 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     }
   }
 
+  function focusPatch() {
+    patchInput.focus({ preventScroll: true });
+    elements.commentForm.scrollIntoView({ block: "nearest" });
+  }
+
   function handleRecordClick(event, view) {
     const button = event.target.closest("button");
     if (!button || !isCurrent()) return;
@@ -415,7 +426,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
       openComposer();
       fields.hidden = false;
       syncComposerControls();
-      patchInput.focus();
+      focusPatch();
       return;
     }
     if (button.matches("[data-open-record], [data-comment-record]")) {
@@ -457,7 +468,7 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
   attachToggle.addEventListener("click", () => {
     fields.hidden = !fields.hidden;
     syncComposerControls();
-    if (!fields.hidden) patchInput.focus();
+    if (!fields.hidden) focusPatch();
   });
   chooseFile.addEventListener("click", () => fileInput.click());
   fields.addEventListener("input", syncComposerControls);

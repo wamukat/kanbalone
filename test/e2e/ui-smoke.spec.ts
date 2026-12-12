@@ -375,6 +375,8 @@ test("board renders and ticket dialog actions are wired", async ({ page }) => {
     await expect(page.locator("#editor-save-state")).toBeHidden();
     await expect(page.locator("#comment-body")).toHaveValue("");
 
+    await page.locator("#comment-body").press("Escape");
+    await expect(commentEntry).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("button", { name: "Parent candidate" })).toBeVisible();
     await page.getByRole("button", { name: "Parent candidate" }).click();

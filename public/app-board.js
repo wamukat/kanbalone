@@ -38,6 +38,8 @@ export function createBoardModule(ctx) {
   const sidebarTagsModule = createSidebarTagsModule(ctx);
   const groupModule = createGroupBoardModule({ ...ctx, beforeGroupRender: keyboard.beforeRender, afterGroupRender: keyboard.afterRender });
   const flow = createFlowBoard(ctx);
+  const kanbanEmpty = document.querySelector("#kanban-filter-empty");
+  kanbanEmpty.querySelector("button").onclick = () => document.querySelector("#reset-filters-button").click();
 
   function renderEmptyState({ iconName, title, body, actionLabel = "", actionAttr = "", actionIcon = "plus", secondaryAction }) {
     const action = actionLabel && actionAttr
@@ -59,6 +61,7 @@ export function createBoardModule(ctx) {
   function renderBoardDetail({ reuseReadyKanbanLanes = false, preserveCompletionScrollFor, laneResize } = {}) {
     keyboard.beforeRender();
     const detail = state.boardDetail;
+    kanbanEmpty.hidden = state.viewMode !== "kanban" || !detail || detail.tickets.length > 0 || !ctx.hasActiveTicketFilters();
     if (!detail || state.viewMode !== "group") groupModule.leaveGroupNameEdit();
     if (!detail) {
       elements.boardTitle.textContent = tr("No board selected");
@@ -139,9 +142,21 @@ export function createBoardModule(ctx) {
     onTicketCreated(boardId, ticket) {
       if (ticket && boardId === state.activeBoardId) {
         const hidden = state.viewMode === "group" ? groupModule.isFilteredOutTicket(ticket)
-          : state.viewMode === "list" && state.boardNavigationReady && ctx.hasActiveTicketFilters()
+          : ["list", "kanban"].includes(state.viewMode) && state.boardNavigationReady && ctx.hasActiveTicketFilters()
             && !state.boardDetail?.tickets.some(entry => entry.id === ticket.id);
-        if (hidden) ctx.showToast(tr("Ticket created. It is hidden by the current filters."));
+        if (hidden) ctx.showToast(tr("Ticket created. It is hidden by the current filters."), "info", {
+          href: `/tickets/${ticket.id}`, label: tr("Open created ticket"),
+          filterContext: JSON.stringify([boardId, state.viewMode, state.filters]),
+          open: async () => {
+            if (state.activeBoardId !== boardId || elements.editorDialog.open) return false;
+            try {
+              await ctx.openEditor(ticket.id, "view");
+            } catch (error) {
+              ctx.showToast(error.message, "error");
+            }
+            return true;
+          },
+        });
       }
       return boardSettingsModule.onTicketCreated(boardId);
     },

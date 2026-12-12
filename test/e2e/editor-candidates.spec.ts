@@ -181,6 +181,8 @@ test("late candidates cannot replace another ticket's selected relation state", 
     await expect(page.locator("#ticket-related-options")).toContainText(/Loading|読み込み/);
     await page.keyboard.press("Escape"); // closes the candidate list
     await page.keyboard.press("Escape"); // closes the editor
+    await expect(page.locator("#header-edit-button")).toBeFocused();
+    await page.keyboard.press("Escape"); // closes the detail
     await expect(page.locator("#editor-dialog")).toHaveJSProperty("open", false);
     await openDetail(page, f.other.id); await page.locator("#header-edit-button").click();
     release();

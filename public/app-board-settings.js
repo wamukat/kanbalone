@@ -10,6 +10,8 @@ export function createBoardSettingsModule(ctx) {
   const progressSettings = createCompletionSettingsModule(ctx, { completion: false, beforeStart: () => completionSettings.cancel() });
   let hintBoardId = null;
   let deletionPreviewPending = false;
+  let importPending = false;
+  let importUncertain = false;
   const hintSeen = new Set();
   const nameEdits = new Map();
   let mountedNameEdit;
@@ -236,23 +238,60 @@ export function createBoardSettingsModule(ctx) {
   }
 
   async function importBoard(event) {
-    const file = event.target.files?.[0];
-    if (!file) {
-      return;
+    const input = event.target;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file || importPending || importUncertain) return;
+    const feedback = document.querySelector("#board-import-feedback");
+    const announce = (message, error = false) => {
+      feedback.setAttribute("role", error ? "alert" : "status");
+      feedback.hidden = false;
+      feedback.textContent = message;
+      if (!feedback.getClientRects().length) ctx.showToast(message, error ? "error" : "info");
+    };
+    const startingPath = location.pathname;
+    const hadFocus = document.activeElement === elements.importBoardButton;
+    importPending = true;
+    elements.importBoardButton.disabled = true;
+    feedback.hidden = true;
+    try {
+      let payload;
+      try {
+        payload = JSON.parse(await file.text());
+      } catch {
+        announce(tr("Could not read this file. Choose a Kanbalone board export in JSON format."), true);
+        return;
+      }
+      let imported;
+      try {
+        imported = await ctx.api("/api/boards/import", { method: "POST", body: JSON.stringify(payload) });
+      } catch (error) {
+        if (error.status >= 400 && error.status < 500) {
+          announce(tr("This file could not be imported. Choose a valid Kanbalone board export."), true);
+        } else {
+          importUncertain = true;
+          announce(tr("Could not confirm the import. Reload and check the board list before trying again."), true);
+        }
+        return;
+      }
+      try {
+        await ctx.refreshBoards();
+        if (location.pathname === startingPath && !elements.editorDialog.open) {
+          window.location.assign(`/boards/${imported.board.id}`);
+        } else {
+          ctx.showToast(tr("Board imported"), "info", { href: `/boards/${imported.board.id}`, label: tr("Open board") });
+        }
+      } catch {
+        importUncertain = true;
+        announce(tr("Board imported. Reload to see it in the board list."), true);
+      }
+    } finally {
+      importPending = false;
+      elements.importBoardButton.disabled = importUncertain;
+      if (hadFocus && !importUncertain && document.activeElement === document.body) {
+        elements.importBoardButton.focus({ preventScroll: true });
+      }
     }
-    const payload = JSON.parse(await file.text());
-    const imported = await ctx.api("/api/boards/import", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    ctx.saveBoardFilters?.();
-    ctx.saveBoardViewMode?.();
-    state.activeBoardId = imported.board.id;
-    ctx.restoreBoardViewMode?.(imported.board.id);
-    ctx.restoreBoardFilters?.(imported.board.id);
-    event.target.value = "";
-    await ctx.refreshBoards();
-    ctx.syncBoardUrl();
   }
 
   function toggleSidebar() {

@@ -1,5 +1,7 @@
 // Application-owned labels only. User content is never passed through this catalog.
 export default {
+  "Dismiss": "閉じる",
+  "Image": "画像",
   "Keyboard shortcuts": "キーボードショートカット",
   "Keyboard shortcuts (?)": "キーボードショートカット（?）",
   "Press ? to see keyboard shortcuts.": "? キーでショートカットを確認できます。",

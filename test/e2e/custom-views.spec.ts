@@ -23,7 +23,9 @@ async function seed(request: APIRequestContext, base: string) {
   const design = await createTag(request, base, a, { name: "Check design" });
   const qa = await createTag(request, base, b, { name: "QA" });
   const sameName = await createTag(request, base, b, { name: "Check copy" });
-  const longBody = "Detailed release notes. ".repeat(30) + "End of the original body.";
+  const longBody = "## Release notes\n\n**Detailed release notes.**\n\n" +
+    "`**code**` and ~~old wording~~\n\n" +
+    "Detailed release notes. ".repeat(30) + "End of the original body.";
   const longComment = "Review the original release notes. ".repeat(30) + "End of the original comment.";
   const first = await createTicket(request, base, a, {
     laneId: editorial.lanes[0].id, title: "Release overview", bodyMarkdown: longBody, tagIds: [copy.id, design.id],
@@ -79,6 +81,7 @@ test("creates a named cross-board view and independently persists display settin
     const help = settings.getByRole("button", { name: "About board filters" });
     const explanation = settings.locator("#cv-filter-help");
     await expect(settings.locator(".cv-preview")).toHaveText("0 matching tickets · archived tickets excluded");
+    await expect(settings.locator(".cv-scope-summary")).toContainText("0 of 2 boards included");
     await expect(explanation).toBeHidden();
     await help.press("Space");
     await expect(explanation).toBeVisible();
@@ -96,10 +99,15 @@ test("creates a named cross-board view and independently persists display settin
     await settings.locator('input[name="name"]').fill(data.definition.name);
     await settings.locator('input[name="scope"][value="all"]').check();
     await settings.locator(mode(data.a)).selectOption("tags");
+    await expect(settings.locator(".cv-scope-summary")).toHaveText("0 of 2 boards included · Select an available tag for a board.");
     await settings.locator(boardTag(data.a, data.copy.id)).check();
     await settings.locator(boardTag(data.a, data.design.id)).check();
     await settings.locator(mode(data.b)).selectOption("tags");
     await settings.locator(boardTag(data.b, data.qa.id)).check();
+    await expect(settings.locator(".cv-scope-summary")).toHaveText("2 of 2 boards included");
+    await settings.locator(`[data-lane-mode="${data.a}"]`).selectOption("selected");
+    await expect(settings.locator(".cv-scope-summary")).toHaveText("1 of 2 boards included");
+    await settings.locator(`[data-lane-mode="${data.a}"]`).selectOption("all");
     await settings.locator('input[name="showBody"]').check();
     await settings.locator('input[name="showLatestComment"]').check();
     await settings.locator('button[type="submit"]').click();
@@ -122,6 +130,13 @@ test("creates a named cross-board view and independently persists display settin
 
     await expect(page.getByText("End of the original body.")).not.toBeVisible();
     const bodyExpand = page.locator('[data-view-expand="body"]').first();
+    const excerpt = bodyExpand.locator("..").locator("p");
+    await expect(excerpt).toContainText("Release notes");
+    await expect(excerpt).not.toContainText("## Release notes");
+    await expect(excerpt).not.toContainText("**Detailed release notes.**");
+    await expect(excerpt).toContainText("`**code**` and ~~old wording~~");
+    await expect(page.locator(".cv-ticket .cv-excerpt").filter({ hasText: "No comments yet" })).toHaveCount(0);
+    const initialExcerpt = await excerpt.textContent();
     const bodyFetch = page.waitForResponse(response => {
       const url = new URL(response.url());
       return url.pathname === `${viewApi}/tickets/${data.first.id}/text` && url.searchParams.get("field") === "body";
@@ -129,6 +144,8 @@ test("creates a named cross-board view and independently persists display settin
     await bodyExpand.press("Enter");
     expect(await (await bodyFetch).json()).toEqual({ bodyMarkdown: data.longBody });
     await expect(page.getByText(data.longBody, { exact: true })).toBeVisible();
+    await bodyExpand.press("Enter");
+    await expect(excerpt).toHaveText(initialExcerpt ?? "");
     const commentExpand = page.locator('[data-view-expand="comment"]').first();
     await commentExpand.press("Enter");
     await expect(page.getByText(data.longComment, { exact: true })).toBeVisible();
@@ -335,6 +352,10 @@ test("preserves detail ownership, cancelled drafts, and focus when a ticket leav
     const readTicket = async () => (await page.request.get(ticketUrl)).json();
     const beforeMove = await readTicket();
     expect(beforeMove).toMatchObject({ boardId: data.b, bodyMarkdown: "", isResolved: false, tags: [expect.objectContaining({ id: data.qa.id })] });
+    await expect(page.locator("#comment-body")).toHaveJSProperty("readOnly", false);
+    await page.locator("#comment-body").press("Escape");
+    await expect(page.locator("#comment-form")).toBeHidden();
+    await expect(page.locator("#comment-compose-toggle")).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(viewUrl);
     await expect(ticketLink(page, data.third.id)).toBeFocused();

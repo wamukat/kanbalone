@@ -227,7 +227,8 @@ test("Group writes keep a search that hides the newly created or added ticket", 
     await page.locator("#save-ticket-button").click();
     const saved = await (await created).json();
     expect(saved.groupId).toBe(group.id);
-    await expect(page.locator("#toast")).toHaveText("Ticket created. It is hidden by the current filters.");
+    await expect(page.locator("#toast")).toContainText("Ticket created. It is hidden by the current filters.");
+    await expect(page.locator("#toast a")).toHaveAttribute("href", `/tickets/${saved.id}`);
     await expect(page.locator(`[data-group-ticket="${saved.id}"]`)).toHaveCount(0);
 
     await page.getByRole("button", { name: "Add existing tickets", exact: true }).click();

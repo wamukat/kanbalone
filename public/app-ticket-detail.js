@@ -323,9 +323,15 @@ export function createTicketDetailModule(ctx) {
     if (!activeInlineEdit) {
       return;
     }
-    if (hasUnsavedBody() && !await ctx.confirmDiscardChanges()) return;
+    const restoreBodyFocus = activeInlineEdit === "body";
+    if (restoreBodyFocus) {
+      if (bodyInput()?.readOnly) return;
+      const isCurrent = ctx.captureDialogScope();
+      if (hasUnsavedBody() && (!await ctx.confirmDiscardChanges(hasUnsavedBody) || !isCurrent())) return;
+    }
     resetInlineEdit();
     syncTicketDetail(state.dialogTicket, state.dialogActivity, state.dialogEvents ?? []);
+    if (restoreBodyFocus) elements.ticketView.querySelector('[data-detail-edit="body"]')?.focus({ preventScroll: true });
   }
 
   async function updateInlineTicket(patch, savedMessage = t("Saved")) {
@@ -575,6 +581,13 @@ export function createTicketDetailModule(ctx) {
   function handleDetailKeydown(event) {
     const target = event.target;
     if (!(target instanceof HTMLElement) || state.dialogMode !== "view") {
+      return;
+    }
+    if (event.defaultPrevented) return;
+    if (event.key === "Escape" && !ctx.isComposing(event)
+        && activeInlineEdit === "body" && target.closest("#ticket-view-body")) {
+      event.preventDefault();
+      if (!event.repeat) void cancelInlineEdit();
       return;
     }
     if (event.key === "Escape" && !ctx.isComposing(event)

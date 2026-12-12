@@ -18,10 +18,10 @@ test("inline body Escape keeps changes until explicit discard", async ({ page })
     await expect(draft).toHaveValue("Unsaved body");
     await draft.press("Escape");
     await page.locator('#ux-submit-button').click();
-    await expect(page.locator('#editor-dialog')).toHaveJSProperty('open', false);
+    await expect(page.locator('#editor-dialog')).toHaveJSProperty('open', true);
+    await expect(page.locator('[data-detail-edit="body"]')).toBeFocused();
     expect((await (await page.request.get(`${baseUrl}/api/tickets/${ticket.id}`)).json()).bodyMarkdown).toBe("Original");
 
-    await page.getByRole('button', { name: 'Draft', exact: true }).click();
     await showCurrentTicket(page);
     await expect(page.locator('#ticket-view-body')).toContainText("Original");
     await expect(draft).toHaveCount(0);

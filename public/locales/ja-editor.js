@@ -1,5 +1,6 @@
 // UI strings only; user-authored content and API values remain unchanged.
 export default {
+  "Comment (optional)": "コメント（任意）",
   "Choose a restore lane": "復元先のレーンを選択",
   "Continue": "続ける",
   "Choose a lane": "レーンを選択してください",
