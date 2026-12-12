@@ -96,6 +96,7 @@ export function createSidebarBoardsModule(ctx, options) {
   async function createBoard() {
     state.isCreatingBoard = true;
     renderBoards();
+    elements.boardList.querySelector("[data-board-create-input]")?.focus({ preventScroll: true });
   }
 
   async function submitBoardCreate(input) {
@@ -122,8 +123,10 @@ export function createSidebarBoardsModule(ctx, options) {
     if (!state.isCreatingBoard) {
       return;
     }
+    const hadFocus = document.activeElement?.matches("[data-board-create-input]");
     state.isCreatingBoard = false;
     renderBoards();
+    if (hadFocus) elements.newBoardButton.focus({ preventScroll: true });
   }
 
   function handleBoardListDragOver(event) {

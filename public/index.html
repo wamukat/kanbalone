@@ -77,6 +77,7 @@
                   </button>
                   <input id="import-board-input" type="file" accept="application/json" hidden />
                 </div>
+                <p id="board-import-feedback" hidden></p>
               </div>
               <div data-board-setting class="sidebar-board-delete">
                 <button id="delete-board-button" type="button" class="danger icon-button" title="Delete Board" data-i18n-title="Delete Board" aria-label="Delete Board" data-i18n-aria-label="Delete Board">
@@ -223,6 +224,10 @@
         </header>
 
         <aside id="completion-hint" class="completion-hint" role="status" hidden></aside>
+        <div id="kanban-filter-empty" class="completion-hint" hidden>
+          <span role="status" data-i18n="No tickets match the current filters.">No tickets match the current filters.</span>
+          <button type="button" class="ghost" data-i18n="Clear all">Clear all</button>
+        </div>
         <section id="lane-board" class="lane-board empty">
           <div class="empty-state">
             <p data-i18n="Create a board to start tracking tasks.">Create a board to start tracking tasks.</p>
@@ -311,12 +316,7 @@
               <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#plus"></use></svg>
             </button>
             <form id="comment-form" class="comment-form" hidden>
-              <div class="comment-input-field">
-                <div class="comment-input-heading">
-                  <label for="comment-body" data-i18n="Comment">Comment</label>
-                </div>
-                <textarea id="comment-body" rows="5"></textarea>
-              </div>
+              <strong data-implementation-composer-title data-i18n="Add implementation record" hidden>Add implementation record</strong>
               <div id="comment-implementation-fields" class="implementation-composer" hidden>
                 <div id="comment-patch-fields" class="implementation-fields">
                   <div class="implementation-patch-header">
@@ -343,6 +343,12 @@
                 </div>
               </div>
               <p class="muted" data-implementation-file-status role="status" hidden></p>
+              <div class="comment-input-field">
+                <div class="comment-input-heading">
+                  <label for="comment-body" data-i18n="Comment">Comment</label>
+                </div>
+                <textarea id="comment-body" rows="5"></textarea>
+              </div>
               <div class="editor-actions">
                 <button type="button" class="ghost icon-button implementation-attach-toggle" aria-controls="comment-implementation-fields" aria-expanded="false" aria-label="Attach patch" title="Attach patch" data-i18n-aria-label="Attach patch" data-i18n-title="Attach patch"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#paperclip"></use></svg></button>
                 <div id="comment-save-state" class="editor-save-state comment-save-state" role="status" hidden></div>

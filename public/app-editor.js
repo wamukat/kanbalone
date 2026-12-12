@@ -55,12 +55,12 @@ export function createEditorModule(ctx) {
       || detailModule.hasUnsavedBody() || commentsModule.hasUnsavedComments() || tasksModule.hasUnsaved();
   }
 
-  async function confirmDiscardChanges() {
+  async function confirmDiscardChanges(hasChanges = hasUnsavedChanges) {
     if (state.editorSaving || commentsModule.isSaving() || tasksModule.isSaving()) {
       ctx.showToast(t("Please wait until saving finishes"));
       return false;
     }
-    if (!hasUnsavedChanges()) return true;
+    if (!hasChanges()) return true;
     if (discardPending) return discardPending;
     const focused = document.activeElement;
     const selection = focused instanceof HTMLTextAreaElement || (focused instanceof HTMLInputElement && focused.selectionStart !== null)
@@ -87,8 +87,12 @@ export function createEditorModule(ctx) {
   }
 
   async function cancelEditorEdit() {
-    if (!await confirmDiscardChanges()) return;
-    if (state.editingTicketId) setDialogMode("view");
+    const isCurrent = captureDialogScope();
+    if (!await confirmDiscardChanges() || !isCurrent()) return;
+    if (state.editingTicketId) {
+      setDialogMode("view");
+      elements.headerEditButton.focus({ preventScroll: true });
+    }
     else closeEditor();
   }
 
@@ -211,6 +215,8 @@ export function createEditorModule(ctx) {
 
   const commentsModule = createTicketCommentsModule({
     ...ctx,
+    confirmDiscardChanges,
+    isComposing,
     refreshDialogTicket,
     setDetailTab: detailModule.setDetailTab,
     setSaveState,
@@ -227,6 +233,7 @@ export function createEditorModule(ctx) {
     confirmAndRun: ctx.confirmAndRun,
     captureDialogScope,
     isSaveShortcut,
+    isComposing,
     imageAttachments,
     onProgress: visitModule.syncTaskProgress,
     onSaved: async (ticketId) => {
@@ -697,6 +704,7 @@ export function createEditorModule(ctx) {
     event.preventDefault();
     if (shortcut.composing) return;
     if (state.editorRemoteImportOpen) closeRemoteImportSheet();
+    else if (state.dialogMode === "edit" && state.editingTicketId) void cancelEditorEdit();
     else requestCloseEditor();
   });
 
@@ -704,7 +712,10 @@ export function createEditorModule(ctx) {
   elements.editorForm.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || isComposing(event) || elements.uxDialog.open
         || state.dialogMode !== "edit" || !isDialogCurrent()) return;
-    if (isSaveShortcut(event)) {
+    if (event.key === "Escape" && state.editingTicketId && !state.editorRemoteImportOpen) {
+      event.preventDefault();
+      if (!event.repeat) void cancelEditorEdit();
+    } else if (isSaveShortcut(event)) {
       event.preventDefault();
       if (!event.repeat && !state.editorSaving) elements.editorForm.requestSubmit();
     } else if (!state.editingTicketId && event.key === "Enter" && event.target === elements.ticketTitle) {

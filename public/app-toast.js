@@ -1,15 +1,30 @@
-import { translateError } from "./app-i18n.js";
+import { t, translateError } from "./app-i18n.js";
 export function createToastModule(state, elements) {
-  function showToast(message, kind = "info") {
+  function showToast(message, kind = "info", action) {
     elements.toast.textContent = kind === "error" ? translateError(message) : message;
     elements.toast.dataset.kind = kind;
     elements.toast.hidden = false;
     if (state.toastTimer) {
       clearTimeout(state.toastTimer);
     }
-    state.toastTimer = window.setTimeout(() => {
-      elements.toast.hidden = true;
-    }, 2800);
+    if (action) {
+      const link = document.createElement("a");
+      const close = document.createElement("button");
+      link.href = action.href;
+      link.textContent = action.label;
+      close.type = "button";
+      close.textContent = "×";
+      close.setAttribute("aria-label", t("Dismiss"));
+      close.onclick = () => {
+        elements.toast.hidden = true;
+        document.querySelector("#search-input")?.focus({ preventScroll: true });
+      };
+      elements.toast.append(" ", link, close);
+    } else {
+      state.toastTimer = window.setTimeout(() => {
+        elements.toast.hidden = true;
+      }, 2800);
+    }
   }
 
   return { showToast };

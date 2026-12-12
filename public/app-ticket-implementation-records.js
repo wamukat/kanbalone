@@ -13,6 +13,8 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
   const status = host.querySelector("[data-implementation-status]");
   const commentStatus = elements.commentsSection.querySelector("[data-comment-implementation-status]");
   const fields = document.querySelector("#comment-implementation-fields");
+  const title = elements.commentForm.querySelector("[data-implementation-composer-title]");
+  const commentLabel = elements.commentForm.querySelector('label[for="comment-body"]');
   const attachToggle = elements.commentForm.querySelector(".implementation-attach-toggle");
   const closeFields = fields.querySelector("[data-implementation-close]");
   const fileInput = fields.querySelector("[data-implementation-file]");
@@ -98,7 +100,12 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
 
   function syncComposerControls() {
     const draft = hasDraft();
-    const label = t(isComposing() ? "Post implementation record" : "Post comment");
+    const composing = isComposing();
+    const label = t(composing ? "Post implementation record" : "Post comment");
+    title.hidden = !composing;
+    elements.commentForm.classList.toggle("is-record-composer", composing);
+    elements.commentBody.rows = composing ? 2 : 5;
+    commentLabel.textContent = t(composing ? "Comment (optional)" : "Comment");
     elements.saveCommentButton.setAttribute("aria-label", label);
     elements.saveCommentButton.title = t("{action} (Ctrl/Cmd+Enter)", { action: label });
     const attachment = Boolean(fileInput.value || patchInput.value.trim());

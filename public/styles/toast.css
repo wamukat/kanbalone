@@ -18,6 +18,24 @@
   background: color-mix(in srgb, var(--danger) 96%, transparent);
 }
 
+.toast a {
+  display: block;
+  width: fit-content;
+  margin-top: var(--space-2);
+  color: inherit;
+  text-decoration: underline;
+  pointer-events: auto;
+}
+
+.toast:has(a) { padding-inline-end: 3rem; }
+.toast button {
+  position: absolute;
+  inset: var(--space-2) var(--space-2) auto auto;
+  color: inherit;
+  background: transparent;
+  pointer-events: auto;
+}
+
 .archive-recovery-region {
   position: fixed;
   right: 1rem;

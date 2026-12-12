@@ -1,4 +1,8 @@
 export default {
+  "{configured} of {total} boards included": "{total}ボード中{configured}ボードを表示対象に設定済み",
+  "Choose the tag rule for a board to include it.": "表示対象にするボードのタグ条件を選んでください。",
+  "Select a board to include it.": "表示対象にするボードを選んでください。",
+  "Check the tag, lane and completion filters.": "タグ・レーン・完了状態の条件を確認してください。",
   "All boards; only configured boards match": "すべてのボード（条件を設定したボードのみ対象）",
   "Excluded until filters are configured": "条件を設定するまで対象外",
   "Custom views": "カスタムビュー",

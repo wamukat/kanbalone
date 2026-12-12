@@ -16,6 +16,7 @@ import { icon } from "./icons.js";
  * onSaved: (ticketId: number) => Promise<void>,
  * onProgress: (summary: {done: number, total: number} | null) => void,
  * isSaveShortcut: (event: KeyboardEvent) => boolean,
+ * isComposing: (event: KeyboardEvent) => boolean,
  * imageAttachments: {
  *   bind: (input: HTMLTextAreaElement, isCurrent: () => boolean) => void,
  *   reset: (input: HTMLTextAreaElement) => void,
@@ -439,6 +440,11 @@ export function createTicketTasks(host, ctx) {
     }
   });
   form.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !event.defaultPrevented && !ctx.isComposing(event)) {
+      event.preventDefault();
+      if (!event.repeat && !cancel.disabled) cancel.click();
+      return;
+    }
     if (!ctx.isSaveShortcut(event)) return;
     event.preventDefault();
     if (!event.repeat && !save.disabled) form.requestSubmit();

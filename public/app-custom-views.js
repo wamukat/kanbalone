@@ -1,6 +1,6 @@
 import { t } from "./app-i18n.js";
 import { createViewSettings, definitionOf, emptyDefinition } from "./app-custom-view-settings.js";
-import { displayChanged, renderCustomView } from "./app-custom-view-list.js";
+import { displayChanged, readableExcerpt, renderCustomView } from "./app-custom-view-list.js";
 import { readViewPage } from "./app-custom-view-pages.js";
 
 export function createCustomViews(ctx) {
@@ -287,9 +287,16 @@ export function createCustomViews(ctx) {
     const seq = ++previewRequest;
     clearTimeout(previewTimer);
     const target = panel.querySelector(".cv-preview");
+    const summary = panel.querySelector(".cv-scope-summary");
+    const boards = catalog.filter(board => def.scope === "all" || def.boardIds.includes(board.id));
+    const configured = boards.filter(board => def.rules.some(rule => rule.boardId === board.id && rule.mode !== "unset"));
+    summary.textContent = t("{configured} of {total} boards included", { configured: configured.length, total: boards.length });
     const matchLabel = total => total === 1 ? t("1 matching ticket · archived tickets excluded")
       : t("{count} matching tickets · archived tickets excluded", { count: total });
     target.textContent = "";
+    if (!configured.length) {
+      summary.textContent += " · " + t(boards.length ? "Choose the tag rule for a board to include it." : "Select a board to include it.");
+    }
     if (def.scope === "selected" && !def.boardIds.length) {
       target.textContent = matchLabel(0);
       return;
@@ -299,6 +306,7 @@ export function createCustomViews(ctx) {
         const result = await query({ definition: { ...def, name: def.name || t("New custom view"), showBody: false, showLatestComment: false }, limit: 1 });
         if (seq === previewRequest && target.isConnected) {
           target.textContent = matchLabel(result.total);
+          if (result.total === 0 && configured.length) target.textContent += " · " + t("Check the tag, lane and completion filters.");
         }
       } catch (error) { if (seq === previewRequest && target.isConnected) target.textContent = error.message; }
     }, 180);
@@ -361,7 +369,7 @@ export function createCustomViews(ctx) {
     const part = field === "body" ? row.body : row.latestComment;
     const paragraph = button.parentElement.querySelector("p");
     if (button.getAttribute("aria-expanded") === "true") {
-      paragraph.textContent = part.excerpt + "…";
+      paragraph.textContent = readableExcerpt(part.excerpt) + "…";
       button.textContent = t("Show full text");
       button.setAttribute("aria-expanded", "false");
       return;

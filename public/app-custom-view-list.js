@@ -9,6 +9,20 @@ export function displayChanged(display, view) {
   return display.showBody !== view.showBody || display.showLatestComment !== view.showLatestComment || display.sort !== (view.sort ?? "position_asc");
 }
 
+// A bounded excerpt may end mid-token. Keep unfamiliar or incomplete syntax
+// as escaped text and offer the original when the excerpt has been truncated.
+export function readableExcerpt(value) {
+  // Keep code and deleted text as written so presentation changes do not
+  // change their meaning. A clipped fenced block retains the rest verbatim.
+  const protectedText = /(^[ \t]{0,3}(?:`{3,}|~{3,})[^\n]*(?:\n[\s\S]*?(?:\n[ \t]{0,3}(?:`{3,}|~{3,})[^\n]*$|$(?![\s\S]))|$)|`+[^`\n]*`+|~~[^\n]+?~~)/gm;
+  return value.split(protectedText).map((chunk, index) => index % 2 ? chunk : chunk
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]+/gm, "")
+    .replace(/!\[([^\]\n]*)\]\([^\s)]+\)|\[([^\]\n]+)\]\([^\s)]+\)/g,
+      (_, alt, label) => label ?? (alt || t("Image")))
+    .replace(/(\*\*|__)([^\n]+?)\1/g, "$2")
+    .replace(/^[ \t]*[-+*][ \t]+/gm, "• ")).join("").trim();
+}
+
 export function renderCustomView({ view, display, page, catalog, pageIndex, esc }) {
   const dirty = displayChanged(display, view);
   const boards = new Map(catalog.map(board => [board.id, board]));
@@ -25,7 +39,7 @@ export function renderCustomView({ view, display, page, catalog, pageIndex, esc 
     const part = comment ? row.latestComment : row.body;
     const title = comment ? t("Latest comment") : t("Body");
     const posted = comment && part ? `<time datetime="${esc(part.createdAt)}">${esc(new Date(part.createdAt).toLocaleString(getLocale()))}</time>` : "";
-    const text = comment ? (part?.excerpt ?? t("No comments yet.")) : (part?.excerpt || t("No description"));
+    const text = (part?.excerpt && readableExcerpt(part.excerpt)) || t("No description");
     return `<section class="cv-excerpt"><h4>${title} ${posted}</h4>
       <p>${esc(text)}${part?.truncated ? "…" : ""}</p>
       ${part?.truncated ? `<button type="button" class="cv-text-action" data-view-expand="${field}" data-row-id="${row.id}" data-comment-id="${part.id ?? ""}" aria-expanded="false">${t("Show full text")}</button>` : ""}
@@ -42,7 +56,7 @@ export function renderCustomView({ view, display, page, catalog, pageIndex, esc 
         <div><dt>${t("Tags")}</dt><dd>${row.tags.map(tag => renderTag(tag, esc)).join(" ") || `<span aria-hidden="true">-</span><span class="visually-hidden">${t("No tags")}</span>`}</dd></div>
         <div><dt>${t("Priority")}</dt><dd>${renderPriorityBadge(row.priority)}</dd></div>
       </dl>
-      ${display.showBody ? excerpt(row, "body") : ""}${display.showLatestComment ? excerpt(row, "comment") : ""}
+      ${display.showBody ? excerpt(row, "body") : ""}${display.showLatestComment && row.latestComment ? excerpt(row, "comment") : ""}
     </article>`;
   }
 

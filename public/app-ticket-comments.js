@@ -41,10 +41,26 @@ export function createTicketCommentsModule(ctx) {
       return;
     }
     const form = event.target.closest?.("[data-comment-edit-form]");
+    if (form && !form.hidden && isCurrent() && event.key === "Escape" && !event.defaultPrevented && !ctx.isComposing(event)) {
+      event.preventDefault();
+      if (!event.repeat) void cancelCommentFromKeyboard(form);
+      return;
+    }
     if (!form || form.hidden || !isCurrent() || !ctx.isSaveShortcut(event)) return;
     event.preventDefault();
     const button = form.querySelector("[data-save-comment-id]");
     if (!event.repeat && button && !button.disabled) void saveCommentInline(button);
+  });
+
+  elements.commentForm.addEventListener("keydown", async event => {
+    if (event.key !== "Escape" || event.defaultPrevented || ctx.isComposing(event) || !isCurrent()) return;
+    event.preventDefault();
+    if (event.repeat || elements.commentBody.readOnly) return;
+    const scope = ctx.captureDialogScope();
+    if (!await ctx.confirmDiscardChanges(() => elements.commentBody.value.trim() ||
+        implementationRecords.hasDraft() || ctx.imageAttachments.isPending(elements.commentBody)) || !scope()) return;
+    resetCommentComposer();
+    elements.commentComposeToggle.focus({ preventScroll: true });
   });
 
   function inlineInputs() {
@@ -399,6 +415,17 @@ export function createTicketCommentsModule(ctx) {
     form.hidden = true;
     item.querySelector(".comment-display").hidden = false;
     ctx.syncDialogScrollLock?.();
+  }
+
+  async function cancelCommentFromKeyboard(form) {
+    const input = form.querySelector("[data-comment-edit-body]");
+    const scope = ctx.captureDialogScope();
+    if (input.readOnly || !await ctx.confirmDiscardChanges(() => input.value !== input.defaultValue ||
+        ctx.imageAttachments.isPending(input)) || !scope() || !form.isConnected) return;
+    const button = form.querySelector("[data-cancel-comment-edit]");
+    const entry = form.closest(".comment-item");
+    cancelCommentInlineEdit(button);
+    entry.querySelector("[data-toggle-comment-actions]")?.focus({ preventScroll: true });
   }
 
   async function saveCommentInline(saveButton) {
