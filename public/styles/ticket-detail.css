@@ -965,3 +965,17 @@ button.visit-marker:is(:hover, :focus-visible, [aria-expanded="true"]) {
 .ticket-visit-item-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); margin-block: var(--space-2); }
 .ticket-visit-list > li + li { border-top: 1px solid var(--border-soft); margin-top: var(--space-3); padding-top: var(--space-2); }
 .ticket-visit-expand { display: block; }
+
+::highlight(visit-edit) {
+  background-color: color-mix(in srgb, var(--warning) 20%, transparent);
+  text-decoration: underline var(--warning);
+}
+
+#visit-preview mark {
+  color: inherit;
+  background-color: color-mix(in srgb, var(--danger) 18%, transparent);
+}
+
+#visit-preview .ticket-visit-pair > div:nth-child(2) mark {
+  background-color: color-mix(in srgb, var(--accent) 20%, transparent);
+}
