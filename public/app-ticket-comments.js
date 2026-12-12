@@ -55,7 +55,7 @@ export function createTicketCommentsModule(ctx) {
   elements.commentForm.addEventListener("keydown", async event => {
     if (event.key !== "Escape" || event.defaultPrevented || ctx.isComposing(event) || !isCurrent()) return;
     event.preventDefault();
-    if (event.repeat || elements.commentBody.readOnly) return;
+    if (event.repeat) return;
     const scope = ctx.captureDialogScope();
     if (!await ctx.confirmDiscardChanges(() => elements.commentBody.value.trim() ||
         implementationRecords.hasDraft() || ctx.imageAttachments.isPending(elements.commentBody)) || !scope()) return;
@@ -420,7 +420,7 @@ export function createTicketCommentsModule(ctx) {
   async function cancelCommentFromKeyboard(form) {
     const input = form.querySelector("[data-comment-edit-body]");
     const scope = ctx.captureDialogScope();
-    if (input.readOnly || !await ctx.confirmDiscardChanges(() => input.value !== input.defaultValue ||
+    if (!await ctx.confirmDiscardChanges(() => input.value !== input.defaultValue ||
         ctx.imageAttachments.isPending(input)) || !scope() || !form.isConnected) return;
     const button = form.querySelector("[data-cancel-comment-edit]");
     const entry = form.closest(".comment-item");
