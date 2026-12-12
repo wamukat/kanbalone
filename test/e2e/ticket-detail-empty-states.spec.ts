@@ -41,7 +41,7 @@ test('first visit shows the body and empty relation controls keep their natural 
     await page.locator('#save-ticket-button').click();
     await expect.poll(async () => (await (await page.request.get(`${base}/api/tickets/${main.id}`)).json()).relatedIds).toEqual([other.id]);
     await page.reload(); await expect(page.locator('#ticket-visit-toggle')).toBeVisible(); await expect(page.locator('#ticket-visit-toggle')).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.locator('#ticket-visit-controls .visit-marker')).toBeVisible(); await expect(page.locator('#ticket-view-body')).toContainText(main.bodyMarkdown);
+    await expect(page.locator('.editor-dialog-heading-top .visit-marker')).toBeVisible(); await expect(page.locator('#ticket-view-body')).toContainText(main.bodyMarkdown);
     await page.goto(`${base}/tickets/${other.id}`); await expect(page.locator('#ticket-visit-toggle')).toBeHidden();
     await expect(page.locator('#editor-header-title')).toContainText(other.title);
     await page.evaluate(id => new Promise<void>(resolve => {

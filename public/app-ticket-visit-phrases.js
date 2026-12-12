@@ -52,6 +52,32 @@ function compare(before, after) {
   return ranges;
 }
 
+// Trim only identical complete sentences around the change. Keep inline Markdown
+// by slicing the rendered paragraph, never parsing fragments of the source.
+function narrowSentences(before, after) {
+  const paragraphs = [before, after].map(root => root.querySelector(":scope > p:only-child"));
+  if (paragraphs.some(p => !p || p.querySelector("a, img, br, code, input, .task-checkbox"))) return;
+  const segmenter = new Intl.Segmenter(getLocale(), { granularity: "sentence" });
+  const [oldText, newText] = paragraphs.map(p => [...segmenter.segment(p.textContent)]);
+  let first = 0, last = 0;
+  const count = Math.min(oldText.length, newText.length);
+  while (first < count && oldText[first].segment === newText[first].segment) first++;
+  while (last < count - first && oldText.at(-1 - last).segment === newText.at(-1 - last).segment) last++;
+  if (first + last === 0 || first + last === count) return;
+  for (const [i, tokens] of [oldText, newText].entries()) {
+    const p = paragraphs[i];
+    const start = tokens[first].index;
+    const end = tokens[tokens.length - last]?.index ?? p.textContent.length;
+    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+    let offset = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const length = node.length;
+      node.data = node.data.slice(Math.max(0, start - offset), Math.max(0, end - offset));
+      offset += length;
+    }
+  }
+}
+
 // Only change the disposable preview. Leave the report and editable DOM intact.
 export function focusPreview(popup) {
   const pair = popup.querySelector(".ticket-visit-pair");
@@ -87,6 +113,11 @@ export function focusPreview(popup) {
   }
   for (const range of ranges.flat()) {
     if (range && popup.contains(range.startContainer)) range.surroundContents(document.createElement("mark"));
+  }
+  narrowSentences(before, after);
+  if ([before, after].every(root => root.querySelector(":scope > p:only-child") &&
+      !root.querySelector("br, img, input, .task-checkbox") && root.textContent.trim().length <= 22)) {
+    pair.dataset.shortPair = "";
   }
 }
 

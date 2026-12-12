@@ -48,6 +48,7 @@ export default {
   "Current ticket": "通常表示",
   "Changes since last view": "前回表示からの変更",
   "Loading changes…": "変更を取得中…",
+  "Since previous view ({time})": "前回表示（{time}）以降",
   "Previous view": "前回表示",
   "This view": "今回表示",
   "Open activity": "履歴を開く",

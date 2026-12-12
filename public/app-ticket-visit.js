@@ -38,7 +38,7 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
   const updateNotice = dialog.querySelector("#ticket-visit-update");
   const storageNotice = dialog.querySelector("#ticket-visit-storage");
   const scroll = dialog.querySelector(".editor-scroll");
-  const gutter = createVisitGutter({ dialog, normal, controls, scroll, api });
+  const gutter = createVisitGutter({ dialog, normal, displayedTicket, scroll, api });
   const store = createTicketVisitStore();
   let viewing = false;
   let mode = "loading";

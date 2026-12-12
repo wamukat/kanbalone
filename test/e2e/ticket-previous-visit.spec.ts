@@ -503,6 +503,11 @@ test("inline comparisons share a gutter and preserve the ticket, scroll and save
     expect(new Set(initial.gutter).size).toBe(1);
     await markers.first().click();
     await expect(preview).toContainText("Priority");
+    expect((await preview.boundingBox())!.x).toBeGreaterThan((await markers.first().boundingBox())!.x + 28);
+    expect(await page.locator("#ticket-visit-toggle").evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x + 8, box.y + 8));
+    })).toBe(true);
     await markers.nth(1).click();
     await expect(preview.locator(".markdown strong")).toHaveText(["Thursday", "Friday"]);
     await expect(page.locator("#ticket-view-body")).toHaveClass(/visit-selected/);
@@ -522,6 +527,7 @@ test("inline comparisons share a gutter and preserve the ticket, scroll and save
     await expect(markers.nth(2)).toBeFocused();
     await markers.last().click();
     await expect(preview).toContainText("Added");
+    await expect(preview.locator("time")).toHaveAttribute("datetime", /T/);
     await markers.last().click();
     await expect(preview).toBeHidden();
     expect(await layout()).toEqual(initial);
