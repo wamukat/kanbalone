@@ -97,8 +97,10 @@ export async function createCompletionLane(request: APIRequestContext, baseUrl: 
 }
 
 export async function showCurrentTicket(page: Page) {
-  const current = page.locator("#ticket-visit-normal-tab");
-  if (await current.getAttribute("aria-selected") !== "true") await current.click();
+  await page.locator("#ticket-visit-controls").waitFor();
+  const toggle = page.locator("#ticket-visit-toggle");
+  if (await toggle.getAttribute("aria-expanded") === "true") await toggle.click();
+  await page.locator("#ticket-view").waitFor();
 }
 
 export async function selectBoardFilter(page: Page, kind: "lane" | "tag", name: string | null) {

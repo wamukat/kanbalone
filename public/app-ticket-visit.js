@@ -1,12 +1,34 @@
+import { createVisitGutter } from "./app-ticket-visit-gutter.js";
 import { t } from "./app-i18n.js";
 import { createTicketVisitStore, compareVisitOrder, isTicketVisit } from "./app-ticket-visit-store.js";
 import { createVisitMarkdown } from "./app-ticket-visit-markdown.js";
 import { setSectionHelpExpanded } from "./app-section-help.js";
 import { renderTicketVisit } from "./app-ticket-visit-renderer.js";
 
-export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showActivity, refreshNormal }) {
+// The detail, Task list and comparison are independent reads. Never advance the
+// saved observation to an endpoint that the current ticket did not display.
+function matchesDetail(ticket, state) {
+  if (!ticket || ticket.title !== state.title || ticket.bodyMarkdown !== state.bodyMarkdown ||
+      ticket.priority !== state.priority || ticket.isArchived !== state.isArchived ||
+      ticket.boardName !== state.board.label || ticket.laneName !== state.lane?.label ||
+      ticket.group?.name !== state.group?.label || ticket.parent?.title !== state.parent?.label ||
+      ticket.laneId !== (state.lane?.id ?? null) || ticket.parentTicketId !== (state.parent?.id ?? null) ||
+      (ticket.groupId ?? null) !== (state.group?.id ?? null)) return false;
+  return ["comments", "tags", "children", "blockers", "blockedBy", "related"].every(key => {
+    const rows = new Map(ticket[key].map(row => [row.id, row]));
+    return rows.size === state[key].length && state[key].every(item => {
+      const row = rows.get(item.id);
+      if (!row) return false;
+      if (key === "comments") return row.bodyMarkdown === item.bodyMarkdown && row.updater === item.updater;
+      if (key === "tags") return row.name === item.label && row.color === item.color;
+      return row.title === item.label;
+    });
+  });
+}
+
+export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showActivity, refreshNormal, displayedTicket, displayedTasks }) {
   const controls = dialog.querySelector("#ticket-visit-controls");
-  const tabs = dialog.querySelector("#ticket-visit-tabs");
+  const toggle = dialog.querySelector("#ticket-visit-toggle");
   const bodyLink = controls.querySelector('[data-ticket-jump="body"]');
   const relationLink = controls.querySelector('[data-ticket-jump="relations"]');
   const taskLink = controls.querySelector('[data-ticket-jump="tasks"]');
@@ -16,7 +38,7 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
   const updateNotice = dialog.querySelector("#ticket-visit-update");
   const storageNotice = dialog.querySelector("#ticket-visit-storage");
   const scroll = dialog.querySelector(".editor-scroll");
-  const tabButtons = [...tabs.querySelectorAll("button")];
+  const gutter = createVisitGutter({ dialog, normal, controls, scroll, api });
   const store = createTicketVisitStore();
   let viewing = false;
   let mode = "loading";
@@ -30,13 +52,14 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
     normal.hidden = !viewing || mode !== "normal";
     changes.hidden = !viewing || mode === "normal";
     controls.hidden = !viewing || mode === "loading";
-    for (const button of tabButtons) {
-      button.hidden = button.dataset.visitTab === "changes" && !hasBaseline;
-      const selected = button.dataset.visitTab === mode;
-      button.classList.toggle("active", selected);
-      button.setAttribute("aria-selected", String(selected));
-      button.tabIndex = selected ? 0 : -1;
+    toggle.hidden = !hasBaseline;
+    toggle.setAttribute("aria-expanded", String(mode === "changes"));
+    if (session?.result) {
+      const showComparison = mode === "changes";
+      const notices = showComparison ? content.querySelector("[data-visit-notices]") ?? changes : normal;
+      notices.append(updateNotice, storageNotice);
     }
+    gutter.show(viewing && mode === "normal");
   }
 
   function switchMode(next) {
@@ -83,6 +106,10 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
   });
 
   function syncTaskProgress(summary) {
+    if (session?.result?.current && summary) {
+      const view = session;
+      queueMicrotask(() => writeOutcome(view));
+    }
     taskProgress.textContent = summary ? `${summary.done}/${summary.total}` : "";
     taskProgress.hidden = !summary;
     taskLink.setAttribute("aria-label", summary ? t("Tasks completed: {done} of {total}", summary) : t("Tasks"));
@@ -95,6 +122,19 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
 
   function writeOutcome(view) {
     if (!viewing || !view.isCurrent() || !view.result?.current || view.result.saveError || view.saving) return;
+    const tasks = displayedTasks();
+    if (!tasks || view.didUpdate) return;
+    const shown = view.result.current.state;
+    const matchesTasks = tasks.length === shown.tasks.length && tasks.every((task, i) => {
+      const item = shown.tasks[i];
+      return task.number === item.number && task.bodyMarkdown === item.bodyMarkdown && task.done === item.done;
+    });
+    if (!matchesTasks || !matchesDetail(displayedTicket(), shown)) {
+      view.didUpdate = true;
+      gutter.invalidate();
+      updateNotice.hidden = false;
+      return;
+    }
     view.saving = true;
     // This endpoint has already been rendered. Closing now keeps the saved
     // observation, while an endpoint that arrived after close never reaches here.
@@ -122,6 +162,7 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
       clearTimeout(session.checkTimer);
       session.controller.abort();
     }
+    gutter.reset();
     session = undefined;
     mode = "loading";
     hasBaseline = false;
@@ -139,11 +180,9 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
     let hasChanges = false;
     content.innerHTML = renderTicketVisit(result, escapeHtml, values => fullText.push(values) - 1, value => { hasChanges = value; }, text => markdownTexts.push(text) - 1);
     if (session) markdown.observe(markdownTexts, session);
-    const showComparison = hasChanges || (result.kind === "error" && hasBaseline);
-    storageNotice.hidden = showComparison || !result.saveError;
-    const notices = showComparison ? content.querySelector("[data-visit-notices]") ?? changes : normal;
-    notices.append(updateNotice, storageNotice);
-    return hasChanges;
+    storageNotice.hidden = !result.saveError;
+    toggle.classList.toggle("has-changes", hasChanges);
+    if (hasChanges) gutter.prepare(session, content, markdownTexts);
   }
 
   async function refreshCurrentView(view) {
@@ -177,6 +216,11 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
       if (current.ticketId !== ticketId || current.state?.board?.id !== boardId || typeof current.fingerprint !== "string") {
         throw new Error("Snapshot does not match the displayed ticket");
       }
+      if (!matchesDetail(displayedTicket(), current.state)) {
+        await refreshNormal();
+        if (!isCurrent()) return;
+        if (!matchesDetail(displayedTicket(), current.state)) throw new Error("Ticket changed during comparison");
+      }
       const valid = isTicketVisit(stored, ticketId);
       const order = valid ? compareVisitOrder(current, stored) : 0;
       const matches = order > 0 || (order === 0 && stored?.stateFingerprint === current.stateFingerprint);
@@ -185,8 +229,8 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
       view.allowRollback = valid && stored.series === current.series && order < 0;
       view.result = { before, current, kind: stored && !before ? "expired" : "ready", saveError };
       hasBaseline = Boolean(before);
-      const hasChanges = render(view.result);
-      mode = hasChanges ? "changes" : "normal";
+      render(view.result);
+      mode = "normal";
       applyMode();
       writeOutcome(view);
       if (view.checkQueued) scheduleUpdateCheck();
@@ -216,11 +260,15 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
         const shown = view.result.current;
         if (view.isCurrent() && latest.series === shown.series && latest.fingerprint !== shown.fingerprint) {
           view.didUpdate = true;
+          gutter.invalidate();
           updateNotice.hidden = false;
           if (viewing && mode === "normal") void refreshCurrentView(view);
         }
       } catch (error) {
-        if (view.isCurrent() && error.status === 404) updateNotice.hidden = false;
+        if (view.isCurrent() && error.status === 404) {
+          gutter.invalidate();
+          updateNotice.hidden = false;
+        }
       } finally {
         view.checking = false;
         if (view.checkQueued && view.isCurrent()) scheduleUpdateCheck();
@@ -228,18 +276,7 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
     }, 150);
   }
 
-  for (const button of tabButtons) {
-    button.addEventListener("click", () => switchMode(button.dataset.visitTab));
-    button.addEventListener("keydown", event => {
-      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-      event.preventDefault();
-      const available = tabButtons.filter(tab => !tab.hidden);
-      const next = event.key === "Home" ? available[0] : event.key === "End" ? available.at(-1) :
-        available.find(other => other !== button) ?? button;
-      switchMode(next.dataset.visitTab);
-      next.focus({ preventScroll: true });
-    });
-  }
+  toggle.addEventListener("click", () => switchMode(mode === "normal" ? "changes" : "normal"));
 
   changes.addEventListener("click", event => {
     if (!event.target.closest("[data-visit-history]")) return;

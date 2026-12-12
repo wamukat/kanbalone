@@ -121,6 +121,12 @@ export function createEditorModule(ctx) {
     api: ctx.api,
     escapeHtml: ctx.escapeHtml,
     showActivity: detailModule.openVisitActivity,
+    displayedTicket: () => state.dialogTicket && ({
+      ...state.dialogTicket,
+      boardName: state.boardDetail?.board.name,
+      laneName: state.boardDetail?.lanes.find(lane => lane.id === state.dialogTicket.laneId)?.name,
+    }),
+    displayedTasks: () => tasksModule.displayedTasks(),
     refreshNormal: () => refreshDialogTicket(state.editingTicketId, null, { onlyIfPristine: true }).catch(() => null),
   });
 

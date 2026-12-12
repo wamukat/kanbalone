@@ -29,7 +29,7 @@ test("direct links keep section navigation and drafts inside the ticket dialog",
     await expect.poll(async () => (await page.locator("#editor-dialog").boundingBox())?.width).toBe(720);
     const scroll = page.locator("#editor-dialog .editor-scroll");
     const jump = async (name: string) => destination(page, name).press("Enter");
-    await expect(page.locator("#ticket-visit-changes-tab")).toBeHidden();
+    await expect(page.locator("#ticket-visit-toggle")).toBeHidden();
     await expect(page.locator(".ticket-section-nav a")).toHaveCount(4);
     await jump("relations");
     await expect(page.locator("#ticket-relations")).toBeFocused();

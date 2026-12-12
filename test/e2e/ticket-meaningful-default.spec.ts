@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { buildApp, closeTestApp, createDbFile, getFreePort, createBoard, createTicket } from './helpers.js';
 import path from 'node:path';
 const baseline = Boolean(process.env.EVIDENCE_BASELINE_PUBLIC);
-test('the initial view prioritizes readable changes, otherwise the ticket body', async ({ page }) => {
+test('the initial view keeps changes alongside the current ticket', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => localStorage.setItem('kanbalone:language', 'ja'));
   const app = buildApp({ dbFile: createDbFile(), staticDir: process.env.EVIDENCE_BASELINE_PUBLIC || path.join(process.cwd(), 'public') });
@@ -19,33 +19,33 @@ test('the initial view prioritizes readable changes, otherwise the ticket body',
         const r = indexedDB.open('kanbalone-previous-visit'); r.onupgradeneeded = () => r.transaction?.abort(); r.onerror = () => resolve(undefined); r.onsuccess = () => { const db = r.result; const tx = db.transaction('tickets'); const g = tx.objectStore('tickets').get(id); g.onsuccess = () => resolve(g.result?.fingerprint); tx.oncomplete = () => db.close(); };
       }), ticket.id)).toBe(snapshot.fingerprint);
     };
-    const normal = page.locator('#ticket-visit-normal-tab'), changes = page.locator('#ticket-visit-changes-tab');
+    const normal = page.locator('#ticket-view'), changes = page.locator('#ticket-visit-toggle');
     await page.goto(`${base}/tickets/${ticket.id}`); await saved();
-    await expect(normal).toHaveAttribute('aria-selected', 'true'); await expect(changes).toBeHidden();
+    await expect(normal).toBeVisible(); await expect(changes).toBeHidden();
     await page.reload(); await saved();
-    await expect(baseline ? changes : normal).toHaveAttribute('aria-selected', 'true');
+    await expect(baseline ? page.locator('#ticket-visit-changes') : normal).toBeVisible();
     if (process.env.EVIDENCE_DIR) await page.screenshot({ path: `${process.env.EVIDENCE_DIR}/unchanged.png` });
     if (baseline) return;
     await expect(page.locator('#ticket-view-body')).toContainText(body);
     // A previous observation still permits explicit inspection of its range and activity.
     await changes.click(); await expect(page.locator('#ticket-visit-changes')).toContainText('前回表示からの変更なし');
-    await normal.click();
+    await changes.click();
     const patch = async (bodyMarkdown: string) => expect((await page.request.patch(root, { data: { bodyMarkdown } })).status()).toBe(200);
     await patch('一時的な変更'); await patch(body); await page.reload(); await saved();
-    await expect(normal).toHaveAttribute('aria-selected', 'true');
+    await expect(normal).toBeVisible();
     await patch(body + '\n新しい確認事項'); await page.reload(); await saved();
-    await expect(changes).toHaveAttribute('aria-selected', 'true'); await expect(page.locator('#ticket-visit-changes')).toContainText('新しい確認事項');
+    await expect(normal).toBeVisible(); await expect(normal.locator('.visit-marker')).toBeVisible(); await expect(page.locator('#ticket-visit-changes')).toContainText('新しい確認事項');
     if (process.env.EVIDENCE_DIR) await page.screenshot({ path: `${process.env.EVIDENCE_DIR}/changed.png` });
-    await page.reload(); await saved(); await expect(normal).toHaveAttribute('aria-selected', 'true');
+    await page.reload(); await saved(); await expect(normal).toBeVisible();
     expect((await page.request.post(root + '/comments', { data: { bodyMarkdown: 'レビューコメント' } })).status()).toBe(201);
-    await page.reload(); await saved(); await expect(changes).toHaveAttribute('aria-selected', 'true'); await expect(page.locator('#ticket-visit-changes')).toContainText('レビューコメント');
+    await page.reload(); await saved(); await expect(normal).toBeVisible(); await expect(normal.locator('.visit-marker')).toBeVisible(); await expect(page.locator('#ticket-visit-changes')).toContainText('レビューコメント');
     expect((await page.request.post(root + '/tasks', { data: { bodyMarkdown: '公開を確認' } })).status()).toBe(201);
-    await page.reload(); await saved(); await expect(changes).toHaveAttribute('aria-selected', 'true'); await expect(page.locator('#ticket-visit-changes')).toContainText('公開を確認');
-    await page.reload(); await saved(); await expect(normal).toHaveAttribute('aria-selected', 'true');
+    await page.reload(); await saved(); await expect(normal).toBeVisible(); await expect(normal.locator('.visit-marker')).toBeVisible(); await expect(page.locator('#ticket-visit-changes')).toContainText('公開を確認');
+    await page.reload(); await saved(); await expect(normal).toBeVisible();
     await page.addInitScript(() => {
       IDBObjectStore.prototype.put = function () { const request = this.get(1); this.transaction.abort(); return request; };
     });
-    await page.reload(); await expect(normal).toHaveAttribute('aria-selected', 'true');
+    await page.reload(); await expect(normal).toBeVisible();
     await expect(page.locator('#ticket-visit-storage')).toBeVisible();
     await expect(page.locator('#ticket-view-body')).toContainText(body);
     const stored = await (await page.request.get(root)).json(); expect(stored.bodyMarkdown).toBe(body + '\n新しい確認事項');

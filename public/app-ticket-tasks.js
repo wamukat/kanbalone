@@ -498,6 +498,7 @@ export function createTicketTasks(host, ctx) {
   return {
     open,
     reset,
+    displayedTasks: () => active?.progressKnown ? active.tasks : null,
     refresh: () => active ? load(active) : Promise.resolve(),
     hasUnsaved,
     isSaving: () => active?.busy === true,
