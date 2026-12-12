@@ -3,6 +3,7 @@ import { buildBodyDiffRows } from "./app-ticket-detail-renderers.js";
 import { getPriorityLevel } from "./app-priority.js";
 import { renderTag } from "./app-tags.js";
 import { icon } from "./icons.js";
+import { visitItemChanges } from "./app-ticket-visit-items.js";
 
 const textLimit = 12000;
 const lineLimit = 24;
@@ -65,23 +66,20 @@ function renderChanges(before, after, e, label, registerText, reportChanges, reg
   const list = items => items.length ? '<ul class="ticket-visit-list">' + items.join("") + '</ul>' : "";
   const comment = id => e(t("Comment #{id}", { id }));
   const task = number => e(t("Task #{number}", { number }));
-  const comments = compareCollection(before.comments, after.comments, "id",
-    commentItem => item(comment(commentItem.id), action("added", "Added"), markdown(commentItem.bodyMarkdown),
-      ' <bdi class="muted">' + (commentItem.updater ? e(commentItem.updater) : label("Not recorded")) + '</bdi>'),
-    commentItem => item(comment(commentItem.id), action("removed", "Deletion"), hint("Show previous text", markdown(commentItem.bodyMarkdown))),
-    (oldItem, newItem) => oldItem.bodyMarkdown === newItem.bodyMarkdown ? "" :
-      item(comment(newItem.id), action("changed", "Edited"), textPair(oldItem.bodyMarkdown, newItem.bodyMarkdown)));
-  const tasks = compareCollection(before.tasks, after.tasks, "number",
-    taskItem => item(task(taskItem.number), action("added", "Added") + " · " + status(taskItem.done), markdown(taskItem.bodyMarkdown)),
-    taskItem => item(task(taskItem.number), action("removed", "Deletion"), hint("Show previous text", markdown(taskItem.bodyMarkdown))),
-    (oldItem, newItem) => {
-      const edited = oldItem.bodyMarkdown !== newItem.bodyMarkdown;
-      const changedStatus = oldItem.done !== newItem.done;
-      if (!edited && !changedStatus) return "";
-      const statusChange = changedStatus ? action("changed", newItem.done ? "Completed" : "Reopened") + " " + change(status(oldItem.done), status(newItem.done)) : "";
-      return item(task(newItem.number), (edited ? action("changed", "Body edited") + " " : "") + statusChange,
-        edited ? textPair(oldItem.bodyMarkdown, newItem.bodyMarkdown) : markdown(newItem.bodyMarkdown));
-    });
+  const changes = visitItemChanges(before, after);
+  const comments = changes.comments.map(({ kind, previous, current }) => {
+    if (kind === "removed") return item(comment(previous.id), action("removed", "Deletion"), hint("Show previous text", markdown(previous.bodyMarkdown)));
+    if (kind === "added") return item(comment(current.id), action("added", "Added"), markdown(current.bodyMarkdown),
+      ' <bdi class="muted">' + (current.updater ? e(current.updater) : label("Not recorded")) + '</bdi>');
+    return item(comment(current.id), action("changed", "Edited"), textPair(previous.bodyMarkdown, current.bodyMarkdown));
+  });
+  const tasks = changes.tasks.map(({ kind, previous, current, edited, statusChanged }) => {
+    if (kind === "removed") return item(task(previous.number), action("removed", "Deletion"), hint("Show previous text", markdown(previous.bodyMarkdown)));
+    if (kind === "added") return item(task(current.number), action("added", "Added") + " · " + status(current.done), markdown(current.bodyMarkdown));
+    const statusChange = statusChanged ? action("changed", current.done ? "Completed" : "Reopened") + " " + change(status(previous.done), status(current.done)) : "";
+    return item(task(current.number), (edited ? action("changed", "Body edited") + " " : "") + statusChange,
+      edited ? textPair(previous.bodyMarkdown, current.bodyMarkdown) : markdown(current.bodyMarkdown));
+  });
 
   const attrs = [];
   const prop = (title, content) => {

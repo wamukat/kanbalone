@@ -9,6 +9,38 @@ import type { HTTPMethods } from "fastify";
 import { buildApp } from "../src/app.js";
 // @ts-expect-error The browser renderer is a JavaScript module without declaration output.
 import { renderTicketVisit } from "../public/app-ticket-visit-renderer.js";
+// @ts-expect-error The browser model is a JavaScript module without declaration output.
+import { visitItemChanges } from "../public/app-ticket-visit-items.js";
+
+test("visit changes use stable item identity and combine edits with completion", () => {
+  const original = { number: 7, bodyMarkdown: "Draft", done: false };
+  const edited = { ...original, bodyMarkdown: "Checked", done: true };
+  const added = { ...edited, number: 9 };
+  const previous = { id: 2, bodyMarkdown: "Same text" };
+  const replacement = { ...previous, id: 3 };
+  const before = { tasks: [original], comments: [previous] };
+  const current = { tasks: [added, edited], comments: [replacement] };
+  assert.deepEqual(visitItemChanges(before, current), {
+    tasks: [
+      { kind: "added", current: added },
+      { kind: "changed", previous: original, current: edited, edited: true, statusChanged: true },
+    ],
+    comments: [{ kind: "added", current: replacement }, { kind: "removed", previous }],
+  });
+  assert.deepEqual(visitItemChanges(undefined, current), { tasks: [], comments: [] });
+  assert.deepEqual(visitItemChanges(current, structuredClone(current)), { tasks: [], comments: [] });
+});
+
+test("a reopened task and an appended comment keep their earlier values", () => {
+  const task = { number: 4, bodyMarkdown: "Review", done: true };
+  const comment = { id: 8, bodyMarkdown: "Notes" };
+  const reopened = { ...task, done: false };
+  const appended = { ...comment, bodyMarkdown: "Notes\n\n- More" };
+  assert.deepEqual(visitItemChanges({ tasks: [task], comments: [comment] }, { tasks: [reopened], comments: [appended] }), {
+    tasks: [{ kind: "changed", previous: task, current: reopened, edited: false, statusChanged: true }],
+    comments: [{ kind: "changed", previous: comment, current: appended, edited: true, statusChanged: false }],
+  });
+});
 
 function requestWith(app: ReturnType<typeof buildApp>) {
   return async (method: HTTPMethods, url: string, status: number, payload?: object) => {
