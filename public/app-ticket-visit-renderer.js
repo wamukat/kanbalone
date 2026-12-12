@@ -69,15 +69,16 @@ function renderChanges(before, after, e, label, registerText, reportChanges, reg
   const task = number => e(t("Task #{number}", { number }));
   const changes = visitItemChanges(before, after);
   const comments = changes.comments.map(({ kind, previous, current }) => {
-    if (kind === "removed") return item(kind, previous.id, comment(previous.id), action("removed", "Deletion"), hint("Show previous text", markdown(previous.bodyMarkdown)));
+    if (kind === "removed") return item(kind, previous.id, comment(previous.id), action("removed", "Deletion"),
+      hint("Show previous text", markdown(previous.bodyMarkdown)), previous.updater ? ' <bdi class="muted">' + e(previous.updater) + '</bdi>' : "");
     if (kind === "added") return item(kind, current.id, comment(current.id), action("added", "Added"), markdown(current.bodyMarkdown),
       ' <bdi class="muted">' + (current.updater ? e(current.updater) : label("Not recorded")) + '</bdi>');
     return item(kind, current.id, comment(current.id), action("changed", "Edited"), textPair(previous.bodyMarkdown, current.bodyMarkdown));
   });
   const tasks = changes.tasks.map(({ kind, previous, current, edited, statusChanged }) => {
-    if (kind === "removed") return item(kind, previous.number, task(previous.number), action("removed", "Deletion"), hint("Show previous text", markdown(previous.bodyMarkdown)));
+    if (kind === "removed") return item(kind, previous.number, task(previous.number), action("removed", "Deletion") + " · " + status(previous.done), hint("Show previous text", markdown(previous.bodyMarkdown)));
     if (kind === "added") return item(kind, current.number, task(current.number), action("added", "Added") + " · " + status(current.done), markdown(current.bodyMarkdown));
-    const statusChange = statusChanged ? action("changed", current.done ? "Completed" : "Reopened") + " " + change(status(previous.done), status(current.done)) : "";
+    const statusChange = statusChanged ? '<span data-visit-status>' + action("changed", current.done ? "Completed" : "Reopened") + " " + change(status(previous.done), status(current.done)) + "</span>" : "";
     return item(kind, current.number, task(current.number), (edited ? action("changed", "Body edited") + " " : "") + statusChange,
       edited ? textPair(previous.bodyMarkdown, current.bodyMarkdown) : markdown(current.bodyMarkdown));
   });

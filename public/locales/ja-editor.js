@@ -81,6 +81,7 @@ export default {
   "None": "なし",
   "No color": "色なし",
   "Edited": "編集",
+  "Status only": "状態のみ",
   "Completed": "完了",
   "Done": "完了",
   "Reopened": "再開",

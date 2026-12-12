@@ -979,3 +979,55 @@ button.visit-marker:is(:hover, :focus-visible, [aria-expanded="true"]) {
 #visit-preview .ticket-visit-pair > div:nth-child(2) mark {
   background-color: color-mix(in srgb, var(--accent) 20%, transparent);
 }
+
+.visit-marker small {
+  position: absolute;
+  inset: auto -2px -3px auto;
+  background: var(--panel);
+  color: var(--danger);
+  padding-inline: 2px;
+  font-size: var(--font-size-tiny);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+  border-radius: var(--radius-control);
+}
+
+.visit-status-changed > [data-task-done]:not(:focus-visible) {
+  outline: 1px solid var(--warning);
+  outline-offset: 2px;
+}
+
+.visit-summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--font-size-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.ticket-task-heading { container-type: inline-size; }
+.ticket-task-heading > .visit-summary { margin-inline-end: auto; }
+
+@container (max-width: 560px) {
+  .ticket-task-heading > .visit-summary {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 0 var(--space-2);
+    line-height: var(--space-4);
+  }
+}
+.visit-total-added { color: var(--success); }
+.visit-total-removed { color: var(--danger); }
+.comments-section > .visit-summary {
+  grid-area: 1 / 1;
+  align-self: center;
+  justify-self: start;
+  margin-inline-start: 44px;
+}
+
+.comments-section:has(> .visit-summary) > .comment-compose-toggle { grid-area: 1 / 1; }
+
+/* The composer moves the toggle into its own header while editing. */
+.comments-section:not(:has(> .comment-compose-toggle)) > .visit-summary { display: none; }
