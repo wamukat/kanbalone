@@ -41,7 +41,7 @@ export function renderTicketVisit(result, escape, registerText = () => "", repor
 }
 
 function renderChanges(before, after, e, label, registerText, reportChanges, registerMarkdown) {
-  const heading = (title, content) => content ? '<section class="ticket-visit-section"><h3>' + label(title) + '</h3>' + content + '</section>' : "";
+  const heading = (key, title, content) => content ? '<section class="ticket-visit-section" data-visit-section="' + key + '"><h3>' + label(title) + '</h3>' + content + '</section>' : "";
   const status = done => label(done ? "Done" : "Open");
   const priority = value => e(getPriorityLevel(value).label);
   const none = label("None");
@@ -61,23 +61,24 @@ function renderChanges(before, after, e, label, registerText, reportChanges, reg
     markdown(oldValue) + '</div><div><strong>' + label("After") + '</strong>' + markdown(newValue) + '</div></div>' +
     hint("Diff details", textDifference(oldValue, newValue, e, label, fullText));
   const textSection = before.bodyMarkdown === after.bodyMarkdown ? "" : textPair(before.bodyMarkdown, after.bodyMarkdown);
-  const item = (name, actionLabel, content, metadata = "") => '<li><div class="ticket-visit-item-meta"><strong>' + name +
+  const item = (kind, id, name, actionLabel, content, metadata = "") =>
+    '<li data-visit-item="' + e(id) + '" data-visit-action="' + kind + '"><div class="ticket-visit-item-meta"><strong>' + name +
     '</strong> ' + actionLabel + metadata + '</div>' + content + '</li>';
   const list = items => items.length ? '<ul class="ticket-visit-list">' + items.join("") + '</ul>' : "";
   const comment = id => e(t("Comment #{id}", { id }));
   const task = number => e(t("Task #{number}", { number }));
   const changes = visitItemChanges(before, after);
   const comments = changes.comments.map(({ kind, previous, current }) => {
-    if (kind === "removed") return item(comment(previous.id), action("removed", "Deletion"), hint("Show previous text", markdown(previous.bodyMarkdown)));
-    if (kind === "added") return item(comment(current.id), action("added", "Added"), markdown(current.bodyMarkdown),
+    if (kind === "removed") return item(kind, previous.id, comment(previous.id), action("removed", "Deletion"), hint("Show previous text", markdown(previous.bodyMarkdown)));
+    if (kind === "added") return item(kind, current.id, comment(current.id), action("added", "Added"), markdown(current.bodyMarkdown),
       ' <bdi class="muted">' + (current.updater ? e(current.updater) : label("Not recorded")) + '</bdi>');
-    return item(comment(current.id), action("changed", "Edited"), textPair(previous.bodyMarkdown, current.bodyMarkdown));
+    return item(kind, current.id, comment(current.id), action("changed", "Edited"), textPair(previous.bodyMarkdown, current.bodyMarkdown));
   });
   const tasks = changes.tasks.map(({ kind, previous, current, edited, statusChanged }) => {
-    if (kind === "removed") return item(task(previous.number), action("removed", "Deletion"), hint("Show previous text", markdown(previous.bodyMarkdown)));
-    if (kind === "added") return item(task(current.number), action("added", "Added") + " · " + status(current.done), markdown(current.bodyMarkdown));
+    if (kind === "removed") return item(kind, previous.number, task(previous.number), action("removed", "Deletion"), hint("Show previous text", markdown(previous.bodyMarkdown)));
+    if (kind === "added") return item(kind, current.number, task(current.number), action("added", "Added") + " · " + status(current.done), markdown(current.bodyMarkdown));
     const statusChange = statusChanged ? action("changed", current.done ? "Completed" : "Reopened") + " " + change(status(previous.done), status(current.done)) : "";
-    return item(task(current.number), (edited ? action("changed", "Body edited") + " " : "") + statusChange,
+    return item(kind, current.number, task(current.number), (edited ? action("changed", "Body edited") + " " : "") + statusChange,
       edited ? textPair(previous.bodyMarkdown, current.bodyMarkdown) : markdown(current.bodyMarkdown));
   });
 
@@ -111,9 +112,9 @@ function renderChanges(before, after, e, label, registerText, reportChanges, reg
     prop(title, entries.map(entry => '<span class="ticket-visit-value">' + entry + '</span>').join(""));
   }
 
-  const sections = heading("Ticket body", textSection) +
-    heading("Attributes and relationships", attrs.length ? '<dl class="ticket-visit-attributes">' + attrs.join("") + '</dl>' : "") +
-    heading("Comments", list(comments)) + heading("Task", list(tasks));
+  const sections = heading("body", "Ticket body", textSection) +
+    heading("attributes", "Attributes and relationships", attrs.length ? '<dl class="ticket-visit-attributes">' + attrs.join("") + '</dl>' : "") +
+    heading("comments", "Comments", list(comments)) + heading("tasks", "Task", list(tasks));
   reportChanges(Boolean(sections));
   return sections ||
     '<div class="ticket-visit-notice"><strong>' + label("No changes since last view") + '</strong><p>' +

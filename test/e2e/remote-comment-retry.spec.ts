@@ -105,7 +105,7 @@ for (const language of ["en", "ja"]) test(`remote retry requires review and canc
       }
       await page.keyboard.press("Escape");
       await page.locator(`.ticket-card[data-ticket-id="${ticket.id}"] .ticket-link`).click();
-      await page.getByRole("tab", { name: "Current ticket", exact: true }).click();
+      await expect(page.locator("#ticket-view")).toBeVisible();
       await expect(warning).toHaveCount(0);
     }
     await review.click();
@@ -115,7 +115,7 @@ for (const language of ["en", "ja"]) test(`remote retry requires review and canc
     expect(sentBody).toBe("Saved revision to send");
     expect(db.getComment(comment.id)?.sync.remoteCommentId).toBe("mock-2");
     await page.reload();
-    await page.getByRole("tab", { name: language === "ja" ? "通常表示" : "Current ticket", exact: true }).click();
+    await expect(page.locator("#ticket-view")).toBeVisible();
     await expect(page.locator(".comment-sync-pill-pushed")).toBeVisible();
     expect((await (await page.request.get(`${baseUrl}/api/comments/${comment.id}`)).json()).sync.remoteCommentId).toBe("mock-2");
   } finally { await page.close(); await closeTestApp(app); db.close(); }

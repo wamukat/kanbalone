@@ -41,6 +41,7 @@ test('rendered before/after, comment and Task retain Markdown and the saved comp
     expect((await page.request.post(f.api + '/comments', { data: { bodyMarkdown: comment, updater: 'Reviewer' } })).ok()).toBe(true);
     expect((await page.request.post(f.api + '/tasks', { data: { bodyMarkdown: '**表示確認**\n- [x] 見出し・表・コード\n- [ ] 比較基準を確認' } })).ok()).toBe(true);
     await page.reload();
+    if (!process.env.VISIT_BASELINE) await page.locator('#ticket-visit-toggle').click();
     await expect(changes(page)).toBeVisible();
     await expect.poll(() => savedBody(page, f.ticket.id)).toBe(after);
     if (!process.env.VISIT_BASELINE) {
@@ -80,6 +81,7 @@ test('long complete Markdown expands, failures retry safely, and oversized text 
     let fail = true;
     await page.route('**/api/markdown/preview', route => fail ? route.fulfill({ status: 503, json: { error: 'test failure' } }) : route.continue());
     await page.reload();
+    if (!process.env.VISIT_BASELINE) await page.locator('#ticket-visit-toggle').click();
     const pair = changes(page).locator('.ticket-visit-pair > div').nth(1);
     await expect(pair).toContainText('書式を表示できない');
     await expect.poll(() => savedBody(page, f.ticket.id)).toBe(body);
@@ -106,6 +108,7 @@ test('long complete Markdown expands, failures retry safely, and oversized text 
     const large = '# Large\n' + 'plain line\n'.repeat(10000) + 'COMPLETE END';
     expect((await page.request.patch(f.api, { data: { bodyMarkdown: large } })).ok()).toBe(true);
     await page.reload();
+    if (!process.env.VISIT_BASELINE) await page.locator('#ticket-visit-toggle').click();
     const oversized = changes(page).locator('.ticket-visit-pair > div').nth(1);
     await oversized.scrollIntoViewIfNeeded();
     await expect(oversized).toContainText('長文のため');
@@ -126,7 +129,9 @@ test('a delayed preview never replaces the next ticket', async ({ page }) => {
     const requested = new Promise<void>(resolve => { arrived = resolve; });
     let completed = 0;
     await page.route('**/api/markdown/preview', async route => { const response = await route.fetch(); arrived(); await pending; await route.fulfill({ response }); completed++; });
-    await page.reload(); await requested;
+    await page.reload();
+    if (!process.env.VISIT_BASELINE) await page.locator('#ticket-visit-toggle').click();
+    await requested;
     await page.keyboard.press('Escape');
     await page.locator(`.ticket-card[data-ticket-id="${b.id}"] .ticket-link`).click();
     await expect(page.locator('#ticket-view-body')).toContainText('Keep B');
@@ -147,6 +152,7 @@ test('edited collection text has rendered pairs and deleted text stays folded', 
     const removed = await createComment('**Removed comment**');
     const task = await (await page.request.post(f.api + '/tasks', { data: { bodyMarkdown: '**Original task**' } })).json();
     await page.reload();
+    if (!process.env.VISIT_BASELINE) await page.locator('#ticket-visit-toggle').click();
     await expect(changes(page)).toContainText('Original task');
     // Reading the whole snapshot persists collection state with the same endpoint.
     await expect.poll(() => page.evaluate(id => new Promise<number>(resolve => {
@@ -157,6 +163,7 @@ test('edited collection text has rendered pairs and deleted text stays folded', 
     expect((await page.request.delete(`${f.base}/api/comments/${removed.id}`)).ok()).toBe(true);
     expect((await page.request.patch(`${f.api}/tasks/${task.number}`, { data: { bodyMarkdown: '**Edited task**', done: true, expectedRevision: task.revision } })).ok()).toBe(true);
     await page.reload();
+    if (!process.env.VISIT_BASELINE) await page.locator('#ticket-visit-toggle').click();
     const comments = changes(page).locator('.ticket-visit-section').filter({ has: page.getByRole('heading', { name: 'コメント', exact: true }) });
     await expect(comments.locator('.ticket-visit-pair .markdown strong')).toHaveText(['Original comment', 'Edited comment']);
     const deleted = comments.locator('li').filter({ hasText: 'Removed comment' });

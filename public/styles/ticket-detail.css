@@ -646,12 +646,84 @@ a.ticket-external-reference-ref:hover {
   border-bottom: 1px solid color-mix(in srgb, var(--text-muted) 16%, transparent);
 }
 
-.ticket-visit-controls .ticket-visit-tabs {
-  flex-wrap: wrap;
-  min-width: 0;
-  padding-bottom: 0;
-  border-bottom: 0;
+#ticket-visit-toggle {
+  font-size: var(--font-size-label);
+  color: var(--text-muted);
+  min-height: 28px;
+  padding: var(--space-1) var(--space-2);
 }
+
+#ticket-visit-toggle.has-changes { color: var(--accent); }
+#ticket-visit-toggle[aria-expanded="true"] { background: var(--accent-soft); }
+
+.visit-marked {
+  position: relative;
+  padding-inline-start: 32px;
+}
+
+.visit-rail {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 28px;
+}
+
+button.visit-marker {
+  --ink: var(--warning);
+  width: 28px;
+  min-height: 28px;
+  height: 28px;
+  padding: 5px;
+  color: var(--ink);
+  border: 0;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+
+.visit-rail .visit-marker { position: absolute; left: 0; }
+.visit-marker[data-visit-kind="added"] { --ink: var(--success); }
+.visit-marker[data-visit-kind="removed"] { --ink: var(--danger); }
+.visit-marker svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+button.visit-marker:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--ink) 20%, var(--panel));
+  outline: 1px solid var(--ink);
+}
+
+.visit-selected, .visit-pointed {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+#visit-preview {
+  position: fixed;
+  z-index: 10;
+  width: max-content;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-3);
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--shadow-popover);
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-body);
+}
+
+#visit-preview :is(dl, dd, .ticket-visit-pair, .ticket-visit-item-meta) { margin: 0; }
+#visit-preview > li { list-style: none; }
+#visit-preview > li + li { border-top: 1px solid var(--border-soft); margin-top: var(--space-2); }
+#visit-preview .ticket-visit-pair > div { padding: var(--space-2); }
+#visit-preview .ticket-visit-pair > div > strong { margin-bottom: var(--space-1); }
+#visit-preview .ticket-visit-markdown-content > :first-child { margin-top: 0; }
+#visit-preview .markdown :is(h1, h2, h3) { font-size: var(--font-size-section-title); }
 
 .ticket-section-nav {
   display: flex;

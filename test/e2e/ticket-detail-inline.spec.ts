@@ -31,7 +31,9 @@ test("header context wraps and keeps Group navigation separate from dialog dragg
     await expect(page.locator("#ticket-view-body")).toBeVisible();
     expect((await page.request.patch(`${baseUrl}/api/tickets/${ticket.id}`, { data: { priority: 3 } })).ok()).toBe(true);
     await page.reload();
-    await expect(page.locator("#ticket-visit-changes")).toBeVisible();
+    await page.locator("#ticket-visit-controls .visit-marker").click();
+    await expect(page.locator("#visit-preview")).toContainText("Priority");
+    await page.keyboard.press("Escape");
     await expect(page.locator(".editor-header .ticket-lane-meta")).toBeVisible();
     await showCurrentTicket(page);
     await page.locator("[data-detail-edit='body']").click();

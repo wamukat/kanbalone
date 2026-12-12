@@ -16,7 +16,7 @@ test('first visit shows the body and empty relation controls keep their natural 
     await page.goto(`${base}/tickets/${main.id}`);
     await expect(page.locator('#ticket-visit-content')).not.toContainText('読み込み中');
     if (baseline) await expect(page.locator('#ticket-visit-changes')).toBeVisible();
-    else { await expect(page.locator('#ticket-view-body')).toContainText(main.bodyMarkdown); await expect(page.locator('#ticket-visit-changes-tab')).toBeHidden(); }
+    else { await expect(page.locator('#ticket-view-body')).toContainText(main.bodyMarkdown); await expect(page.locator('#ticket-visit-toggle')).toBeHidden(); }
     // Await snapshot storage, not just the first paint, before capturing or navigating.
     await expect.poll(() => page.evaluate(id => new Promise(resolve => {
       const r = indexedDB.open('kanbalone-previous-visit'); r.onsuccess = () => { const db = r.result; const tx = db.transaction('tickets'); const get = tx.objectStore('tickets').get(id); get.onsuccess = () => resolve(Boolean(get.result)); tx.oncomplete = () => db.close(); };
@@ -40,17 +40,17 @@ test('first visit shows the body and empty relation controls keep their natural 
     await expect(page.locator('#ticket-related-summary')).toContainText(other.title);
     await page.locator('#save-ticket-button').click();
     await expect.poll(async () => (await (await page.request.get(`${base}/api/tickets/${main.id}`)).json()).relatedIds).toEqual([other.id]);
-    await page.reload(); await expect(page.locator('#ticket-visit-changes-tab')).toBeVisible(); await expect(page.locator('#ticket-visit-changes-tab')).toHaveAttribute('aria-selected', 'true');
-    await page.locator('#ticket-visit-normal-tab').click(); await expect(page.locator('#ticket-view-body')).toContainText(main.bodyMarkdown);
-    await page.goto(`${base}/tickets/${other.id}`); await expect(page.locator('#ticket-visit-changes-tab')).toBeHidden();
+    await page.reload(); await expect(page.locator('#ticket-visit-toggle')).toBeVisible(); await expect(page.locator('#ticket-visit-toggle')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#ticket-visit-controls .visit-marker')).toBeVisible(); await expect(page.locator('#ticket-view-body')).toContainText(main.bodyMarkdown);
+    await page.goto(`${base}/tickets/${other.id}`); await expect(page.locator('#ticket-visit-toggle')).toBeHidden();
     await expect(page.locator('#editor-header-title')).toContainText(other.title);
     await page.evaluate(id => new Promise<void>(resolve => {
       const r = indexedDB.open('kanbalone-previous-visit'); r.onsuccess = () => { const db = r.result; const tx = db.transaction('tickets', 'readwrite'); const store = tx.objectStore('tickets'); const get = store.get(id); get.onsuccess = () => store.put({ ...get.result, series: 'expired-series' }); tx.oncomplete = () => { db.close(); resolve(); }; };
     }), main.id);
     await page.goto(`${base}/tickets/${main.id}`); await expect(page.locator('#ticket-visit-content .ticket-visit-loading')).toHaveCount(0);
     await expect(page.locator('#ticket-view-body')).toContainText(main.bodyMarkdown);
-    await expect(page.locator('#ticket-visit-changes-tab')).toBeHidden();
-    await page.locator('#ticket-visit-normal-tab').focus(); await page.keyboard.press('ArrowRight'); await expect(page.locator('#ticket-visit-normal-tab')).toBeFocused();
+    await expect(page.locator('#ticket-visit-toggle')).toBeHidden();
+    await expect(page.locator('.visit-marker')).toHaveCount(0);
     await expect(page.locator('#ticket-view-body')).toBeVisible();
 
   } finally { await page.close(); await closeTestApp(app); }

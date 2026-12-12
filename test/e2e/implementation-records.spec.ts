@@ -146,7 +146,7 @@ test("posts a patch file with a comment and reviews the exact saved record after
     });
     expect(newer.status()).toBe(201);
     await page.reload();
-    await expect(page.locator("#ticket-visit-changes-tab")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#ticket-visit-toggle.has-changes")).toHaveAttribute("aria-expanded", "false");
     await showCurrentTicket(page);
     await expect(section).toBeHidden();
     await recordsTab.click();
