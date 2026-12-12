@@ -61,9 +61,9 @@ export function createViewSettings(panel, definition, catalog, { escapeHtml: esc
       </fieldset>
       <fieldset data-section-help-scope><legend><span class="cv-heading-actions">${t("Filters by board")}
         <button type="button" class="ghost icon-button" data-cv-filter-help data-section-help aria-label="${filterHelpLabel}" title="${filterHelpLabel}" aria-controls="cv-filter-help" aria-expanded="false">${icon("info")}</button>
+        <span class="cv-scope-summary muted"></span>
       </span></legend>
         <p id="cv-filter-help" class="muted" hidden>${t("Tickets must match both filters. An unconfigured board or an empty selection matches no tickets.")}</p>
-        <p class="cv-scope-summary muted"></p>
         <div class="cv-rules"></div>
       </fieldset>
       <label class="cv-field">${t("Completion status")}<select name="completion">${["open", "done", "all"].map(value => option(value, draft.completion, completionLabel(value), esc)).join("")}</select></label>

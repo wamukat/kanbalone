@@ -239,6 +239,7 @@ export function createCustomViews(ctx) {
 
   async function enter(viewId, { writeUrl = true, edit = false } = {}) {
     if (!active) ctx.beginBoardOverride();
+    if (elements.toast.dataset.filterContext) elements.toast.hidden = true;
     clearSession();
     active = true;
     id = viewId;
@@ -289,13 +290,30 @@ export function createCustomViews(ctx) {
     const target = panel.querySelector(".cv-preview");
     const summary = panel.querySelector(".cv-scope-summary");
     const boards = catalog.filter(board => def.scope === "all" || def.boardIds.includes(board.id));
-    const configured = boards.filter(board => def.rules.some(rule => rule.boardId === board.id && rule.mode !== "unset"));
-    summary.textContent = t("{configured} of {total} boards included", { configured: configured.length, total: boards.length });
+    const rules = new Map(def.rules.map(rule => [rule.boardId, rule]));
+    let configured = 0;
+    let needsTags = false;
+    let needsLanes = false;
+    for (const board of boards) {
+      const rule = rules.get(board.id);
+      if (!rule || rule.mode === "unset") continue;
+      const matchesTags = rule.mode === "all" || board.tags.some(tag => rule.tagIds.includes(tag.id));
+      const matchesLanes = rule.laneMode !== "selected" || board.lanes.some(lane => rule.laneIds.includes(lane.id));
+      if (matchesTags && matchesLanes) configured++;
+      if (!matchesTags) needsTags = true;
+      if (!matchesLanes) needsLanes = true;
+    }
+    summary.textContent = t("{configured} of {total} boards included", { configured, total: def.scope === "selected" ? def.boardIds.length : boards.length });
     const matchLabel = total => total === 1 ? t("1 matching ticket · archived tickets excluded")
       : t("{count} matching tickets · archived tickets excluded", { count: total });
     target.textContent = "";
-    if (!configured.length) {
-      summary.textContent += " · " + t(boards.length ? "Choose the tag rule for a board to include it." : "Select a board to include it.");
+    if (!configured) {
+      let hint = boards.length ? "Choose the tag rule for a board to include it." : "Select a board to include it.";
+      if (def.scope === "selected" && def.boardIds.length && !boards.length) hint = "Select an available board.";
+      else if (needsTags && needsLanes) hint = "Select available tags and lanes for a board.";
+      else if (needsTags) hint = "Select an available tag for a board.";
+      else if (needsLanes) hint = "Select an available lane for a board.";
+      summary.textContent += " · " + t(hint);
     }
     if (def.scope === "selected" && !def.boardIds.length) {
       target.textContent = matchLabel(0);
@@ -306,7 +324,7 @@ export function createCustomViews(ctx) {
         const result = await query({ definition: { ...def, name: def.name || t("New custom view"), showBody: false, showLatestComment: false }, limit: 1 });
         if (seq === previewRequest && target.isConnected) {
           target.textContent = matchLabel(result.total);
-          if (result.total === 0 && configured.length) target.textContent += " · " + t("Check the tag, lane and completion filters.");
+          if (result.total === 0 && configured) target.textContent += " · " + t("Check the tag, lane and completion filters.");
         }
       } catch (error) { if (seq === previewRequest && target.isConnected) target.textContent = error.message; }
     }, 180);

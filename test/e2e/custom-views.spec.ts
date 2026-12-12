@@ -99,11 +99,15 @@ test("creates a named cross-board view and independently persists display settin
     await settings.locator('input[name="name"]').fill(data.definition.name);
     await settings.locator('input[name="scope"][value="all"]').check();
     await settings.locator(mode(data.a)).selectOption("tags");
+    await expect(settings.locator(".cv-scope-summary")).toHaveText("0 of 2 boards included · Select an available tag for a board.");
     await settings.locator(boardTag(data.a, data.copy.id)).check();
     await settings.locator(boardTag(data.a, data.design.id)).check();
     await settings.locator(mode(data.b)).selectOption("tags");
     await settings.locator(boardTag(data.b, data.qa.id)).check();
     await expect(settings.locator(".cv-scope-summary")).toHaveText("2 of 2 boards included");
+    await settings.locator(`[data-lane-mode="${data.a}"]`).selectOption("selected");
+    await expect(settings.locator(".cv-scope-summary")).toHaveText("1 of 2 boards included");
+    await settings.locator(`[data-lane-mode="${data.a}"]`).selectOption("all");
     await settings.locator('input[name="showBody"]').check();
     await settings.locator('input[name="showLatestComment"]').check();
     await settings.locator('button[type="submit"]').click();

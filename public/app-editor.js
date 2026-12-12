@@ -700,6 +700,9 @@ export function createEditorModule(ctx) {
   }
 
   elements.ticketLane.addEventListener('change', syncCreationContext);
+  elements.editorDialog.addEventListener("keydown", event => {
+    if (event.key === "Escape" && event.repeat && !isComposing(event)) event.preventDefault();
+  }, true);
   elements.editorDialog.addEventListener("cancel", (event) => {
     event.preventDefault();
     if (shortcut.composing) return;

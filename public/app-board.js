@@ -146,6 +146,16 @@ export function createBoardModule(ctx) {
             && !state.boardDetail?.tickets.some(entry => entry.id === ticket.id);
         if (hidden) ctx.showToast(tr("Ticket created. It is hidden by the current filters."), "info", {
           href: `/tickets/${ticket.id}`, label: tr("Open created ticket"),
+          filterContext: JSON.stringify([boardId, state.viewMode, state.filters]),
+          open: async () => {
+            if (state.activeBoardId !== boardId || elements.editorDialog.open) return false;
+            try {
+              await ctx.openEditor(ticket.id, "view");
+            } catch (error) {
+              ctx.showToast(error.message, "error");
+            }
+            return true;
+          },
         });
       }
       return boardSettingsModule.onTicketCreated(boardId);

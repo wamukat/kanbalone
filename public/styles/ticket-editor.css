@@ -476,13 +476,6 @@
   margin-top: 0.15rem;
 }
 
-.is-record-composer > .editor-actions {
-  position: sticky;
-  bottom: 0;
-  padding-block: var(--space-2);
-  background: var(--panel);
-}
-
 #editor-form {
   container: ticket-editor / inline-size;
   display: flex;

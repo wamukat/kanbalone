@@ -59,6 +59,21 @@
   height: 1.85rem;
 }
 
+.kanban-stage {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.kanban-stage:has(> .lane-board[hidden]) { display: none; }
+
+#kanban-filter-empty {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 8rem;
+}
+
 .lane-board {
   flex: 1 1 auto;
   display: flex;

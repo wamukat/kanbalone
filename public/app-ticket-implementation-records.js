@@ -103,7 +103,6 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
     const composing = isComposing();
     const label = t(composing ? "Post implementation record" : "Post comment");
     title.hidden = !composing;
-    elements.commentForm.classList.toggle("is-record-composer", composing);
     elements.commentBody.rows = composing ? 2 : 5;
     commentLabel.textContent = t(composing ? "Comment (optional)" : "Comment");
     elements.saveCommentButton.setAttribute("aria-label", label);
@@ -422,7 +421,8 @@ export function createTicketImplementationRecords(ctx, { openComposer, isCurrent
       openComposer();
       fields.hidden = false;
       syncComposerControls();
-      patchInput.focus();
+      patchInput.focus({ preventScroll: true });
+      elements.commentForm.scrollIntoView({ block: "nearest" });
       return;
     }
     if (button.matches("[data-open-record], [data-comment-record]")) {

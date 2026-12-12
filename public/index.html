@@ -224,15 +224,17 @@
         </header>
 
         <aside id="completion-hint" class="completion-hint" role="status" hidden></aside>
-        <div id="kanban-filter-empty" class="completion-hint" hidden>
-          <span role="status" data-i18n="No tickets match the current filters.">No tickets match the current filters.</span>
-          <button type="button" class="ghost" data-i18n="Clear all">Clear all</button>
-        </div>
-        <section id="lane-board" class="lane-board empty">
-          <div class="empty-state">
-            <p data-i18n="Create a board to start tracking tasks.">Create a board to start tracking tasks.</p>
+        <div class="kanban-stage">
+          <section id="lane-board" class="lane-board empty">
+            <div class="empty-state">
+              <p data-i18n="Create a board to start tracking tasks.">Create a board to start tracking tasks.</p>
+            </div>
+          </section>
+          <div id="kanban-filter-empty" class="completion-hint" hidden>
+            <span role="status" data-i18n="No tickets match the current filters.">No tickets match the current filters.</span>
+            <button type="button" class="ghost" data-i18n="Clear all">Clear all</button>
           </div>
-        </section>
+        </div>
         <section id="list-board" class="list-board" hidden></section>
         <section id="group-board" class="group-board" aria-label="Groups" data-i18n-aria-label="Groups" hidden></section>
         <section id="flow-board" class="flow-board" aria-label="Flow" data-i18n-aria-label="Flow" hidden></section>
@@ -324,7 +326,11 @@
                       <button type="button" class="ghost icon-button" data-implementation-choose aria-label="Choose patch file" title="Choose patch file" data-i18n-aria-label="Choose patch file" data-i18n-title="Choose patch file"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#upload"></use></svg></button>
                       <input type="file" hidden accept=".patch,.diff,text/plain" data-implementation-file aria-label="Patch file" data-i18n-aria-label="Patch file">
                     </div>
-                    <button type="button" class="ghost icon-button" data-implementation-close aria-label="Close patch input" title="Close patch input" data-i18n-aria-label="Close patch input" data-i18n-title="Close patch input"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#x"></use></svg></button>
+                    <div class="editor-actions-right">
+                      <button type="button" class="ghost icon-button" data-implementation-restore hidden aria-label="Restore pending submission" title="Restore pending submission" data-i18n-aria-label="Restore pending submission" data-i18n-title="Restore pending submission"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#rotate-ccw"></use></svg></button>
+                      <button type="button" class="ghost danger icon-button" data-implementation-remove hidden aria-label="Remove patch" title="Remove patch" data-i18n-aria-label="Remove patch" data-i18n-title="Remove patch"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#trash-2"></use></svg></button>
+                      <button type="button" class="ghost icon-button" data-implementation-close aria-label="Close patch input" title="Close patch input" data-i18n-aria-label="Close patch input" data-i18n-title="Close patch input"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#x"></use></svg></button>
+                    </div>
                   </div>
                   <label><span data-i18n="Paste patch">Paste patch</span>
                     <textarea rows="5" spellcheck="false" data-implementation-paste></textarea>
@@ -338,8 +344,6 @@
                       <input type="text" spellcheck="false" maxlength="64" data-implementation-oid>
                     </label>
                   </details>
-                  <button type="button" class="ghost icon-button" data-implementation-restore hidden aria-label="Restore pending submission" title="Restore pending submission" data-i18n-aria-label="Restore pending submission" data-i18n-title="Restore pending submission"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#rotate-ccw"></use></svg></button>
-                  <button type="button" class="ghost danger icon-button" data-implementation-remove hidden aria-label="Remove patch" title="Remove patch" data-i18n-aria-label="Remove patch" data-i18n-title="Remove patch"><svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#trash-2"></use></svg></button>
                 </div>
               </div>
               <p class="muted" data-implementation-file-status role="status" hidden></p>
