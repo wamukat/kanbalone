@@ -210,6 +210,96 @@ for (const language of ["en", "ja"] as const) {
   });
 }
 
+test("bulk totals count stable items, and an external update preserves a draft and the report", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Counts", laneNames: ["Todo"] });
+    const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Release", bodyMarkdown: "A" });
+    const api = baseUrl + "/api/tickets/" + ticket.id;
+    const url = baseUrl + "/tickets/" + ticket.id;
+    const add = async (type: string, bodyMarkdown: string) => {
+      const response = await page.request.post(api + "/" + type, { data: { bodyMarkdown, updater: "Ops" } });
+      expect(response.status()).toBe(201);
+      return response.json();
+    };
+    const task = await add("tasks", "One");
+    const other = await add("tasks", "Two");
+    const comment = await add("comments", "Original");
+    await page.goto(url);
+    await expect.poll(() => savedBody(page, ticket.id)).toBe("A");
+    await page.goto("about:blank");
+    await updateTicket(page.request, baseUrl, ticket.id, { bodyMarkdown: "B" });
+    for (const item of [task, other]) {
+      expect((await page.request.patch(api + "/tasks/" + item.number, {
+        data: { done: true, expectedRevision: item.revision, ...(item === task ? { bodyMarkdown: "Edited task" } : {}) },
+      })).ok()).toBe(true);
+    }
+    for (let i = 0; i < 6; i++) await add("tasks", "Added " + i);
+    expect((await page.request.patch(baseUrl + "/api/comments/" + comment.id, { data: { bodyMarkdown: "Edited\n\nAgain" } })).ok()).toBe(true);
+    for (let i = 0; i < 20; i++) await add("comments", "Note " + i);
+    await page.goto(url);
+    await expect.poll(() => savedBody(page, ticket.id)).toBe("B");
+    const tasks = page.locator("#ticket-tasks .visit-summary span");
+    await expect(tasks).toHaveText(["Added 6", "Edited 1", "Status only 1"]);
+    await expect(page.locator(".visit-status-changed [data-task-done]")).toHaveCount(2);
+    await expect(page.locator("#comments-section .visit-summary span")).toHaveText(["Added 20", "Edited 1"]);
+    await page.locator("#ticket-task-open-only").click();
+    await expect(page.locator(".ticket-task-item")).toHaveCount(6);
+    await expect(tasks).toHaveText(["Added 6", "Edited 1", "Status only 1"]);
+    await page.locator("#comment-compose-toggle").click();
+    await page.locator("#comment-body").fill("Keep this draft");
+    await expect(page.locator("#comments-section .visit-summary")).toBeHidden();
+    await page.locator(".visit-rail .visit-marker:visible").first().click();
+    await expect(page.locator("#visit-preview")).toBeVisible();
+    await updateTicket(page.request, baseUrl, ticket.id, { bodyMarkdown: "C" });
+    await expect(page.locator("#ticket-visit-update")).toBeVisible();
+    await expect(page.locator("#visit-preview")).toBeHidden();
+    await expect(page.locator(".visit-summary")).toHaveCount(0);
+    await expect(page.locator("#comment-body")).toHaveValue("Keep this draft");
+    await page.locator("#ticket-visit-toggle").click();
+    await expect(changes(page).locator(".ticket-visit-pair").first()).toContainText("B");
+    await page.locator("#ticket-visit-toggle").click();
+    await expect(page.locator("#comment-body")).toHaveValue("Keep this draft");
+    expect(await savedBody(page, ticket.id)).toBe("B");
+    expect((await (await page.request.get(api)).json()).comments).toHaveLength(21);
+  } finally { await close(); }
+});
+
+test("removing every Task and comment keeps previous values at the section headers", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Removed", laneNames: ["Todo"] });
+    const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Removed", bodyMarkdown: "First" });
+    const api = baseUrl + "/api/tickets/" + ticket.id;
+    const url = baseUrl + "/tickets/" + ticket.id;
+    const task = await (await page.request.post(api + "/tasks", { data: { bodyMarkdown: "**Old task**" } })).json();
+    const comment = await (await page.request.post(api + "/comments", { data: { bodyMarkdown: "**Old comment**", updater: "Ops" } })).json();
+    await page.goto(url);
+    await expect.poll(() => savedBody(page, ticket.id)).toBe("First");
+    await page.goto("about:blank");
+    expect((await page.request.delete(api + "/tasks/" + task.number, { data: { expectedRevision: task.revision } })).ok()).toBe(true);
+    expect((await page.request.delete(baseUrl + "/api/comments/" + comment.id)).ok()).toBe(true);
+    await updateTicket(page.request, baseUrl, ticket.id, { bodyMarkdown: "Second" });
+    await page.goto(url);
+    await expect.poll(() => savedBody(page, ticket.id)).toBe("Second");
+    const removed = page.locator('[data-visit-kind="removed"]');
+    await expect(removed.locator("small")).toHaveText(["1", "1"]);
+    await expect(page.locator(".ticket-task-item, .comment-item")).toHaveCount(0);
+    const preview = page.locator("#visit-preview");
+    await removed.first().click();
+    await expect(preview.locator(".markdown strong")).toHaveText("Old task");
+    await expect(preview).toContainText("Open");
+    await removed.last().click();
+    await expect(preview.locator(".markdown strong")).toHaveText("Old comment");
+    await expect(preview).toContainText("Ops");
+    await page.keyboard.press("Escape");
+    await expect(removed.last()).toBeFocused();
+    await page.reload();
+    await expect(page.locator("#ticket-view")).toBeVisible();
+    await expect(removed).toHaveCount(0);
+  } finally { await close(); }
+});
+
 test("a renamed Group is visible before saving its new comparison point", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {

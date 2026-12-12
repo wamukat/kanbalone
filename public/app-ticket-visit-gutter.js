@@ -2,6 +2,29 @@ import { createVisitHighlights, focusPreview } from "./app-ticket-visit-phrases.
 import { t } from "./app-i18n.js";
 import { createVisitMarkdown } from "./app-ticket-visit-markdown.js";
 
+function summarize(normal, task, rows) {
+  const summary = document.createElement("span");
+  summary.className = "visit-summary";
+  const counts = { added: 0, edited: 0, status: 0, removed: 0 };
+  for (const row of rows) {
+    const kind = row.dataset.visitAction;
+    if (kind === "changed") {
+      // Count a simultaneous edit and completion once, with the edits.
+      if (row.querySelector(".ticket-visit-pair")) counts.edited++;
+      else counts.status++;
+    } else counts[kind]++;
+  }
+  for (const [key, label] of [["added", t("Added")], ["edited", t("Edited")],
+    ["status", t("Status only")], ["removed", t("Deletion")]]) {
+    if (!counts[key]) continue;
+    const value = document.createElement("span");
+    value.className = "visit-total-" + key;
+    value.textContent = label + " " + counts[key];
+    summary.append(value);
+  }
+  normal.querySelector(task ? "#ticket-tasks-heading" : "#comment-compose-toggle").after(summary);
+}
+
 const paths = {
   changed: "M3 6h13l-3-3 M17 14H4l3 3",
   added: "M8 2Q9 9 15 10Q9 11 8 18Q7 11 1 10Q7 9 8 2Z M15 1v6M12 4h6",
@@ -79,7 +102,8 @@ export function createVisitGutter({ dialog, normal, controls, scroll, api }) {
       if (active === marker && !rect) close();
       // A background refresh can replace the row while keeping its stable ID.
       if (target !== marker.target) {
-        marker.target?.classList.remove("visit-selected", "visit-pointed");
+        marker.target?.classList.remove("visit-selected", "visit-pointed", "visit-status-changed");
+        if (marker.statusChanged) target?.classList.add("visit-status-changed");
         if (active === marker) target.classList.add("visit-selected");
         if (button.matches(":hover, :focus-visible")) target?.classList.add("visit-pointed");
       }
@@ -93,7 +117,7 @@ export function createVisitGutter({ dialog, normal, controls, scroll, api }) {
 
   function prepare(view, content, texts) {
     const section = name => content.querySelector('[data-visit-section="' + name + '"]');
-    function add(kind, label, find, sources, header = false) {
+    function add(kind, label, find, sources, { header = false, badge = false } = {}) {
       const button = document.createElement("button");
       button.className = "ghost visit-marker";
       button.type = "button";
@@ -106,7 +130,12 @@ export function createVisitGutter({ dialog, normal, controls, scroll, api }) {
       button.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="' + paths[kind] + '"/></svg>';
       if (header) controls.prepend(button);
       else rail.append(button);
-      const marker = { button, find };
+      const marker = { button, find, statusChanged: Boolean(sources[0].querySelector("[data-visit-status]")) };
+      if (badge) {
+        const count = document.createElement("small");
+        count.textContent = String(sources.length);
+        button.append(count);
+      }
       // Capture the sanitized placeholders before the full report starts rendering.
       const originals = sources.map(node => {
         const copy = node.cloneNode(true);
@@ -139,7 +168,7 @@ export function createVisitGutter({ dialog, normal, controls, scroll, api }) {
     }
 
     const attrs = section("attributes");
-    if (attrs) add("changed", t("Attributes and relationships"), () => dialog.querySelector(".editor-dialog-heading"), [attrs.querySelector("dl")], true);
+    if (attrs) add("changed", t("Attributes and relationships"), () => dialog.querySelector(".editor-dialog-heading"), [attrs.querySelector("dl")], { header: true });
     const body = section("body");
     if (body) add("changed", t("Ticket body") + " · " + t("Edited"),
       () => normal.querySelector('#ticket-view-body:has([data-detail-edit="body"])'), [body.querySelector(".ticket-visit-pair")]);
@@ -147,6 +176,8 @@ export function createVisitGutter({ dialog, normal, controls, scroll, api }) {
       const task = key === "tasks";
       const rows = section(key)?.querySelectorAll("[data-visit-item]");
       if (!rows) continue;
+      const bulk = Math.max(view.result.current.state[key].length, rows.length) >= 8;
+      if (bulk) summarize(normal, task, rows);
       const deleted = [];
       const first = rail.childElementCount;
       for (const row of rows) {
@@ -155,13 +186,13 @@ export function createVisitGutter({ dialog, normal, controls, scroll, api }) {
           deleted.push(row);
           continue;
         }
-        const label = row.querySelector("strong").textContent + " · " + row.querySelector(".ticket-visit-action").textContent;
+        const label = row.querySelector("strong").textContent + " · " + [...row.querySelectorAll(".ticket-visit-action")].map(node => node.textContent).join(" · ");
         add(kind, label, (tasks, comments) => (task ? tasks : comments).get(id),
           [kind === "added" || !row.querySelector(".ticket-visit-pair") ? row.querySelector(".ticket-visit-item-meta") : row]);
       }
       if (deleted.length) {
         add("removed", t(task ? "Tasks" : "Comments") + " · " + t("Deletion") + " (" + deleted.length + ")",
-          () => normal.querySelector(task ? "#ticket-tasks-heading" : "#comments-tab-button"), deleted);
+          () => normal.querySelector(task ? "#ticket-tasks-heading" : "#comments-tab-button"), deleted, { badge: !bulk });
         rail.insertBefore(rail.lastElementChild, rail.children[first]);
       }
     }
@@ -189,7 +220,11 @@ export function createVisitGutter({ dialog, normal, controls, scroll, api }) {
   function invalidate() {
     show(false);
     highlights.reset();
-    for (const { button } of markers) button.remove();
+    for (const { button, target } of markers) {
+      target?.classList.remove("visit-status-changed");
+      button.remove();
+    }
+    normal.querySelectorAll(".visit-summary").forEach(summary => summary.remove());
     markers.length = 0;
   }
 
