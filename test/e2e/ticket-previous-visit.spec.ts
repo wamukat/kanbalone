@@ -228,7 +228,7 @@ test("bulk totals count stable items, and an external update preserves a draft a
     await page.goto(url);
     await expect.poll(() => savedBody(page, ticket.id)).toBe("A");
     await page.goto("about:blank");
-    await updateTicket(page.request, baseUrl, ticket.id, { bodyMarkdown: "B" });
+    await updateTicket(page.request, baseUrl, ticket.id, { bodyMarkdown: "B", priority: 3 });
     for (const item of [task, other]) {
       expect((await page.request.patch(api + "/tasks/" + item.number, {
         data: { done: true, expectedRevision: item.revision, ...(item === task ? { bodyMarkdown: "Edited task" } : {}) },
@@ -251,10 +251,16 @@ test("bulk totals count stable items, and an external update preserves a draft a
     await expect(page.locator("#comments-section .visit-summary")).toBeHidden();
     await page.locator(".visit-rail .visit-marker:visible").first().click();
     await expect(page.locator("#visit-preview")).toBeVisible();
+    const headerPosition = () => page.evaluate(() => [
+      document.querySelector("#editor-header-priority")!.getBoundingClientRect().left,
+      document.querySelector(".editor-scroll")!.getBoundingClientRect().top,
+    ]);
+    const beforeUpdate = await headerPosition();
     await updateTicket(page.request, baseUrl, ticket.id, { bodyMarkdown: "C" });
     await expect(page.locator("#ticket-visit-update")).toBeVisible();
     await expect(page.locator("#visit-preview")).toBeHidden();
     await expect(page.locator(".visit-summary")).toHaveCount(0);
+    expect(await headerPosition()).toEqual(beforeUpdate);
     await expect(page.locator("#comment-body")).toHaveValue("Keep this draft");
     await page.locator("#ticket-visit-toggle").click();
     await expect(changes(page).locator(".ticket-visit-pair").first()).toContainText("B");
@@ -528,6 +534,10 @@ test("inline comparisons share a gutter and preserve the ticket, scroll and save
     await markers.last().click();
     await expect(preview).toContainText("Added");
     await expect(preview.locator("time")).toHaveAttribute("datetime", /T/);
+    expect(await page.locator("#comment-compose-toggle").evaluate(el => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    })).toBe(true);
     await markers.last().click();
     await expect(preview).toBeHidden();
     expect(await layout()).toEqual(initial);

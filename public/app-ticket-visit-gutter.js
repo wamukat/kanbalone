@@ -32,6 +32,7 @@ const paths = {
 };
 
 export function createVisitGutter({ dialog, normal, displayedTicket, scroll, api }) {
+  const headerRow = dialog.querySelector(".editor-dialog-heading-top");
   const rail = document.createElement("div");
   rail.className = "visit-rail";
   const popup = document.createElement("div");
@@ -87,22 +88,34 @@ export function createVisitGutter({ dialog, normal, displayedTicket, scroll, api
     }
     const side = besideText(active.target, left, bounds.right - 56);
     const inBody = rail.contains(active.button);
-    if (side && side.top >= (inBody ? area.top : bounds.top) &&
+    if (side && !coversAction(active.target, side) && side.top >= (inBody ? area.top : bounds.top) &&
         side.top + popup.offsetHeight <= (inBody ? area.bottom : bounds.bottom)) {
       popup.style.left = side.left + "px";
       popup.style.top = side.top + "px";
       popup.style.bottom = "auto";
       return;
     }
-    popup.style.left = left + "px";
+    const compose = normal.querySelector("#comment-compose-toggle")?.getBoundingClientRect();
+    const avoidCompose = up && compose?.width && compose.bottom > start - popup.offsetHeight - 3 &&
+      compose.top < start && compose.right + 8 + popup.offsetWidth < bounds.right - 12;
+    popup.style.left = (avoidCompose ? Math.max(left, compose.right + 8) : left) + "px";
     popup.style.top = up ? "auto" : end + 3 + "px";
     popup.style.bottom = up ? window.innerHeight - start + 3 + "px" : "auto";
+  }
+
+  function coversAction(row, side) {
+    for (const control of row.querySelectorAll("button, input, a, textarea, select")) {
+      const box = control.getBoundingClientRect();
+      if (box.width && box.right + 4 > side.left && box.left < side.left + popup.offsetWidth + 4 &&
+          box.bottom > side.top && box.top < side.top + popup.offsetHeight) return true;
+    }
+    return false;
   }
 
   // Use whitespace alongside short content, never the row's action buttons.
   function besideText(row, left, right) {
     if (popup.offsetHeight > 56 || row.scrollHeight > 320 || popup.querySelector(".ticket-visit-plain") ||
-        row.querySelector("img, pre, table, textarea, video")) return;
+        row.querySelector("img, pre, table, textarea:not([hidden] *), video")) return;
     const edit = row.querySelector('[data-detail-edit="body"]')?.getBoundingClientRect();
     if (edit?.width && edit.right + 14 + popup.offsetWidth <= right && popup.querySelector(".visit-inline")) {
       return { left: edit.right + 14, top: edit.top + (edit.height - popup.offsetHeight) / 2 };
@@ -174,8 +187,10 @@ export function createVisitGutter({ dialog, normal, displayedTicket, scroll, api
       button.setAttribute("aria-controls", popup.id);
       button.setAttribute("aria-expanded", "false");
       button.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="' + paths[kind] + '"/></svg>';
-      if (header) dialog.querySelector(".editor-dialog-heading-top").prepend(button);
-      else rail.append(button);
+      if (header) {
+        headerRow.classList.add("visit-header-reserved");
+        headerRow.prepend(button);
+      } else rail.append(button);
       const marker = { button, find, statusChanged: Boolean(sources[0].querySelector("[data-visit-status]")) };
       if (badge) {
         const count = document.createElement("small");
@@ -214,7 +229,7 @@ export function createVisitGutter({ dialog, normal, displayedTicket, scroll, api
     }
 
     const attrs = section("attributes");
-    if (attrs) add("changed", t("Attributes and relationships"), () => dialog.querySelector(".editor-dialog-heading-top"), [attrs.querySelector("dl")], { header: true });
+    if (attrs) add("changed", t("Attributes and relationships"), () => headerRow, [attrs.querySelector("dl")], { header: true });
     const body = section("body");
     if (body) add("changed", t("Ticket body") + " · " + t("Edited"),
       () => normal.querySelector('#ticket-view-body:has([data-detail-edit="body"])'), [body.querySelector(".ticket-visit-pair")]);
@@ -290,6 +305,7 @@ export function createVisitGutter({ dialog, normal, displayedTicket, scroll, api
 
   function reset() {
     invalidate();
+    headerRow.classList.remove("visit-header-reserved");
     rail.remove();
     normal.classList.remove("visit-marked");
   }

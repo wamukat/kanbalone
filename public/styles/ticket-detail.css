@@ -707,7 +707,7 @@ button.visit-marker:is(:hover, :focus-visible, [aria-expanded="true"]) {
   outline-offset: -1px;
 }
 
-.editor-dialog-heading-top:has(> .visit-marker[hidden])::before {
+.visit-header-reserved:not(:has(> .visit-marker:not([hidden])))::before {
   content: "";
   flex: 0 0 28px;
   height: 28px;
