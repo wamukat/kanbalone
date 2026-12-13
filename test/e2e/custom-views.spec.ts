@@ -193,6 +193,39 @@ test("creates a named cross-board view and independently persists display settin
   }
 });
 
+test("retains the chosen layout when a live refresh supersedes the layout request", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  const release = deferred();
+  try {
+    const data = await seed(page.request, baseUrl);
+    const saved = await saveView(page.request, baseUrl, { ...data.definition, presentation: "inbox" });
+    await page.goto(`${baseUrl}/views/${saved.id}`);
+    await expect(page.locator("[data-inbox-select]")).toHaveCount(3);
+    const started = deferred();
+    const query = baseUrl + viewApi + "/query";
+    let intercepted = false;
+    await page.route(query, async route => {
+      if (!intercepted && route.request().postDataJSON().definition.sort === "position_asc") {
+        intercepted = true;
+        started.resolve();
+        await release.promise;
+      }
+      await route.continue();
+    });
+    await page.locator(control("show-classic")).click();
+    await started.promise;
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(ticketLink(page, data.second.id)).toBeVisible();
+    release.resolve();
+    await page.reload();
+    await expect(ticketLink(page, data.second.id)).toBeVisible();
+    await expect(page.locator(control("show-inbox"))).toBeVisible();
+  } finally {
+    release.resolve();
+    await close();
+  }
+});
+
 test("keeps empty, unfiltered, missing, and new board rules distinct in the view", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {

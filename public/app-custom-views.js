@@ -28,6 +28,7 @@ export function createCustomViews(ctx) {
   let display = null;
   let displayVersion = null;
   let presentation;
+  let requestedPresentation = null;
   let settings = null;
   let initialForm = "";
   let index = 0;
@@ -153,14 +154,15 @@ export function createCustomViews(ctx) {
       if (!valid()) return;
     }
     const nextDisplay = displayVersion == null ? appearanceOf(nextSaved) : display;
-    const nextPresentation = presentation ?? inboxPresentation(nextSaved);
+    const nextPresentation = requestedPresentation ?? presentation ?? inboxPresentation(nextSaved);
+    const switching = requestedPresentation !== null;
     const isInbox = nextPresentation === "inbox";
     const def = isInbox ? { ...definitionOf(nextSaved), sort: "latest_comment_asc", showBody: false, showLatestComment: true }
       : { ...definitionOf(nextSaved), ...nextDisplay };
     const key = JSON.stringify(def);
     const orderChanged = page && pageSort !== def.sort;
     const selectedId = isInbox && metadata ? inbox.selectedTicketId : null;
-    let result = await readViewPage(isInbox ? queryInbox : query, def, key === cursorDefinition ? cursors : [null], orderChanged ? 0 : targetIndex, valid);
+    let result = await readViewPage(isInbox ? queryInbox : query, def, key === cursorDefinition ? cursors : [null], orderChanged || switching ? 0 : targetIndex, valid);
     if (!valid() || !result) return;
     if (selectedId && result.index && !result.page.tickets.some(row => row.id === selectedId)
         && result.page.trackedTickets?.some(row => row.id === selectedId)) {
@@ -184,7 +186,14 @@ export function createCustomViews(ctx) {
     if (orderChanged) panel.scrollTop = 0;
     // Holds can change across tabs without a database revision. Inbox
     // rendering skips DOM replacement when markup is unchanged.
-    if (changed || force || isInbox) paint();
+    if (changed || force || isInbox || switching) paint();
+    // A live query can supersede the click's query. Only the refresh that
+    // actually renders the requested layout commits the browser preference.
+    if (switching) {
+      requestedPresentation = null;
+      setInboxPresentation(id, presentation);
+      panel.querySelector("#custom-view-heading")?.focus({ preventScroll: true });
+    }
     if (isInbox && metadata) inbox.refreshBoard();
     return true;
   }
@@ -275,6 +284,7 @@ export function createCustomViews(ctx) {
     displayVersion = null;
     display = null;
     presentation = null;
+    requestedPresentation = null;
     inbox.reset(null);
     index = 0;
     cursors = [null];
@@ -596,15 +606,14 @@ export function createCustomViews(ctx) {
       else switch (button.dataset.viewAction) {
         case "show-inbox": case "show-classic": {
           if (inbox.busy) break;
-          const previous = presentation;
-          presentation = button.dataset.viewAction === "show-inbox" ? "inbox" : "classic";
+          requestedPresentation = button.dataset.viewAction === "show-inbox" ? "inbox" : "classic";
+          const pending = refresh({ force: true, targetIndex: 0 });
+          const seq = request;
           try {
-            if (await refresh({ force: true, targetIndex: 0 })) {
-              setInboxPresentation(id, presentation);
-              panel.querySelector("#custom-view-heading")?.focus({ preventScroll: true });
-            }
+            await pending;
           } catch (error) {
-            presentation = previous;
+            if (seq !== request) break;
+            requestedPresentation = null;
             throw error;
           }
           break;
