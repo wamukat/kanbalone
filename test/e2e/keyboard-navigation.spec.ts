@@ -104,6 +104,8 @@ test("Kanban reports all filtered matches and reveals a distant lane without mov
     const status = page.locator("#kanban-search-summary [role=status]");
     const first = page.getByRole("button", { name: "Show first match" });
     const laneBoard = page.locator("#lane-board");
+    const top = async () => (await laneBoard.boundingBox())!.y;
+    const originalTop = await top();
     await laneBoard.evaluate(element => {
       const last = element.querySelectorAll(".lane")[5];
       element.scrollLeft += last.getBoundingClientRect().left - element.getBoundingClientRect().right + 2;
@@ -112,6 +114,7 @@ test("Kanban reports all filtered matches and reveals a distant lane without mov
     await expect(card(page, target.id)).not.toBeInViewport();
     await search(page).fill("Distant");
     await expect(status).toHaveText("1 matching ticket");
+    expect(await top()).toBe(originalTop);
     await expect(card(page, target.id)).toBeInViewport({ ratio: 0.8 });
     await expect(search(page)).toBeFocused();
     await laneBoard.evaluate(element => { element.scrollLeft = 0; });

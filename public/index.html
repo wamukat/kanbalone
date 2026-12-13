@@ -153,6 +153,10 @@
               <button type="button" data-view-mode="group" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/icons.svg#folder-tree"></use></svg><span data-i18n="Group">Group</span></button>
               <button type="button" data-view-mode="flow" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/icons.svg#git-merge"></use></svg><span data-i18n="Flow">Flow</span></button>
             </div>
+            <div id="kanban-search-summary" hidden>
+              <span role="status"></span>
+              <button type="button" class="ghost" data-i18n="Show first match">Show first match</button>
+            </div>
           </div>
           <div class="toolbar-actions">
             <label class="toolbar-search" for="search-input">
@@ -225,10 +229,6 @@
         </header>
 
         <aside id="completion-hint" class="completion-hint" role="status" hidden></aside>
-        <div id="kanban-search-summary" hidden>
-          <span role="status"></span>
-          <button type="button" class="ghost" data-i18n="Show first match">Show first match</button>
-        </div>
         <div class="kanban-stage">
           <section id="lane-board" class="lane-board empty">
             <div class="empty-state">
