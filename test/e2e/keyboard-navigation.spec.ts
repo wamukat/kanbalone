@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createBoard, createCompletionLane, createTicket, startTestApp, updateTicket, showCurrentTicket } from "./helpers.js";
+import { createBoard, createCompletionLane, createTicket, selectBoardFilter, startTestApp, updateTicket, showCurrentTicket } from "./helpers.js";
 
 const search = (page: Page) => page.locator("#search-input");
 const title = (page: Page, id: number) => page.locator(`.list-ticket-link[data-open-ticket-id="${id}"]`);
@@ -22,6 +22,117 @@ async function goToBoard(page: Page, url: string) {
   await page.goto(url);
   await events;
 }
+
+test("exact ticket number gets the first search destination without reordering matches", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Exact ticket search", laneNames: ["Todo", "Backlog"] });
+    const reference = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Reference" });
+    const target = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[1].id, title: "Destination" });
+    await updateTicket(page.request, baseUrl, reference.id, { bodyMarkdown: `Mentions #${target.id} and #99999999` });
+    const exact = page.locator("#exact-ticket-search");
+    const stored = await storedTickets(page, baseUrl, board.id);
+    await goToBoard(page, `${baseUrl}/boards/${board.id}/list`);
+    await search(page).fill(`#${target.id}`);
+    await expect(exact).toHaveText(`Open #${target.id}`);
+    await expect(page.locator(".list-ticket-link").first()).toHaveAttribute("data-open-ticket-id", String(reference.id));
+    await search(page).press("ArrowDown");
+    await expect(title(page, target.id)).toBeFocused();
+    await title(page, target.id).press("ArrowUp");
+    await expect(title(page, reference.id)).toBeFocused();
+    await selectBoardFilter(page, "lane", "Todo");
+    await expect(exact).toBeHidden();
+    await search(page).press("ArrowDown");
+    await expect(title(page, reference.id)).toBeFocused();
+    await selectBoardFilter(page, "lane", null);
+    await expect(exact).toBeVisible();
+    await page.locator('[data-view-mode="kanban"]').click();
+    await expect(exact).toBeVisible();
+    await search(page).press("ArrowDown");
+    await expect(card(page, target.id)).toBeFocused();
+    await exact.click();
+    await expect(page).toHaveURL(baseUrl + "/tickets/" + target.id);
+    await page.keyboard.press("Escape");
+    await expect(exact).toBeFocused();
+    await search(page).fill("#99999999");
+    await expect(exact).toBeHidden();
+    await search(page).press("ArrowDown");
+    await expect(card(page, reference.id)).toBeFocused();
+    expect(await storedTickets(page, baseUrl, board.id)).toEqual(stored);
+  } finally {
+    await close();
+  }
+});
+
+test("an older exact completion match can open without expanding the lane preview", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board } = await createBoard(page.request, baseUrl, { name: "Exact completed ticket", laneNames: ["Todo"] });
+    const lane = await createCompletionLane(page.request, baseUrl, board.id);
+    const target = await createTicket(page.request, baseUrl, board.id, { laneId: lane.id, title: "Oldest exact target" });
+    for (let index = 0; index < 6; index++) {
+      await createTicket(page.request, baseUrl, board.id, { laneId: lane.id, title: `Reference ${index} to #${target.id}` });
+    }
+    await goToBoard(page, `${baseUrl}/boards/${board.id}`);
+    const exact = page.locator("#exact-ticket-search");
+    await search(page).fill(`#${target.id}`);
+    await expect(exact).toHaveText(`Open #${target.id}`);
+    await expect(card(page, target.id)).toHaveCount(0);
+    await search(page).press("ArrowDown");
+    await expect(exact).toBeFocused();
+    await exact.press("Enter");
+    await expect(page).toHaveURL(baseUrl + "/tickets/" + target.id);
+    await page.keyboard.press("Escape");
+    await expect(card(page, target.id)).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});
+
+test("Kanban reports all filtered matches and reveals a distant lane without moving search focus", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, {
+      name: "Distant search results", laneNames: ["Inbox", "Next", "Planning", "Doing", "Review", "Backlog"],
+    });
+    const target = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[5].id, title: "Distant report" });
+    const reference = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Local report" });
+    await goToBoard(page, `${baseUrl}/boards/${board.id}`);
+    await expect(card(page, reference.id)).toBeInViewport();
+    await expect(card(page, target.id)).not.toBeInViewport();
+    const status = page.locator("#kanban-search-summary [role=status]");
+    const first = page.getByRole("button", { name: "Show first match" });
+    const laneBoard = page.locator("#lane-board");
+    const top = async () => (await laneBoard.boundingBox())!.y;
+    const originalTop = await top();
+    await laneBoard.evaluate(element => {
+      const last = element.querySelectorAll(".lane")[5];
+      element.scrollLeft += last.getBoundingClientRect().left - element.getBoundingClientRect().right + 2;
+    });
+    await expect(page.locator(`.lane[data-lane-id="${lanes[5].id}"]`)).toBeInViewport();
+    await expect(card(page, target.id)).not.toBeInViewport();
+    await search(page).fill("Distant");
+    await expect(status).toHaveText("1 matching ticket");
+    expect(await top()).toBe(originalTop);
+    await expect(card(page, target.id)).toBeInViewport({ ratio: 0.8 });
+    await expect(search(page)).toBeFocused();
+    await laneBoard.evaluate(element => { element.scrollLeft = 0; });
+    await expect(card(page, target.id)).not.toBeInViewport();
+    await first.press("Enter");
+    await expect(card(page, target.id)).toBeFocused();
+    await expect(card(page, target.id)).toBeInViewport({ ratio: 0.8 });
+    await search(page).fill("report");
+    await expect(status).toHaveText("2 matching tickets");
+    await search(page).fill("Nothing here");
+    await expect(status).toHaveText("0 matching tickets");
+    await expect(first).toBeHidden();
+    await search(page).fill("");
+    await expect(status).toBeHidden();
+  } finally {
+    await close();
+  }
+});
 
 for (const locale of ["en", "ja"]) {
   test(`List search navigates virtual rows and returns to the same query, ticket and scroll (${locale})`, async ({ page }) => {

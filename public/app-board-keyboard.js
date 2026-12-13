@@ -33,6 +33,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
   function describeOrigin(element) {
     if (!(element instanceof HTMLElement) || !visible(element)) return null;
     if (isBoardTitle(element)) return { id: identity(element) };
+    if (element === elements.exactTicketSearchButton) return { element };
     if (elements.flowBoard.contains(element) && element.matches("[data-flow-open]")) {
       return { query: `#${CSS.escape(element.id)}`, flowTicketId: Number(element.dataset.flowOpen) };
     }
@@ -293,6 +294,11 @@ export function createBoardKeyboardModule(ctx, listModule, {
 
   function afterRender() {
     queueMicrotask(resumePendingCreation);
+    const exactId = state.boardNavigationReady && ["list", "kanban"].includes(state.viewMode)
+      ? state.boardDetail?.exactTicketSearchId : null;
+    const exact = elements.exactTicketSearchButton;
+    exact.hidden = !exactId;
+    if (exactId) exact.textContent = t("Open #{id}", { id: exactId });
     const help = state.viewMode === "kanban"
       ? t("Down: select a ticket. Up/Down: within a lane. Left/Right: between lanes. Enter: open. M: change lane. Escape: return.")
       : t("Down: select a ticket. Up/Down: previous or next ticket. Enter: open. M: change lane. Escape: return.");
@@ -326,6 +332,16 @@ export function createBoardKeyboardModule(ctx, listModule, {
   }
 
   function focusFirst() {
+    const exactId = state.boardDetail?.exactTicketSearchId;
+    if (exactId) {
+      if (focusTitle(exactId)) return true;
+      if (state.boardKeyboardRenderPending) return false;
+      const exact = elements.exactTicketSearchButton;
+      if (visible(exact)) {
+        exact.focus({ preventScroll: true });
+        return true;
+      }
+    }
     if (state.viewMode === "list") {
       const id = listModule.getOrderedTicketIds()[0];
       return id != null && Number.isFinite(id) && focusTitle(id);
@@ -448,6 +464,11 @@ export function createBoardKeyboardModule(ctx, listModule, {
   }
 
   elements.searchInput.addEventListener("input", () => { searchPending = false; });
+  elements.exactTicketSearchButton.addEventListener("click", () => {
+    if (!state.boardNavigationReady || state.boardNavigationLoading || !visible(elements.exactTicketSearchButton)) return;
+    const id = state.boardDetail?.exactTicketSearchId;
+    if (id) void ctx.openEditor(id, "view").catch(error => ctx.showToast(error.message, "error"));
+  });
   function describeCreationShortcut(element) {
     if (state.viewMode === "flow" || !describeOrigin(element)) return;
     const move = isBoardTitle(element);

@@ -581,6 +581,9 @@ export function createCustomViews(ctx) {
   panel.addEventListener("toggle", event => {
     if (presentation === "inbox" && !settings) inbox.disclosure(event.target);
   }, true);
+  panel.addEventListener("focusin", event => {
+    if (presentation === "inbox" && !settings) inbox.fieldFocus(event.target);
+  });
   panel.addEventListener("change", async event => {
     if (presentation === "inbox" && !settings) inbox.fieldChange(event.target);
     const property = event.target.dataset.viewAppearance;

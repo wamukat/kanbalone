@@ -18,6 +18,12 @@ const VIRTUAL_LANE_THRESHOLD = 200;
 
 export function createKanbanBoardModule(ctx, options) {
   const { state, elements } = ctx;
+  const searchSummary = document.querySelector("#kanban-search-summary");
+  const matchCount = searchSummary.querySelector('[role="status"]');
+  const firstMatchButton = searchSummary.querySelector("button");
+  let pendingFilterReveal = null;
+  let requestedFilterScope = null;
+  let matchingLanes = [];
   const scrollControls = document.createElement("div");
   scrollControls.className = "kanban-scroll-controls";
   scrollControls.hidden = true;
@@ -28,10 +34,13 @@ export function createKanbanBoardModule(ctx, options) {
     button.title = tr(direction < 0 ? "Scroll lanes left" : "Scroll lanes right");
     button.setAttribute("aria-label", button.title);
     button.innerHTML = icon(direction < 0 ? "chevron-left" : "chevron-right");
-    button.addEventListener("click", () => elements.laneBoard.scrollBy({
-      left: direction * elements.laneBoard.clientWidth * 0.8,
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-    }));
+    button.addEventListener("click", () => {
+      pendingFilterReveal = null;
+      elements.laneBoard.scrollBy({
+        left: direction * elements.laneBoard.clientWidth * 0.8,
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      });
+    });
     scrollControls.append(button);
     return button;
   });
@@ -95,6 +104,62 @@ export function createKanbanBoardModule(ctx, options) {
     return JSON.stringify([state.activeBoardId, state.filters]);
   }
 
+  function beginFilterRead() {
+    const scope = state.activeBoardId && state.viewMode === "kanban" && ctx.hasActiveTicketFilters() ? boardScope() : null;
+    if (scope === requestedFilterScope) return;
+    requestedFilterScope = scope;
+    pendingFilterReveal = scope ? { scope, left: elements.laneBoard.scrollLeft } : null;
+    searchSummary.hidden = true;
+  }
+
+  function showFirstMatch({ focus = false, onlyOffscreen = false } = {}) {
+    const [lane] = matchingLanes;
+    if (!lane?.isConnected || !state.boardNavigationReady || state.viewMode !== "kanban") return;
+    const board = elements.laneBoard;
+    if (onlyOffscreen && (board.contains(document.activeElement) || elements.editorDialog.open || elements.uxDialog.open)) return;
+    const viewport = board.getBoundingClientRect();
+    if (onlyOffscreen && matchingLanes.some(node => {
+      const rect = node.getBoundingClientRect();
+      // A sliver of the lane can be visible while its cards are entirely clipped.
+      const overlap = Math.min(rect.right, viewport.right) - Math.max(rect.left, viewport.left);
+      return overlap >= Math.min(rect.width, viewport.width) / 2;
+    })) return;
+    const rect = lane.getBoundingClientRect();
+    if (rect.left < viewport.left) board.scrollLeft -= viewport.left - rect.left;
+    else if (rect.right > viewport.right) board.scrollLeft += rect.right - viewport.right;
+    const list = lane.querySelector(".ticket-list");
+    if (list) {
+      stopKeyboardScrollRestore(list);
+      list.scrollTop = 0;
+    }
+    if (focus) {
+      const laneWindow = laneWindows.get(list);
+      const target = laneWindow?.title(laneWindow.firstId, true) ??
+        lane.querySelector(".ticket-link, [data-detached-archive] a") ?? lane.querySelector("[data-lane-toggle]");
+      target?.focus({ preventScroll: true });
+    }
+  }
+
+  function updateSearchSummary(detail, lanes) {
+    matchingLanes = lanes;
+    searchSummary.hidden = !state.boardNavigationReady || !ctx.hasActiveTicketFilters();
+    if (searchSummary.hidden) return;
+    const unloaded = Object.values(detail.completionPages ?? {}).reduce((sum, page) =>
+      sum + Math.max(0, page.total - page.tickets.length), 0);
+    const count = detail.tickets.length + unloaded;
+    const label = count === 1 ? tr("1 matching ticket") : tr("{count} matching tickets", { count: formatCount(count) });
+    if (label !== matchCount.textContent) matchCount.textContent = label;
+    firstMatchButton.hidden = count === 0;
+  }
+
+  firstMatchButton.addEventListener("click", () => {
+    pendingFilterReveal = null;
+    showFirstMatch({ focus: true });
+  });
+  for (const type of ["wheel", "touchmove", "pointerdown"]) {
+    elements.laneBoard.addEventListener(type, () => { pendingFilterReveal = null; }, { passive: true });
+  }
+
   function findKanbanTitle(ticketId, scroll) {
     for (const laneWindow of laneWindows.values()) {
       const title = laneWindow.title(ticketId, scroll);
@@ -122,6 +187,8 @@ export function createKanbanBoardModule(ctx, options) {
   }
 
   function cancelPendingRender() {
+    searchSummary.hidden = true;
+    matchingLanes = [];
     cancelLaneResize();
     for (const edit of laneNameEdits.values()) leaveLaneNameEdit(edit);
     drag.cancel();
@@ -329,6 +396,7 @@ export function createKanbanBoardModule(ctx, options) {
     elements.laneBoard.className = "lane-board";
     if (!reuse) elements.laneBoard.innerHTML = "";
     const laneQueues = [];
+    const matches = [];
     const obsoleteMeasurementLanes = new Set(measuredByLane.keys());
 
     for (const { lane, laneTickets, page, visibleTickets, hiddenInactiveTickets, inactiveTotal, key, useWindow, collapsed } of plans) {
@@ -341,6 +409,7 @@ export function createKanbanBoardModule(ctx, options) {
       const retained = reuse?.retained.get(lane.id);
       if (retained) {
         nextSnapshot.set(lane.id, retained);
+        if (laneTickets.length || page?.total) matches.push(retained.element);
         continue;
       }
       const liveCount = page ? page.total - (page.archivedTotal ?? 0) : laneTickets.filter(ticket => !ticket.isArchived).length;
@@ -356,6 +425,7 @@ export function createKanbanBoardModule(ctx, options) {
       });
       if (reuse) reuse.current.get(lane.id).replaceWith(laneElement);
       else elements.laneBoard.append(laneElement);
+      if (laneTickets.length || page?.total) matches.push(laneElement);
       if (laneResize?.id === lane.id) animateLaneResize(laneElement, laneResize.fromWidth);
       if (!list) continue;
       plansByList.set(list, { visibleTickets });
@@ -425,6 +495,7 @@ export function createKanbanBoardModule(ctx, options) {
         list.append(item);
       }
       elements.laneBoard.append(archives);
+      matches.push(archives);
     }
     if (state.isCreatingLane) {
       elements.laneBoard.append(createLaneInputColumn());
@@ -440,6 +511,7 @@ export function createKanbanBoardModule(ctx, options) {
     }
 
     restoreKanbanBoardScrollState(scrollState);
+    updateSearchSummary(detail, matches);
     if (renameSelection && activeInput.isConnected && activeInput !== document.activeElement) {
       activeInput.focus({ preventScroll: true });
       activeInput.setSelectionRange(...renameSelection);
@@ -448,6 +520,11 @@ export function createKanbanBoardModule(ctx, options) {
     renderKanbanTicketsInBatches(renderToken, laneQueues, Boolean(reuse), () => {
       if (canCommitSnapshot && laneSnapshotEpoch === epoch && !drag.writing && kanbanRenderToken === renderToken) {
         completedLaneSnapshot = { scope, lanes: nextSnapshot };
+      }
+      if (pendingFilterReveal?.scope === scope && state.boardDetail === detail) {
+        const { left } = pendingFilterReveal;
+        pendingFilterReveal = null;
+        if (Math.abs(elements.laneBoard.scrollLeft - left) <= 1) showFirstMatch({ onlyOffscreen: true });
       }
       ctx.kanbanDidRender?.(detail);
     });
@@ -499,6 +576,7 @@ export function createKanbanBoardModule(ctx, options) {
         previousCompletionIds.set(lane.id, new Set(tickets.map((ticket) => ticket.id)));
         ctx.collapseCompletionTickets?.(lane.id, shown);
         sync();
+        updateSearchSummary(state.boardDetail, matchingLanes);
         options.afterRender?.();
         collapse.disabled = false;
         if (more.hidden) collapse.focus({ preventScroll: true });
@@ -896,6 +974,7 @@ export function createKanbanBoardModule(ctx, options) {
   document.addEventListener("focusin", stopScrollRestoreAfterNativeTab);
 
   return {
+    beginFilterRead,
     renderKanbanBoard,
     cancelPendingRender,
     stopKeyboardScrollRestore,

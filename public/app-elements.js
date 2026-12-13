@@ -25,6 +25,7 @@ export function getAppElements() {
     newBoardButton: document.querySelector("#new-board-button"),
     searchInput: document.querySelector("#search-input"),
     searchClearButton: document.querySelector("#search-clear-button"),
+    exactTicketSearchButton: document.querySelector("#exact-ticket-search"),
     laneFilter: document.querySelector("#lane-filter"),
     viewModeButtons: [...document.querySelectorAll("#view-mode-toggle button")],
     includeArchivedButton: document.querySelector("#include-archived-filter"),

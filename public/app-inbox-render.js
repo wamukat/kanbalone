@@ -97,11 +97,19 @@ export function renderInbox(model, esc) {
         </nav>` : ""}
       </section>
       <section class="inbox-reading" aria-label="${t("Request and reply")}">
-        ${activeRow ? renderReading(model, boardName(activeRow.ticket ?? activeRow), esc) :
-          `<div class="inbox-finished"><h3>${esc(mode === "target" && !targetCount
-            ? t("0 to answer · {count} held", { count: heldCount }) : t("Select a ticket"))}</h3>
-            ${mode === "target" && !targetCount && answered.size ? `<p>${t("Answered tickets that still match the filters are marked in the list.")}</p>` : ""}
-          </div>`}
+        <div class="inbox-reading-scroll">
+          ${activeRow ? renderReading(model, boardName(activeRow.ticket ?? activeRow), esc) :
+            `<div class="inbox-finished"><h3>${esc(mode === "target" && !targetCount
+              ? t("0 to answer · {count} held", { count: heldCount }) : t("Select a ticket"))}</h3>
+              ${mode === "target" && !targetCount && answered.size ? `<p>${t("Answered tickets that still match the filters are marked in the list.")}</p>` : ""}
+            </div>`}
+        </div>
+        ${activeRow && mode !== "history" && catalog.some(board => board.id === activeRow.boardId) ? `
+          <div class="inbox-reply-bar">
+            <button class="cv-text-action" type="button" data-inbox-task="${mode === "held" ? "restore" : "hold"}" ${busy ? "disabled" : ""}>
+              ${mode === "held" ? t("Return to target") : t("Hold and go next")}</button>
+            <button type="button" data-inbox-task="jump-to-reply" ${busy ? "disabled" : ""}>${t("Reply")}</button>
+          </div>` : ""}
       </section>
     </div>
   </div>`;
@@ -139,13 +147,11 @@ function renderReading(model, boardName, esc) {
         ${details.body?.error ? `<button type="button" data-inbox-task="reload-text" data-inbox-text="body">${t("Retry")}</button>` : ""}
       </details>
       ${board ? `<section class="inbox-actions">
-        <div class="inbox-action-heading"><h4>${esc(t("Actions for {board}", { board: board.name }))}</h4>
+        <div class="inbox-action-heading"><h4 id="inbox-actions-heading" tabindex="-1">${esc(t("Actions for {board}", { board: board.name }))}</h4>
           <button class="cv-text-action" type="button" data-inbox-task="actions" data-inbox-board="${board.id}">${t("Register or edit")}</button>
         </div>
         ${boardError ? `<p class="inbox-error">${esc(boardError)} <button type="button" data-inbox-task="reload-actions">${t("Retry")}</button></p>` : ""}
         ${renderPresets({ presets, board, supplementId, draft, disabled, stale: model.supplementStale }, esc)}
-        <button class="cv-text-action" type="button" data-inbox-task="${mode === "held" ? "restore" : "hold"}" ${model.busy ? "disabled" : ""}>
-          ${mode === "held" ? t("Return to target") : t("Hold and go next")}</button>
       </section>
       ${renderManual(row, board, inboxDraft(drafts, row.id), manualOpen, disabled, esc, model.manualStale)}` : ""}`}`;
 }

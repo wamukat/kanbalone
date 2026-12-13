@@ -2,6 +2,7 @@
 import { collectTicketPages, ticketReadRevision } from "./app-ticket-pages.js";
 
 /** @typedef {import("./app-ticket-pages.js").FetchPage} FetchPage */
+/** @typedef {import("./app-ticket-pages.js").TicketPage} TicketPage */
 /** @typedef {{isCurrent: () => boolean, signal?: AbortSignal}} LoadOptions */
 /**
  * Load lanes independently and merge repeated IDs if a ticket changes lanes mid-read.
@@ -50,6 +51,35 @@ export async function loadKanbanTicketCollections(api, lanes, url, options) {
 
 /** @param {string} pathname */
 const boardReferences = pathname => pathname.replace(/\/tickets$/, "/list-ticket-references");
+
+/**
+ * Find a single numeric search result without affecting the displayed order or
+ * adding tickets outside the request's board, lane and filters.
+ * @param {FetchPage} api @param {string} url
+ * @param {{tickets: TicketPage["tickets"], completionPages?: Record<string, {url: string, nextCursor: string | null}>}} collection
+ * @param {LoadOptions} options
+ * @returns {Promise<number | null>}
+ */
+export async function findExactTicketSearchMatch(api, url, collection, options) {
+  const query = new URL(url, "http://kanbalone.invalid").searchParams.get("q") ?? "";
+  const match = /^#(\d+)$/.exec(query);
+  const id = match ? Number(match[1]) : 0;
+  if (!(Number.isSafeInteger(id) && id > 0)) return null;
+  const containsId = (/** @type {TicketPage["tickets"]} */ tickets) => tickets.some(ticket => ticket.id === id);
+  if (containsId(collection.tickets)) return id;
+  // Only completion lanes can have matching results we have not loaded. The
+  // extra read follows the same filtered query and leaves the preview intact.
+  const pages = Object.values(collection.completionPages ?? {}).filter(page => page.nextCursor);
+  for (const page of pages) {
+    try {
+      const result = await collectTicketPages(api, page.url, { isCurrent: options.isCurrent, init: { signal: options.signal } });
+      if (containsId(result.tickets)) return id;
+    } catch {
+      if (!options.isCurrent() || options.signal?.aborted) break;
+    }
+  }
+  return null;
+}
 
 /** Load matched rows and reference parents independently.
  * @param {FetchPage} api @param {string} url @param {LoadOptions} options */

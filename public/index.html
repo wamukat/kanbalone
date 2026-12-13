@@ -153,6 +153,10 @@
               <button type="button" data-view-mode="group" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/icons.svg#folder-tree"></use></svg><span data-i18n="Group">Group</span></button>
               <button type="button" data-view-mode="flow" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/icons.svg#git-merge"></use></svg><span data-i18n="Flow">Flow</span></button>
             </div>
+            <div id="kanban-search-summary" hidden>
+              <span role="status"></span>
+              <button type="button" class="ghost" data-i18n="Show first match">Show first match</button>
+            </div>
           </div>
           <div class="toolbar-actions">
             <label class="toolbar-search" for="search-input">
@@ -164,6 +168,7 @@
             </label>
             <div class="toolbar-filter-bar">
               <div class="toolbar-filters">
+                <button id="exact-ticket-search" class="ghost filter-text-action" type="button" hidden></button>
                 <div id="lane-filter" class="board-filter-picker" hidden>
                   <button id="lane-filter-button" class="board-filter-trigger" type="button" aria-expanded="false" aria-controls="lane-filter-options">
                     <span id="lane-filter-label" data-i18n="Lane">Lane</span>

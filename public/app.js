@@ -1,7 +1,7 @@
 import { initializeShortcutHelp } from "./app-shortcut-help.js";
 import { bindSectionHelp } from "./app-section-help.js";
 import { getLocale, initializeLanguage, saveLocale, t } from "./app-i18n.js";
-import { loadKanbanTicketCollections, loadListTicketCollection } from "./app-ticket-collections.js";
+import { findExactTicketSearchMatch, loadKanbanTicketCollections, loadListTicketCollection } from "./app-ticket-collections.js";
 import { loadFlowSnapshot } from "./app-flow-snapshot.js";
 import { readTicketPage, ticketPageUrl } from "./app-ticket-pages.js";
 import { api, createSendJson } from "./app-api.js";
@@ -371,6 +371,8 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
   } else boardModule.leaveFlow();
   state.boardNavigationLoading = true;
   state.boardNavigationReady = false;
+  boardModule.beginKanbanFilterRead();
+  if (successfulBoardContext !== boardRequestContext()) elements.exactTicketSearchButton.hidden = true;
   let groupLoad;
   let externalUpdateRefresh;
   try {
@@ -407,6 +409,9 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
         ? await loadKanbanTicketCollections(api, detail.lanes, url, { limits: completionRequested, isCurrent, signal })
         : await loadListTicketCollection(api, url, { isCurrent, signal }));
     if (generation !== boardRefreshGeneration || boardId !== state.activeBoardId || viewMode !== state.viewMode) return;
+    const exactTicketSearchId = viewMode === "kanban" || viewMode === "list"
+      ? await findExactTicketSearchMatch(api, url, allTickets, { isCurrent, signal }) : null;
+    if (!isCurrent()) return;
     const nextDetail = flow ?? {
       board: detail.board,
       lanes: detail.lanes,
@@ -415,6 +420,7 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
       contextTickets: allTickets.contextTickets ?? [],
       completionPages: allTickets.completionPages,
       hasDefaultKanbanTickets,
+      exactTicketSearchId,
     };
     const verification = viewMode === "kanban" && ticketUpdateHighlights.verifyOlderCompletion(nextDetail, signal);
     if (verification) await verification;
