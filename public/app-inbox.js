@@ -164,15 +164,27 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
   }
 
   function render(next) {
+    const previous = focusedRow;
+    const selected = live.selection[live.mode];
     data = next;
     const state = model();
     focusedRow = state.mode === "history" ? null : state.activeRow;
+    const sameTicket = previous?.id === focusedRow?.id;
+    if (previous && !sameTicket && selected === String(previous.id) && !live.advance &&
+        !live.busy && hasDraft(previous.id) && !state.rows.some(item => item.id === previous.id)) {
+      live.notice = state.notice = { message: t("Ticket #{id} left this list. Its draft was kept.", { id: previous.id }) };
+    }
+    if (focusedRow) {
+      state.manualStale = needsReview(focusedRow);
+      state.supplementStale = state.supplementId && needsReview(focusedRow, state.supplementId);
+    }
     const markup = renderInbox(state, esc);
     if (markup !== savedMarkup || !panel.querySelector(".inbox")) {
       const focus = document.activeElement;
       const scrolls = [".inbox-rows", ".inbox-reading"].map(selector => panel.querySelector(selector)?.scrollTop ?? 0);
       const selection = focus instanceof HTMLTextAreaElement ? [focus.selectionStart, focus.selectionEnd] : null;
-      const key = panel.contains(focus) && focus.id ? `#${CSS.escape(focus.id)}` : null;
+      const key = sameTicket && panel.contains(focus) && focus.id ? `#${CSS.escape(focus.id)}` : null;
+      if (!sameTicket) scrolls[1] = 0;
       panel.innerHTML = markup;
       savedMarkup = markup;
       [".inbox-rows", ".inbox-reading"].forEach((selector, i) => { panel.querySelector(selector).scrollTop = scrolls[i]; });
@@ -247,20 +259,42 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
     return live.session.drafts[id] ??= {};
   }
 
+  // Bind each composition to the request and preset the user saw. A live
+  // refresh must not implicitly approve a newer version of either.
+  function reviewKey(actionId) {
+    return actionId ? draftKey(actionId) : "manual";
+  }
+
+  function reviewedState(row, actionId) {
+    return actionId ? [row.actionToken, live.boards.get(row.boardId)?.version] : [row.actionToken];
+  }
+
+  function beginReview(row, actionId) {
+    const reviews = draftFor(row.id).reviews ??= {};
+    reviews[reviewKey(actionId)] ??= reviewedState(row, actionId);
+  }
+
+  function needsReview(row, actionId) {
+    const prior = live.session.drafts[row.id]?.reviews?.[reviewKey(actionId)];
+    return prior && reviewedState(row, actionId).some((value, i) => value !== prior[i]);
+  }
+
   function updateDraft(field) {
     const row = focusedRow;
     if (!row || live.busy || live.session.pending) return;
     if (field.id === "inbox-supplement" && live.supplement) {
+      beginReview(row, live.supplement.actionId);
       const draft = draftFor(row.id);
       (draft.supplements ??= {})[draftKey(live.supplement.actionId)] = field.value;
-      panel.querySelector('[data-inbox-task="submit-supplement"]').disabled = !field.value.trim();
+      panel.querySelector('[data-inbox-task="submit-supplement"]').disabled = !field.value.trim() || Boolean(needsReview(row, live.supplement.actionId));
     } else if (field.id === "inbox-manual-comment" || field.id === "inbox-manual-lane" || field.dataset.inboxManualTag) {
       const draft = draftFor(row.id);
+      beginReview(row);
       const manual = draft.manual ??= structuredClone(inboxDraft({}, row.id));
       if (field.id === "inbox-manual-comment") manual.commentMarkdown = field.value;
       if (field.id === "inbox-manual-lane") manual.laneId = Number(field.value) || null;
       if (field.dataset.inboxManualTag) manual.removeTagIds = [...panel.querySelectorAll("[data-inbox-manual-tag]:checked")].map(input => Number(input.dataset.inboxManualTag));
-      panel.querySelector('[data-inbox-task="manual-submit"]').disabled = !hasManualChange(manual);
+      panel.querySelector('[data-inbox-task="manual-submit"]').disabled = !hasManualChange(manual) || Boolean(needsReview(row));
     } else return;
     saveSession();
     const marker = panel.querySelector('[data-inbox-select][aria-pressed="true"] [data-inbox-draft-marker]');
@@ -271,6 +305,7 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
     if (!node.isConnected || !focusedRow || !node.dataset.inboxDisclosure) return;
     const row = focusedRow;
     const opened = live[node.dataset.inboxDisclosure];
+    if (node.open && opened === live.manual) beginReview(row);
     if (node.open) opened.add(row.id);
     else opened.delete(row.id);
     if (node.open && node.dataset.inboxDisclosure === "body") void loadText(row, "body");
@@ -295,6 +330,7 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
 
   function prepare(row, action) {
     if (!row?.actionToken || live.busy || live.session.pending) return null;
+    if ((!action || action.requiresSupplement) && needsReview(row, action?.id)) return null;
     const payload = { requestId: inboxRequestId(), expectedActionToken: row.actionToken };
     if (action) {
       const value = live.session.drafts[row.id]?.supplements?.[draftKey(action.id)];
@@ -354,6 +390,7 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
         .filter(tag => result.before.tagIds.includes(tag.id) || result.after.tagIds.includes(tag.id)).map(tag => [tag.id, tag.name])),
     };
     const draft = scope.session.drafts[row.id];
+    if (draft?.reviews) delete draft.reviews[reviewKey(payload.actionId)];
     if (payload.actionId) {
       if (draft?.supplements) delete draft.supplements[draftKey(payload.actionId)];
     } else if (draft) delete draft.manual;
@@ -407,11 +444,22 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
       const action = live.boards.get(row.boardId)?.actions.find(action => action.id === inboxPreset);
       if (!action) return;
       if (action.requiresSupplement) {
+        beginReview(row, action.id);
         live.supplement = { ticketId: row.id, actionId: action.id };
         repaint();
         panel.querySelector("#inbox-supplement")?.focus();
       } else void execute(prepare(row, action));
     } else switch (inboxTask) {
+      case "review-manual": case "review-supplement": {
+        if (!row) break;
+        const id = inboxTask === "review-manual" ? null : live.supplement?.actionId;
+        draftFor(row.id).reviews[reviewKey(id)] = reviewedState(row, id);
+        live.failure = "";
+        saveSession();
+        repaint();
+        panel.querySelector(id ? "#inbox-supplement" : "#inbox-manual-comment")?.focus();
+        break;
+      }
       case "actions": openEditor(Number(inboxBoard) || row?.boardId); break;
       case "hold": void hold(row, true); break;
       case "restore": void hold(row, false); break;

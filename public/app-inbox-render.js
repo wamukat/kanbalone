@@ -143,14 +143,19 @@ function renderReading(model, boardName, esc) {
           <button class="cv-text-action" type="button" data-inbox-task="actions" data-inbox-board="${board.id}">${t("Register or edit")}</button>
         </div>
         ${boardError ? `<p class="inbox-error">${esc(boardError)} <button type="button" data-inbox-task="reload-actions">${t("Retry")}</button></p>` : ""}
-        ${renderPresets({ presets, board, supplementId, draft, disabled }, esc)}
+        ${renderPresets({ presets, board, supplementId, draft, disabled, stale: model.supplementStale }, esc)}
         <button class="cv-text-action" type="button" data-inbox-task="${mode === "held" ? "restore" : "hold"}" ${model.busy ? "disabled" : ""}>
           ${mode === "held" ? t("Return to target") : t("Hold and go next")}</button>
       </section>
-      ${renderManual(row, board, inboxDraft(drafts, row.id), manualOpen, disabled, esc)}` : ""}`}`;
+      ${renderManual(row, board, inboxDraft(drafts, row.id), manualOpen, disabled, esc, model.manualStale)}` : ""}`}`;
 }
 
-function renderPresets({ presets, board, supplementId, draft, disabled }, esc) {
+function reviewNotice(kind) {
+  return `<div class="inbox-error" role="alert">${t("The request or action changed. Check the latest details before continuing.")}
+    <button type="button" data-inbox-task="review-${kind}">${t("I reviewed the changes")}</button></div>`;
+}
+
+function renderPresets({ presets, board, supplementId, draft, disabled, stale }, esc) {
   if (!presets) return `<p class="muted">${t("Loading...")}</p>`;
   if (!presets.actions.length) return `<p class="muted">${t("No actions registered for this board.")}</p>`;
   const chosen = presets.actions.find(action => action.id === supplementId && action.requiresSupplement);
@@ -162,7 +167,8 @@ function renderPresets({ presets, board, supplementId, draft, disabled }, esc) {
       <p class="muted inbox-original">${esc(inboxChanges(chosen, board))}</p>
       <div class="cv-confirm-actions">
         <button type="button" data-inbox-task="close-supplement">${t("Close and keep draft")}</button>
-        <button class="primary-action" type="button" data-inbox-task="submit-supplement" ${disabled || !value.trim() ? "disabled" : ""}>${t("Execute and go next")}</button>
+        ${stale ? reviewNotice("supplement") : ""}
+        <button class="primary-action" type="button" data-inbox-task="submit-supplement" ${disabled || stale || !value.trim() ? "disabled" : ""}>${t("Execute and go next")}</button>
       </div></div>`;
   }
   return `<div class="inbox-presets">${presets.actions.map(action => `<button type="button" data-inbox-preset="${esc(action.id)}" ${disabled ? "disabled" : ""}>
@@ -174,7 +180,7 @@ export function hasManualChange(draft) {
   return Boolean(draft.commentMarkdown.trim() || draft.laneId || draft.removeTagIds.length);
 }
 
-function renderManual(row, board, draft, open, disabled, esc) {
+function renderManual(row, board, draft, open, disabled, esc, stale) {
   const laneIds = new Set(board.lanes.map(lane => lane.id));
   const tags = new Map(row.tags.map(tag => [tag.id, tag.name]));
   for (const id of draft.removeTagIds) if (!tags.has(id)) tags.set(id, board.tags.find(tag => tag.id === id)?.name ?? missingTag(id));
@@ -190,7 +196,8 @@ function renderManual(row, board, draft, open, disabled, esc) {
       </select></label>
       ${tags.size ? `<fieldset><legend>${t("Tags to remove")}</legend><div class="cv-choices">${[...tags].map(([id, name]) => `<label>
         <input type="checkbox" data-inbox-manual-tag="${id}" ${draft.removeTagIds.includes(id) ? "checked" : ""} ${disabled ? "disabled" : ""}> ${esc(name)}</label>`).join("")}</div></fieldset>` : ""}
-      <div class="cv-confirm-actions"><button class="primary-action" type="button" data-inbox-task="manual-submit" ${disabled || !hasManualChange(draft) ? "disabled" : ""}>${t("Apply and go next")}</button></div>
+      ${stale ? reviewNotice("manual") : ""}
+      <div class="cv-confirm-actions"><button class="primary-action" type="button" data-inbox-task="manual-submit" ${disabled || stale || !hasManualChange(draft) ? "disabled" : ""}>${t("Apply and go next")}</button></div>
     </div></details>`;
 }
 

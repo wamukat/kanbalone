@@ -230,6 +230,78 @@ test("recovering an unknown submission result after reload reuses the committed 
   }
 });
 
+test("live changes require reviewing the new request and preset before submitting existing drafts", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const [dev, ops] = await seed(page, baseUrl);
+    await page.locator("[data-inbox-disclosure=manual] summary").click();
+    await page.locator("#inbox-manual-comment").fill("Proceed");
+    const update = await page.request.post(dev.url + "/comments", { data: { bodyMarkdown: "Scope changed" } });
+    expect(update.ok()).toBeTruthy();
+    await expect(page.locator(task("review-manual"))).toBeVisible();
+    await expect(page.locator(task("manual-submit"))).toBeDisabled();
+    await expect(page.locator("#inbox-manual-comment")).toHaveValue("Proceed");
+    await page.locator(task("review-manual")).click();
+    await expect(page.locator(task("manual-submit"))).toBeEnabled();
+    expect(await dev.comments()).toHaveLength(2);
+
+    await page.locator(row(ops.id)).click();
+    await page.locator(preset).click();
+    await page.locator("#inbox-supplement").fill("30 days");
+    const { actions, version } = await ops.settings();
+    const changed = await page.request.put(baseUrl + "/api/boards/" + ops.boardId + "/inbox-actions", {
+      data: { expectedVersion: version, actions: [{ ...actions[0], commentMarkdown: "New policy" }] },
+    });
+    expect(changed.ok()).toBeTruthy();
+    await expect(page.locator(task("review-supplement"))).toBeVisible();
+    await expect(page.locator(task("submit-supplement"))).toBeDisabled();
+    await expect(page.locator("#inbox-supplement")).toHaveValue("30 days");
+    await page.locator(task("review-supplement")).click();
+    await page.locator(task("submit-supplement")).click();
+    await expect.poll(ops.comments).toContain("New policy\n\n30 days");
+  } finally {
+    await close();
+  }
+});
+
+test("a disappearing request never transfers keyboard focus to another ticket's action", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const [dev, ops] = await seed(page, baseUrl);
+    await page.locator("[data-inbox-disclosure=manual] summary").click();
+    await page.locator("#inbox-manual-comment").fill("On this ticket only");
+    await page.locator(task("hold")).focus();
+    const moved = await page.request.patch(dev.url, { data: { laneId: dev.lanes[1].id } });
+    expect(moved.ok()).toBeTruthy();
+    await expect(page.locator(row(ops.id))).toBeFocused();
+    await expect(page.locator(".inbox-notice")).toContainText("draft was kept");
+    await page.request.patch(dev.url, { data: { laneId: dev.lanes[0].id } });
+    await page.locator(row(dev.id)).click();
+    await expect(page.locator("#inbox-manual-comment")).toHaveValue("On this ticket only");
+    await expect(page.locator(task("manual-submit"))).toBeDisabled();
+  } finally {
+    await close();
+  }
+});
+
+test("a hold and restore propagate to another tab with an empty list", async ({ page, context }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  const other = await context.newPage();
+  try {
+    const [dev] = await seed(page, baseUrl);
+    await other.goto(page.url());
+    await other.locator(mode("held")).click();
+    await expect(other.locator("[data-inbox-count=held]")).toHaveText("0");
+    await page.locator(task("hold")).click();
+    await expect(other.locator(row(dev.id))).toBeVisible();
+    await other.locator(task("restore")).click();
+    await expect(page.locator(row(dev.id))).toBeVisible();
+  } finally {
+    await other.close();
+    await close();
+  }
+});
+
 test("held items across pages and a live comment preserve the selected request", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {

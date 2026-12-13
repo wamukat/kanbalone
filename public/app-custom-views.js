@@ -105,7 +105,7 @@ export function createCustomViews(ctx) {
     const target = document.activeElement;
     if (!panel.contains(target)) return null;
     for (const attr of ["data-view-ticket", "data-view-action", "data-view-appearance", "data-view-expand",
-      "data-inbox-slot", "data-inbox-mode", "data-inbox-preset", "data-inbox-task"]) {
+      "data-inbox-slot", "data-inbox-mode", "data-inbox-preset", "data-inbox-request", "data-inbox-task"]) {
       if (target.hasAttribute(attr)) {
         const row = target.dataset.rowId;
         return `[${attr}="${CSS.escape(target.getAttribute(attr))}"]${row ? `[data-row-id="${row}"]` : ""}`;
@@ -119,8 +119,13 @@ export function createCustomViews(ctx) {
     const key = focusKey();
     const scroll = panel.scrollTop;
     if (presentation === "inbox") {
+      const reading = document.activeElement?.closest(".inbox-reading");
+      const selected = () => panel.querySelector('[data-inbox-slot][aria-pressed="true"]');
+      const slot = selected()?.dataset.inboxSlot;
       inbox.render({ view: saved, page, catalog, index });
-      if (key && !panel.contains(document.activeElement)) panel.querySelector(key)?.focus({ preventScroll: true });
+      if (reading && slot !== selected()?.dataset.inboxSlot) {
+        (selected() ?? panel.querySelector("#custom-view-heading"))?.focus({ preventScroll: true });
+      } else if (key && !panel.contains(document.activeElement)) panel.querySelector(key)?.focus({ preventScroll: true });
       panel.scrollTop = scroll;
       return;
     }
@@ -177,7 +182,9 @@ export function createCustomViews(ctx) {
     cursorDefinition = key;
     pageSort = def.sort;
     if (orderChanged) panel.scrollTop = 0;
-    if (changed || force) paint();
+    // Holds can change across tabs without a database revision. Inbox
+    // rendering skips DOM replacement when markup is unchanged.
+    if (changed || force || isInbox) paint();
     if (isInbox && metadata) inbox.refreshBoard();
     return true;
   }
