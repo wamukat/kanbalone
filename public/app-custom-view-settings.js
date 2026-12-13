@@ -3,11 +3,12 @@ import { icon } from "./icons.js";
 
 export const emptyDefinition = () => ({
   name: "", scope: "all", boardIds: [], rules: [], completion: "open",
-  sort: "position_asc", showBody: true, showLatestComment: true,
+  sort: "position_asc", showBody: true, showLatestComment: true, presentation: "inbox",
 });
 
 export function definitionOf(view) {
-  return Object.fromEntries(Object.entries(emptyDefinition()).map(([key, fallback]) => [key, structuredClone(view[key] ?? fallback)]));
+  return Object.fromEntries(Object.entries({ ...emptyDefinition(), presentation: "classic" })
+    .map(([key, fallback]) => [key, structuredClone(view[key] ?? fallback)]));
 }
 
 export function completionLabel(value) {
@@ -44,17 +45,17 @@ function checkChoices(items, ids, attribute, boardId, missing, emptyLabel, esc) 
   return [...names].map(([id, name]) => `<label><input type="checkbox" ${attribute}="${boardId}" value="${id}" ${ids.includes(id) ? "checked" : ""}> ${esc(name)}</label>`).join("") || esc(emptyLabel);
 }
 
-export function createViewSettings(panel, definition, catalog, { escapeHtml: esc, onChange, onSave, editing }) {
+export function createViewSettings(panel, definition, catalog, { escapeHtml: esc, onChange, onSave, editing, inboxMode }) {
   const draft = definitionOf(definition);
   const knownIds = new Set(catalog.map(board => board.id));
   const referenced = new Set([...draft.boardIds, ...draft.rules.map(rule => rule.boardId)]);
   const boards = [...catalog, ...[...referenced].filter(id => !knownIds.has(id)).map(id => ({ id, name: missingBoard(id), tags: [], lanes: [] }))];
   const filterHelpLabel = esc(t("About board filters"));
-  const deleteLabel = esc(t("Delete view"));
+  const deleteLabel = esc(t(inboxMode ? "Delete inbox" : "Delete view"));
   panel.innerHTML = `
-    <header class="cv-header"><h2 id="custom-view-heading" tabindex="-1">${editing ? t("Edit custom view") : t("New custom view")}</h2></header>
+    <header class="cv-header"><h2 id="custom-view-heading" tabindex="-1">${editing ? t(inboxMode ? "Edit inbox" : "Edit view") : t("New inbox")}</h2></header>
     <form id="custom-view-form" class="cv-form">
-      <label class="cv-field">${t("View name")}<input name="name" required maxlength="200" autocomplete="off" value="${esc(draft.name)}"></label>
+      <label class="cv-field">${t(inboxMode ? "Inbox name" : "View name")}<input name="name" required maxlength="200" autocomplete="off" value="${esc(draft.name)}"></label>
       <fieldset><legend>${t("Target boards")}</legend>
         <div class="cv-choices">${["all", "selected"].map(value => `<label><input type="radio" name="scope" value="${value}" ${value === draft.scope ? "checked" : ""}> ${value === "all" ? t("All boards") : t("Selected boards")}</label>`).join("")}</div>
         <div class="cv-choices cv-board-checks" ${draft.scope === "all" ? "hidden" : ""}>${boards.map(board => `<label><input type="checkbox" name="boards" value="${board.id}" ${draft.boardIds.includes(board.id) ? "checked" : ""}> ${esc(board.name)}</label>`).join("")}</div>
@@ -67,8 +68,8 @@ export function createViewSettings(panel, definition, catalog, { escapeHtml: esc
         <div class="cv-rules"></div>
       </fieldset>
       <label class="cv-field">${t("Completion status")}<select name="completion">${["open", "done", "all"].map(value => option(value, draft.completion, completionLabel(value), esc)).join("")}</select></label>
-      <label class="cv-field">${t("Order within boards")}<select name="sort">${sortOptions(draft.sort, esc)}</select></label>
-      <fieldset><legend>${t("Show in list")}</legend><div class="cv-choices">
+      <label class="cv-field" ${inboxMode ? "hidden" : ""}>${t("Order within boards")}<select name="sort">${sortOptions(draft.sort, esc)}</select></label>
+      <fieldset ${inboxMode ? "hidden" : ""}><legend>${t("Show in list")}</legend><div class="cv-choices">
         <label><input type="checkbox" name="showBody" ${draft.showBody ? "checked" : ""}> ${t("Body")}</label>
         <label><input type="checkbox" name="showLatestComment" ${draft.showLatestComment ? "checked" : ""}> ${t("Latest comment")}</label>
       </div></fieldset>
@@ -89,7 +90,8 @@ export function createViewSettings(panel, definition, catalog, { escapeHtml: esc
       const rule = draft.rules.find(item => item.boardId === board.id);
       const mode = rule?.mode ?? "unset";
       const lanes = rule?.laneMode ?? "all";
-      return `<div class="cv-rule" role="group" aria-labelledby="cv-rule-${board.id}"><h3 id="cv-rule-${board.id}">${esc(board.name)}</h3>
+      return `<div class="cv-rule" role="group" aria-labelledby="cv-rule-${board.id}"><div class="cv-group-line">
+        <h3 id="cv-rule-${board.id}">${esc(board.name)}</h3><span data-cv-board-count="${board.id}"></span></div>
         <div class="cv-rule-fields">
           <div class="cv-rule-row"><label><span>${t("Tags")}</span><select data-rule-mode="${board.id}">${["unset", "tags", "all"].map(value => option(value, mode, ruleLabel(value), esc)).join("")}</select></label>
             ${mode === "tags" ? `<div class="cv-choices">${checkChoices(board.tags, rule.tagIds, "data-rule-board", board.id, missingTag, t("No tags"), esc)}</div>` : ""}

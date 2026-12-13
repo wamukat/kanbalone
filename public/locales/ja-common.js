@@ -21,7 +21,7 @@ export default {
   "Close or cancel the current operation; unsaved ticket edits ask before discarding": "現在の操作を閉じる・キャンセル（未保存のチケット編集は破棄前に確認）",
   "Move between controls": "操作項目間を移動",
   "Single-key shortcuts pause while typing, composing text or using a dialog.": "文字入力・IME変換中やダイアログ操作中は、単独キーのショートカットを実行しません。",
-  "N uses the focused Kanban lane, otherwise the first lane. In Group view it keeps the selected Group. Choose a board before creating from a custom view.": "N の作成先はカンバンでフォーカス中のレーン、それ以外は先頭レーンです。グループ表示では選択中のグループに作成します。カスタムビューでは先にボードを選んでください。",
+  "N uses the focused Kanban lane, otherwise the first lane. In Group view it keeps the selected Group. Choose a board before creating from an inbox.": "N の作成先はカンバンでフォーカス中のレーン、それ以外は先頭レーンです。グループ表示では選択中のグループに作成します。インボックスでは先にボードを選んでください。",
   "Input controls": "入力欄・タブの操作",
   "In tag and relation pickers, use ↑ ↓ to choose, Enter to select, Esc to close, and Backspace in an empty field to remove the last selection. Detail tabs use ← → and Home / End. Enter confirms inline titles; new tickets use Ctrl / ⌘ + Enter.": "タグ・関連の候補は ↑ ↓ で移動、Enter で選択、Esc で閉じます。空の入力欄で Backspace を押すと最後の選択を外します。詳細のタブは ← → と Home／End で移動できます。インラインのタイトル編集は Enter で確定、新規チケットは Ctrl／⌘＋Enter で保存します。",
 

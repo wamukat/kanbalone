@@ -71,7 +71,7 @@ test('sidebar creation uses the current board; custom views never create on the 
     await page.locator('#shortcut-help-button').focus(); await page.keyboard.press('n');
     await expect(page.locator('#ticket-lane')).toHaveValue(String(f.lanes[0].id)); await page.keyboard.press('Escape');
     await page.locator('#new-custom-view-button').click();
-    await expect(page.getByRole('textbox', { name: 'ビュー名' })).toBeFocused();
+    await expect(page.getByRole('textbox', { name: 'インボックス名' })).toBeFocused();
     await page.locator('#shortcut-help-button').focus(); await page.keyboard.press('n'); await expect(editor(page)).not.toBeVisible();
     await page.keyboard.press('?'); await expect(help(page)).toBeVisible();
   } finally { await page.close(); await closeTestApp(f.app); }

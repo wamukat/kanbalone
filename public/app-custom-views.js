@@ -2,6 +2,7 @@ import { t } from "./app-i18n.js";
 import { createViewSettings, definitionOf, emptyDefinition } from "./app-custom-view-settings.js";
 import { displayChanged, readableExcerpt, renderCustomView } from "./app-custom-view-list.js";
 import { readViewPage } from "./app-custom-view-pages.js";
+import { createInbox, inboxPresentation, setInboxPresentation } from "./app-inbox.js";
 
 export function createCustomViews(ctx) {
   const { api, sendJson, escapeHtml: esc, elements, state } = ctx;
@@ -26,6 +27,7 @@ export function createCustomViews(ctx) {
   let page = null;
   let display = null;
   let displayVersion = null;
+  let presentation;
   let settings = null;
   let initialForm = "";
   let index = 0;
@@ -50,9 +52,32 @@ export function createCustomViews(ctx) {
   let summaries = [];
   let lastLinks;
 
+  const confirmDiscard = () => ctx.confirmAndRun({
+    title: t("Discard changes?"), message: t("Your unsaved changes will be lost."),
+    submitLabel: t("Discard changes"), run: async () => {},
+  });
+  const inbox = createInbox({
+    panel, api, sendJson, esc, repaint: paint, schedule,
+    refresh: () => refresh({ force: true }), goNext: nextInboxPage,
+  });
+
+  async function queryInbox(args) {
+    const ids = inbox.trackedIds();
+    const requests = [query({ ...args, ...(ids.length ? { trackedTicketIds: ids.slice(0, 1000) } : {}) })];
+    for (let offset = 1000; offset < ids.length; offset += 1000) {
+      requests.push(query({ definition: args.definition, limit: 1, trackedTicketIds: ids.slice(offset, offset + 1000) }));
+    }
+    if (requests.length === 1) return requests[0];
+    const [first, ...rest] = await Promise.all(requests);
+    if (rest.some(part => part.revision !== first.revision)) {
+      throw Object.assign(new Error(t("The inbox changed while loading. Try again.")), { status: 409 });
+    }
+    return { ...first, trackedTickets: [first, ...rest].flatMap(part => part.trackedTickets ?? []) };
+  }
+
   const appearanceOf = v => ({ showBody: v.showBody, showLatestComment: v.showLatestComment, sort: v.sort ?? "position_asc" });
   const currentPath = () => id ? `/views/${id}` : "/views/new";
-  const isDirty = () => Boolean(settings && JSON.stringify(settings.readDefinition()) !== initialForm);
+  const isDirty = () => Boolean(inbox.dirty || (settings && JSON.stringify(settings.readDefinition()) !== initialForm));
 
   function setPath(path, replace = false, data = null) {
     if (location.pathname !== path) history[replace ? "replaceState" : "pushState"](data, "", path);
@@ -79,7 +104,8 @@ export function createCustomViews(ctx) {
   function focusKey() {
     const target = document.activeElement;
     if (!panel.contains(target)) return null;
-    for (const attr of ["data-view-ticket", "data-view-action", "data-view-appearance", "data-view-expand"]) {
+    for (const attr of ["data-view-ticket", "data-view-action", "data-view-appearance", "data-view-expand",
+      "data-inbox-slot", "data-inbox-mode", "data-inbox-preset", "data-inbox-task"]) {
       if (target.hasAttribute(attr)) {
         const row = target.dataset.rowId;
         return `[${attr}="${CSS.escape(target.getAttribute(attr))}"]${row ? `[data-row-id="${row}"]` : ""}`;
@@ -89,9 +115,15 @@ export function createCustomViews(ctx) {
   }
 
   function paint() {
-    if (!active || !saved || !page || settings) return;
+    if (!active || !saved || !page || settings || inbox.editing) return;
     const key = focusKey();
     const scroll = panel.scrollTop;
+    if (presentation === "inbox") {
+      inbox.render({ view: saved, page, catalog, index });
+      if (key && !panel.contains(document.activeElement)) panel.querySelector(key)?.focus({ preventScroll: true });
+      panel.scrollTop = scroll;
+      return;
+    }
     const expanded = [...panel.querySelectorAll('[data-view-expand][aria-expanded="true"]')].map(button => ({
       field: button.dataset.viewExpand, ticketId: button.dataset.rowId, commentId: button.dataset.commentId,
     }));
@@ -105,10 +137,10 @@ export function createCustomViews(ctx) {
   }
 
   async function refresh({ metadata = false, force = false, targetIndex = index } = {}) {
-    if (!active || !id || settings || (elements.editorDialog.open && !force)) return;
+    if (!active || !id || settings || inbox.editing || (elements.editorDialog.open && !force)) return;
     const seq = ++request;
     const scope = session;
-    const valid = () => active && session === scope && request === seq && !settings;
+    const valid = () => active && session === scope && request === seq && !settings && !inbox.editing;
     let nextSaved = saved;
     let nextCatalog = catalog;
     if (metadata || !nextSaved) {
@@ -116,11 +148,21 @@ export function createCustomViews(ctx) {
       if (!valid()) return;
     }
     const nextDisplay = displayVersion == null ? appearanceOf(nextSaved) : display;
-    const def = { ...definitionOf(nextSaved), ...nextDisplay };
+    const nextPresentation = presentation ?? inboxPresentation(nextSaved);
+    const isInbox = nextPresentation === "inbox";
+    const def = isInbox ? { ...definitionOf(nextSaved), sort: "latest_comment_asc", showBody: false, showLatestComment: true }
+      : { ...definitionOf(nextSaved), ...nextDisplay };
     const key = JSON.stringify(def);
-    const orderChanged = page && pageSort !== nextDisplay.sort;
-    const result = await readViewPage(query, def, key === cursorDefinition ? cursors : [null], orderChanged ? 0 : targetIndex, valid);
+    const orderChanged = page && pageSort !== def.sort;
+    const selectedId = isInbox && metadata ? inbox.selectedTicketId : null;
+    let result = await readViewPage(isInbox ? queryInbox : query, def, key === cursorDefinition ? cursors : [null], orderChanged ? 0 : targetIndex, valid);
     if (!valid() || !result) return;
+    if (selectedId && result.index && !result.page.tickets.some(row => row.id === selectedId)
+        && result.page.trackedTickets?.some(row => row.id === selectedId)) {
+      const first = await readViewPage(queryInbox, def, [null], 0, valid);
+      if (!valid() || !first) return;
+      if (first.page.tickets.some(row => row.id === selectedId)) result = first;
+    }
     const changed = !page || !saved || nextSaved.version !== saved.version
       || (nextCatalog !== catalog && JSON.stringify(nextCatalog) !== JSON.stringify(catalog))
       || result.page.revision !== page.revision || result.index !== index || key !== cursorDefinition
@@ -128,13 +170,15 @@ export function createCustomViews(ctx) {
     saved = nextSaved;
     catalog = nextCatalog;
     display = nextDisplay;
+    presentation = nextPresentation;
     page = result.page;
     index = result.index;
     cursors = result.cursors;
     cursorDefinition = key;
-    pageSort = nextDisplay.sort;
+    pageSort = def.sort;
     if (orderChanged) panel.scrollTop = 0;
     if (changed || force) paint();
+    if (isInbox && metadata) inbox.refreshBoard();
     return true;
   }
 
@@ -144,7 +188,7 @@ export function createCustomViews(ctx) {
     const scope = session;
     try {
       await loadLinks();
-      if (active && scope === session && !settings && !elements.editorDialog.open && !saving && !restoring) {
+      if (active && scope === session && !settings && !inbox.editing && !inbox.busy && !elements.editorDialog.open && !saving && !restoring) {
         if (pageNavigation) pageNavigation.reconcile = true;
         else {
           const loading = refresh({ metadata: true });
@@ -175,7 +219,8 @@ export function createCustomViews(ctx) {
       const applied = await refresh({ targetIndex: index + delta, force: true });
       if (!applied || pageNavigation !== navigation) return;
       panel.scrollTop = 0;
-      panel.querySelector("[data-view-ticket]")?.focus({ preventScroll: true });
+      if (presentation === "inbox") inbox.positionOnPage();
+      else panel.querySelector("[data-view-ticket]")?.focus({ preventScroll: true });
     } catch (error) {
       if (pageNavigation === navigation) throw error;
     } finally {
@@ -183,6 +228,18 @@ export function createCustomViews(ctx) {
         pageNavigation = null;
         if (navigation.reconcile) schedule();
       }
+    }
+  }
+
+  async function nextInboxPage() {
+    const scope = session;
+    const initial = index;
+    while (session === scope && !inbox.hasSelection() && page.nextCursor) {
+      const previous = index;
+      if (!await refresh({ targetIndex: index + 1, force: true }) || index <= previous) break;
+    }
+    for (let earlier = 0; session === scope && !inbox.hasSelection() && earlier < initial; earlier++) {
+      if (!await refresh({ targetIndex: earlier, force: true })) break;
     }
   }
 
@@ -210,6 +267,8 @@ export function createCustomViews(ctx) {
     page = null;
     displayVersion = null;
     display = null;
+    presentation = null;
+    inbox.reset(null);
     index = 0;
     cursors = [null];
   }
@@ -243,6 +302,7 @@ export function createCustomViews(ctx) {
     clearSession();
     active = true;
     id = viewId;
+    inbox.reset(viewId);
     const scope = session;
     if (writeUrl) setPath(currentPath());
     panel.hidden = false;
@@ -270,16 +330,18 @@ export function createCustomViews(ctx) {
   }
 
   async function mayLeave() {
-    if (saving) return false;
+    if (saving || inbox.busy) return false;
     if (!isDirty()) return true;
-    return ctx.confirmAndRun({ title: t("Discard changes?"), message: t("Your unsaved changes will be lost."), submitLabel: t("Discard changes"), run: async () => {} });
+    return confirmDiscard();
   }
 
   function editSettings() {
     ++opening;
     ++request;
     const def = saved ? { ...definitionOf(saved), ...display } : emptyDefinition();
-    settings = createViewSettings(panel, def, catalog, { escapeHtml: esc, editing: Boolean(id), onChange: preview, onSave: save });
+    settings = createViewSettings(panel, def, catalog, {
+      escapeHtml: esc, editing: Boolean(id), inboxMode: !id || presentation === "inbox", onChange: preview, onSave: save,
+    });
     initialForm = JSON.stringify(settings.readDefinition());
     preview(def);
   }
@@ -307,6 +369,8 @@ export function createCustomViews(ctx) {
     const matchLabel = total => total === 1 ? t("1 matching ticket · archived tickets excluded")
       : t("{count} matching tickets · archived tickets excluded", { count: total });
     target.textContent = "";
+    const boardCounts = [...panel.querySelectorAll("[data-cv-board-count]")];
+    boardCounts.forEach(node => { node.textContent = t("Loading..."); });
     if (!configured) {
       let hint = boards.length ? "Choose the tag rule for a board to include it." : "Select a board to include it.";
       if (def.scope === "selected" && def.boardIds.length && !boards.length) hint = "Select an available board.";
@@ -321,12 +385,22 @@ export function createCustomViews(ctx) {
     }
     previewTimer = setTimeout(async () => {
       try {
-        const result = await query({ definition: { ...def, name: def.name || t("New custom view"), showBody: false, showLatestComment: false }, limit: 1 });
+        const result = await query({ definition: { ...def, name: def.name || t("New inbox"), showBody: false, showLatestComment: false }, limit: 1 });
         if (seq === previewRequest && target.isConnected) {
+          const counts = new Map(result.boardCounts.map(board => [board.boardId, board.count]));
+          for (const node of boardCounts) {
+            const count = counts.get(Number(node.dataset.cvBoardCount)) ?? 0;
+            node.textContent = count === 1 ? t("1 match") : t("{count} matches", { count });
+          }
           target.textContent = matchLabel(result.total);
           if (result.total === 0 && configured) target.textContent += " · " + t("Check the tag, lane and completion filters.");
         }
-      } catch (error) { if (seq === previewRequest && target.isConnected) target.textContent = error.message; }
+      } catch (error) {
+        if (seq === previewRequest && target.isConnected) {
+          target.textContent = error.message;
+          boardCounts.forEach(node => { node.textContent = ""; });
+        }
+      }
     }, 180);
   }
 
@@ -368,7 +442,9 @@ export function createCustomViews(ctx) {
     const viewId = id;
     const version = saved.version;
     await ctx.confirmAndRun({
-      title: t("Delete view"), message: t('Delete the saved view “{name}”? Its tickets will stay on their boards.', { name: saved.name }),
+      title: t(presentation === "inbox" ? "Delete inbox" : "Delete view"),
+      message: t(presentation === "inbox" ? "Delete the saved inbox “{name}”? Its tickets will stay on their boards."
+        : "Delete the saved view “{name}”? Its tickets will stay on their boards.", { name: saved.name }),
       submitLabel: t("Delete"),
       run: async () => {
         await api(`${base}/${viewId}?expectedVersion=${version}`, { method: "DELETE" });
@@ -453,7 +529,8 @@ export function createCustomViews(ctx) {
     const replacement = index === target.index && target.position >= 0 ? page?.tickets[target.position]?.id : null;
     const candidates = [target.ticketId, ...target.ids.slice(target.position + 1), replacement, ...target.ids.slice(0, target.position).reverse()];
     if (index < target.index) candidates.push(page?.tickets.at(-1)?.id);
-    const button = candidates.filter(Boolean).map(id => panel.querySelector(`[data-view-ticket="${id}"]`)).find(Boolean) ?? panel.querySelector("#custom-view-heading");
+    const selector = presentation === "inbox" ? "data-inbox-select" : "data-view-ticket";
+    const button = candidates.filter(Boolean).map(id => panel.querySelector(`[${selector}="${id}"]`)).find(Boolean) ?? panel.querySelector("#custom-view-heading");
     panel.scrollTop = target.scroll;
     button?.focus({ preventScroll: true });
     if (button && button !== panel.querySelector("#custom-view-heading")) button.scrollIntoView({ block: "nearest" });
@@ -481,7 +558,14 @@ export function createCustomViews(ctx) {
       await openTicket(Number(match[1]));
     }
   });
+  panel.addEventListener("input", event => {
+    if (presentation === "inbox" && !settings && (event.target.matches("textarea") || event.target.dataset.inboxField === "name")) inbox.fieldChange(event.target);
+  });
+  panel.addEventListener("toggle", event => {
+    if (presentation === "inbox" && !settings) inbox.disclosure(event.target);
+  }, true);
   panel.addEventListener("change", async event => {
+    if (presentation === "inbox" && !settings) inbox.fieldChange(event.target);
     const property = event.target.dataset.viewAppearance;
     if (!property) return;
     displayVersion ??= saved.version;
@@ -493,13 +577,32 @@ export function createCustomViews(ctx) {
     const button = event.target.closest("button,a");
     if (!button) return;
     try {
+      if (presentation === "inbox" && !settings && !button.dataset.viewAction && !button.dataset.viewTicket) {
+        inbox.handleClick(button);
+        return;
+      }
       if (button.dataset.viewTicket) {
         if (!plainClick(event)) return;
         event.preventDefault();
         await openTicket(Number(button.dataset.viewTicket), Number(button.dataset.owner));
       } else if (button.dataset.viewExpand) await expand(button);
       else switch (button.dataset.viewAction) {
-        case "edit": editSettings(); break;
+        case "show-inbox": case "show-classic": {
+          if (inbox.busy) break;
+          const previous = presentation;
+          presentation = button.dataset.viewAction === "show-inbox" ? "inbox" : "classic";
+          try {
+            if (await refresh({ force: true, targetIndex: 0 })) {
+              setInboxPresentation(id, presentation);
+              panel.querySelector("#custom-view-heading")?.focus({ preventScroll: true });
+            }
+          } catch (error) {
+            presentation = previous;
+            throw error;
+          }
+          break;
+        }
+        case "edit": if (!inbox.busy) editSettings(); break;
         case "cancel": await cancelSettings(); break;
         case "delete": await remove(); break;
         case "save-display": await save({ ...definitionOf(saved), ...display }, displayVersion); break;

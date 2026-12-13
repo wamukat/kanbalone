@@ -28,6 +28,7 @@ import { registerImplementationRecordRoutes } from "./routes/implementation-reco
 import { registerAttachmentRoutes } from "./routes/attachments.js";
 import { registerBoardRoutes } from "./routes/boards.js";
 import { registerCustomViewRoutes } from "./routes/custom-views.js";
+import { registerInboxActionRoutes } from "./routes/inbox-actions.js";
 import { registerLaneRoutes } from "./routes/lanes.js";
 import * as routeSchemas from "./routes/schemas.js";
 import {
@@ -133,6 +134,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     serializeTicket,
   });
   registerCustomViewRoutes(app, db.sqlite, boardEventHub);
+  registerInboxActionRoutes(app, db.sqlite, boardEventHub);
 
   registerGroupRoutes(app, { db, publishBoardEvent: boardEventHub.publish });
   registerImplementationRecordRoutes(app, { db, publishBoardEvent: boardEventHub.publish });

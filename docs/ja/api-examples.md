@@ -592,6 +592,24 @@ python3 "${CODEX_HOME:-$HOME/.codex}/skills/kanbalone-api/scripts/kanbalone_api.
 
 `GET /api/custom-views/events` は更新を知らせる `views_updated`・`board_updated` を配信します。永続イベントログではないため、再接続時や詳細からの復帰時は再取得します。ビュー設定の変更・削除で課題を変更しません。DB全体のバックアップには定義が含まれますが、単一ボードのJSONでは移しません。
 
+### インボックスの定型アクション
+
+保存設定の `presentation` は従来の一覧 `classic`（既存の既定値）または `inbox` です。クエリで `sort: "latest_comment_asc"` を指定すると、全ボードを横断して最新コメントの古い順に並び、コメントなしの課題が最後に続きます。この場合は必ず最新コメントの抜粋と `actionToken` が返ります。更新によって409 `stale_cursor` が返ったら先頭から再取得します。
+
+`GET /api/boards/7/inbox-actions` で取得したバージョンと操作一覧全体を同じURLにPUTします。次の例はボード7の初期バージョンが0、移動先のレーンが12の場合です。
+
+```json
+{"expectedVersion":0,"actions":[{"id":"approve","name":"承認","commentMarkdown":"OK","laneId":12,"removeTagIds":[],"requiresSupplement":false}]}
+```
+
+`/api/tickets/42/inbox-actions` に新しいリクエストID、クエリで取得した課題のトークン、確認済みの定型アクションとそのバージョンをPOSTします。ID、トークン、バージョンは実際の値に置き換えます。
+
+```json
+{"requestId":"review-42-1","expectedActionToken":"42:3","actionId":"approve","expectedActionsVersion":1}
+```
+
+補足必須のときだけ `supplement` を指定します。手動なら `actionId` と `expectedActionsVersion` の代わりに `commentMarkdown`、`laneId`、`removeTagIds` のいずれかを指定し、組み合わせて実行できます。変更はまとめて確定します。通信障害で結果が不明なら同じリクエストIDと同じ内容で再送します。競合時は最新の状態を再確認してください。訂正時は `/api/tickets/42/inbox-actions/review-42-1/undo` に `{}` をPOSTします。後続の変更や回答の外部同期があると取り消せない場合があります。
+
 ### レーン条件と並び順（v1.5.0）
 
 catalog は各ボードの `lanes` もレーン順に返します。各ruleに `laneMode: "all" | "selected"` と `laneIds` を指定できます。全レーンは `all` と `[]`、レーン指定は `selected` とそのボードのIDを使います。レーン内はOR、タグ・レーン・完了条件間はANDです。選択0件は0結果です。削除済みレーンは `missing_lane` 警告となり、同名IDに置換しません。保存時には他ボードのレーンIDを拒否します。未保存queryでは対象ボードに存在しないレーンとして警告し、有効な選択レーンだけが一致対象になります。

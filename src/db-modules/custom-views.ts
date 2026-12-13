@@ -1,7 +1,7 @@
 import type Database from "better-sqlite3";
 import { checkIfMatch, requireVersionCondition, type IfMatch } from "../conditional-request.js";
 
-export const customViewSorts = ["position_asc", "priority_desc", "content_activity_desc"] as const;
+export const customViewSorts = ["position_asc", "priority_desc", "content_activity_desc", "latest_comment_asc"] as const;
 export type CustomViewSort = typeof customViewSorts[number];
 export type CustomViewRule = {
   boardId: number;
@@ -19,19 +19,22 @@ export type CustomViewDefinition = {
   showBody: boolean;
   showLatestComment: boolean;
   sort?: CustomViewSort;
+  presentation?: "classic" | "inbox";
 };
 
 type ConfiguredRule = Required<CustomViewRule>;
-type ConfiguredDefinition = Omit<CustomViewDefinition, "rules" | "sort"> & { rules: ConfiguredRule[]; sort: CustomViewSort };
+type ConfiguredDefinition = Omit<CustomViewDefinition, "rules" | "sort" | "presentation"> &
+  { rules: ConfiguredRule[]; sort: CustomViewSort; presentation: NonNullable<CustomViewDefinition["presentation"]> };
 type CustomViewRow = { id: number; version: number; definition: string };
 type CustomView = ConfiguredDefinition & Pick<CustomViewRow, "id" | "version">;
 
 export function withCustomViewDefaults(definition: CustomViewDefinition, current?: ConfiguredDefinition): ConfiguredDefinition {
-  const { name, scope, boardIds, rules, completion, showBody, showLatestComment, sort } = definition;
+  const { name, scope, boardIds, rules, completion, showBody, showLatestComment, sort, presentation } = definition;
   const previous = new Map(current?.rules.map(rule => [rule.boardId, rule]));
   return {
     name, scope, boardIds, completion, showBody, showLatestComment,
     sort: sort ?? current?.sort ?? "position_asc",
+    presentation: presentation ?? current?.presentation ?? "classic",
     // Older clients omit both lane fields. Keep restrictions on the same board until explicitly changed.
     rules: rules.map(({ boardId, mode, tagIds, laneMode, laneIds }) => ({
       boardId, mode, tagIds,

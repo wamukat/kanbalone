@@ -81,7 +81,7 @@ Check or change **Lane** before saving. A ticket created in a completion lane is
 
 ### Keyboard shortcut help
 
-Press **?** or use the **?** button at the bottom of the sidebar to open the shortcut list; **Esc** closes it. The list groups screen-wide actions, actions on a focused ticket, and editing actions. Single-key shortcuts do not run while typing, composing text or using a dialog. Dismiss the introductory tip or open the list to hide the tip on future visits in this browser. **N** uses the focused Kanban lane, otherwise the first lane; Group view retains the selected Group. Choose a board before creating a ticket from a custom view.
+Press **?** or use the **?** button at the bottom of the sidebar to open the shortcut list; **Esc** closes it. The list groups screen-wide actions, actions on a focused ticket, and editing actions. Single-key shortcuts do not run while typing, composing text or using a dialog. Dismiss the introductory tip or open the list to hide the tip on future visits in this browser. **N** uses the focused Kanban lane, otherwise the first lane; Group view retains the selected Group. Choose a board before creating a ticket from an inbox.
 
 ## 5. Read A Ticket
 
@@ -363,11 +363,23 @@ This command saves data in `kanbalone-data`, so it remains available when you re
 
 Kanbalone does not include authentication. Do not expose it directly to untrusted networks.
 
-## Custom views across boards
+## Inbox across boards
 
-Custom views are available starting in v1.4.0.
+Read requests from an AI or a teammate across boards and respond on the original ticket. Existing custom views keep their names, filters and URLs and open in the original list. New views created in the sidebar open in the inbox. You can switch layouts.
 
-Open **Custom views** in the sidebar to save a named list across boards. Choose all boards or specific boards, then configure tags separately for each board. Tags on one board match with OR; a ticket appears once even if several tags match.
+### Respond to a request
+
+1. For example, select the Review lane on Development and explicitly allow all tags. On Operations, select both the Doing lane and the Needs input tag. Check the count for each board and the total before saving.
+2. Tickets appear across boards in order of their latest comment, oldest first. Tickets without comments come last. Select a ticket to read the original comment and expand its body. Put it on hold to return later without changing the ticket.
+3. Choose a board in the action settings. Give the action a name and at least one operation. On Development, you could post “OK” and move to Doing. On Operations, require a note and remove Needs input. Saving settings leaves tickets unchanged.
+4. Only actions for the selected ticket’s board appear. Review the changes on the button before clicking. Fixed actions run immediately. If a note is required, enter it before submitting. Use the manual controls for a one-off response. Replies are ordinary comments.
+5. Tickets that still match after a response are marked as answered. To correct an answer, check the ticket number and changes in the immediate notification or session history. If a later update prevents undo, open the ticket to review the current state. Undo cannot recall work by someone or an AI that already read the answer.
+
+Holds are local to the browser. Drafts and answer history are local to the tab. Each inbox keeps these separately. Everyone using a board shares its action settings.
+
+### Filters and the original list
+
+Open **Inboxes** in the sidebar to save a named list across boards. Choose all boards or specific boards, then configure tags separately for each board. Tags on one board match with OR; a ticket appears once even if several tags match.
 
 Use the pencil beside a saved view's name to edit it. Select **ⓘ** next to **Filters by board** to see how filters combine. The form ends with **Cancel** followed by **Save**.
 
@@ -387,6 +399,6 @@ Show or hide the body and latest comment independently. Display and ordering cha
 
 Open a title to use the usual ticket details, comments and lane controls. Posting a comment does not change its lane or tags. A ticket stays in the view as long as it matches the conditions. When it stops matching, closing the details returns focus to a nearby ticket or the view heading.
 
-Renaming a board, tag or lane preserves the selection. Deleted references are shown for repair and never turn into an unrestricted filter; recreating the same name does not reconnect it. Deleting a custom view only deletes its settings.
+Renaming a board, tag or lane preserves the selection. Deleted references are shown for repair and never turn into an unrestricted filter; recreating the same name does not reconnect it. Deleting an inbox only deletes its settings.
 
 Saved views belong to the database and are included in a full database backup. A single-board JSON export or import does not transfer cross-board view settings.
