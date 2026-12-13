@@ -57,6 +57,7 @@ export default {
   "Move to {lane}": "レーン → {lane}",
   "Remove tags {tags}": "タグ「{tags}」を外す",
   "Hold and go next": "保留して次へ",
+  "Reply": "回答",
   "Return to target": "対象に戻す",
   "Supplement for {action}": "{action}の補足コメント",
   "Close and keep draft": "閉じる（下書き保持）",

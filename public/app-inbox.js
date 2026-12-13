@@ -40,7 +40,7 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
     live = {
       key, held: new Set(id ? memoryHolds.get(key) ?? read(local, `${key}:held`, []) : []),
       session: (id && (memorySessions.get(key) ?? read(session, key, null))) || { drafts: {}, history: [], pending: null },
-      mode: "target", selection: {}, supplement: null, manual: new Set(), body: new Set(),
+      mode: "target", selection: {}, supplement: null, manual: new Map(), body: new Set(),
       texts: new Map(), boards: new Map(), loadingBoards: new Set(), errors: new Map(), failure: "", notice: null, busy: false,
       storageWarning: memoryHolds.has(key) || memorySessions.has(key),
     };
@@ -110,10 +110,12 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
       : rows.find(row => slot(row) === live.selection[mode]) ?? unaddressed[0] ?? null;
     live.selection[mode] = activeRow ? slot(activeRow) : null;
     const ticket = activeRow?.ticket ?? activeRow;
+    const presets = live.boards.get(ticket?.boardId);
     return {
       view, page, catalog, mode, rows, activeRow, targetCount, heldCount, answered, history, rowDraft: hasDraft, drafts,
-      details: ticket && !activeRow.ticket ? detailsFor(ticket) : {}, manualOpen: live.manual.has(ticket?.id),
-      presetBoard: ticket?.boardId, presets: live.boards.get(ticket?.boardId), boardError: live.errors.get(ticket?.boardId),
+      details: ticket && !activeRow.ticket ? detailsFor(ticket) : {},
+      manualOpen: live.manual.get(ticket?.id) ?? presets?.actions.length === 0,
+      presetBoard: ticket?.boardId, presets, boardError: live.errors.get(ticket?.boardId),
       supplementId: live.supplement?.ticketId === ticket?.id ? live.supplement?.actionId : null,
       notice: live.notice, failure: live.failure, pending, busy: live.busy, disabled: Boolean(live.busy || pending), index,
       pinnedId: pinned?.id, storageWarning: live.storageWarning,
@@ -181,13 +183,13 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
     const markup = renderInbox(state, esc);
     if (markup !== savedMarkup || !panel.querySelector(".inbox")) {
       const focus = document.activeElement;
-      const scrolls = [".inbox-rows", ".inbox-reading"].map(selector => panel.querySelector(selector)?.scrollTop ?? 0);
+      const scrolls = [".inbox-rows", ".inbox-reading-scroll"].map(selector => panel.querySelector(selector)?.scrollTop ?? 0);
       const selection = focus instanceof HTMLTextAreaElement ? [focus.selectionStart, focus.selectionEnd] : null;
       const key = sameTicket && panel.contains(focus) && focus.id ? `#${CSS.escape(focus.id)}` : null;
       if (!sameTicket) scrolls[1] = 0;
       panel.innerHTML = markup;
       savedMarkup = markup;
-      [".inbox-rows", ".inbox-reading"].forEach((selector, i) => { panel.querySelector(selector).scrollTop = scrolls[i]; });
+      [".inbox-rows", ".inbox-reading-scroll"].forEach((selector, i) => { panel.querySelector(selector).scrollTop = scrolls[i]; });
       if (key) {
         const field = panel.querySelector(key);
         field?.focus({ preventScroll: true });
@@ -202,7 +204,7 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
   }
 
   function ensureRowVisible() {
-    const reading = panel.querySelector(".inbox-reading");
+    const reading = panel.querySelector(".inbox-reading-scroll");
     if (reading) reading.scrollTop = 0;
     const selected = panel.querySelector('[data-inbox-select][aria-pressed="true"]');
     if (!selected) return;
@@ -279,6 +281,14 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
     return prior && reviewedState(row, actionId).some((value, i) => value !== prior[i]);
   }
 
+  function isManualField(field) {
+    return field.matches("#inbox-manual-comment, #inbox-manual-lane, [data-inbox-manual-tag]");
+  }
+
+  function fieldFocus(field) {
+    if (focusedRow && !editor && !live.busy && !live.session.pending && isManualField(field)) beginReview(focusedRow);
+  }
+
   function updateDraft(field) {
     const row = focusedRow;
     if (!row || live.busy || live.session.pending) return;
@@ -287,7 +297,7 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
       const draft = draftFor(row.id);
       (draft.supplements ??= {})[draftKey(live.supplement.actionId)] = field.value;
       panel.querySelector('[data-inbox-task="submit-supplement"]').disabled = !field.value.trim() || Boolean(needsReview(row, live.supplement.actionId));
-    } else if (field.id === "inbox-manual-comment" || field.id === "inbox-manual-lane" || field.dataset.inboxManualTag) {
+    } else if (isManualField(field)) {
       const draft = draftFor(row.id);
       beginReview(row);
       const manual = draft.manual ??= structuredClone(inboxDraft({}, row.id));
@@ -304,11 +314,15 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
   function disclosure(node) {
     if (!node.isConnected || !focusedRow || !node.dataset.inboxDisclosure) return;
     const row = focusedRow;
-    const opened = live[node.dataset.inboxDisclosure];
-    if (node.open && opened === live.manual) beginReview(row);
-    if (node.open) opened.add(row.id);
-    else opened.delete(row.id);
-    if (node.open && node.dataset.inboxDisclosure === "body") void loadText(row, "body");
+    if (node.dataset.inboxDisclosure === "manual") {
+      const wasOpen = live.manual.get(row.id) ?? live.boards.get(row.boardId)?.actions.length === 0;
+      if (node.open === wasOpen) return;
+      live.manual.set(row.id, node.open);
+      if (node.open) beginReview(row);
+    } else if (node.open) {
+      live.body.add(row.id);
+      void loadText(row, "body");
+    } else live.body.delete(row.id);
   }
 
   function openEditor(boardId) {
@@ -461,6 +475,16 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
         break;
       }
       case "actions": openEditor(Number(inboxBoard) || row?.boardId); break;
+      case "jump-to-reply": {
+        if (!row) break;
+        if (live.boards.get(row.boardId)?.actions.length === 0) {
+          live.manual.set(row.id, true);
+          beginReview(row);
+          repaint();
+          panel.querySelector("#inbox-manual-comment")?.focus();
+        } else panel.querySelector("#inbox-actions-heading")?.focus();
+        break;
+      }
       case "hold": void hold(row, true); break;
       case "restore": void hold(row, false); break;
       case "reload-actions": if (row) void loadBoard(row.boardId); break;
@@ -500,7 +524,7 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
   });
 
   return {
-    reset, trackedIds, render, disclosure, handleClick, positionOnPage,
+    reset, trackedIds, render, disclosure, handleClick, positionOnPage, fieldFocus,
     fieldChange(field) { if (editor) editor.fieldChange(field); else updateDraft(field); },
     refreshBoard() { if (focusedRow && !live.busy) void loadBoard(focusedRow.boardId); },
     get selectedTicketId() { return selectedId(); },

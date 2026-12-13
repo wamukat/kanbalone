@@ -1,4 +1,4 @@
-.shell.custom-view-active :is(#view-mode-toggle, #sidebar-tag-section, #sidebar-board-section, .toolbar-actions, #board-title, #completion-hint, .kanban-stage, #list-board, #group-board, #flow-board) { display: none; }
+.shell.custom-view-active :is(#view-mode-toggle, #sidebar-tag-section, #sidebar-board-section, .toolbar-actions, #board-title, #completion-hint, #kanban-search-summary, .kanban-stage, #list-board, #group-board, #flow-board) { display: none; }
 .shell.custom-view-active .toolbar { min-height: 0; }
 .shell.custom-view-active:not(.sidebar-collapsed) .toolbar { position: absolute; padding: 0; }
 .cv-nav-link { display: block; min-width: 0; overflow-wrap: anywhere; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: var(--radius-control); color: var(--text); text-decoration: none; }
@@ -43,6 +43,7 @@
 .cv-ticket > h4 { display: flex; align-items: baseline; gap: var(--space-2); font-size: var(--font-size-section-title); }
 .cv-ticket > h4 a { align-items: baseline; overflow: visible; font-size: inherit; text-decoration: none; }
 .cv-ticket > h4 a:hover { color: var(--accent); text-decoration: underline; }
+.cv-ticket .ticket-id { max-width: 100%; padding-top: 0; font-size: var(--font-size-meta); color: var(--text-muted); }
 .cv-ticket .cv-meta { margin-top: var(--space-2) !important; }
 .cv-meta div, .cv-meta dd { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .3rem; }
 .cv-meta dt::after { content: ":"; }

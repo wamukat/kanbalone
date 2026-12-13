@@ -68,6 +68,17 @@
 
 .kanban-stage:has(> .lane-board[hidden]) { display: none; }
 
+#kanban-search-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--font-size-meta);
+}
+
+#kanban-search-summary button { font-size: inherit; }
+
 #kanban-filter-empty {
   position: absolute;
   inset-inline-start: 0;

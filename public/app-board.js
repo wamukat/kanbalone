@@ -129,6 +129,7 @@ export function createBoardModule(ctx) {
     restoreEditorOrigin: keyboard.restoreEditorOrigin,
     focusRecoveredTicket: keyboard.focusRecoveredTicket,
     afterKeyboardRender: keyboard.afterRender,
+    beginKanbanFilterRead: kanbanModule.beginFilterRead,
     openGroup: groupModule.openGroup,
     selectedGroupScope: groupModule.selectedGroupScope,
     leaveGroupNameEdit: groupModule.leaveGroupNameEdit,

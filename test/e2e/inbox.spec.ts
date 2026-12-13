@@ -7,7 +7,7 @@ const preset = "[data-inbox-preset]";
 const mode = (name: string) => `[data-inbox-mode="${name}"]`;
 const field = (name: string) => `[data-inbox-field="${name}"]`;
 
-async function seed(page: Page, base: string) {
+async function seed(page: Page, base: string, developmentQuestion?: string) {
   const r = page.request;
   const rules = [];
   const items = [];
@@ -20,7 +20,7 @@ async function seed(page: Page, base: string) {
     const ticket = await createTicket(r, base, boardId, { laneId, title: name + " request", tagIds });
     const url = `${base}/api/tickets/${ticket.id}`;
     const settings = `${base}/api/boards/${boardId}/inbox-actions`;
-    const question = `Ready for review.\nProceed with ${name}?`;
+    const question = (name === "Development" && developmentQuestion) || `Ready for review.\nProceed with ${name}?`;
     expect((await r.post(url + "/comments", { data: { bodyMarkdown: question } })).ok()).toBeTruthy();
     const byLane = name !== "Docs";
     rules.push({
@@ -147,7 +147,6 @@ test("manual reply survives a failed submission and stays marked while matching"
   const { baseUrl, close } = await startTestApp(page);
   try {
     const [dev] = await seed(page, baseUrl);
-    await page.locator("[data-inbox-disclosure=manual] summary").click();
     const comment = page.locator("#inbox-manual-comment");
     await comment.fill("One more test please");
     await page.route(dev.url + "/inbox-actions", route => route.fulfill({
@@ -163,6 +162,45 @@ test("manual reply survives a failed submission and stays marked while matching"
     await expect(page.locator(row(dev.id))).toContainText("Answered");
     expect(await dev.comments()).toHaveLength(2);
     expect((await dev.read()).laneId).toBe(dev.lanes[0].id);
+  } finally {
+    await close();
+  }
+});
+
+test("reply and hold stay visible while reading and use the selected ticket", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const question = "A long decision request.\n".repeat(100) + "End of request.";
+    const [dev, ops] = await seed(page, baseUrl, question);
+    const reading = page.locator(".inbox-reading-scroll");
+    const reply = page.locator(task("jump-to-reply"));
+    const hold = page.locator(task("hold"));
+    const comment = page.locator("#inbox-manual-comment");
+    await expect(reading).toContainText("End of request.");
+    await expect(comment).toBeVisible();
+    await expect(comment).not.toBeInViewport();
+    await reading.evaluate(element => { element.scrollTop = 320; });
+    await expect(reply).toBeInViewport({ ratio: 1 });
+    await expect(hold).toBeInViewport({ ratio: 1 });
+    await reply.click();
+    await expect(comment).toBeFocused();
+    await expect(comment).toBeInViewport({ ratio: 1 });
+    await comment.fill("Keep this draft");
+    await hold.click();
+    await expect(page.locator(row(ops.id))).toBeFocused();
+    await expect.poll(dev.comments).toEqual([question]);
+    await reply.click();
+    await expect(page.locator("#inbox-actions-heading")).toBeFocused();
+    await expect(page.locator(preset)).toContainText("Reviewed");
+    await page.locator(mode("held")).click();
+    await reply.click();
+    await expect(comment).toHaveValue("Keep this draft");
+    await page.locator(task("manual-submit")).click();
+    await expect.poll(dev.comments).toEqual(["Keep this draft", question]);
+    await page.reload();
+    await expect.poll(dev.comments).toEqual(["Keep this draft", question]);
+    expect(await ops.comments()).toEqual([ops.question]);
   } finally {
     await close();
   }
@@ -187,7 +225,6 @@ test("editing and removing a preset leaves the ticket untouched, manual changes 
     expect((await ops.settings()).actions).toHaveLength(1);
     expect(await docs.read()).toMatchObject({ laneId: docs.lanes[0].id, tags: [{ id: docs.tag.id }] });
     await page.locator(row(docs.id)).click();
-    await page.locator("[data-inbox-disclosure=manual] summary").click();
     await page.locator("#inbox-manual-lane").selectOption(String(docs.lanes[1].id));
     await page.locator("[data-inbox-manual-tag]").check();
     await page.locator(task("manual-submit")).click();
@@ -234,13 +271,17 @@ test("live changes require reviewing the new request and preset before submittin
   const { baseUrl, close } = await startTestApp(page);
   try {
     const [dev, ops] = await seed(page, baseUrl);
-    await page.locator("[data-inbox-disclosure=manual] summary").click();
-    await page.locator("#inbox-manual-comment").fill("Proceed");
+    const comment = page.locator("#inbox-manual-comment");
+    await expect(comment).toBeVisible();
+    await comment.focus();
+    await expect(comment).toBeFocused();
     const update = await page.request.post(dev.url + "/comments", { data: { bodyMarkdown: "Scope changed" } });
     expect(update.ok()).toBeTruthy();
     await expect(page.locator(task("review-manual"))).toBeVisible();
     await expect(page.locator(task("manual-submit"))).toBeDisabled();
-    await expect(page.locator("#inbox-manual-comment")).toHaveValue("Proceed");
+    await expect(comment).toBeFocused();
+    await comment.fill("Proceed");
+    await expect(page.locator(task("manual-submit"))).toBeDisabled();
     await page.locator(task("review-manual")).click();
     await expect(page.locator(task("manual-submit"))).toBeEnabled();
     expect(await dev.comments()).toHaveLength(2);
@@ -268,7 +309,6 @@ test("a disappearing request never transfers keyboard focus to another ticket's 
   const { baseUrl, close } = await startTestApp(page);
   try {
     const [dev, ops] = await seed(page, baseUrl);
-    await page.locator("[data-inbox-disclosure=manual] summary").click();
     await page.locator("#inbox-manual-comment").fill("On this ticket only");
     await page.locator(task("hold")).focus();
     const moved = await page.request.patch(dev.url, { data: { laneId: dev.lanes[1].id } });
