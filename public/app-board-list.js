@@ -51,6 +51,7 @@ export function createListBoardModule(ctx, options) {
   let listSort = null;
   let listWindow = null;
   let boardId = null;
+  let wideTitles = false;
   const measurements = new Map();
 
   function reset() {
@@ -128,8 +129,8 @@ export function createListBoardModule(ctx, options) {
     const escape = ctx.escapeHtml;
     const move = state.boards.length > 1 || detail.lanes.length > 1;
     elements.listBoard.innerHTML = `
-      ${renderListActions(detail.tickets, state.selectedListTicketIds, move, resultCount)}
-      <div class="list-grid" role="table" aria-label="${escape(tr("Ticket list"))}" aria-rowcount="${orderedTickets.length + 1}">
+      ${renderListActions(detail.tickets, state.selectedListTicketIds, move, resultCount, wideTitles)}
+      <div class="list-grid${wideTitles ? " list-wide-titles" : ""}" role="table" aria-label="${escape(tr("Ticket list"))}" aria-rowcount="${orderedTickets.length + 1}">
         <div class="list-header" role="row" aria-rowindex="1">
           <div role="columnheader"><input type="checkbox" id="list-select-all" aria-label="${escape(tr("Select all matching tickets"))}" ${allSelected ? "checked" : ""} /></div>
           ${renderSortableListHeader("id", tr("ID / Title"))}
@@ -176,7 +177,7 @@ export function createListBoardModule(ctx, options) {
       overscan: LIST_OVERSCAN,
       measurements,
       layoutKey: ({ ticket, indent }) => JSON.stringify([
-        indent, digits, availableTicketIds.has(ticket.id), ticket.parentTicketId, ticket.hasChildren, ticket.title,
+        wideTitles, indent, digits, availableTicketIds.has(ticket.id), ticket.parentTicketId, ticket.hasChildren, ticket.title,
         (fullHierarchy.childrenByParent.get(ticket.id) ?? []).filter(child => !availableTicketIds.has(child.id)).length,
         ticket.tags?.map(tag => tag.name), ticket.taskCount, ticket.doneTaskCount, laneNames.get(ticket.laneId),
         ticket.priority, ticket.isResolved, ticket.isArchived, ticket.blockerIds, ticket.blockerReferences?.map(ref => ref.id),
@@ -231,6 +232,11 @@ export function createListBoardModule(ctx, options) {
   }
 
   function handleListBoardClick(event) {
+    if (event.target.closest("#list-wide-titles")) {
+      wideTitles = !wideTitles;
+      ctx.renderBoardDetail();
+      return;
+    }
     const familySelectButton = event.target.closest("[data-select-family-ticket-id]");
     if (familySelectButton && elements.listBoard.contains(familySelectButton)) {
       listSelection.handleListFamilySelection(Number(familySelectButton.dataset.selectFamilyTicketId));

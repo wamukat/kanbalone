@@ -15,8 +15,9 @@ test("Flow explains empty and waiting states and links to Kanban", async ({ page
     const empty = page.locator(".flow-empty");
     await expect(empty).toContainText("Add a ticket in Kanban to start a flow.");
     await expect(page.locator(".flow-summary")).toHaveCount(0);
-    await empty.getByRole("button", { name: "Open Kanban" }).click();
+    await empty.getByRole("button", { name: "Open Kanban" }).press("Enter");
     await expect(page).toHaveURL(boardUrl);
+    await expect(page.locator('[data-view-mode="kanban"]')).toBeFocused();
     const excluded = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[1].id, title: "Outside progress" });
     await page.locator('[data-view-mode="flow"]').click();
     await expect(empty).toContainText("All unarchived tickets are in progress-excluded lanes.");

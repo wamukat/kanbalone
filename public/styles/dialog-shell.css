@@ -131,7 +131,9 @@
 }
 
 .dialog-close-button:focus,
-.dialog-close-button:focus-visible {
+.dialog-close-button:focus-visible,
+#header-edit-button:focus,
+#header-edit-button:focus-visible {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   border-color: transparent;
   box-shadow: var(--control-focus-ring);

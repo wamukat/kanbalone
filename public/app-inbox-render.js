@@ -43,7 +43,7 @@ export function renderInbox(model, esc) {
   const boardName = row => catalog.find(board => board.id === row.boardId)?.name ?? row.boardName ?? t("Deleted board #{id}", { id: row.boardId });
   return `<div class="inbox">
     <header class="inbox-header"><span>${t("Inbox")} <span aria-hidden="true">/</span></span><h2 id="custom-view-heading" tabindex="-1">${esc(view.name)}</h2>
-      <button type="button" data-view-action="show-classic">${t("Classic list")}</button></header>
+      <button type="button" data-view-action="show-classic">${t("List view")}</button></header>
     <div class="inbox-toolbar">
       <div class="inbox-modes" role="group" aria-label="${t("Inbox lists")}">
         ${Object.entries(labels).map(([key, label]) => `<button type="button" data-inbox-mode="${key}" aria-pressed="${mode === key}">
@@ -137,8 +137,16 @@ function renderReading(model, boardName, esc) {
     ${history ? "" : `<p class="inbox-reason">${esc(t("Matches: {reason}", { reason: reason(row, view) }))}</p>`}
     <div class="inbox-request">
       <div class="inbox-request-label"><span>${title}</span>${time(history ? comment?.createdAt : row.latestComment?.createdAt, esc)}</div>
-      <p class="inbox-original">${esc(content ?? details.comment?.error ?? (row.latestComment && !history ? t("Loading...") : t("No comment")))}</p>
-      ${!history && details.comment?.error ? `<button type="button" data-inbox-task="reload-text" data-inbox-text="comment">${t("Retry")}</button>` : ""}
+      ${!history && details.comment?.html
+        ? `<div class="inbox-comment-markdown markdown">${details.comment.html}</div>
+          <details class="inbox-disclosure" data-inbox-disclosure="original-comment" ${details.originalCommentOpen ? "open" : ""}>
+            <summary id="inbox-original-comment">${t("Original Markdown")}</summary>
+            <p class="inbox-original">${esc(content)}</p>
+          </details>`
+        : `<p class="inbox-original">${esc(content ?? details.comment?.error ?? (row.latestComment && !history ? t("Loading...") : t("No comment")))}</p>`}
+      ${details.comment?.previewFailed || details.comment?.previewLimit ? `<p class="muted" role="status">${t(details.comment.previewLimit
+        ? "This text exceeds the Markdown preview limit." : "Markdown unavailable; showing plain text.")}</p>` : ""}
+      ${details.comment?.error || details.comment?.previewFailed ? `<button type="button" data-inbox-task="reload-text" data-inbox-text="comment">${t("Retry")}</button>` : ""}
     </div>
     ${history ? renderHistory(history, board, esc, disabled) : `
       <details class="inbox-disclosure" data-inbox-disclosure="body" ${details.body ? "open" : ""}>
@@ -201,7 +209,7 @@ function renderManual(row, board, draft, open, disabled, esc, stale) {
         ${board.lanes.filter(lane => lane.id !== row.laneId || draft.laneId === lane.id).map(lane => `<option value="${lane.id}" ${draft.laneId === lane.id ? "selected" : ""}>${esc(lane.name)}</option>`).join("")}
       </select></label>
       ${tags.size ? `<fieldset><legend>${t("Tags to remove")}</legend><div class="cv-choices">${[...tags].map(([id, name]) => `<label>
-        <input type="checkbox" data-inbox-manual-tag="${id}" ${draft.removeTagIds.includes(id) ? "checked" : ""} ${disabled ? "disabled" : ""}> ${esc(name)}</label>`).join("")}</div></fieldset>` : ""}
+        <input type="checkbox" id="inbox-manual-tag-${id}" data-inbox-manual-tag="${id}" ${draft.removeTagIds.includes(id) ? "checked" : ""} ${disabled ? "disabled" : ""}> ${esc(name)}</label>`).join("")}</div></fieldset>` : ""}
       ${stale ? reviewNotice("manual") : ""}
       <div class="cv-confirm-actions"><button class="primary-action" type="button" data-inbox-task="manual-submit" ${disabled || stale || !hasManualChange(draft) ? "disabled" : ""}>${t("Apply and go next")}</button></div>
     </div></details>`;

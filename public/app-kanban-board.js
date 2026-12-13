@@ -84,6 +84,7 @@ export function createKanbanBoardModule(ctx, options) {
   const laneNameEdits = new Map();
   const laneCollapseFallback = new Map();
   let activeLaneResize = null;
+  let pendingLaneToggleReveal = null;
   let previousSearch = null;
   let unfilteredPosition = null;
   let laneDeletionPending = false;
@@ -187,6 +188,7 @@ export function createKanbanBoardModule(ctx, options) {
   }
 
   function cancelPendingRender() {
+    pendingLaneToggleReveal = null;
     searchSummary.hidden = true;
     matchingLanes = [];
     cancelLaneResize();
@@ -226,6 +228,21 @@ export function createKanbanBoardModule(ctx, options) {
     elements.laneBoard.querySelector(`.lane[data-lane-id="${laneId}"] [data-lane-toggle]`)?.focus({ preventScroll });
   }
 
+  function revealPendingLaneToggle() {
+    const pending = pendingLaneToggleReveal;
+    pendingLaneToggleReveal = null;
+    if (!pending || pending.boardId !== state.activeBoardId || state.viewMode !== "kanban") return;
+    const toggle = document.activeElement;
+    const board = elements.laneBoard;
+    if (!board.contains(toggle) || !board.clientWidth || !toggle.matches('[data-lane-toggle="collapse"]')
+        || Number(toggle.closest(".lane")?.dataset.laneId) !== pending.laneId) return;
+    const rect = toggle.getBoundingClientRect();
+    const viewport = board.getBoundingClientRect();
+    const padding = 2; // Leave room for the focus outline.
+    if (rect.left < viewport.left + padding) board.scrollLeft += rect.left - viewport.left - padding;
+    else if (rect.right > viewport.right - padding) board.scrollLeft += rect.right - viewport.right + padding;
+  }
+
   function cancelLaneResize() {
     if (!activeLaneResize) return;
     const { lane, animation } = activeLaneResize;
@@ -254,11 +271,12 @@ export function createKanbanBoardModule(ctx, options) {
     animation.addEventListener("finish", () => {
       if (activeLaneResize?.animation !== animation) return;
       cancelLaneResize();
+      revealPendingLaneToggle();
       syncScrollControls();
     }, { once: true });
   }
 
-  function toggleLane(lane, collapsed) {
+  function toggleLane(lane, collapsed, revealToggle = false) {
     if (state.viewMode !== "kanban" || lane.boardId !== state.activeBoardId
         || state.boardDetail?.board.id !== lane.boardId || !state.boardDetail.lanes.some(item => item.id === lane.id)) return;
     const key = laneCollapseKey(lane);
@@ -277,8 +295,9 @@ export function createKanbanBoardModule(ctx, options) {
     const edit = laneNameEdits.get(lane.id);
     if (nextCollapsed && edit) leaveLaneNameEdit(edit);
     invalidateLaneSnapshot();
+    pendingLaneToggleReveal = revealToggle ? { boardId: lane.boardId, laneId: lane.id } : null;
     options.renderBoardDetail({ laneResize: fromWidth > 0 ? { id: lane.id, fromWidth } : undefined });
-    focusLaneToggle(lane.id, false);
+    focusLaneToggle(lane.id, revealToggle);
   }
 
   function planLaneTickets(detail) {
@@ -517,6 +536,8 @@ export function createKanbanBoardModule(ctx, options) {
       activeInput.setSelectionRange(...renameSelection);
     }
     if (focusedToggleLane && !activeInput.isConnected) focusLaneToggle(focusedToggleLane, true);
+    // A live render can replace the focused toggle and cancel its animation.
+    if (!activeLaneResize) revealPendingLaneToggle();
     renderKanbanTicketsInBatches(renderToken, laneQueues, Boolean(reuse), () => {
       if (canCommitSnapshot && laneSnapshotEpoch === epoch && !drag.writing && kanbanRenderToken === renderToken) {
         completedLaneSnapshot = { scope, lanes: nextSnapshot };

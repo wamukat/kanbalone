@@ -343,7 +343,9 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     if (action === "refresh") {
       void refreshBoardDetail().catch(error => showToast(error.message, "error"));
     } else if (action === "kanban") {
-      elements.viewModeButtons.find(control => control.dataset.viewMode === "kanban")?.click();
+      const kanban = elements.viewModeButtons.find(control => control.dataset.viewMode === "kanban");
+      kanban?.focus({ preventScroll: true });
+      kanban?.click();
     } else if (button.dataset.flowToggleTasks) {
       const id = Number(button.dataset.flowToggleTasks);
       if (expandedTasks.has(id)) expandedTasks.delete(id);

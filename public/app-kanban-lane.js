@@ -19,7 +19,7 @@ export function createKanbanLane(ctx, lane, count, handlers) {
     button.setAttribute("aria-label", button.title);
     button.setAttribute("aria-expanded", "false");
     button.innerHTML = `${icon("maximize-2")}<span class="lane-collapsed-caption"><span class="lane-title">${ctx.escapeHtml(lane.name)}</span><span class="lane-count">${count}</span>${lane.isCompletionLane ? icon("check") : ""}</span>`;
-    button.addEventListener("click", () => handlers.toggleLane(lane, true));
+    button.addEventListener("click", event => handlers.toggleLane(lane, true, event.detail === 0 && document.activeElement === button));
     handlers.bindDropZone(button, { front: true });
     laneElement.append(button);
     return { laneElement, list: null };

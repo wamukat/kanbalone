@@ -213,6 +213,7 @@ export default {
   "{count} matching tickets": "{count}件一致",
   "1 matching ticket": "1件一致",
   "Open #{id}": "#{id} を開く",
+  "Wide titles": "タイトル列を広げる",
   "Show first match": "最初の一致を表示",
   "Match {index} of {count}": "{count}件中{index}件目",
   "Find unassigned tickets": "未所属のチケットを検索",

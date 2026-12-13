@@ -49,7 +49,7 @@ test("direct links keep section navigation and drafts inside the ticket dialog",
 
     await jump("body");
     await expect(page.locator("#ticket-view-body")).toBeFocused();
-    await page.getByRole("button", { name: "Edit local body" }).click();
+    await page.getByRole("button", { name: "Edit body", exact: true }).click();
     const body = page.locator("[data-detail-body-input]");
     await body.fill("Draft body text");
     await jump("tasks");

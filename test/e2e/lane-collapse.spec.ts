@@ -166,6 +166,77 @@ test("lane width animates and reverses from its current size while the preferenc
   } finally { await close(); }
 });
 
+test("keyboard lane expansion keeps the focused control just inside the board", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, {
+      name: "Keyboard lane expansion", laneNames: ["Work", "Folded", "Review", "Done", "Backlog"],
+    });
+    const target = lanes[4].id;
+    const storageKey = (id: number) => `kanbalone:lane-collapsed:${board.id}:${id}`;
+    await page.addInitScript(keys => {
+      for (const key of keys) if (!sessionStorage.getItem("initialized-lane-motion")) localStorage.setItem(key, "true");
+      sessionStorage.setItem("initialized-lane-motion", "true");
+    }, [storageKey(lanes[1].id), storageKey(target)]);
+    await page.goto(boardPath(baseUrl, board.id));
+    const control = toggle(page, target);
+    const viewport = page.locator("#lane-board");
+    const getScroll = () => viewport.evaluate(element => [element.scrollLeft, element.scrollTop]);
+    const rightGap = () => control.evaluate(button => button.closest("#lane-board")!.getBoundingClientRect().right - button.getBoundingClientRect().right);
+    await expect(control).toBeInViewport({ ratio: 1 });
+    const before = await getScroll();
+    await control.press("Enter");
+    await expect(control).toHaveAttribute("aria-expanded", "true");
+    await expect(control).toBeFocused();
+    await expect.poll(() => lane(page, target).evaluate(element => element.getAnimations().length)).toBe(0);
+    await expect.poll(rightGap).toBeGreaterThanOrEqual(0);
+    expect(await rightGap()).toBeLessThan(5);
+    const after = await getScroll();
+    expect(after[0]).toBeGreaterThan(before[0]);
+    expect(after[1]).toBe(before[1]);
+    expect(await page.evaluate(key => localStorage.getItem(key), storageKey(target))).toBeNull();
+
+    // Delay the final animation frame, then move focus before the lane settles.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await control.press("Enter");
+    await viewport.evaluate(element => { element.scrollLeft = 0; });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.evaluate(id => {
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (...args) {
+        const animation = animate.apply(this, args);
+        if (this.matches(`.lane[data-lane-id="${id}"]`)) animation.pause();
+        return animation;
+      };
+    }, target);
+    await control.press("Enter");
+    await expect(control).toBeFocused();
+    const afterFocus = page.locator("#search-input");
+    await afterFocus.evaluate(field => (field as HTMLInputElement).focus({ preventScroll: true }));
+    const manual = await getScroll();
+    await lane(page, target).evaluate(element => element.getAnimations()[0].finish());
+    await expect.poll(() => lane(page, target).evaluate(element => element.getAnimations().length)).toBe(0);
+    await expect(afterFocus).toBeFocused();
+    expect(await getScroll()).toEqual(manual);
+
+    // A board event can replace both the animating lane and its focused toggle.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await control.press("Enter");
+    await viewport.evaluate(element => { element.scrollLeft = 0; });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await control.press("Enter");
+    await expect(control).toBeFocused();
+    await expect.poll(() => lane(page, target).evaluate(element => element.getAnimations().length)).toBe(1);
+    const incoming = await createTicket(page.request, baseUrl, board.id, { laneId: target, title: "Created during expansion" });
+    await expect(card(page, incoming.id)).toBeAttached();
+    await expect(control).toBeFocused();
+    await expect.poll(rightGap).toBeGreaterThanOrEqual(0);
+    expect(await rightGap()).toBeLessThan(5);
+  } finally { await close(); }
+});
+
 test("native drops into folded occupied, empty and completion lanes save at the front", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {

@@ -1,4 +1,5 @@
 .list-actions {
+  container-type: inline-size;
   display: flex;
   gap: 0.5rem;
   align-items: center;
@@ -35,4 +36,19 @@
 
 .list-actions .list-action-button {
   flex: 0 0 auto;
+}
+
+#list-wide-titles {
+  flex: 0 0 auto;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-label);
+}
+
+#list-wide-titles[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+@container (max-width: 760px) {
+  #list-wide-titles { display: none; }
 }
