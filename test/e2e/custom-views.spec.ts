@@ -108,10 +108,13 @@ test("creates a named cross-board view and independently persists display settin
     await settings.locator(`[data-lane-mode="${data.a}"]`).selectOption("selected");
     await expect(settings.locator(".cv-scope-summary")).toHaveText("1 of 2 boards included");
     await settings.locator(`[data-lane-mode="${data.a}"]`).selectOption("all");
-    await settings.locator('input[name="showBody"]').check();
-    await settings.locator('input[name="showLatestComment"]').check();
+    await expect(settings.locator(`[data-cv-board-count="${data.a}"]`)).toHaveText("2 matches");
+    await expect(settings.locator(`[data-cv-board-count="${data.b}"]`)).toHaveText("1 match");
+    await expect(settings.locator(".cv-preview")).toContainText("3 matching tickets");
     await settings.locator('button[type="submit"]').click();
 
+    await expect(page.locator("[data-inbox-select]")).toHaveCount(3);
+    await page.locator(control("show-classic")).click();
     await expect(page.locator(heading)).toHaveText(data.definition.name);
     await expect(page.locator("#view-mode-toggle")).toBeHidden();
     await page.locator("#sidebar-toggle-button").click();
@@ -177,6 +180,8 @@ test("creates a named cross-board view and independently persists display settin
     const fresh = await browser.newPage();
     try {
       await fresh.goto(viewUrl);
+      await expect(fresh.locator("[data-inbox-select]")).toHaveCount(3);
+      await fresh.locator(control("show-classic")).click();
       await expect(fresh.locator(heading)).toHaveText(data.definition.name);
       await expect(fresh.locator('[data-view-expand="body"]').first()).toBeVisible();
       await expect(fresh.locator('[data-view-expand="comment"]')).toHaveCount(0);
@@ -184,6 +189,39 @@ test("creates a named cross-board view and independently persists display settin
       await fresh.close();
     }
   } finally {
+    await close();
+  }
+});
+
+test("retains the chosen layout when a live refresh supersedes the layout request", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  const release = deferred();
+  try {
+    const data = await seed(page.request, baseUrl);
+    const saved = await saveView(page.request, baseUrl, { ...data.definition, presentation: "inbox" });
+    await page.goto(`${baseUrl}/views/${saved.id}`);
+    await expect(page.locator("[data-inbox-select]")).toHaveCount(3);
+    const started = deferred();
+    const query = baseUrl + viewApi + "/query";
+    let intercepted = false;
+    await page.route(query, async route => {
+      if (!intercepted && route.request().postDataJSON().definition.sort === "position_asc") {
+        intercepted = true;
+        started.resolve();
+        await release.promise;
+      }
+      await route.continue();
+    });
+    await page.locator(control("show-classic")).click();
+    await started.promise;
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(ticketLink(page, data.second.id)).toBeVisible();
+    release.resolve();
+    await page.reload();
+    await expect(ticketLink(page, data.second.id)).toBeVisible();
+    await expect(page.locator(control("show-inbox"))).toBeVisible();
+  } finally {
+    release.resolve();
     await close();
   }
 });

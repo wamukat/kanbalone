@@ -28,13 +28,14 @@ const definitionProperties = {
   },
   completion: { type: "string", enum: ["open", "done", "all"] },
   sort: { type: "string", enum: customViewSorts },
+  presentation: { type: "string", enum: ["classic", "inbox"] },
   showBody: { type: "boolean" },
   showLatestComment: { type: "boolean" },
 };
 
 const definitionSchema = {
   type: "object", additionalProperties: false,
-  required: Object.keys(definitionProperties).filter(key => key !== "sort"), properties: definitionProperties,
+  required: Object.keys(definitionProperties).filter(key => key !== "sort" && key !== "presentation"), properties: definitionProperties,
 };
 
 const params = {
@@ -42,13 +43,13 @@ const params = {
 };
 
 function normalizeDefinition(definition: CustomViewDefinition): CustomViewDefinition | null {
-  const { scope, boardIds, rules, completion, sort, showBody, showLatestComment } = definition;
+  const { scope, boardIds, rules, completion, sort, presentation, showBody, showLatestComment } = definition;
   const name = definition.name.trim();
   if (!name || rules.some(({ mode, tagIds, laneMode, laneIds }) =>
     (mode === "all" && tagIds.length > 0) || ((laneMode === undefined) !== (laneIds === undefined))
     || (laneMode === "all" && laneIds?.length))
     || new Set(rules.map(rule => rule.boardId)).size !== rules.length) return null;
-  return { name, scope, boardIds, rules, completion, sort, showBody, showLatestComment };
+  return { name, scope, boardIds, rules, completion, sort, presentation, showBody, showLatestComment };
 }
 
 function writeError(reply: FastifyReply, problem: "missing" | "conflict" | "invalid_reference") {
@@ -134,19 +135,23 @@ export function registerCustomViewRoutes(app: FastifyInstance, sqlite: Database.
     } catch (error) { return sendOperationError(reply, error); }
   });
 
-  app.post<{ Body: { definition: CustomViewDefinition; limit?: number; cursor?: string } }>(`${base}/query`, {
+  app.post<{ Body: { definition: CustomViewDefinition; limit?: number; cursor?: string; trackedTicketIds?: number[] } }>(`${base}/query`, {
     schema: {
       body: {
         type: "object", additionalProperties: false, required: ["definition"],
-        properties: { definition: definitionSchema, limit: { type: "integer", minimum: 1, maximum: 100 }, cursor: { type: "string", minLength: 1, maxLength: 4096 } },
+        properties: {
+          definition: definitionSchema, limit: { type: "integer", minimum: 1, maximum: 100 }, cursor: { type: "string", minLength: 1, maxLength: 4096 },
+          trackedTicketIds: { ...ids, maxItems: 1000 },
+        },
       },
     },
   }, async (request, reply) => {
     const definition = normalizeDefinition(request.body.definition);
     if (!definition) return invalidDefinition(reply);
-    const result = queryCustomView(sqlite, definition, { limit: request.body.limit ?? 50, cursor: request.body.cursor });
+    const { limit = 50, cursor, trackedTicketIds } = request.body;
+    const result = queryCustomView(sqlite, definition, { limit, cursor, trackedTicketIds });
     if (result === "invalid_cursor") return reply.code(400).send({ code: result, error: "invalid custom view cursor" });
-    if (result === "stale_cursor") return reply.code(409).send({ code: result, error: "custom view cursor format changed; restart pagination" });
+    if (result === "stale_cursor") return reply.code(409).send({ code: result, error: "custom view cursor is stale; restart pagination" });
     return result;
   });
 

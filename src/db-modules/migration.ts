@@ -6,6 +6,7 @@ import { migrateCustomViews } from "./custom-views.js";
 import { migrateTicketContentActivity } from "./ticket-content-activity.js";
 import { migrateTicketChangeSnapshots } from "./ticket-change-snapshot.js";
 import { migrateGroups } from "./groups.js";
+import { migrateInboxActions } from "./inbox-action-state.js";
 import type Database from "better-sqlite3";
 
 import { migrateCompletionTime, migrateLaneCompletion } from "./lane-completion.js";
@@ -334,6 +335,7 @@ export function migrate(sqlite: Database.Database): void {
   migrateCustomViews(sqlite);
   migrateTicketContentActivity(sqlite);
   migrateTicketChangeSnapshots(sqlite);
+  migrateInboxActions(sqlite);
 }
 
 function migrateRemoteIdentity(sqlite: Database.Database): void {

@@ -185,7 +185,7 @@ paths:
     post:
       operationId: queryCustomView
       summary: Read one page of matches with exact totals and reference warnings
-      description: Accepts an unsaved or saved definition. Pass its nextCursor with the same definition to continue after the last sort key against current data. Edits between requests can change counts and cause moved or refiltered tickets to repeat or be skipped. A malformed or mismatched cursor returns 400 with code invalid_cursor. A recognized legacy cursor with an incompatible format returns 409 with code stale_cursor and requires starting from the first page.
+      description: Accepts an unsaved or saved definition. Pass its nextCursor with the same definition to continue after the last sort key. For latest_comment_asc, a change affecting the result invalidates the cursor. Other sorts continue against current data, where edits may cause rows to repeat or be skipped. A malformed or mismatched cursor returns 400 with code invalid_cursor. Restart from the first page on a 409 stale_cursor.
       requestBody:
         required: true
         content:
@@ -198,6 +198,12 @@ paths:
                 definition: { $ref: '#/components/schemas/CustomViewRequest' , unevaluatedProperties: false}
                 limit: { type: integer, minimum: 1, maximum: 100, default: 50 }
                 cursor: { type: string, minLength: 1, maxLength: 4096 }
+                trackedTicketIds:
+                  type: array
+                  description: Return matching rows with these IDs regardless of the page or cursor.
+                  uniqueItems: true
+                  maxItems: 1000
+                  items: { $ref: '#/components/schemas/SafePositiveInteger' }
       responses:
         "403": { $ref: "#/components/responses/OriginForbidden" }
         "200":
@@ -207,7 +213,7 @@ paths:
               schema: { $ref: '#/components/schemas/CustomViewPage' }
         "400": { $ref: '#/components/responses/Error' }
         "409":
-          description: Recognized legacy cursor with an incompatible format (stale_cursor)
+          description: Cursor invalidated by a change affecting the result or an obsolete format (stale_cursor)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorBody' }
@@ -253,6 +259,119 @@ paths:
                 type: string
                 example: |
                   data: {"event":"views_updated"}
+
+  /api/boards/{boardId}/inbox-actions:
+    parameters:
+      - $ref: '#/components/parameters/BoardId'
+    get:
+      operationId: listBoardInboxActions
+      summary: Read preset Inbox actions for a board
+      responses:
+        "200": { $ref: '#/components/responses/InboxActions' }
+        "404": { $ref: '#/components/responses/Error' }
+    put:
+      operationId: replaceBoardInboxActions
+      summary: Replace preset Inbox actions for a board
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expectedVersion, actions]
+              properties:
+                expectedVersion: { $ref: '#/components/schemas/InboxActionsVersion' }
+                actions: { $ref: '#/components/schemas/InboxActionList' }
+      responses:
+        "200": { $ref: '#/components/responses/InboxActions' }
+        "400": { $ref: '#/components/responses/Error' }
+        "403": { $ref: '#/components/responses/OriginForbidden' }
+        "404": { $ref: '#/components/responses/Error' }
+        "409":
+          description: The board action settings changed (INBOX_ACTIONS_CHANGED).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
+
+  /api/tickets/{ticketId}/inbox-actions:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    post:
+      operationId: executeInboxAction
+      summary: Apply an Inbox answer and ticket changes atomically
+      description: Send a preset ID and reviewed settings version or provide the desired manual changes. A retry with the same ticket ID, request ID and payload returns the saved answer while it remains applied. The replay includes the source comment if its original text is still available on the ticket.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [requestId, expectedActionToken]
+              properties:
+                requestId: { $ref: '#/components/schemas/InboxActionKey' }
+                expectedActionToken:
+                  type: string
+                  description: Opaque actionToken from the ticket's latest_comment_asc row.
+                actionId: { $ref: '#/components/schemas/InboxActionKey' }
+                expectedActionsVersion: { $ref: '#/components/schemas/InboxActionsVersion' }
+                supplement:
+                  type: string
+                  maxLength: 32768
+                  description: Required for a preset with requiresSupplement. Appended to the preset Markdown after a blank line.
+                commentMarkdown: { type: string, maxLength: 32768 }
+                laneId: { $ref: '#/components/schemas/SafePositiveInteger' }
+                removeTagIds: { $ref: '#/components/schemas/InboxActionTagIds' }
+      responses:
+        "200":
+          description: Stored result of applying the answer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InboxActionResult' }
+        "400": { $ref: '#/components/responses/Error' }
+        "403": { $ref: '#/components/responses/OriginForbidden' }
+        "404": { $ref: '#/components/responses/Error' }
+        "409":
+          description: Stale ticket or preset, archived ticket, reused request ID, or previously undone operation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
+
+  /api/tickets/{ticketId}/inbox-actions/{requestId}/undo:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+      - in: path
+        name: requestId
+        required: true
+        schema: { $ref: '#/components/schemas/InboxActionKey' }
+    post:
+      operationId: undoInboxAction
+      summary: Undo one answer on its original ticket
+      description: Deletes the local-only reply and restores the previous lane and tags, including tag reasons. A restored lane uses ordinary move placement. If the ticket or comments changed or the original references are no longer valid, the whole undo is rejected. Retrying a successful undo returns the same result.
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        "200":
+          description: The affected ticket and its action token at the time of undo.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ticketId, actionToken]
+                properties:
+                  ticketId: { $ref: '#/components/schemas/SafePositiveInteger' }
+                  actionToken: { type: string }
+        "400": { $ref: '#/components/responses/Error' }
+        "403": { $ref: '#/components/responses/OriginForbidden' }
+        "404": { $ref: '#/components/responses/Error' }
+        "409":
+          description: Current state prevents safely undoing the operation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorBody' }
 
   /api/attachments:
     post:
@@ -3520,6 +3639,16 @@ components:
             allOf:
               - $ref: '#/components/schemas/CustomViewDefinition'
               - $ref: '#/components/schemas/CustomViewSummary'
+    InboxActions:
+      description: The actions defined for this board and their current version.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [version, actions]
+            properties:
+              version: { type: integer, minimum: 0 }
+              actions: { $ref: '#/components/schemas/InboxActionList' }
     Error:
       description: Error response. Clients can use the code and details when available.
       content:
@@ -3752,8 +3881,13 @@ components:
         completion: { type: string, enum: [open, done, all] }
         sort:
           type: string
-          enum: [position_asc, priority_desc, content_activity_desc]
-          description: Applied within each board. A new definition or query defaults to lane and ticket position. The other options use descending priority or the latest known activity from ticket creation, a body edit, a comment post, or a comment edit. Ties use the default order. Deleting a comment preserves the last recorded activity time.
+          enum: [position_asc, priority_desc, content_activity_desc, latest_comment_asc]
+          description: A new definition or query defaults to lane and ticket position within each board. The priority and content activity sorts keep boards separate. The latest comment sort interleaves boards from oldest latest comment to newest, places tickets without comments last, and breaks ties by ticket ID.
+        presentation:
+          type: string
+          enum: [classic, inbox]
+          default: classic
+          description: Saved presentation preference. Queries use the requested sort and ignore presentation.
         showBody: { type: boolean }
         showLatestComment: { type: boolean }
     SafePositiveInteger:
@@ -3821,32 +3955,104 @@ components:
               laneId: { type: integer }
         tickets:
           type: array
-          items:
-            type: object
-            required: [id, boardId, title, laneId, laneName, priority, tags, isResolved]
-            properties:
-              id: { type: integer }
-              boardId: { type: integer }
-              title: { type: string }
-              laneId: { type: integer }
-              laneName: { type: string }
-              priority: { type: integer, enum: [1, 2, 3, 4] }
-              isResolved: { type: boolean }
-              tags:
-                type: array
-                items: { $ref: '#/components/schemas/CustomViewTag' }
-              body: { $ref: '#/components/schemas/CustomViewExcerpt' }
-              latestComment:
-                description: Omitted when hidden. Null indicates the ticket has no comments.
-                oneOf:
-                  - type: 'null'
-                  - allOf:
-                      - $ref: '#/components/schemas/CustomViewExcerpt'
-                      - type: object
-                        required: [id, createdAt]
-                        properties:
-                          id: { type: integer }
-                          createdAt: { type: string, format: date-time }
+          items: { $ref: '#/components/schemas/CustomViewTicket' }
+        trackedTickets:
+          type: array
+          description: Matching trackedTicketIds in the same order as the query. Included when trackedTicketIds is supplied.
+          items: { $ref: '#/components/schemas/CustomViewTicket' }
+    CustomViewTicket:
+      type: object
+      required: [id, boardId, title, laneId, laneName, priority, tags, isResolved]
+      properties:
+        id: { type: integer }
+        boardId: { type: integer }
+        title: { type: string }
+        laneId: { type: integer }
+        laneName: { type: string }
+        priority: { type: integer, enum: [1, 2, 3, 4] }
+        isResolved: { type: boolean }
+        tags:
+          type: array
+          items: { $ref: '#/components/schemas/CustomViewTag' }
+        body: { $ref: '#/components/schemas/CustomViewExcerpt' }
+        actionToken:
+          type: string
+          description: Included for latest_comment_asc. Changes with ticket edits and comment changes.
+        latestComment:
+          description: Included for latest_comment_asc or when showLatestComment is enabled. Null indicates the ticket has no comments.
+          oneOf:
+            - type: 'null'
+            - allOf:
+                - $ref: '#/components/schemas/CustomViewExcerpt'
+                - type: object
+                  required: [id, createdAt]
+                  properties:
+                    id: { type: integer }
+                    createdAt: { type: string, format: date-time }
+    InboxActionKey:
+      type: string
+      pattern: '^[A-Za-z0-9._:-]{1,128}$'
+    InboxActionsVersion:
+      type: integer
+      minimum: 0
+      maximum: 9007199254740990
+      description: The initial version is 0 for a board without saved action settings.
+    InboxActionTagIds:
+      type: array
+      maxItems: 100
+      uniqueItems: true
+      items: { $ref: '#/components/schemas/SafePositiveInteger' }
+    InboxActionList:
+      type: array
+      maxItems: 100
+      items:
+        type: object
+        additionalProperties: false
+        required: [id, name, commentMarkdown, laneId, removeTagIds, requiresSupplement]
+        properties:
+          id: { $ref: '#/components/schemas/InboxActionKey' }
+          name: { type: string, minLength: 1, maxLength: 200 }
+          commentMarkdown: { type: string, maxLength: 32768 }
+          laneId:
+            anyOf:
+              - $ref: '#/components/schemas/SafePositiveInteger'
+              - type: 'null'
+          removeTagIds: { $ref: '#/components/schemas/InboxActionTagIds' }
+          requiresSupplement: { type: boolean }
+    InboxActionComment:
+      type: object
+      required: [id, createdAt, bodyMarkdown]
+      properties:
+        id: { $ref: '#/components/schemas/SafePositiveInteger' }
+        createdAt: { type: string, format: date-time }
+        bodyMarkdown: { type: string }
+    InboxActionTicketState:
+      type: object
+      required: [laneId, tagIds]
+      properties:
+        laneId: { $ref: '#/components/schemas/SafePositiveInteger' }
+        tagIds:
+          type: array
+          items: { $ref: '#/components/schemas/SafePositiveInteger' }
+    InboxActionResult:
+      type: object
+      required: [requestId, ticketId, boardId, actionName, sourceComment, comment, before, after, actionToken]
+      properties:
+        requestId: { $ref: '#/components/schemas/InboxActionKey' }
+        ticketId: { $ref: '#/components/schemas/SafePositiveInteger' }
+        boardId: { $ref: '#/components/schemas/SafePositiveInteger' }
+        actionName: { type: [string, 'null'] }
+        sourceComment:
+          anyOf:
+            - $ref: '#/components/schemas/InboxActionComment'
+            - type: 'null'
+        comment:
+          anyOf:
+            - $ref: '#/components/schemas/InboxActionComment'
+            - type: 'null'
+        before: { $ref: '#/components/schemas/InboxActionTicketState' }
+        after: { $ref: '#/components/schemas/InboxActionTicketState' }
+        actionToken: { type: string }
     GroupSummary:
       type: object
       properties:

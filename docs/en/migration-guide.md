@@ -1,5 +1,11 @@
 # Migrating Completion State To Lanes
 
+## Upgrading to Inbox
+
+Stop writes and [back up the database and attachments together](#database-and-image-backup). First startup adds tables and triggers for board actions, ticket change detection, duplicate prevention and undo. Saved custom views open in the original list. Verify existing links, filters and counts.
+
+A full database backup includes board actions and execution records. Single-board JSON transfer omits both. Restoring the database does not restore browser-local holds, drafts or session history. To roll back, restore the pre-upgrade backup before starting the earlier version.
+
 <a id="upgrade-v1-10"></a>
 ## Upgrading v1.9.3 to v1.10.0
 

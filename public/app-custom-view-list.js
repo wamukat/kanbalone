@@ -23,6 +23,17 @@ export function readableExcerpt(value) {
     .replace(/^[ \t]*[-+*][ \t]+/gm, "• ")).join("").trim();
 }
 
+export function renderViewWarnings(warnings, catalog, esc) {
+  const boards = new Map(catalog.map(board => [board.id, board]));
+  return warnings.filter(warning => ["missing_board", "missing_tag", "missing_lane"].includes(warning.kind)).map(warning => {
+    const board = boards.get(warning.boardId)?.name ?? missingBoard(warning.boardId);
+    let message = t("{board} is unavailable.", { board });
+    if (warning.kind === "missing_tag") message = t("{board}: {tag} is unavailable.", { board, tag: missingTag(warning.tagId) });
+    if (warning.kind === "missing_lane") message = t("{board}: {lane} is unavailable.", { board, lane: missingLane(warning.laneId) });
+    return `<p class="cv-warning">${esc(message)}</p>`;
+  }).join("");
+}
+
 export function renderCustomView({ view, display, page, catalog, pageIndex, esc }) {
   const dirty = displayChanged(display, view);
   const boards = new Map(catalog.map(board => [board.id, board]));
@@ -91,20 +102,14 @@ export function renderCustomView({ view, display, page, catalog, pageIndex, esc 
   return `<header class="cv-header"><div><div class="cv-heading-actions"><h2 id="custom-view-heading" tabindex="-1">${esc(view.name)}</h2>
     <button type="button" class="ghost icon-button" data-view-action="edit" aria-label="${editLabel}" title="${editLabel}">${icon("pencil")}</button></div><p class="cv-context">
       ${view.scope === "all" ? t("All boards; only configured boards match") : t("Selected boards")} · ${completionLabel(view.completion)} · ${t("Archived tickets excluded")}
-    </p></div></header>
+    </p></div><button type="button" data-view-action="show-inbox">${t("Inbox")}</button></header>
     <div class="cv-toolbar"><strong id="custom-view-total">${esc(countLabel(page.total))}</strong>
       <div class="cv-choices">
         <label class="cv-order">${t("Order within boards")}<select data-view-appearance="sort">${sortOptions(display.sort, esc)}</select></label>
         ${[["showBody", t("Body")], ["showLatestComment", t("Latest comment")]].map(([key, label]) => `<label><input type="checkbox" data-view-appearance="${key}" ${display[key] ? "checked" : ""}> ${label}</label>`).join("")}
         ${dirty ? `<button type="button" data-view-action="save-display">${t("Save display settings")}</button><button type="button" data-view-action="revert-display">${t("Revert")}</button>` : ""}
       </div></div>
-    ${page.warnings.filter(warning => ["missing_board", "missing_tag", "missing_lane"].includes(warning.kind)).map(warning => {
-      const board = boards.get(warning.boardId)?.name ?? missingBoard(warning.boardId);
-      let message = t("{board} is unavailable.", { board });
-      if (warning.kind === "missing_tag") message = t("{board}: {tag} is unavailable.", { board, tag: missingTag(warning.tagId) });
-      if (warning.kind === "missing_lane") message = t("{board}: {lane} is unavailable.", { board, lane: missingLane(warning.laneId) });
-      return `<p class="cv-warning">${esc(message)}</p>`;
-    }).join("")}
+    ${renderViewWarnings(page.warnings, catalog, esc)}
     ${page.total === 0 ? `<p class="cv-empty">${t("No tickets match. Edit the view to change its filters.")}</p>` : ""}
     ${page.boardCounts.map(group).join("")}
     ${paging ? `<nav class="cv-paging" aria-label="${t("Result pages")}">
