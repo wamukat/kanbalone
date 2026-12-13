@@ -61,6 +61,50 @@ test("ticket detail dialog closes with Escape and backdrop click", async ({ page
   }
 });
 
+test("detail labels distinguish edit targets and the close button guards a body draft", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Detail controls", laneNames: ["Todo"] });
+    const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Origin ticket", bodyMarkdown: "Saved body" });
+    await page.goto(`${baseUrl}/boards/${board.id}/list`);
+    const origin = page.locator(`.list-ticket-link[data-open-ticket-id="${ticket.id}"]`);
+    await origin.press("Enter");
+    const edit = page.getByRole("button", { name: "Edit ticket", exact: true });
+    const editBody = page.getByRole("button", { name: "Edit body", exact: true });
+    const dismiss = page.getByRole("button", { name: "Close ticket", exact: true });
+    await expect(edit.locator("span")).toBeVisible();
+    await edit.press("Enter");
+    await expect(page.locator("#ticket-title")).toBeFocused();
+    await expect(dismiss).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(edit).toBeFocused();
+    await showCurrentTicket(page);
+    await expect(editBody.locator("span")).toBeVisible();
+    await editBody.press("Enter");
+    const draft = page.locator("[data-detail-body-input]");
+    await expect(draft).toBeFocused();
+    await expect(page.locator("#editor-form")).toBeHidden();
+    await draft.fill("Keep this draft in place.");
+    await draft.evaluate(element => (element as HTMLTextAreaElement).setSelectionRange(5, 15));
+    await dismiss.click();
+    const resume = page.getByRole("button", { name: "Continue editing" });
+    await expect(resume).toBeFocused();
+    await resume.press("Enter");
+    await expect(draft).toBeFocused();
+    await expect(draft).toHaveValue("Keep this draft in place.");
+    await expect(draft).toHaveJSProperty("selectionStart", 5);
+    await expect(draft).toHaveJSProperty("selectionEnd", 15);
+    await dismiss.click();
+    await page.getByRole("button", { name: "Discard changes", exact: true }).click();
+    await expect(page.locator("#editor-dialog")).toBeHidden();
+    await expect(origin).toBeFocused();
+    expect((await (await page.request.get(`${baseUrl}/api/tickets/${ticket.id}`)).json()).bodyMarkdown).toBe("Saved body");
+  } finally {
+    await close();
+  }
+});
+
 test("long ticket details scroll below the title while the list stays in place", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   const { baseUrl, close } = await startTestApp(page);
@@ -294,6 +338,41 @@ test("ticket writing fits the form until it is resized independently of the deta
     expect(await saveGap()).toBeLessThan(20);
   } finally {
     await other.close();
+    await close();
+  }
+});
+
+test("editing on a taller desktop gives the body more room and keeps the draft selection", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Long-form writing", laneNames: ["Todo"] });
+    const original = Array.from({ length: 38 }, (_, index) => `Line ${index + 1} of the ticket.`).join("\n");
+    const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Long body", bodyMarkdown: original });
+    await page.goto(`${baseUrl}/tickets/${ticket.id}`);
+    await page.locator("#header-edit-button").click();
+    const body = page.locator("#ticket-body");
+    const cancel = page.locator("#cancel-edit-button");
+    const save = page.locator("#save-ticket-button");
+    await expect(body).toHaveValue(original);
+    await expect(cancel).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    const initial = (await body.boundingBox())!.height;
+    const revised = original + "\nLast line saved.";
+    await body.fill(revised);
+    await body.evaluate(element => (element as HTMLTextAreaElement).setSelectionRange(12, 21));
+    await page.setViewportSize({ width: 1440, height: 940 });
+    expect((await body.boundingBox())!.height).toBeGreaterThan(initial + 80);
+    await expect(body).toBeFocused();
+    await expect(body).toHaveValue(revised);
+    await expect(body).toHaveJSProperty("selectionStart", 12);
+    await expect(body).toHaveJSProperty("selectionEnd", 21);
+    await save.click();
+    await expect(page.locator("#ticket-view")).toBeVisible();
+    await page.reload();
+    await page.locator("#header-edit-button").click();
+    await expect(body).toHaveValue(revised);
+  } finally {
     await close();
   }
 });

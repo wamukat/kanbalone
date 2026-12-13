@@ -272,4 +272,12 @@
   padding: var(--space-1) var(--space-2);
 }
 
-.flow-empty { color: var(--muted); padding: var(--space-4); background: var(--surface-inset); }
+.flow-empty {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  color: var(--muted);
+  padding: var(--space-4);
+  background: var(--surface-inset);
+}

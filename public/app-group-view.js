@@ -94,6 +94,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     query,
   } = view;
   const showUngrouped = selectedId === "ungrouped";
+  const firstGroup = groups.length === 0 && filterStatus === "ready";
   const ungroupedCount = ungroupedTicketCount === 1 ? tr("1 ticket") : tr("{count} tickets", { count: ungroupedTicketCount });
   /** @type {ReturnType<typeof indexTicketHierarchy<GroupTicket>> | null} */
   let ticketHierarchy = null;
@@ -237,7 +238,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
 
   function groupCreateForm() {
     if (!creating) {
-      return `<button class="ghost group-add-button" data-group-action="create" aria-label="${tr("Add Group")}" title="${tr("Add Group")}">${icon("plus")}</button>`;
+      return `<button type="button" class="ghost group-add-button action-with-icon" data-group-action="create" aria-label="${tr("Add Group")}" title="${tr("Add Group")}">${icon("plus")}${firstGroup ? `<span>${tr("Add Group")}</span>` : ""}</button>`;
     }
     return [
       '<form data-group-form="create" class="group-edit-form">',
@@ -260,7 +261,8 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
       `<button data-group-action="all" class="${all ? "active" : ""}">${tr("All")}</button></div>`,
       sortButtons(sort),
       "</div>",
-      `<div class="group-choices">${choices || (groups.length ? `<p class="muted">${tr("No active Groups. No Groups have open tickets in the progress scope.")}</p><button class="ghost group-text-action" data-group-action="all">${tr("Show all Groups")}</button>` : `<p class="muted">${tr("No Groups yet.")}</p>`)}</div>`,
+      `<div class="group-choices">${choices || (groups.length ? `<p class="muted">${tr("No active Groups. No Groups have open tickets in the progress scope.")}</p><button class="ghost group-text-action" data-group-action="all">${tr("Show all Groups")}</button>` : "")}</div>`,
+      firstGroup && !creating ? `<p class="group-first-use muted">${tr("Create a Group to organize tickets.")}</p>` : "",
       groupCreateForm(),
       "</div>",
     ].join("");

@@ -501,6 +501,7 @@ a.ticket-external-reference-ref:hover {
 .ticket-detail-inline-edit-button {
   justify-self: start;
   margin-top: var(--space-2);
+  font-size: var(--font-size-label);
 }
 
 .ticket-detail-body-input {

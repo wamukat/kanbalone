@@ -78,10 +78,13 @@ test("Groups create, describe, search whole parent/child sets and remove with co
     const parent = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Visible parent" });
     const child = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Visible child", parentTicketId: parent.id });
     await page.goto(`${baseUrl}/boards/${board.id}/group`);
+    await expect(page.locator(".group-first-use")).toHaveText("Create a Group to organize tickets.");
+    await expect(page.getByRole("button", { name: "Add Group", exact: true })).toHaveText("Add Group");
     await page.getByRole("button", { name: "Add Group", exact: true }).click();
     await page.getByLabel("Group name", { exact: true }).fill("Release");
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await expect(page.locator(".group-name")).toHaveText("Release");
+    await expect(page.locator(".group-first-use")).toHaveCount(0);
     await expect(page.locator('[data-group-action="rename-title"]')).toBeFocused();
     await page.getByRole("button", { name: "Add description", exact: true }).click();
     await page.locator('[name="description"]').fill("**Scope** and [reference](https://example.com)");

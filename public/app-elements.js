@@ -65,6 +65,7 @@ export function getAppElements() {
     moveTicketButton: document.querySelector("#move-ticket-button"),
     linkChangeRequestButton: document.querySelector("#link-change-request-button"),
     headerEditButton: document.querySelector("#header-edit-button"),
+    headerCloseTicketButton: document.querySelector("#header-close-ticket"),
     ticketView: document.querySelector("#ticket-view"),
     editorDialogResizeHandle: document.querySelector("#editor-dialog-resize-handle"),
     editorForm: document.querySelector("#editor-form"),

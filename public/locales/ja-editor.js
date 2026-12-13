@@ -358,6 +358,8 @@ export default {
   "Last checked: {time}": "最終取得: {time}",
   "Refresh change request: {ref}": "MR/PR状態を更新: {ref}",
   "Edit local body": "本文を編集",
+  "Edit body": "本文を編集",
+  "Close ticket": "チケットを閉じる",
   "Remote snapshot refreshed": "リモートの内容を更新しました",
   "No matching tags": "該当するタグはありません",
   "Tag created": "タグを作成しました",

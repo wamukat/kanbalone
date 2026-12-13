@@ -377,10 +377,11 @@ export function createTicketDetailModule(ctx) {
       elements.ticketViewBody.innerHTML = renderers.renderBodyDiff(ticket.remote.bodyMarkdown, ticket.bodyMarkdown);
       return;
     }
+    const editBody = t(ticket?.remote ? "Edit local body" : "Edit body");
     elements.ticketViewBody.innerHTML = `
       <div class="ticket-detail-body-content">${ticket?.bodyHtml || `<p class="muted">${t("No description")}</p>`}</div>
-      <button type="button" class="ghost icon-button ticket-detail-inline-edit-button" data-detail-edit="body" aria-label="${t("Edit local body")}" title="${t("Edit local body")}">
-        ${icon("pencil")}
+      <button type="button" class="ghost action-with-icon ticket-detail-inline-edit-button" data-detail-edit="body">
+        ${icon("pencil")}<span>${editBody}</span>
       </button>
     `;
     for (const marker of elements.ticketViewBody.querySelectorAll(".task-checkbox[data-task-offset]")) {
