@@ -190,6 +190,17 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     });
   }
 
+  function flowEmptyMessage() {
+    if (onlyOpen && model.inspect(false).visible.length) return "No unfinished tickets. Clear the filter to show completed tickets.";
+    if (!detail.tickets.length) return "Add a ticket in Kanban to start a flow.";
+    const unarchived = detail.tickets.filter(ticket => !ticket.isArchived);
+    if (!unarchived.length) return "All tickets are archived.";
+    if (unarchived.every(ticket => model.excluded(ticket.id))) {
+      return "All unarchived tickets are in progress-excluded lanes. Review the lane settings in Kanban.";
+    }
+    return "No unfinished tickets in the progress scope. Completed tickets are shown with related unfinished work.";
+  }
+
   function paint(revealNext = false) {
     if (!detail || !model) return;
     const scroll = host.querySelector(".flow-scroll");
@@ -202,6 +213,9 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     const current = model.inspect(onlyOpen);
     const next = model.plan[0];
     const message = sourceError || (loading ? t("Refreshing flow…") : "");
+    const readyStatus = next ? tr("Next ready ticket: {ref}", { ref: refs([next]) })
+      : current.visible.length ? tr("No ticket ready. Check the waiting reasons in the diagram.") : "";
+    const filterHidesAll = onlyOpen && !current.visible.length && model.inspect(false).visible.length > 0;
     let firstColumn = Infinity, lastColumn = 0;
     for (const ticket of current.visible) {
       const column = model.columns.get(ticket.id);
@@ -214,10 +228,10 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
         <label class="flow-check"><input type="checkbox" id="flow-unfinished" ${onlyOpen ? "checked" : ""}> ${tr("Show unfinished only")}</label>
         <button type="button" class="icon-button ghost" data-flow-action="refresh" aria-label="${tr("Refresh flow")}" title="${tr("Refresh flow")}">${icon("rotate-ccw")}</button>
       </div>
-      <div class="flow-summary" aria-live="polite">
-        <span>${next ? tr("Next ready ticket: {ref}", { ref: refs([next]) }) : tr("No ticket ready")}</span>
+      ${readyStatus || message ? `<div class="flow-summary" aria-live="polite">
+        ${readyStatus ? `<span>${readyStatus}</span>` : ""}
         ${message ? `<span class="flow-notice">${esc(message)}</span>` : ""}
-      </div>
+      </div>` : ""}
       ${model.plan.length ? `<ol class="flow-plan" aria-label="${tr("Planned order")}">${model.plan.map(id =>
         `<li ${id === next ? 'aria-current="step"' : ""}>#${id}</li>`).join("")}</ol>` : ""}
       ${current.visible.length ? `
@@ -252,7 +266,10 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
               </div>`;
             }).join("")}
           </div>
-        </div>` : `<p class="flow-empty">${tr(onlyOpen ? "No unfinished tickets. Clear the filter to show completed tickets." : "No tickets in this flow.")}</p>`}`;
+        </div>` : `<div class="flow-empty">
+          <span role="status">${tr(flowEmptyMessage())}</span>
+          ${filterHidesAll ? "" : `<button type="button" class="ghost" data-flow-action="kanban">${tr("Open Kanban")}</button>`}
+        </div>`}`;
     const after = host.querySelector(".flow-scroll");
     if (after) {
       [after.scrollLeft, after.scrollTop] = offset;
@@ -325,6 +342,10 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     const action = button.dataset.flowAction;
     if (action === "refresh") {
       void refreshBoardDetail().catch(error => showToast(error.message, "error"));
+    } else if (action === "kanban") {
+      const kanban = elements.viewModeButtons.find(control => control.dataset.viewMode === "kanban");
+      kanban?.focus({ preventScroll: true });
+      kanban?.click();
     } else if (button.dataset.flowToggleTasks) {
       const id = Number(button.dataset.flowToggleTasks);
       if (expandedTasks.has(id)) expandedTasks.delete(id);

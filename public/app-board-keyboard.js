@@ -57,6 +57,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
   function describeListRepaintFocus(element) {
     if (state.viewMode !== "list" || !elements.listBoard.contains(element)) return null;
     if (element.matches("#list-select-all")) return { query: "#list-select-all" };
+    if (element.matches("#list-wide-titles")) return { query: "#list-wide-titles" };
     if (element.matches(".list-action-button[id]")) return { query: `#${element.id}`, fallbackQuery: "#list-select-all" };
     if (element.matches("[data-list-sort-key]")) return { query: `[data-list-sort-key="${element.dataset.listSortKey}"]` };
     const row = element.closest(".list-row");

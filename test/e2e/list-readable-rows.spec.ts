@@ -1,6 +1,56 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { createBoard, createCompletionLane, createTicket, startTestApp, updateTicket } from "./helpers.js";
 
+test("wide list titles keep the same tickets, hierarchy, sort and selection", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "List widths", laneNames: ["Work"] });
+    const parent = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id, priority: 1, title: "Parent title with enough words to wrap in the regular layout ".repeat(3),
+    });
+    const child = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id, priority: 4, parentTicketId: parent.id, title: "Child title",
+    });
+    await page.goto(`${baseUrl}/boards/${board.id}/list`);
+    const wide = page.getByRole("button", { name: "Wide titles" });
+    const checkbox = page.locator(`[data-list-ticket-id="${child.id}"]`);
+    const row = (id: number) => page.locator(`[data-list-row-ticket-id="${id}"]`);
+    const title = row(parent.id).locator(".ticket-hierarchy-cell");
+    const titleWidth = async () => (await title.boundingBox())!.width;
+    const order = () => page.locator("[data-list-row-ticket-id]").evaluateAll(rows => rows.map(element => element.getAttribute("data-list-row-ticket-id")));
+    await expect(wide).toBeVisible();
+    const defaultWidth = await titleWidth();
+    await checkbox.check();
+    await wide.press("Enter");
+    await expect(wide).toBeFocused();
+    await expect(wide).toHaveAttribute("aria-pressed", "true");
+    expect(await titleWidth()).toBeGreaterThan(defaultWidth + 80);
+    await expect(row(child.id).locator(".ticket-hierarchy-cell-child")).toBeVisible();
+    await expect(checkbox).toBeChecked();
+    expect(await order()).toEqual([String(parent.id), String(child.id)]);
+    const priority = page.locator('[data-list-sort-key="priority"]');
+    await priority.click();
+    await priority.click();
+    expect(await order()).toEqual([String(child.id), String(parent.id)]);
+    await wide.press("Enter");
+    await expect(wide).toBeFocused();
+    await expect(wide).toHaveAttribute("aria-pressed", "false");
+    expect(await titleWidth()).toBeCloseTo(defaultWidth, 0);
+    expect(await order()).toEqual([String(child.id), String(parent.id)]);
+    await expect(checkbox).toBeChecked();
+    const parentTitle = row(parent.id).locator(".list-ticket-link");
+    const childTitle = row(child.id).locator(".list-ticket-link");
+    await childTitle.press("ArrowDown");
+    await expect(parentTitle).toBeFocused();
+    const saved = await (await page.request.get(`${baseUrl}/api/tickets/${child.id}`)).json();
+    expect(saved.parentTicketId).toBe(parent.id);
+    expect(saved.priority).toBe(4);
+  } finally {
+    await close();
+  }
+});
+
 test("List measures complex rows without clipping and preserves a deep anchor", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {

@@ -18,6 +18,16 @@ const endpoint = ticketId => `/api/tickets/${ticketId}/inbox-actions`;
 const draftKey = actionId => `action:${actionId}`;
 const byOldestComment = (a, b) => (Date.parse(a.latestComment?.createdAt) || 0) - (Date.parse(b.latestComment?.createdAt) || 0) || a.id - b.id;
 
+function renderInboxCommentImages(html) {
+  const markup = document.createElement("template");
+  markup.innerHTML = html;
+  // Selecting a request automatically should only load Kanbalone attachments.
+  for (const image of markup.content.querySelectorAll("img")) {
+    if (!/^\/api\/attachments\/[a-f0-9]{64}$/.test(image.getAttribute("src") ?? "")) image.replaceWith(image.alt);
+  }
+  return markup.innerHTML;
+}
+
 export function inboxPresentation(view) {
   return read(local, `kanbalone:inbox:${view.id}:presentation`, view.presentation ?? "classic");
 }
@@ -40,7 +50,7 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
     live = {
       key, held: new Set(id ? memoryHolds.get(key) ?? read(local, `${key}:held`, []) : []),
       session: (id && (memorySessions.get(key) ?? read(session, key, null))) || { drafts: {}, history: [], pending: null },
-      mode: "target", selection: {}, supplement: null, manual: new Map(), body: new Set(),
+      mode: "target", selection: {}, supplement: null, manual: new Map(), body: new Set(), originalComments: new Set(),
       texts: new Map(), boards: new Map(), loadingBoards: new Set(), errors: new Map(), failure: "", notice: null, busy: false,
       storageWarning: memoryHolds.has(key) || memorySessions.has(key),
     };
@@ -126,9 +136,12 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
     const comment = row.latestComment;
     const bodyKey = textKey(row, "body");
     const commentKey = textKey(row, "comment");
+    const commentText = live.texts.get(commentKey);
     return {
       body: live.body.has(row.id) ? live.texts.get(bodyKey) ?? {} : null,
-      comment: comment?.truncated ? live.texts.get(commentKey) : comment ? { text: comment.excerpt } : null,
+      comment: comment && (commentText?.text === undefined && !commentText?.error && !comment.truncated
+        ? { text: comment.excerpt } : commentText),
+      originalCommentOpen: live.originalComments.has(commentKey),
     };
   }
 
@@ -139,16 +152,41 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
   async function loadText(row, field, scope = live) {
     const key = textKey(row, field);
     if (scope.texts.has(key)) return;
+    const repaintIfSelected = () => {
+      if (live === scope && focusedRow && textKey(focusedRow, field) === key) repaint();
+    };
     scope.texts.set(key, {});
     try {
-      const args = new URLSearchParams({ field });
-      if (field === "comment") args.set("commentId", row.latestComment.id);
-      const result = await api(`/api/custom-views/tickets/${row.id}/text?${args}`);
-      scope.texts.set(key, { text: result.bodyMarkdown });
+      let text;
+      if (field === "comment" && !row.latestComment.truncated) text = row.latestComment.excerpt;
+      else {
+        const args = new URLSearchParams({ field });
+        if (field === "comment") args.set("commentId", row.latestComment.id);
+        text = (await api(`/api/custom-views/tickets/${row.id}/text?${args}`)).bodyMarkdown;
+      }
+      const result = { text };
+      if (field === "comment" && text) {
+        if (text.length > 100_000) result.previewLimit = true;
+        else {
+          if (row.latestComment.truncated) {
+            // Reading the full text need not wait for the optional preview.
+            scope.texts.set(key, { text });
+            repaintIfSelected();
+          }
+          try {
+            // Use the same server-side renderer and sanitizer as ticket details.
+            const preview = await sendJson("/api/markdown/preview", {
+              method: "POST", body: { bodyMarkdown: text },
+            });
+            result.html = renderInboxCommentImages(preview.bodyHtml);
+          } catch { result.previewFailed = true; }
+        }
+      }
+      scope.texts.set(key, result);
     } catch (error) {
       scope.texts.set(key, { error: error.message });
     }
-    if (live === scope && focusedRow?.id === row.id) repaint();
+    repaintIfSelected();
   }
 
   async function loadBoard(boardId, scope = live) {
@@ -186,6 +224,13 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
       const scrolls = [".inbox-rows", ".inbox-reading-scroll"].map(selector => panel.querySelector(selector)?.scrollTop ?? 0);
       const selection = focus instanceof HTMLTextAreaElement ? [focus.selectionStart, focus.selectionEnd] : null;
       const key = sameTicket && panel.contains(focus) && focus.id ? `#${CSS.escape(focus.id)}` : null;
+      const oldReading = key && focus.closest(".inbox-compose")?.closest(".inbox-reading-scroll");
+      let fieldOffset;
+      if (oldReading) {
+        const bounds = oldReading.getBoundingClientRect();
+        const field = focus.getBoundingClientRect();
+        if (field.bottom > bounds.top && field.top < bounds.bottom) fieldOffset = field.top - bounds.top;
+      }
       if (!sameTicket) scrolls[1] = 0;
       panel.innerHTML = markup;
       savedMarkup = markup;
@@ -194,12 +239,16 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
         const field = panel.querySelector(key);
         field?.focus({ preventScroll: true });
         if (selection && field instanceof HTMLTextAreaElement) field.setSelectionRange(...selection);
+        const reading = field?.closest(".inbox-reading-scroll");
+        if (reading && fieldOffset !== undefined && document.activeElement === field) {
+          reading.scrollTop += field.getBoundingClientRect().top - reading.getBoundingClientRect().top - fieldOffset;
+        }
       }
     }
     const row = focusedRow;
     if (!row) return;
     if (!live.boards.has(row.boardId) && !live.errors.has(row.boardId)) void loadBoard(row.boardId);
-    if (row.latestComment?.truncated) void loadText(row, "comment");
+    if (row.latestComment) void loadText(row, "comment");
     if (live.body.has(row.id)) void loadText(row, "body");
   }
 
@@ -319,6 +368,10 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
       if (node.open === wasOpen) return;
       live.manual.set(row.id, node.open);
       if (node.open) beginReview(row);
+    } else if (node.dataset.inboxDisclosure === "original-comment") {
+      const key = textKey(row, "comment");
+      if (node.open) live.originalComments.add(key);
+      else live.originalComments.delete(key);
     } else if (node.open) {
       live.body.add(row.id);
       void loadText(row, "body");

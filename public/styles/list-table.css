@@ -6,6 +6,10 @@
     80px 88px 48px;
 }
 
+.list-grid.list-wide-titles {
+  --list-columns: 20px minmax(0, 1fr) 85px 120px 80px 88px 48px;
+}
+
 .list-grid .list-header,
 .list-grid .list-row {
   gap: var(--space-3);

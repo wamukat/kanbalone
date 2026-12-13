@@ -120,6 +120,7 @@
   background: color-mix(in srgb, var(--accent-soft) 46%, transparent);
   color: var(--accent);
 }
+.group-first-use { margin: var(--space-3) 0 0; font-size: var(--font-size-meta); }
 .group-name {
   overflow: hidden;
   white-space: nowrap;

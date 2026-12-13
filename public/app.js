@@ -184,6 +184,11 @@ function bindEvents() {
     field.focus({ preventScroll: true });
   });
   elements.cancelEditButton.addEventListener("click", cancelEditorEdit);
+  elements.headerCloseTicketButton.addEventListener("pointerdown", (event) => {
+    // Keep the field and its selection available if dismissal is cancelled.
+    if (event.isPrimary && event.button === 0 && elements.editorDialog.contains(document.activeElement)) event.preventDefault();
+  });
+  elements.headerCloseTicketButton.addEventListener("click", requestCloseEditor);
   elements.editorDialog.addEventListener("close", () => {
     if (elements.editorDialog.open) return;
     state.editorDialogDrag = null;

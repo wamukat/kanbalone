@@ -58,7 +58,7 @@ test("board presets persist separately, hold retains drafts and history corrects
   const { baseUrl, close } = await startTestApp(page);
   try {
     const [dev, ops, docs] = await seed(page, baseUrl);
-    await expect(page.locator(".inbox-reading")).toContainText(dev.question);
+    await expect(page.locator(".inbox-reading")).toContainText("Proceed with Development?");
     await page.locator(task("actions")).last().click();
     const editor = (name: string) => page.locator(`[data-inbox-editor="${name}"]`);
     await editor("add").click();
@@ -205,6 +205,110 @@ test("reply and hold stay visible while reading and use the selected ticket", as
     await close();
   }
 });
+
+test("Inbox renders the full latest Markdown safely, with a readable original and fallback", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const response = await page.request.post(baseUrl + "/api/attachments", {
+      headers: { "Content-Type": "image/png" },
+      data: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aUa8AAAAASUVORK5CYII=", "base64"),
+    });
+    expect(response.status()).toBe(201);
+    const attachment = (await response.json()).url;
+    const remoteImage = "https://images.example.invalid/review.png";
+    const imageRequests: string[] = [];
+    await page.route(remoteImage, route => {
+      imageRequests.push(route.request().url());
+      return route.abort();
+    });
+    const source = "## Decision needed\n\n- Review **scope**\n- [Read the notes](https://example.com/notes)\n- `pnpm test`\n"
+      + `\n[Unsafe link](javascript:alert%281%29)\n\n![Remote sample](${remoteImage})\n\n![Local attachment](${attachment})\n\n`
+      + "More details.\n".repeat(90) + "\nEnd of request.";
+    const request = page.locator(".inbox-request");
+    const draft = page.locator("#inbox-manual-comment");
+    let releaseFirst!: () => void;
+    const firstPending = new Promise<void>(resolve => { releaseFirst = resolve; });
+    await page.route(baseUrl + "/api/markdown/preview", async route => {
+      await firstPending;
+      await route.fulfill({ status: 503, json: { error: "Preview unavailable" } });
+    }, { times: 1 });
+    const firstPreview = page.waitForRequest(baseUrl + "/api/markdown/preview");
+    const [dev, ops] = await seed(page, baseUrl, source);
+    try {
+      await firstPreview;
+      await expect(request).toContainText("End of request.");
+      await page.locator(task("jump-to-reply")).click();
+      await draft.fill("Draft while the comment loads");
+      await expect(draft).toBeInViewport({ ratio: 1 });
+    } finally {
+      releaseFirst();
+    }
+    await expect(request.getByRole("status")).toHaveText("Markdown unavailable; showing plain text.");
+    await expect(request).toContainText("End of request.");
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.route(baseUrl + "/api/markdown/preview", async route => {
+      await pending;
+      await route.continue();
+    }, { times: 1 });
+    await request.getByRole("button", { name: "Retry" }).click();
+    try {
+      await page.locator(task("jump-to-reply")).click();
+      await expect(draft).toHaveValue("Draft while the comment loads");
+      await draft.evaluate(element => (element as HTMLTextAreaElement).setSelectionRange(4, 10));
+      await expect(draft).toBeInViewport({ ratio: 1 });
+    } finally {
+      release();
+    }
+    const markdown = request.locator(".inbox-comment-markdown");
+    await expect(markdown.getByRole("heading")).toHaveText("Decision needed");
+    await expect(markdown.getByRole("listitem")).toHaveCount(3);
+    await expect(markdown.getByRole("link", { name: "Read the notes" })).toHaveAttribute("href", "https://example.com/notes");
+    await expect(markdown.locator("code")).toHaveText("pnpm test");
+    await expect(markdown.getByRole("link", { name: "Unsafe link" })).toHaveCount(0);
+    await expect(markdown).toContainText("End of request.");
+    await expect(markdown).toContainText("Remote sample");
+    await expect(markdown.getByRole("img")).toHaveCount(1);
+    await expect.poll(() => markdown.getByRole("img", { name: "Local attachment" }).evaluate(element => (element as HTMLImageElement).naturalWidth)).toBe(1);
+    expect(imageRequests).toEqual([]);
+    await expect(draft).toBeFocused();
+    await expect(draft).toBeInViewport({ ratio: 1 });
+    await expect(draft).toHaveValue("Draft while the comment loads");
+    await expect(draft).toHaveJSProperty("selectionStart", 4);
+    await expect(draft).toHaveJSProperty("selectionEnd", 10);
+    const original = request.locator("#inbox-original-comment");
+    await original.press("Enter");
+    await expect(request.locator("details[open] .inbox-original")).toBeVisible();
+    await expect(request.locator("details[open] .inbox-original")).toContainText("## Decision needed");
+    await page.locator(row(ops.id)).click();
+    await expect(markdown).toContainText("Proceed with Operations?");
+    expect(await dev.comments()).toEqual([source]);
+  } finally {
+    await close();
+  }
+});
+
+for (const labels of [{ locale: "en", list: "List view", inbox: "Inbox" }, { locale: "ja", list: "一覧表示", inbox: "インボックス" }]) {
+  test(`${labels.locale}: the List view and Inbox buttons switch the same saved view`, async ({ page }) => {
+    await page.addInitScript(locale => localStorage.setItem("kanbalone:language", locale), labels.locale);
+    const { baseUrl, close } = await startTestApp(page);
+    try {
+      const [dev] = await seed(page, baseUrl);
+      const viewUrl = page.url();
+      const draft = page.locator("#inbox-manual-comment");
+      await draft.fill("Keep this Inbox draft");
+      await page.getByRole("button", { name: labels.list, exact: true }).press("Enter");
+      await expect(page.locator(`[data-view-ticket="${dev.id}"]`)).toBeVisible();
+      await expect(page).toHaveURL(viewUrl);
+      await page.getByRole("button", { name: labels.inbox, exact: true }).press("Enter");
+      await expect(page).toHaveURL(viewUrl);
+      await expect(draft).toHaveValue("Keep this Inbox draft");
+      expect(await dev.comments()).toEqual([dev.question]);
+    } finally {
+      await close();
+    }
+  });
+}
 
 test("editing and removing a preset leaves the ticket untouched, manual changes need no comment", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);

@@ -1,6 +1,39 @@
 import { expect, test } from "@playwright/test";
 import { createBoard, createCompletionLane, createTicket, startTestApp, updateTicket } from "./helpers.js";
 
+test("Flow explains empty and waiting states and links to Kanban", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Flow guide", laneNames: ["Work", "Backlog"] });
+    const boardUrl = `${baseUrl}/boards/${board.id}`;
+    const exclusionApi = `${baseUrl}/api/boards/${board.id}/progress-excluded-lanes`;
+    const exclusion = await page.request.get(exclusionApi);
+    expect((await page.request.put(exclusionApi, {
+      headers: { "If-Match": exclusion.headers().etag }, data: { laneIds: [lanes[1].id] },
+    })).ok()).toBeTruthy();
+    await page.goto(boardUrl + "/flow");
+    const empty = page.locator(".flow-empty");
+    await expect(empty).toContainText("Add a ticket in Kanban to start a flow.");
+    await expect(page.locator(".flow-summary")).toHaveCount(0);
+    await empty.getByRole("button", { name: "Open Kanban" }).press("Enter");
+    await expect(page).toHaveURL(boardUrl);
+    await expect(page.locator('[data-view-mode="kanban"]')).toBeFocused();
+    const excluded = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[1].id, title: "Outside progress" });
+    await page.locator('[data-view-mode="flow"]').click();
+    await expect(empty).toContainText("All unarchived tickets are in progress-excluded lanes.");
+    await page.getByRole("checkbox", { name: "Show unfinished only" }).check();
+    await expect(empty).toContainText("All unarchived tickets are in progress-excluded lanes.");
+    const dependent = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id, title: "Blocked work", blockerIds: [excluded.id],
+    });
+    await expect(page.locator(".flow-summary")).toContainText("Check the waiting reasons in the diagram.");
+    await expect(page.locator(`#flow-open-ticket-${dependent.id}`)).toHaveAttribute("aria-description", `Waiting on progress-excluded tickets #${excluded.id}`);
+    await expect(empty).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});
+
 test("Flow shows saved progress and hides excluded cards after a lane setting changes", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {

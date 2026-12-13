@@ -41,6 +41,12 @@
   height: var(--editor-writing-height, auto);
 }
 
+@media (min-width: 901px) and (min-height: 760px) {
+  .editor-dialog.editor-edit-mode {
+    height: var(--editor-writing-height, min(80dvh, 760px));
+  }
+}
+
 .editor-dialog::backdrop {
   background: var(--overlay-bg);
 }
@@ -125,12 +131,20 @@
 }
 
 .dialog-close-button:focus,
-.dialog-close-button:focus-visible {
+.dialog-close-button:focus-visible,
+#header-edit-button:focus,
+#header-edit-button:focus-visible {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
   border-color: transparent;
   box-shadow: var(--control-focus-ring);
   color: var(--text);
   outline: none;
+}
+
+#header-edit-button { font-size: var(--font-size-label); }
+
+@media (max-width: 680px) {
+  #header-edit-button > span { display: none; }
 }
 
 .editor-mode {

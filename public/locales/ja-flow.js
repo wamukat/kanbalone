@@ -7,6 +7,7 @@ export default {
   "Show unfinished only": "未完了のみ表示する",
   "Next ready ticket: {ref}": "次の着手候補 {ref}",
   "No ticket ready": "着手可能なチケットはありません",
+  "No ticket ready. Check the waiting reasons in the diagram.": "着手可能なチケットはありません。図で待機理由を確認できます。",
   "Planned order": "処理予定順",
   "Dependency": "明示依存",
   "Child completion": "子から親への完了条件",
@@ -25,4 +26,8 @@ export default {
   "Retry Tasks for #{id}": "#{id} のTaskを再取得",
   "No unfinished tickets. Clear the filter to show completed tickets.": "未完了のチケットはありません。フィルタを外すと完了済みのチケットを表示できます。",
   "No tickets in this flow.": "このフローに表示するチケットはありません。",
+  "Add a ticket in Kanban to start a flow.": "カンバンでチケットを作成すると、フローが表示されます。",
+  "All unarchived tickets are in progress-excluded lanes. Review the lane settings in Kanban.": "未アーカイブのチケットはすべて進捗対象外のレーンにあります。カンバンでレーン設定を確認できます。",
+  "No unfinished tickets in the progress scope. Completed tickets are shown with related unfinished work.": "進捗対象に未完了のチケットがありません。完了済みのチケットは、関連する未完了のチケットと一緒に表示されます。",
+  "Open Kanban": "カンバンを開く",
 };

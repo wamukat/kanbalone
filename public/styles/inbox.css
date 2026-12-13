@@ -116,6 +116,9 @@
   background: var(--inbox-queue-bg);
 }
 .inbox-original { white-space: pre-wrap; overflow-wrap: anywhere; }
+.inbox-comment-markdown { min-width: 0; }
+.inbox-comment-markdown :is(h1, h2, h3) { font-size: var(--font-size-section-title); }
+#custom-view-panel .inbox-comment-markdown > * + * { margin-block-start: var(--space-2); }
 .inbox-disclosure summary { cursor: pointer; width: fit-content; font-size: var(--font-size-label); }
 .inbox-disclosure[open] > :not(summary) { margin-block-start: var(--space-3) !important; }
 .inbox-actions, .inbox-manual { border-top: 1px solid var(--line); padding-block-start: var(--space-3); }
