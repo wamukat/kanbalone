@@ -389,7 +389,7 @@ Open **Inbox settings** to rename an inbox, adjust its filters and sort order, o
 
 Choose open, completed or all completion states. Archived tickets are excluded. Total and board counts in settings describe all matching tickets, including those on later pages.
 
-**Lane conditions** let you choose which lanes to include. Each board can use all lanes or selected lanes. Selected lanes match with OR; the lane, tag and completion conditions must all match. Selecting no lanes matches nothing. All lanes includes lanes created later; selecting every current lane only includes those selected IDs. Existing views continue to include all lanes.
+**Lane conditions** let you choose which lanes to include. Each board can use all lanes or selected lanes. Selected lanes match with OR; the lane, tag and completion conditions must all match. Selecting no lanes matches nothing. All lanes includes lanes created later; selecting every current lane only includes those selected IDs. Inboxes without a saved lane restriction include all lanes.
 
 Under **Target order**, choose **Oldest comment first** to mix tickets across boards. The other options keep boards in order and sort within each board by lane and ticket position, most recent body or comment update, or highest priority. Equal values use lane and ticket order to break ties. Sorting applies to all matching tickets before pagination, and changing it returns to the first page.
 

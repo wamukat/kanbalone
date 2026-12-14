@@ -137,7 +137,7 @@ export function createCustomViews(ctx) {
     const key = JSON.stringify(def);
     const orderChanged = page && pageSort !== def.sort;
     const selectedId = metadata ? inbox.selectedTicketId : null;
-    let result = await readViewPage(queryInbox, def, key === cursorDefinition ? cursors : [null], orderChanged ? 0 : targetIndex, valid);
+    let result = await readViewPage(queryInbox, def, key === cursorDefinition ? cursors : [null], orderChanged ? 0 : targetIndex, valid, page?.revision);
     if (!valid() || !result) return;
     if (selectedId && result.index && !result.page.tickets.some(row => row.id === selectedId)
         && result.page.trackedTickets?.some(row => row.id === selectedId)) {

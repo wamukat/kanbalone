@@ -180,7 +180,7 @@ test("sorts before pagination, keeps board order and stable ties, and persists o
   }
 });
 
-test("live view pages show current counts and return to the first page when a tail disappears", async ({ page }) => {
+test("inbox rebuilds stale page boundaries when rows disappear during navigation", async ({ page }) => {
   test.setTimeout(60_000);
   const { baseUrl, dbFile, close } = await startTestApp(page);
   try {
@@ -212,16 +212,12 @@ test("live view pages show current counts and return to the first page when a ta
         await route.continue();
       });
       await page.locator(action("next")).click();
-      await expectOrder(page, ids.slice(-1));
+      await expectOrder(page, ids.slice(10));
       await expect(page.locator("#custom-view-total")).toHaveText("41");
-      await expect(page.locator(".cv-paging span")).toHaveText("Page 2");
+      await expect(page.locator(".cv-paging")).toHaveCount(0);
       expect(edited).toBe(true);
 
       // Delete the last row via HTTP so SSE refreshes the current page.
-      const requests: boolean[] = [];
-      page.on("request", request => {
-        if (request.url() === queryUrl) requests.push(Boolean(request.postDataJSON().cursor));
-      });
       const tail = `${baseUrl}/api/tickets/${ids.at(-1)}`;
       const detail = await page.request.get(tail);
       const removed = await page.request.delete(tail, { headers: { "If-Match": detail.headers().etag } });
@@ -229,8 +225,6 @@ test("live view pages show current counts and return to the first page when a ta
       await expectOrder(page, ids.slice(10, -1));
       await expect(page.locator("#custom-view-total")).toHaveText("40");
       await expect(page.locator(".cv-paging")).toHaveCount(0);
-      expect(requests[0]).toBe(true);
-      expect(requests).toContain(false);
     } finally { db.close(); }
   } finally { await close(); }
 });
