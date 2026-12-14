@@ -221,6 +221,13 @@ test("Group keeps all ticket metadata readable under its title", async ({ page }
     expect(geometry.priorityFits).toBe(true);
     expect(geometry.priorityLines).toBe(1);
     expect(geometry.rowHeight).toBeGreaterThan(76);
+    const shortLane = row(resolved.id).locator(".group-ticket-meta > span:first-child");
+    await expect(shortLane).toHaveText("Accepted");
+    expect(await shortLane.evaluate(element => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    })).toBe(1);
     await expect(row(resolved.id).locator(".group-ticket-meta .ticket-status-icon-resolved")).toHaveAttribute("aria-label", "Resolved");
     await page.locator("#include-archived-filter").click();
     await expect(row(archivedDone.id).locator(".group-ticket-meta .ticket-status-icon")).toHaveCount(2);

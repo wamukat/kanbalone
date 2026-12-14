@@ -238,12 +238,14 @@
   white-space: nowrap;
 }
 .group-ticket-table {
-  --group-ticket-columns: minmax(0, 1fr) 86px 62px 34px;
+  /* Allow a short lane name beside the two reserved status slots. */
+  --group-lane-width: 8rem;
+  --group-ticket-columns: minmax(0, 1fr) var(--group-lane-width) 62px 34px;
   min-width: 0;
   margin-top: var(--space-2);
 }
 :lang(en) .group-ticket-table {
-  --group-ticket-columns: minmax(0, 1fr) 86px 80px 34px;
+  --group-ticket-columns: minmax(0, 1fr) var(--group-lane-width) 80px 34px;
 }
 .group-ticket-table .group-list-header,
 .group-ticket-table .group-ticket-row {
