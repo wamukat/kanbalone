@@ -23,7 +23,8 @@ for (const locale of ['ja','en']) {
       const b=await createBoard(page.request,baseUrl,{name:'New board',laneNames:['Todo']});
       const second=await createTicket(page.request,baseUrl,b.board.id,{laneId:b.lanes[0].id,title:'Needs configuration'});
       const result = (id: number) => page.locator(`[${before ? 'data-view-ticket' : 'data-inbox-select'}="${id}"]`);
-      await page.goto(`${baseUrl}/inbox/${saved.id}`);
+      await page.goto(`${baseUrl}/boards/${a.board.id}`);
+      await page.locator(`[data-custom-view-id="${saved.id}"]`).click();
       await expect(result(first.id)).toBeVisible();
       await expect(result(second.id)).toHaveCount(0);
       await capture(page,`${locale}-view`);

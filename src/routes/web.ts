@@ -17,17 +17,19 @@ export function registerWebRoutes(app: FastifyInstance, sqlite: Database.Databas
     app.get(url, sendShell);
   }
 
-  for (const url of ["/inbox", "/views"]) {
+  for (const url of ["/inbox", "/inbox/", "/views", "/views/"]) {
     app.get(url, async (request, reply) => {
       const first = listCustomViews(sqlite)[0];
       return reply.header("Cache-Control", "no-store").redirect(`/inbox/${first?.id ?? "new"}${search(request)}`);
     });
   }
-  app.get<{ Params: { viewId: string } }>("/views/:viewId", async (request, reply) => {
-    const { viewId } = request.params;
-    if (!/^(new|[1-9]\d*)$/.test(viewId)) return reply.callNotFound();
-    return reply.redirect(`/inbox/${viewId}${search(request)}`);
-  });
+  for (const url of ["/views/:viewId", "/views/:viewId/", "/inbox/:viewId/"]) {
+    app.get<{ Params: { viewId: string } }>(url, async (request, reply) => {
+      const { viewId } = request.params;
+      if (!/^(new|[1-9]\d*)$/.test(viewId)) return reply.callNotFound();
+      return reply.redirect(`/inbox/${viewId}${search(request)}`);
+    });
+  }
 }
 
 function search(request: FastifyRequest) {

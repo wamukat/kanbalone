@@ -167,7 +167,7 @@ test("inbox entry opens the first saved inbox or the creation form", async ({ pa
     }
     const first = await saveView(page.request, baseUrl, data.definition);
     await saveView(page.request, baseUrl, { ...data.definition, name: "Second" });
-    for (const path of ["/inbox", "/views"]) {
+    for (const path of ["/inbox", "/inbox/", "/views", "/views/", `/inbox/${first.id}/`, `/views/${first.id}/`]) {
       await page.goto(baseUrl + path);
       await expect(page).toHaveURL(`${baseUrl}/inbox/${first.id}`);
       await expect(page.locator(heading)).toHaveText(first.name);
