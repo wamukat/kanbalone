@@ -30,6 +30,10 @@ For a new or changed control, use the [shared UI component contracts](ui-compone
 
 The primary agent owns routine quality evaluation. The user is not the test operator or an acceptance gate for every feature. Follow the [desktop evaluation playbook](agent-ux-evaluation.md) for task selection, a compact result record, and escalation criteria. Use one independent reviewer after the change is stable; merge with no unresolved actionable findings and passing Required checks. Release authorization remains separate.
 
+## Cross-screen consistency
+
+Use the [design consistency checklist](design-consistency-checklist.md) before changing shared patterns. Compare controls by role and record the baseline, exceptions, fixes and retest evidence in the ticket. Keep unverified states visible.
+
 ## Evaluation procedure
 
 1. State the user's task, starting data, viewport, expected result, and reason the action matters.

@@ -118,9 +118,6 @@
   color: var(--muted);
   background: transparent;
   border-color: transparent;
-  width: 1.8rem;
-  min-width: 1.8rem;
-  height: 1.8rem;
   font-size: var(--font-size-body);
 }
 

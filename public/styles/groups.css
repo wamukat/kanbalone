@@ -245,7 +245,7 @@
   margin-top: var(--space-2);
 }
 :lang(en) .group-ticket-table {
-  --group-ticket-columns: minmax(0, 1fr) var(--group-lane-width) 80px 34px;
+  --group-ticket-columns: minmax(0, 1fr) var(--group-lane-width) 88px 34px;
 }
 .group-ticket-table .group-list-header,
 .group-ticket-table .group-ticket-row {
