@@ -21,7 +21,10 @@ test("wide list titles keep the same tickets, hierarchy, sort and selection", as
     const order = () => page.locator("[data-list-row-ticket-id]").evaluateAll(rows => rows.map(element => element.getAttribute("data-list-row-ticket-id")));
     await expect(wide).toBeVisible();
     const defaultWidth = await titleWidth();
+    const wideBounds = await wide.boundingBox();
     await checkbox.check();
+    await expect(page.locator(".list-selected-actions")).toBeVisible();
+    expect(await wide.boundingBox()).toEqual(wideBounds);
     await wide.press("Enter");
     await expect(wide).toBeFocused();
     await expect(wide).toHaveAttribute("aria-pressed", "true");
