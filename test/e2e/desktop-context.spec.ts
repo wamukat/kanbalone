@@ -23,6 +23,10 @@ for (const locale of ['ja','en']) {
       const b=await createBoard(page.request,baseUrl,{name:'New board',laneNames:['Todo']});
       const second=await createTicket(page.request,baseUrl,b.board.id,{laneId:b.lanes[0].id,title:'Needs configuration'});
       const result = (id: number) => page.locator(`[${before ? 'data-view-ticket' : 'data-inbox-select'}="${id}"]`);
+      if (before) {
+        // The historical client needs its original shell route on reload.
+        await page.route(`${baseUrl}/views/${saved.id}`, route => route.continue({ url: baseUrl + "/index.html" }));
+      }
       await page.goto(`${baseUrl}/boards/${a.board.id}`);
       await page.locator(`[data-custom-view-id="${saved.id}"]`).click();
       await expect(result(first.id)).toBeVisible();
