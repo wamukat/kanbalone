@@ -594,7 +594,7 @@ python3 "${CODEX_HOME:-$HOME/.codex}/skills/kanbalone-api/scripts/kanbalone_api.
 
 ### インボックスの定型アクション
 
-保存設定の `presentation` は従来の一覧 `classic`（既存の既定値）または `inbox` です。クエリで `sort: "latest_comment_asc"` を指定すると、全ボードを横断して最新コメントの古い順に並び、コメントなしの課題が最後に続きます。この場合は必ず最新コメントの抜粋と `actionToken` が返ります。更新によって409 `stale_cursor` が返ったら先頭から再取得します。
+保存設定の `presentation` は互換性のため `classic` と `inbox` を受け付けます。画面はどちらもインボックスで開きます。任意の並び順で回答用のトークンを取得するには、クエリの `definition` と同じ階層に `includeActionToken: true` を指定します。クエリで `sort: "latest_comment_asc"` を指定すると、全ボードを横断して最新コメントの古い順に並び、コメントなしの課題が最後に続きます。この場合は必ず最新コメントの抜粋と `actionToken` が返ります。更新によって409 `stale_cursor` が返ったら先頭から再取得します。
 
 `GET /api/boards/7/inbox-actions` で取得したバージョンと操作一覧全体を同じURLにPUTします。次の例はボード7の初期バージョンが0、移動先のレーンが12の場合です。
 

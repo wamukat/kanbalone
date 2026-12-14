@@ -30,7 +30,6 @@
 .inbox-header > span { color: var(--muted); }
 .inbox-header > span span { margin-inline-start: var(--space-1); }
 .inbox-header h2 { font-size: 1.45rem; line-height: var(--line-height-tight); }
-.inbox-header > button { margin-inline-start: auto; }
 .inbox-toolbar { flex-wrap: wrap; padding: var(--space-2) var(--space-4); }
 .inbox-toolbar :is(button, .cv-heading-actions) { font-size: var(--font-size-label); }
 .inbox-modes { display: flex; flex-wrap: wrap; gap: var(--space-1); }

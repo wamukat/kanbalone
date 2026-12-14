@@ -1,6 +1,30 @@
 import { getLocale, t } from "./app-i18n.js";
-import { readableExcerpt, renderViewWarnings } from "./app-custom-view-list.js";
-import { completionLabel, missingLane, missingTag } from "./app-custom-view-settings.js";
+import { completionLabel, missingBoard, missingLane, missingTag, sortLabel } from "./app-custom-view-settings.js";
+
+// A bounded excerpt may end mid-token. Keep unfamiliar or incomplete syntax
+// as escaped text and offer the original when the excerpt has been truncated.
+function readableExcerpt(value) {
+  // Keep code and deleted text as written so presentation changes do not
+  // change their meaning. A clipped fenced block retains the rest verbatim.
+  const protectedText = /(^[ \t]{0,3}(?:`{3,}|~{3,})[^\n]*(?:\n[\s\S]*?(?:\n[ \t]{0,3}(?:`{3,}|~{3,})[^\n]*$|$(?![\s\S]))|$)|`+[^`\n]*`+|~~[^\n]+?~~)/gm;
+  return value.split(protectedText).map((chunk, index) => index % 2 ? chunk : chunk
+    .replace(/^[ \t]{0,3}#{1,6}[ \t]+/gm, "")
+    .replace(/!\[([^\]\n]*)\]\([^\s)]+\)|\[([^\]\n]+)\]\([^\s)]+\)/g,
+      (_, alt, label) => label ?? (alt || t("Image")))
+    .replace(/(\*\*|__)([^\n]+?)\1/g, "$2")
+    .replace(/^[ \t]*[-+*][ \t]+/gm, "• ")).join("").trim();
+}
+
+function renderViewWarnings(warnings, catalog, esc) {
+  const boards = new Map(catalog.map(board => [board.id, board]));
+  return warnings.filter(warning => ["missing_board", "missing_tag", "missing_lane"].includes(warning.kind)).map(warning => {
+    const board = boards.get(warning.boardId)?.name ?? missingBoard(warning.boardId);
+    let message = t("{board} is unavailable.", { board });
+    if (warning.kind === "missing_tag") message = t("{board}: {tag} is unavailable.", { board, tag: missingTag(warning.tagId) });
+    if (warning.kind === "missing_lane") message = t("{board}: {lane} is unavailable.", { board, lane: missingLane(warning.laneId) });
+    return `<p class="cv-warning">${esc(message)}</p>`;
+  }).join("");
+}
 
 const emptyDraft = { commentMarkdown: "", laneId: null, removeTagIds: [] };
 
@@ -42,15 +66,14 @@ export function renderInbox(model, esc) {
   const counts = { target: targetCount, held: heldCount, history: history.length };
   const boardName = row => catalog.find(board => board.id === row.boardId)?.name ?? row.boardName ?? t("Deleted board #{id}", { id: row.boardId });
   return `<div class="inbox">
-    <header class="inbox-header"><span>${t("Inbox")} <span aria-hidden="true">/</span></span><h2 id="custom-view-heading" tabindex="-1">${esc(view.name)}</h2>
-      <button type="button" data-view-action="show-classic">${t("List view")}</button></header>
+    <header class="inbox-header"><span>${t("Inbox")} <span aria-hidden="true">/</span></span><h2 id="custom-view-heading" tabindex="-1">${esc(view.name)}</h2></header>
     <div class="inbox-toolbar">
       <div class="inbox-modes" role="group" aria-label="${t("Inbox lists")}">
         ${Object.entries(labels).map(([key, label]) => `<button type="button" data-inbox-mode="${key}" aria-pressed="${mode === key}">
           ${label} <span ${key === "target" ? 'id="custom-view-total"' : ""} data-inbox-count="${key}">${counts[key]}</span></button>`).join("")}
       </div>
       <div class="cv-heading-actions">
-        <button type="button" data-view-action="edit">${t("Filters by board")}</button>
+        <button type="button" data-view-action="edit">${t("Inbox settings")}</button>
         <button type="button" data-inbox-task="actions" ${catalog.length ? "" : "disabled"}>${t("Actions by board")}</button>
       </div>
     </div>
@@ -66,7 +89,7 @@ export function renderInbox(model, esc) {
       <section class="inbox-queue" aria-label="${t("Inbox tickets")}">
         <div class="inbox-queue-header">
           <span>${esc(t("{label} · {count}", { label: labels[mode], count: counts[mode] }))}</span>
-          ${mode === "history" ? "" : `<span>${t("Oldest comment first")}</span>`}
+          ${mode === "history" ? "" : `<span>${esc(mode === "held" ? t("Oldest comment first") : sortLabel(view.sort))}</span>`}
         </div>
         <div class="inbox-rows">
           ${rows.map(row => {

@@ -365,39 +365,39 @@ Kanbalone does not include authentication. Do not expose it directly to untruste
 
 ## Inbox across boards
 
-Read requests from an AI or a teammate across boards and respond on the original ticket. Existing custom views keep their names, filters and URLs and open in the original list. New views created in the sidebar open in the inbox. You can switch layouts.
+Read requests from an AI or a teammate across boards and respond on the original ticket. Existing custom view URLs open the inbox with the saved name, filters and sort order.
 
 ### Respond to a request
 
 1. For example, select the Review lane on Development and explicitly allow all tags. On Operations, select both the Doing lane and the Needs input tag. Check the count for each board and the total before saving.
-2. Tickets appear across boards in order of their latest comment, oldest first. Tickets without comments come last. Select a ticket to read the original comment and expand its body. Put it on hold to return later without changing the ticket.
+2. In a new inbox, tickets appear across boards in order of their latest comment, oldest first. Tickets without comments come last. Select a ticket to read the original comment and expand its body. Put it on hold to return later without changing the ticket.
 3. Choose a board in the action settings. Give the action a name and at least one operation. On Development, you could post “OK” and move to Doing. On Operations, require a note and remove Needs input. Saving settings leaves tickets unchanged.
 4. Only actions for the selected ticket’s board appear. Review the changes on the button before clicking. Fixed actions run immediately. If a note is required, enter it before submitting. Use the manual controls for a one-off response. Replies are ordinary comments.
 5. Tickets that still match after a response are marked as answered. To correct an answer, check the ticket number and changes in the immediate notification or session history. If a later update prevents undo, open the ticket to review the current state. Undo cannot recall work by someone or an AI that already read the answer.
 
 Holds are local to the browser. Drafts and answer history are local to the tab. Each inbox keeps these separately. Everyone using a board shares its action settings.
 
-### Filters and the original list
+### Inbox settings and sorting
 
-Open **Inboxes** in the sidebar to save a named list across boards. Choose all boards or specific boards, then configure tags separately for each board. Tags on one board match with OR; a ticket appears once even if several tags match.
+Open **Inboxes** in the sidebar to save a named inbox across boards. Choose all boards or specific boards, then configure tags separately for each board. Tags on one board match with OR; a ticket appears once even if several tags match.
 
-Use the pencil beside a saved view's name to edit it. Select **ⓘ** next to **Filters by board** to see how filters combine. The form ends with **Cancel** followed by **Save**.
+Open **Inbox settings** to rename an inbox, adjust its filters and sort order, or delete it using the trash button. Select **ⓘ** next to **Filters by board** to see how filters combine. The form ends with **Cancel** followed by **Save**.
 
 - **Not configured** or all tag checkboxes off: that board contributes no tickets.
 - **Do not filter by tags**: include tickets regardless of their tags. Select this explicitly.
 - **All boards** includes newly created boards as configuration choices. They contribute no tickets until their tag rule is set.
 
-Choose open, completed or all completion states. Archived tickets are excluded. The list keeps board sections and uses the existing board, lane and ticket order by default. Total and board counts describe all matching tickets, including those on later pages.
+Choose open, completed or all completion states. Archived tickets are excluded. Total and board counts in settings describe all matching tickets, including those on later pages.
 
-**Lane conditions and sorting (v1.5.0):** each board can use all lanes or selected lanes. Selected lanes match with OR; the lane, tag and completion conditions must all match. Selecting no lanes matches nothing. All lanes includes lanes created later; selecting every current lane only includes those selected IDs. Existing views continue to include all lanes.
+**Lane conditions** let you choose which lanes to include. Each board can use all lanes or selected lanes. Selected lanes match with OR; the lane, tag and completion conditions must all match. Selecting no lanes matches nothing. All lanes includes lanes created later; selecting every current lane only includes those selected IDs. Existing views continue to include all lanes.
 
-**Order within boards** lets you keep lane and ticket order, show the most recent body/comment updates first, or put higher priorities first. The board sections keep their order. Equal values use lane and ticket order to break ties. Sorting applies to all matching tickets before pagination, and changing it returns to the first page.
+Under **Target order**, choose **Oldest comment first** to mix tickets across boards. The other options keep boards in order and sort within each board by lane and ticket position, most recent body or comment update, or highest priority. Equal values use lane and ticket order to break ties. Sorting applies to all matching tickets before pagination, and changing it returns to the first page.
 
 The combined update order records actual body changes and comment posts or content edits. Changing a title, lane, tag or priority does not move a ticket ahead in this order. Deleting a comment does not create a newer update time. Earlier body-edit times were not recorded; existing tickets start from known creation, comment-posting and reliably recorded comment-edit times. A full database backup preserves this history; a board JSON import creates new tickets and comments, so their activity starts at import time.
 
-Show or hide the body and latest comment independently. Display and ordering changes are temporary until saved; **Revert** restores the saved settings. Reloading restores the saved view. Expand an excerpt to read the original text. The latest comment includes its posting time, without an author field; tickets without comments say so.
+Select **Save** to apply changes or **Cancel** to discard them. Held tickets stay in oldest comment order.
 
-Open a title to use the usual ticket details, comments and lane controls. Posting a comment does not change its lane or tags. A ticket stays in the view as long as it matches the conditions. When it stops matching, closing the details returns focus to a nearby ticket or the view heading.
+Select **Open ticket** to use the usual ticket details, comments and lane controls. Posting a comment does not change its lane or tags. A ticket stays in the view as long as it matches the conditions. When it stops matching, closing the details returns focus to a nearby ticket or the view heading.
 
 Renaming a board, tag or lane preserves the selection. Deleted references are shown for repair and never turn into an unrestricted filter; recreating the same name does not reconnect it. Deleting an inbox only deletes its settings.
 

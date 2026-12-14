@@ -593,7 +593,7 @@ By default, rows follow board order, lane order and ticket position, with IDs br
 
 ### Inbox actions
 
-The saved `presentation` can be `classic` (default for old views) or `inbox`. Query with `sort: "latest_comment_asc"` to merge boards by latest comment time, oldest first, then tickets without comments. This query always includes the latest comment excerpt and an opaque `actionToken`. When data changes, restart from the beginning on 409 `stale_cursor`.
+The API accepts both `classic` and `inbox` for `presentation` for compatibility. Both open the inbox. To request action tokens with any sort, pass `includeActionToken: true` alongside `definition` in the query body. Query with `sort: "latest_comment_asc"` to merge boards by latest comment time, oldest first, then tickets without comments. This query always includes the latest comment excerpt and an opaque `actionToken`. When data changes, restart from the beginning on 409 `stale_cursor`.
 
 Read `GET /api/boards/7/inbox-actions`. To replace the board’s presets, PUT the full list to the same URL with the version you read. This example assumes version 0 and lane 12 on board 7.
 

@@ -135,21 +135,22 @@ export function registerCustomViewRoutes(app: FastifyInstance, sqlite: Database.
     } catch (error) { return sendOperationError(reply, error); }
   });
 
-  app.post<{ Body: { definition: CustomViewDefinition; limit?: number; cursor?: string; trackedTicketIds?: number[] } }>(`${base}/query`, {
+  app.post<{ Body: { definition: CustomViewDefinition; limit?: number; cursor?: string; trackedTicketIds?: number[]; includeActionToken?: boolean } }>(`${base}/query`, {
     schema: {
       body: {
         type: "object", additionalProperties: false, required: ["definition"],
         properties: {
           definition: definitionSchema, limit: { type: "integer", minimum: 1, maximum: 100 }, cursor: { type: "string", minLength: 1, maxLength: 4096 },
           trackedTicketIds: { ...ids, maxItems: 1000 },
+          includeActionToken: { type: "boolean" },
         },
       },
     },
   }, async (request, reply) => {
     const definition = normalizeDefinition(request.body.definition);
     if (!definition) return invalidDefinition(reply);
-    const { limit = 50, cursor, trackedTicketIds } = request.body;
-    const result = queryCustomView(sqlite, definition, { limit, cursor, trackedTicketIds });
+    const { limit = 50, cursor, trackedTicketIds, includeActionToken } = request.body;
+    const result = queryCustomView(sqlite, definition, { limit, cursor, trackedTicketIds, includeActionToken });
     if (result === "invalid_cursor") return reply.code(400).send({ code: result, error: "invalid custom view cursor" });
     if (result === "stale_cursor") return reply.code(409).send({ code: result, error: "custom view cursor is stale; restart pagination" });
     return result;

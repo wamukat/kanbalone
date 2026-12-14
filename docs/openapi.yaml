@@ -198,6 +198,9 @@ paths:
                 definition: { $ref: '#/components/schemas/CustomViewRequest' , unevaluatedProperties: false}
                 limit: { type: integer, minimum: 1, maximum: 100, default: 50 }
                 cursor: { type: string, minLength: 1, maxLength: 4096 }
+                includeActionToken:
+                  type: boolean
+                  description: Request an inbox action token on each page and tracked row for any sort. The latest_comment_asc sort always includes it.
                 trackedTicketIds:
                   type: array
                   description: Return matching rows with these IDs regardless of the page or cursor.
@@ -313,7 +316,7 @@ paths:
                 requestId: { $ref: '#/components/schemas/InboxActionKey' }
                 expectedActionToken:
                   type: string
-                  description: Opaque actionToken from the ticket's latest_comment_asc row.
+                  description: Opaque actionToken from the ticket's custom view query row.
                 actionId: { $ref: '#/components/schemas/InboxActionKey' }
                 expectedActionsVersion: { $ref: '#/components/schemas/InboxActionsVersion' }
                 supplement:
@@ -3887,7 +3890,7 @@ components:
           type: string
           enum: [classic, inbox]
           default: classic
-          description: Saved presentation preference. Queries use the requested sort and ignore presentation.
+          description: Legacy presentation preference retained for compatibility. The web UI always opens the inbox. Queries use the requested sort and ignore presentation.
         showBody: { type: boolean }
         showLatestComment: { type: boolean }
     SafePositiveInteger:
@@ -3977,7 +3980,7 @@ components:
         body: { $ref: '#/components/schemas/CustomViewExcerpt' }
         actionToken:
           type: string
-          description: Included for latest_comment_asc. Changes with ticket edits and comment changes.
+          description: Included for latest_comment_asc or when includeActionToken is true. Changes with ticket edits and comment changes.
         latestComment:
           description: Included for latest_comment_asc or when showLatestComment is enabled. Null indicates the ticket has no comments.
           oneOf:
