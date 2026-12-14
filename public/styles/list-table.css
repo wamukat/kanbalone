@@ -210,13 +210,6 @@
   max-width: 100%;
 }
 
-.list-grid .list-row.resolved .list-priority-cell .ticket-priority-badge {
-  color: color-mix(in srgb, var(--text-muted) 80%, var(--text-strong));
-  background: var(--surface-inset);
-  border-color: var(--border-strong);
-  filter: grayscale(1);
-}
-
 .list-grid .list-row.resolved.archived .list-priority-cell .ticket-priority-badge {
   /* Keep the label legible through the archived row's opacity. */
   color: var(--text-strong);

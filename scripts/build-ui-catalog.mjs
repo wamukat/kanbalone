@@ -1,5 +1,6 @@
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { renderPriorityBadge } from "../public/app-priority.js";
 import { marked } from "marked";
 
 const root = path.resolve(import.meta.dirname, "..");
@@ -34,6 +35,44 @@ await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 await cp(source, output, { recursive: true });
 
+// Keep the live examples separate from the historical screenshots and catalog CSS.
+for (const file of ["styles", "styles.css"]) {
+  await cp(path.join(root, "public", file), path.join(output, file), { recursive: true });
+}
+const sprite = await readFile(path.join(root, "public/icons.svg"), "utf8");
+const priorities = isResolved => [1, 2, 3, 4].map(priority =>
+  renderPriorityBadge({ priority, isResolved }).replace("/icons.svg#", "#")
+).join("");
+await writeFile(path.join(output, "preview.html"), `<!doctype html>
+<html lang="ja" data-color-scheme="light"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>現行の部品見本 — Kanbalone</title><link rel="stylesheet" href="styles.css">
+<style>
+body { overflow: auto; }
+main { max-width: 54rem; margin: auto; padding: var(--space-6); }
+section { padding: var(--space-4); background: var(--surface-1); margin-block: var(--space-4); border: 1px solid var(--border-soft); border-radius: var(--radius-control); }
+h2 { font-size: var(--font-size-body); margin: 0 0 var(--space-3); }
+.samples { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+a { color: var(--accent); }
+</style><body>${sprite}<main>
+<a href="index.html">← UI部品カタログ</a>
+<h1>現行の部品見本</h1>
+<label>外観 <select id="theme"><option value="light">ライト</option><option value="dark">ダーク</option></select></label>
+<section><h2>未完了 · 優先度</h2><div class="samples" lang="en">${priorities(false)}</div></section>
+<section><h2>完了 · 優先度</h2><div class="samples" lang="en">${priorities(true)}</div></section>
+<section><h2>操作の強さ</h2><p>見本用です。フォーカスとホバーを確認できます。データは変更されません。</p>
+<div class="samples"><button class="danger">削除</button><button class="ghost">キャンセル</button>
+<button class="primary-action">保存</button><button class="primary-action" disabled>保存中</button></div></section>
+<section><h2>一覧の表示条件 · 32px以上</h2><div class="samples list-actions">
+<button class="ghost filter-text-action" aria-pressed="false">未完了のみ</button>
+<button class="ghost filter-text-action" aria-pressed="true">アーカイブを含める</button></div></section>
+</main><script>
+document.querySelector("#theme").onchange = event => document.documentElement.dataset.colorScheme = event.target.value;
+for (const button of document.querySelectorAll("[aria-pressed]")) {
+  button.onclick = () => button.setAttribute("aria-pressed", String(button.getAttribute("aria-pressed") !== "true"));
+}
+</script></body></html>`);
+
 for (const file of pageFiles) {
   const sourceFile = extraPages.get(file) ?? path.join(source, file);
   const markdown = await readFile(sourceFile, "utf8");
@@ -52,7 +91,7 @@ for (const file of pageFiles) {
     });
   const navigation = screens.map(screen => `<li><a ${screen.file === target ? 'aria-current="page"' : ""} href="${escape(relative(screen.file))}">${escape(screen.name)}</a></li>`).join("");
   const html = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} — Kanbalone UIカタログ</title><link rel="stylesheet" href="${escape(relative("catalog.css"))}"></head>
-<body><aside><a class="catalog-home" href="${escape(relative("index.html"))}">UI部品カタログ</a><a href="${escape(relative("current-contracts.html"))}">現行の部品契約</a><label for="catalog-filter">画面を探す</label><input id="catalog-filter" type="search" autocomplete="off"><nav aria-label="画面別一覧"><ul>${navigation}</ul><p id="catalog-no-results" role="status" hidden>該当する画面がありません。</p></nav><a href="${escape(relative("style-source.html"))}">基礎スタイル</a><a href="${escape(relative("evidence/index.html"))}">観測範囲・原画像</a></aside><main>${body}</main><script src="${escape(relative("catalog.js"))}"></script></body></html>`;
+<body><aside><a class="catalog-home" href="${escape(relative("index.html"))}">UI部品カタログ</a><a href="${escape(relative("current-contracts.html"))}">現行の部品契約</a><a href="${escape(relative("preview.html"))}">現行の部品見本</a><label for="catalog-filter">画面を探す</label><input id="catalog-filter" type="search" autocomplete="off"><nav aria-label="画面別一覧"><ul>${navigation}</ul><p id="catalog-no-results" role="status" hidden>該当する画面がありません。</p></nav><a href="${escape(relative("style-source.html"))}">基礎スタイル</a><a href="${escape(relative("evidence/index.html"))}">観測範囲・原画像</a></aside><main>${body}</main><script src="${escape(relative("catalog.js"))}"></script></body></html>`;
   await mkdir(path.dirname(path.join(output, target)), { recursive: true });
   await writeFile(path.join(output, target), html);
 }

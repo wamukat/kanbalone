@@ -264,7 +264,7 @@ export function createTicketDetailModule(ctx) {
       queueMicrotask(() => elements.editorHeaderPriority.querySelector("[data-detail-priority-select]")?.focus());
       return;
     }
-    elements.editorHeaderPriority.innerHTML = renderers.renderPriorityButton(ticket.priority);
+    elements.editorHeaderPriority.innerHTML = renderers.renderPriorityButton(ticket);
   }
 
   function renderHeaderStatePills(ticket) {

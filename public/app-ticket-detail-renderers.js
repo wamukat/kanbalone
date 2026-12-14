@@ -236,10 +236,10 @@ export function createTicketDetailRenderers(ctx) {
     `;
   }
 
-  function renderPriorityButton(priority) {
+  function renderPriorityButton(ticket) {
     return `
       <button type="button" class="ticket-detail-badge-button" data-detail-edit="priority">
-        ${renderPriorityBadge(priority)}
+        ${renderPriorityBadge(ticket)}
       </button>
     `;
   }

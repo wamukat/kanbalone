@@ -283,7 +283,12 @@ for (const [language, theme] of [["en", "light"], ["ja", "dark"]] as const) {
       if (language === "en") {
         await page.locator('[data-view-mode="group"]').click();
         const groupRow = page.locator(`.group-ticket-row[data-group-row-id="${urgent.done.id}"]`);
-        await expect(groupRow.locator(".ticket-priority-badge")).toHaveCSS("filter", "none");
+        await expect(groupRow.locator(".ticket-priority-badge")).toHaveCSS("filter", "grayscale(1)");
+        const openGroupRow = page.locator(`.group-ticket-row[data-group-row-id="${urgent.open.id}"]`);
+        await expect(openGroupRow.locator(".ticket-priority-badge")).toHaveCSS("filter", "none");
+        await groupRow.locator(".group-ticket-title").press("Enter");
+        await expect(page.locator("[data-detail-edit=priority] .ticket-priority-badge")).toHaveCSS("filter", "grayscale(1)");
+        await page.keyboard.press("Escape");
         expect((await groupRow.boundingBox())!.height).toBeGreaterThanOrEqual(76);
         await page.locator('[data-view-mode="list"]').click();
         const saved = await updateTicket(page.request, baseUrl, urgent.open.id, { laneId: completion.id });

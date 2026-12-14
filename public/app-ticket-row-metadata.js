@@ -15,7 +15,7 @@ export function renderTicketMetadataContent(ticket, options) {
   ].filter(Boolean).join("");
   const blockers = renderBlockerReferences(ticket, options);
   const lane = options.lanes.find((item) => item.id === ticket.laneId);
-  return { tags, remoteReferences, blockers, laneName: escape(lane?.name ?? ticket.archiveOrigin?.lane?.name ?? tr(ticket.isArchived ? "Archived" : "Open")), priority: renderPriorityBadge(ticket.priority) };
+  return { tags, remoteReferences, blockers, laneName: escape(lane?.name ?? ticket.archiveOrigin?.lane?.name ?? tr(ticket.isArchived ? "Archived" : "Open")), priority: renderPriorityBadge(ticket) };
 }
 
 export function renderTicketRowMetadata(ticket, options) {

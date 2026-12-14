@@ -3,7 +3,7 @@
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
   min-height: 1.35rem;
   max-width: 100%;
   padding: 0.12rem 0.46rem;
@@ -72,4 +72,11 @@
 
 .ticket-priority-low {
   color: var(--text-muted);
+}
+
+.ticket-priority-badge.ticket-priority-resolved {
+  color: color-mix(in srgb, var(--text-muted) 80%, var(--text-strong));
+  background: var(--surface-inset);
+  border-color: var(--border-strong);
+  filter: grayscale(1);
 }

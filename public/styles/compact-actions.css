@@ -5,7 +5,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
-  min-height: 32px;
+  min-height: var(--control-height-compact);
   padding: var(--space-1) var(--space-2);
   border-color: transparent;
   color: var(--text-muted);
@@ -17,4 +17,21 @@
   border-color: transparent;
   background: var(--surface-inset);
   color: var(--accent);
+}
+
+.group-ticket-toolbar > .group-text-action,
+.toolbar-filters > .filter-text-action,
+.list-actions > .filter-text-action {
+  border-color: var(--line);
+}
+.group-ticket-toolbar > .group-text-action:hover,
+.toolbar-filters > .filter-text-action:hover,
+.list-actions > .filter-text-action:hover {
+  border-color: var(--accent);
+}
+
+.filter-text-action[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 -2px var(--accent);
 }

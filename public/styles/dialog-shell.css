@@ -212,7 +212,7 @@
 
 .editor-dialog-heading {
   display: grid;
-  gap: 0.32rem;
+  gap: var(--space-1);
   flex: 1 1 auto;
   min-width: 0;
 }
