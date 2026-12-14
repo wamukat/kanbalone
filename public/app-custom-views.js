@@ -71,7 +71,7 @@ export function createCustomViews(ctx) {
     return { ...first, trackedTickets: [first, ...rest].flatMap(part => part.trackedTickets ?? []) };
   }
 
-  const currentPath = () => id ? `/views/${id}` : "/views/new";
+  const currentPath = () => id ? `/inbox/${id}` : "/inbox/new";
   const isDirty = () => Boolean(inbox.dirty || (settings && JSON.stringify(settings.readDefinition()) !== initialForm));
 
   function setPath(path, replace = false, data = null) {
@@ -79,7 +79,7 @@ export function createCustomViews(ctx) {
   }
 
   function updateLinks() {
-    const markup = summaries.map(view => `<a class="cv-nav-link" data-custom-view-id="${view.id}" href="/views/${view.id}" ${active && view.id === id ? 'aria-current="page"' : ""}>${esc(view.name)}</a>`).join("");
+    const markup = summaries.map(view => `<a class="cv-nav-link" data-custom-view-id="${view.id}" href="/inbox/${view.id}" ${active && view.id === id ? 'aria-current="page"' : ""}>${esc(view.name)}</a>`).join("");
     if (markup !== lastLinks) {
       lastLinks = markup;
       const focused = links.contains(document.activeElement) ? document.activeElement.dataset.customViewId : null;
@@ -391,7 +391,7 @@ export function createCustomViews(ctx) {
       const updated = await sendJson(id ? `${base}/${id}` : base, { method: id ? "PUT" : "POST", body: id ? { ...def, expectedVersion: saved.version } : def });
       if (session !== scope) return;
       const wasNew = !id;
-      if (wasNew) setPath(`/views/${updated.id}`, true);
+      if (wasNew) setPath(`/inbox/${updated.id}`, true);
       panel.inert = false;
       await enter(updated.id);
       await loadLinks();

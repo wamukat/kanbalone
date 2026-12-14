@@ -53,7 +53,7 @@ test("keeps lane OR rules independent by board and conjunctive with tag and comp
     const endpoint = `${baseUrl}${views}/${id}`;
     const read = async () => (await request.get(endpoint)).json();
 
-    await page.goto(`${baseUrl}/views/${id}`);
+    await page.goto(`${baseUrl}/inbox/${id}`);
     await expectOrder(page, [pending.id, revise.id, approve.id, announce.id, embargo.id]);
     await page.locator(edit).press("Enter");
     await expect(page.locator(sort)).toHaveValue("position_asc");
@@ -136,7 +136,7 @@ test("sorts before pagination, keeps board order and stable ties, and persists o
     const oldCursor = (await firstPage.json()).nextCursor;
     expect(oldCursor).toEqual(expect.any(String));
 
-    await page.goto(`${baseUrl}/views/${id}`);
+    await page.goto(`${baseUrl}/inbox/${id}`);
     await expectOrder(page, ids.slice(0, 50));
     await page.locator(action("next")).press("Enter");
     await expectOrder(page, [ids[50], ship.id]);
@@ -195,7 +195,7 @@ test("inbox rebuilds stale page boundaries when rows disappear during navigation
       expect(created.status()).toBe(201);
       const { id } = await created.json();
       const events = page.waitForResponse(response => response.url() === baseUrl + views + "/events");
-      await page.goto(`${baseUrl}/views/${id}`);
+      await page.goto(`${baseUrl}/inbox/${id}`);
       await events;
       await expectOrder(page, ids.slice(0, 50));
       const queryUrl = baseUrl + views + "/query";
@@ -257,7 +257,7 @@ test("moves live rows across the activity-order page boundary only for real cont
     const created = await request.post(baseUrl + views, { data: definition });
     expect(created.status()).toBe(201);
     const { id } = await created.json();
-    await page.goto(`${baseUrl}/views/${id}`);
+    await page.goto(`${baseUrl}/inbox/${id}`);
     const first = page.locator("[data-inbox-select]").first();
     await expect(first).toHaveAttribute("data-inbox-select", String(latest));
     await expect(row(page, target)).toHaveCount(0);

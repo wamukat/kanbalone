@@ -1,6 +1,9 @@
+import type Database from "better-sqlite3";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
-export function registerWebRoutes(app: FastifyInstance): void {
+import { listCustomViews } from "../db-modules/custom-views.js";
+
+export function registerWebRoutes(app: FastifyInstance, sqlite: Database.Database): void {
   function sendShell(_request: FastifyRequest, reply: FastifyReply) {
     // The HTML selects the current hashed assets, so it must be read after a rebuild.
     return reply.header("Cache-Control", "no-cache").sendFile("index.html", {
@@ -10,7 +13,24 @@ export function registerWebRoutes(app: FastifyInstance): void {
     });
   }
 
-  for (const url of ["/", "/index.html", "/boards/:boardId", "/boards/:boardId/list", "/boards/:boardId/group", "/boards/:boardId/flow", "/tickets/:ticketId", "/views", "/views/:viewId"]) {
+  for (const url of ["/", "/index.html", "/boards/:boardId", "/boards/:boardId/list", "/boards/:boardId/group", "/boards/:boardId/flow", "/tickets/:ticketId", "/inbox/:viewId"]) {
     app.get(url, sendShell);
   }
+
+  for (const url of ["/inbox", "/views"]) {
+    app.get(url, async (request, reply) => {
+      const first = listCustomViews(sqlite)[0];
+      return reply.header("Cache-Control", "no-store").redirect(`/inbox/${first?.id ?? "new"}${search(request)}`);
+    });
+  }
+  app.get<{ Params: { viewId: string } }>("/views/:viewId", async (request, reply) => {
+    const { viewId } = request.params;
+    if (!/^(new|[1-9]\d*)$/.test(viewId)) return reply.callNotFound();
+    return reply.redirect(`/inbox/${viewId}${search(request)}`);
+  });
+}
+
+function search(request: FastifyRequest) {
+  const start = request.url.indexOf("?");
+  return start < 0 ? "" : request.url.slice(start);
 }

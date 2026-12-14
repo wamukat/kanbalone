@@ -77,6 +77,7 @@ test("creates an inbox with saved filters and reads its tickets", async ({ page 
     const data = await seed(page.request, baseUrl);
     await page.goto(`${baseUrl}/boards/${data.a}/list`);
     await page.locator("#new-custom-view-button").click();
+    await expect(page).toHaveURL(baseUrl + "/inbox/new");
     const settings = page.locator(form);
     const cancel = settings.locator(control("cancel"));
     const submit = settings.locator('button[type="submit"]');
@@ -139,6 +140,8 @@ test("creates an inbox with saved filters and reads its tickets", async ({ page 
     await expect(reading.getByText(data.longBody, { exact: true })).toBeVisible();
 
     const id = Number(new URL(page.url()).pathname.split("/").at(-1));
+    await expect(page).toHaveURL(`${baseUrl}/inbox/${id}`);
+    await expect(page.locator(`[data-custom-view-id="${id}"]`)).toHaveAttribute("href", `/inbox/${id}`);
     const response = await page.request.get(`${baseUrl}${viewApi}/${id}`);
     expect(await response.json()).toMatchObject({
       name: data.definition.name, scope: "all", completion: "open",
@@ -153,6 +156,25 @@ test("creates an inbox with saved filters and reads its tickets", async ({ page 
   }
 });
 
+test("inbox entry opens the first saved inbox or the creation form", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const data = await seed(page.request, baseUrl);
+    for (const path of ["/inbox", "/views/new"]) {
+      await page.goto(baseUrl + path);
+      await expect(page).toHaveURL(baseUrl + "/inbox/new");
+      await expect(page.locator(form)).toBeVisible();
+    }
+    const first = await saveView(page.request, baseUrl, data.definition);
+    await saveView(page.request, baseUrl, { ...data.definition, name: "Second" });
+    for (const path of ["/inbox", "/views"]) {
+      await page.goto(baseUrl + path);
+      await expect(page).toHaveURL(`${baseUrl}/inbox/${first.id}`);
+      await expect(page.locator(heading)).toHaveText(first.name);
+    }
+  } finally { await close(); }
+});
+
 test("opens a legacy list URL as an inbox despite the old browser preference", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {
@@ -161,8 +183,9 @@ test("opens a legacy list URL as an inbox despite the old browser preference", a
       ...data.definition, presentation: "classic", sort: "priority_desc", showBody: false, showLatestComment: false,
     });
     await page.addInitScript(id => localStorage.setItem(`kanbalone:inbox:${id}:presentation`, JSON.stringify("classic")), saved.id);
-    const url = `${baseUrl}/views/${saved.id}`;
-    await page.goto(url);
+    const url = `${baseUrl}/inbox/${saved.id}?from=bookmark#review`;
+    await page.goto(`${baseUrl}/views/${saved.id}?from=bookmark#review`);
+    await expect(page).toHaveURL(url);
     await expect(page.locator(heading)).toHaveText(saved.name);
     await expect(page.locator("[data-inbox-select]")).toHaveCount(3);
     await expect(page.locator(control("show-inbox") + ", " + control("show-classic"))).toHaveCount(0);
@@ -183,7 +206,7 @@ test("keeps empty, unfiltered, missing, and new board rules distinct in the view
   try {
     const data = await seed(page.request, baseUrl);
     const saved = await saveView(page.request, baseUrl, data.definition);
-    const url = `${baseUrl}/views/${saved.id}`;
+    const url = `${baseUrl}/inbox/${saved.id}`;
     await page.goto(url);
     await expect(page.locator(total)).toContainText(/\b3\b/);
 
@@ -253,7 +276,7 @@ test("keeps a view draft through cancelled navigation and a failed save", async 
   try {
     const data = await seed(page.request, baseUrl);
     const saved = await saveView(page.request, baseUrl, data.definition);
-    const url = `${baseUrl}/views/${saved.id}`;
+    const url = `${baseUrl}/inbox/${saved.id}`;
     const endpoint = `${baseUrl}${viewApi}/${saved.id}`;
     const readSaved = async () => (await page.request.get(endpoint)).json();
     await page.goto(url);
@@ -296,7 +319,7 @@ test("rejects stale inbox settings without replacing a concurrent edit", async (
   try {
     const data = await seed(page.request, baseUrl);
     const saved = await saveView(page.request, baseUrl, { ...data.definition, sort: "position_asc" });
-    const url = `${baseUrl}/views/${saved.id}`;
+    const url = `${baseUrl}/inbox/${saved.id}`;
     const endpoint = `${baseUrl}${viewApi}/${saved.id}`;
     const readSaved = async () => (await page.request.get(endpoint)).json();
     await page.goto(url);
@@ -330,7 +353,7 @@ test("preserves detail ownership, cancelled drafts, and focus when a ticket leav
   try {
     const data = await seed(page.request, baseUrl);
     const saved = await saveView(page.request, baseUrl, data.definition);
-    const viewUrl = `${baseUrl}/views/${saved.id}`;
+    const viewUrl = `${baseUrl}/inbox/${saved.id}`;
     await page.goto(`${baseUrl}/boards/${data.a}/list`);
     await page.locator(`[data-custom-view-id="${saved.id}"]`).click();
     await expect(page).toHaveURL(viewUrl);
@@ -424,7 +447,7 @@ test("keeps inbox pagination through live refreshes and focuses the next row aft
       name: "Paginated view", scope: "all", boardIds: [], rules: [{ boardId: board.id, mode: "all", tagIds: [] }],
       completion: "open", showBody: true, showLatestComment: false,
     });
-    await page.goto(`${baseUrl}/views/${saved.id}`);
+    await page.goto(`${baseUrl}/inbox/${saved.id}`);
     await expect(page.locator(total)).toContainText(/\b52\b/);
     await expect(page.locator("[data-inbox-select]")).toHaveCount(50);
 
@@ -508,7 +531,7 @@ test("reconciles another tab's comments and board order without replacing a newe
     const other = await saveView(page.request, baseUrl, {
       ...data.definition, name: "Editorial only", scope: "selected", boardIds: [data.a], rules: [data.definition.rules[0]],
     });
-    await page.goto(`${baseUrl}/views/${saved.id}`);
+    await page.goto(`${baseUrl}/inbox/${saved.id}`);
     await expect(page.locator(total)).toContainText(/\b3\b/);
     writer = await browser.newPage();
     await writer.goto(`${baseUrl}/tickets/${data.third.id}`);
@@ -567,7 +590,7 @@ test("returns to a directly opened custom view after cancelling Back with a comm
   try {
     const data = await seed(page.request, baseUrl);
     const saved = await saveView(page.request, baseUrl, data.definition);
-    const viewUrl = `${baseUrl}/views/${saved.id}`;
+    const viewUrl = `${baseUrl}/inbox/${saved.id}`;
     const ticketUrl = `${baseUrl}/tickets/${data.third.id}`;
     await page.goto(viewUrl);
     await openTicket(page, data.third.id);
@@ -627,7 +650,7 @@ test("ignores a previous board's slow ticket response after entering a custom vi
     releaseTicket();
     await (await ticketResponse).finished();
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    await expect(page).toHaveURL(`${baseUrl}/views/${saved.id}`);
+    await expect(page).toHaveURL(`${baseUrl}/inbox/${saved.id}`);
     await expect(page.locator("#editor-dialog")).not.toBeVisible();
     await expect(page.locator("#editor-header-title")).not.toHaveText(data.first.title);
     expect(errors).toEqual([]);

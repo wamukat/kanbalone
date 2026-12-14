@@ -108,7 +108,7 @@ for (const locale of ["en-US", "ja-JP"]) {
       } });
       expect(response.status()).toBe(201);
       const view = await response.json();
-      await page.goto(`${f.baseUrl}/views/${view.id}`);
+      await page.goto(`${f.baseUrl}/inbox/${view.id}`);
       await expect(archived).toBeHidden();
       await expect(page.locator("[data-inbox-select]")).toHaveCount(1);
       await expect(page.locator("[data-inbox-select]")).toContainText("Focus done visible");

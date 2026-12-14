@@ -365,7 +365,7 @@ Kanbalone does not include authentication. Do not expose it directly to untruste
 
 ## Inbox across boards
 
-Read requests from an AI or a teammate across boards and respond on the original ticket. Existing custom view URLs open the inbox with the saved name, filters and sort order.
+Read requests from an AI or a teammate across boards and respond on the original ticket. Old links such as `/views/123` redirect to `/inbox/123` with the saved name, filters and sort order. Open `/inbox` to go to the first inbox in the sidebar or, if none exist, the creation page at `/inbox/new`.
 
 ### Respond to a request
 

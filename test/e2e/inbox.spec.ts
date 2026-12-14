@@ -49,7 +49,7 @@ async function seed(page: Page, base: string, developmentQuestion?: string) {
     presentation: "inbox", sort: "latest_comment_asc", showBody: false, showLatestComment: false,
   } });
   expect(view.status(), await view.text()).toBe(201);
-  await page.goto(base + "/views/" + (await view.json()).id);
+  await page.goto(base + "/inbox/" + (await view.json()).id);
   await expect(page.locator("[data-inbox-select]")).toHaveCount(3);
   return items;
 }
@@ -466,7 +466,7 @@ test("held items across pages and a live comment preserve the selected request",
       name: "Decisions", scope: "all", boardIds: [], rules: [{ boardId, mode: "all", tagIds: [] }],
       completion: "open", presentation: "inbox", sort: "latest_comment_asc", showBody: false, showLatestComment: false,
     } });
-    await page.goto(baseUrl + "/views/" + (await view.json()).id);
+    await page.goto(baseUrl + "/inbox/" + (await view.json()).id);
     await expect(page.locator("[data-inbox-select]")).toHaveCount(50);
     await page.locator(task("hold")).click();
     await expect(page.locator("[data-inbox-count=held]")).toHaveText("1");

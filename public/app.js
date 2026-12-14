@@ -522,7 +522,7 @@ async function applyRouteFromLocation(options) {
   closeBoardFilterPickers();
   returningInHistory = false;
   const path = location.pathname;
-  const viewRoute = /^\/views\/(new|[1-9]\d*)\/?$/.exec(path);
+  const viewRoute = /^\/inbox\/(new|[1-9]\d*)\/?$/.exec(path);
   const ticketRoute = /^\/tickets\/([1-9]\d*)\/?$/.exec(path);
   const historyView = ticketRoute && history.state?.customViewId;
   if (viewRoute || historyView) {
