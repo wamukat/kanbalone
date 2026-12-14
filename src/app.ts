@@ -165,7 +165,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     serializeTicketSummaries,
   });
 
-  registerWebRoutes(app);
+  registerWebRoutes(app, db.sqlite);
 
   setErrorHandler(app);
   return app;

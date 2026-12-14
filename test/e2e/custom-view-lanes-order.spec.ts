@@ -6,7 +6,7 @@ import { createBoard, createCompletionLane, createTag, createTicket, startTestAp
 const views = "/api/custom-views";
 const edit = '[data-view-action="edit"]';
 const save = '#custom-view-form button[type="submit"]';
-const sort = '[data-view-appearance="sort"]';
+const sort = '#custom-view-form select[name="sort"]';
 const laneMode = (board: number) => `[data-lane-mode="${board}"]`;
 const laneChoice = (board: number, lane: number) => `[data-lane-board="${board}"][value="${lane}"]`;
 const action = (name: string) => `[data-view-action="${name}"]`;
@@ -15,12 +15,12 @@ const openDefinition = {
 };
 
 function row(page: Page, id: number) {
-  return page.locator(`[data-view-ticket="${id}"]`);
+  return page.locator(`[data-inbox-select="${id}"]`);
 }
 
 async function expectOrder(page: Page, ids: number[]) {
-  await expect.poll(() => page.locator("[data-view-ticket]").evaluateAll(
-    links => links.map(link => Number(link.getAttribute("data-view-ticket"))),
+  await expect.poll(() => page.locator("[data-inbox-select]").evaluateAll(
+    links => links.map(link => Number(link.getAttribute("data-inbox-select"))),
   )).toEqual(ids);
 }
 
@@ -53,10 +53,10 @@ test("keeps lane OR rules independent by board and conjunctive with tag and comp
     const endpoint = `${baseUrl}${views}/${id}`;
     const read = async () => (await request.get(endpoint)).json();
 
-    await page.goto(`${baseUrl}/views/${id}`);
+    await page.goto(`${baseUrl}/inbox/${id}`);
     await expectOrder(page, [pending.id, revise.id, approve.id, announce.id, embargo.id]);
-    await expect(page.locator(sort)).toHaveValue("position_asc");
     await page.locator(edit).press("Enter");
+    await expect(page.locator(sort)).toHaveValue("position_asc");
     for (const board of [a, b]) await expect(page.locator(laneMode(board))).toHaveValue("all");
     await page.locator(laneMode(a)).selectOption("selected");
     await expect(page.locator(laneMode(a))).toBeFocused();
@@ -86,7 +86,7 @@ test("keeps lane OR rules independent by board and conjunctive with tag and comp
     await page.locator(edit).press("Enter");
     await page.locator(laneChoice(a, stage)).check();
     await page.locator(save).press("Enter");
-    await expect(page.locator(`[data-view-group="${a}"]`)).toContainText("Stage");
+    await expectOrder(page, [announce.id]);
     expect((await request.delete(`${baseUrl}/api/lanes/${stage}`)).status()).toBe(204);
     await expect(page.locator(".cv-warning")).toContainText(`Deleted lane #${stage}`);
     const recreated = await request.post(`${baseUrl}/api/boards/${a}/lanes`, { data: { name: "Stage" } });
@@ -136,41 +136,41 @@ test("sorts before pagination, keeps board order and stable ties, and persists o
     const oldCursor = (await firstPage.json()).nextCursor;
     expect(oldCursor).toEqual(expect.any(String));
 
-    await page.goto(`${baseUrl}/views/${id}`);
+    await page.goto(`${baseUrl}/inbox/${id}`);
     await expectOrder(page, ids.slice(0, 50));
     await page.locator(action("next")).press("Enter");
     await expectOrder(page, [ids[50], ship.id]);
     await expect(row(page, ids[50])).toBeFocused();
-    const orderPicker = page.locator(sort);
-    await expect(orderPicker).toHaveCSS("font-weight", "400");
-    await orderPicker.focus();
-    await orderPicker.selectOption("priority_desc");
     const priorityPage = [ids[49], ids[50], ...ids.slice(0, 48)];
-    await expectOrder(page, priorityPage);
-    await expect(orderPicker).toBeFocused();
+    const settingsOrder = page.locator(sort);
+    await page.locator(edit).press("Enter");
+    await expect(settingsOrder).toHaveValue("position_asc");
+    await expect(settingsOrder).toHaveCSS("font-weight", "400");
+    await expect(page.locator('#custom-view-form label:has(select[name="sort"])')).toHaveCSS("font-weight", "600");
+    await expect(page.locator('#custom-view-form select[name="completion"]')).toHaveCSS("font-weight", "600");
+    await settingsOrder.selectOption("priority_desc");
     expect((await read()).sort).toBe("position_asc");
+    await page.locator(action("cancel")).press("Enter");
+    await expectOrder(page, [ids[50], ship.id]);
+    await expect(page.locator(edit)).toBeFocused();
+
     const mismatched = await query({ definition: { ...definition, sort: "priority_desc" }, limit: 50, cursor: oldCursor });
     expect(mismatched.status()).toBe(400);
     expect((await mismatched.json()).code).toBe("invalid_cursor");
 
+    await page.locator(edit).press("Enter");
+    await expect(settingsOrder).toHaveValue("position_asc");
+    await settingsOrder.selectOption("priority_desc");
+    await page.locator(save).press("Enter");
+    await expect.poll(async () => (await read()).sort).toBe("priority_desc");
+    await expectOrder(page, priorityPage);
     await page.locator(action("next")).press("Enter");
     await expectOrder(page, [ids[48], ship.id]);
     await expect(row(page, ids[48])).toBeFocused();
-    await page.locator(action("revert-display")).press("Enter");
-    await expectOrder(page, ids.slice(0, 50));
-    await expect(orderPicker).toHaveValue("position_asc");
-    await orderPicker.selectOption("priority_desc");
-    await page.locator(action("save-display")).press("Enter");
-    await expect.poll(async () => (await read()).sort).toBe("priority_desc");
     await page.reload();
-    await expect(orderPicker).toHaveValue("priority_desc");
     await expectOrder(page, priorityPage);
     await page.locator(edit).press("Enter");
-    const settingsOrder = page.locator('#custom-view-form select[name="sort"]');
     await expect(settingsOrder).toHaveValue("priority_desc");
-    await expect(settingsOrder).toHaveCSS("font-weight", "400");
-    await expect(page.locator('#custom-view-form label:has(select[name="sort"])')).toHaveCSS("font-weight", "600");
-    await expect(page.locator('#custom-view-form select[name="completion"]')).toHaveCSS("font-weight", "600");
     await settingsOrder.selectOption("position_asc");
     await page.locator(save).press("Enter");
     await expectOrder(page, ids.slice(0, 50));
@@ -180,7 +180,7 @@ test("sorts before pagination, keeps board order and stable ties, and persists o
   }
 });
 
-test("live view pages show current counts and return to the first page when a tail disappears", async ({ page }) => {
+test("inbox rebuilds stale page boundaries when rows disappear during navigation", async ({ page }) => {
   test.setTimeout(60_000);
   const { baseUrl, dbFile, close } = await startTestApp(page);
   try {
@@ -195,7 +195,7 @@ test("live view pages show current counts and return to the first page when a ta
       expect(created.status()).toBe(201);
       const { id } = await created.json();
       const events = page.waitForResponse(response => response.url() === baseUrl + views + "/events");
-      await page.goto(`${baseUrl}/views/${id}`);
+      await page.goto(`${baseUrl}/inbox/${id}`);
       await events;
       await expectOrder(page, ids.slice(0, 50));
       const queryUrl = baseUrl + views + "/query";
@@ -212,25 +212,19 @@ test("live view pages show current counts and return to the first page when a ta
         await route.continue();
       });
       await page.locator(action("next")).click();
-      await expectOrder(page, ids.slice(-1));
-      await expect(page.locator("#custom-view-total")).toHaveText("41 tickets");
-      await expect(page.locator(".cv-paging span")).toHaveText("Page 2 · 1 shown");
+      await expectOrder(page, ids.slice(10));
+      await expect(page.locator("#custom-view-total")).toHaveText("41");
+      await expect(page.locator(".cv-paging")).toHaveCount(0);
       expect(edited).toBe(true);
 
       // Delete the last row via HTTP so SSE refreshes the current page.
-      const requests: boolean[] = [];
-      page.on("request", request => {
-        if (request.url() === queryUrl) requests.push(Boolean(request.postDataJSON().cursor));
-      });
       const tail = `${baseUrl}/api/tickets/${ids.at(-1)}`;
       const detail = await page.request.get(tail);
       const removed = await page.request.delete(tail, { headers: { "If-Match": detail.headers().etag } });
       expect(removed.status()).toBe(204);
       await expectOrder(page, ids.slice(10, -1));
-      await expect(page.locator("#custom-view-total")).toHaveText("40 tickets");
+      await expect(page.locator("#custom-view-total")).toHaveText("40");
       await expect(page.locator(".cv-paging")).toHaveCount(0);
-      expect(requests[0]).toBe(true);
-      expect(requests).toContain(false);
     } finally { db.close(); }
   } finally { await close(); }
 });
@@ -263,9 +257,9 @@ test("moves live rows across the activity-order page boundary only for real cont
     const created = await request.post(baseUrl + views, { data: definition });
     expect(created.status()).toBe(201);
     const { id } = await created.json();
-    await page.goto(`${baseUrl}/views/${id}`);
-    const first = page.locator("[data-view-ticket]").first();
-    await expect(first).toHaveAttribute("data-view-ticket", String(latest));
+    await page.goto(`${baseUrl}/inbox/${id}`);
+    const first = page.locator("[data-inbox-select]").first();
+    await expect(first).toHaveAttribute("data-inbox-select", String(latest));
     await expect(row(page, target)).toHaveCount(0);
     const query = async () => {
       const response = await request.post(baseUrl + views + "/query", { data: { definition, limit: 50 } });
@@ -276,7 +270,7 @@ test("moves live rows across the activity-order page boundary only for real cont
     await updateTicket(request, baseUrl, target, { priority: 4, bodyMarkdown: "Initial body" });
     expect((await query()).tickets[0].id).toBe(latest);
     await updateTicket(request, baseUrl, target, { bodyMarkdown: "Revised body" });
-    await expect(first).toHaveAttribute("data-view-ticket", String(target));
+    await expect(first).toHaveAttribute("data-inbox-select", String(target));
     await expect(row(page, initialPage.tickets[49].id)).toHaveCount(0);
     const continued = await request.post(baseUrl + views + "/query", {
       data: { definition, limit: 50, cursor: initialPage.nextCursor },
@@ -298,21 +292,21 @@ test("moves live rows across the activity-order page boundary only for real cont
     }
     const targetComment = await postComment(target, "First reviewer note");
     const latestComment = await postComment(latest, "New reviewer note");
-    await expect(first).toHaveAttribute("data-view-ticket", String(latest));
-    await expect(page.getByText("New reviewer note", { exact: true })).toBeVisible();
+    await expect(first).toHaveAttribute("data-inbox-select", String(latest));
+    await expect(row(page, latest)).toContainText("New reviewer note");
     const targetEndpoint = `${baseUrl}/api/comments/${targetComment.id}`;
     expect((await request.patch(targetEndpoint, { data: { bodyMarkdown: "Edited reviewer note" } })).status()).toBe(200);
-    await expect(first).toHaveAttribute("data-view-ticket", String(target));
-    await expect(page.getByText("Edited reviewer note", { exact: true })).toBeVisible();
+    await expect(first).toHaveAttribute("data-inbox-select", String(target));
+    await expect(row(page, target)).toContainText("Edited reviewer note");
     const latestEndpoint = `${baseUrl}/api/comments/${latestComment.id}`;
     expect((await request.delete(latestEndpoint)).status()).toBe(204);
     await expect(page.getByText("New reviewer note", { exact: true })).toHaveCount(0);
-    await expect(first).toHaveAttribute("data-view-ticket", String(target));
+    await expect(first).toHaveAttribute("data-inbox-select", String(target));
     expect((await request.delete(targetEndpoint)).status()).toBe(204);
     await expect(page.getByText("Edited reviewer note", { exact: true })).toHaveCount(0);
-    await expect(first).toHaveAttribute("data-view-ticket", String(target));
+    await expect(first).toHaveAttribute("data-inbox-select", String(target));
     await page.reload();
-    await expect(first).toHaveAttribute("data-view-ticket", String(target));
+    await expect(first).toHaveAttribute("data-inbox-select", String(target));
   } finally {
     await writer.close();
     await close();

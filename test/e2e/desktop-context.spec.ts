@@ -22,20 +22,23 @@ for (const locale of ['ja','en']) {
       const saved=await (await page.request.post(`${baseUrl}/api/custom-views`,{data:{name:'Desktop review',scope:'all',boardIds:[],rules:[{boardId:a.board.id,mode:'all',tagIds:[]}],completion:'open',showBody:false,showLatestComment:false}})).json();
       const b=await createBoard(page.request,baseUrl,{name:'New board',laneNames:['Todo']});
       const second=await createTicket(page.request,baseUrl,b.board.id,{laneId:b.lanes[0].id,title:'Needs configuration'});
-      await page.goto(`${baseUrl}/views/${saved.id}`);
-      await expect(page.locator(`[data-view-ticket="${first.id}"]`)).toBeVisible();
-      await expect(page.locator(`[data-view-ticket="${second.id}"]`)).toHaveCount(0);
-      if(!before) {
-        await expect(page.locator('.cv-context')).toContainText(locale==='ja'?'条件を設定したボードのみ対象':'only configured boards match');
-        await expect(page.locator(`[data-view-group="${b.board.id}"]`)).toContainText(locale==='ja'?'条件を設定するまで対象外':'Excluded until filters are configured');
+      const result = (id: number) => page.locator(`[${before ? 'data-view-ticket' : 'data-inbox-select'}="${id}"]`);
+      if (before) {
+        // The historical client needs its original shell route on reload.
+        await page.route(`${baseUrl}/views/${saved.id}`, route => route.continue({ url: baseUrl + "/index.html" }));
       }
+      await page.goto(`${baseUrl}/boards/${a.board.id}`);
+      await page.locator(`[data-custom-view-id="${saved.id}"]`).click();
+      await expect(result(first.id)).toBeVisible();
+      await expect(result(second.id)).toHaveCount(0);
       await capture(page,`${locale}-view`);
       expect((await (await page.request.get(`${baseUrl}/api/custom-views/${saved.id}`)).json()).rules).toEqual(saved.rules);
       await page.locator('[data-view-action="edit"]').click();
+      await expect(page.locator(`[data-rule-mode="${b.board.id}"] option:checked`)).toHaveText(locale === 'ja' ? '条件を設定するまで対象外' : 'Excluded until filters are configured');
       await page.locator(`[data-rule-mode="${b.board.id}"]`).selectOption('all');
       await page.locator('#custom-view-form button[type="submit"]').click();
-      await expect(page.locator(`[data-view-ticket="${second.id}"]`)).toBeVisible();
-      await page.reload();await expect(page.locator(`[data-view-ticket="${second.id}"]`)).toBeVisible();
+      await expect(result(second.id)).toBeVisible();
+      await page.reload();await expect(result(second.id)).toBeVisible();
     } finally {await close();}
   });
   test(`${locale}: new and edit forms identify purpose and retain keyboard saving`,async({page})=>{

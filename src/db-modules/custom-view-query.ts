@@ -16,7 +16,7 @@ type Warning = { boardId: number; kind: "missing_board" | "unset" }
 type BoardCount = { boardId: number; boardName: string | null; count: number };
 type Excerpt = { excerpt: string; truncated: boolean };
 type CommentExcerpt = Excerpt & { id: number; createdAt: string };
-type QueryOptions = { limit: number; cursor?: string; trackedTicketIds?: number[] };
+type QueryOptions = { limit: number; cursor?: string; trackedTicketIds?: number[]; includeActionToken?: boolean };
 type Cursor = { v: number; revision: number; query: string; keys: number[] };
 type PageRow = {
   boardId: number;
@@ -105,11 +105,11 @@ function getCursor(secret: string, value: string, query: string, keyCount: numbe
   return cursor;
 }
 
-export function queryCustomView(sqlite: Database.Database, definition: CustomViewDefinition, { limit, cursor, trackedTicketIds }: QueryOptions) {
+export function queryCustomView(sqlite: Database.Database, definition: CustomViewDefinition, { limit, cursor, trackedTicketIds, includeActionToken }: QueryOptions) {
   return sqlite.transaction(() => {
     const configured = withCustomViewDefaults(definition);
     const { presentation: _presentation, ...cursorDefinition } = configured;
-    const inbox = configured.sort === "latest_comment_asc";
+    const byComment = configured.sort === "latest_comment_asc";
     const keys = sortKeys(configured.sort);
     const { revision } = sqlite.prepare("SELECT revision FROM custom_view_revision WHERE id = 1").get() as { revision: number };
     const { secret } = sqlite.prepare("SELECT secret FROM ticket_cursor_secret WHERE id = 1").get() as { secret: string };
@@ -118,7 +118,7 @@ export function queryCustomView(sqlite: Database.Database, definition: CustomVie
     if (typeof start === "string") return start;
     // Latest-comment updates can move a row across the page boundary. Restart if
     // the revision changed so the client sees each matching ticket exactly once.
-    if (inbox && start && start.revision !== revision) return "stale_cursor" as const;
+    if (byComment && start && start.revision !== revision) return "stale_cursor" as const;
     const { boards } = getCustomViewCatalog(sqlite);
     const { activeRules, warnings, boardCounts } = resolveDefinition(boards, configured);
     if (!activeRules.length) return {
@@ -156,7 +156,7 @@ export function queryCustomView(sqlite: Database.Database, definition: CustomVie
              ${keys.map((key, index) => `${key} AS sortKey${index}`).join(", ")}
       ${ticketSource}
       ${configured.sort === "content_activity_desc" ? "LEFT JOIN ticket_content_activity a ON a.ticket_id = t.id" : ""}
-      ${inbox ? `LEFT JOIN comments c ON c.id = (
+      ${byComment ? `LEFT JOIN comments c ON c.id = (
         SELECT id FROM comments WHERE ticket_id = t.id ORDER BY created_at DESC, id DESC LIMIT 1
       )` : ""}
       ${matchingTickets}
@@ -175,8 +175,13 @@ export function queryCustomView(sqlite: Database.Database, definition: CustomVie
       ? sqlite.prepare(`${selectPageRows} AND t.id IN (SELECT value FROM json_each(@tracked)) ORDER BY ${order}`)
         .all({ ...parameters, tracked: JSON.stringify(trackedTicketIds) }) as PageRow[]
       : [];
-    const ticketsById = new Map(mapPage(sqlite, [...new Map([...page, ...trackedRows].map(row => [row.id, row])).values()], definition, inbox)
-      .map(ticket => [ticket.id, ticket]));
+    const uniqueRows = [...new Map([...page, ...trackedRows].map(row => [row.id, row])).values()];
+    const tickets = mapPage(sqlite, uniqueRows, {
+      showBody: definition.showBody,
+      showLatestComment: definition.showLatestComment || byComment,
+      includeActionToken: byComment || !!includeActionToken,
+    });
+    const ticketsById = new Map(tickets.map(ticket => [ticket.id, ticket]));
     return {
       revision, total, boardCounts, warnings, tickets: page.map(row => ticketsById.get(row.id)!), nextCursor,
       ...(trackedTicketIds ? { trackedTickets: trackedRows.map(row => ticketsById.get(row.id)!) } : {}),
@@ -195,19 +200,21 @@ function excerptProjection(column: string): string {
   return `CASE WHEN instr(${column}, char(0)) > 0 THEN ${column} ELSE substr(${column}, 1, ${excerptLength + 1}) END`;
 }
 
-function mapPage(sqlite: Database.Database, rows: PageRow[], definition: CustomViewDefinition, inbox: boolean) {
+type RowFields = Pick<CustomViewDefinition, "showBody" | "showLatestComment"> & { includeActionToken: boolean };
+
+function mapPage(sqlite: Database.Database, rows: PageRow[], { showBody, showLatestComment, includeActionToken }: RowFields) {
   if (!rows.length) return [];
   const ids = rows.map(row => row.id);
   const tags = getTagsForTicketIds(sqlite, ids);
   const placeholders = ids.map(() => "?").join(", ");
   const bodies = new Map<number, Excerpt>();
-  if (definition.showBody) {
+  if (showBody) {
     const text = sqlite.prepare(`SELECT id, ${excerptProjection("body_markdown")} AS markdown FROM tickets WHERE id IN (${placeholders})`)
       .all(...ids) as { id: number; markdown: string }[];
     for (const { id, markdown } of text) bodies.set(id, originalExcerpt(markdown));
   }
   const latestComments = new Map<number, CommentExcerpt>();
-  if (definition.showLatestComment || inbox) {
+  if (showLatestComment) {
     const text = sqlite.prepare(`
       SELECT t.id AS ticketId, c.id, c.created_at AS createdAt, ${excerptProjection("c.body_markdown")} AS markdown
       FROM tickets t JOIN comments c ON c.id = (
@@ -216,15 +223,15 @@ function mapPage(sqlite: Database.Database, rows: PageRow[], definition: CustomV
     `).all(...ids) as { ticketId: number; id: number; createdAt: string; markdown: string }[];
     for (const { ticketId, id, createdAt, markdown } of text) latestComments.set(ticketId, { id, createdAt, ...originalExcerpt(markdown) });
   }
-  const revisions = inbox
+  const revisions = includeActionToken
     ? new Map((sqlite.prepare(`SELECT ticket_id, revision FROM ticket_inbox_revisions WHERE ticket_id IN (${placeholders})`)
       .all(...ids) as { ticket_id: number; revision: number }[]).map(row => [row.ticket_id, row.revision]))
     : null;
   return rows.map(({ id, boardId, laneId, title, laneName, priority, resolved }) => ({
     id, boardId, laneId, title, laneName, priority, isResolved: Boolean(resolved),
     tags: (tags.get(id) ?? []).map(({ id, name, color }) => ({ id, name, color })),
-    ...(definition.showBody ? { body: bodies.get(id)! } : {}),
-    ...(definition.showLatestComment || inbox ? { latestComment: latestComments.get(id) ?? null } : {}),
+    ...(showBody ? { body: bodies.get(id)! } : {}),
+    ...(showLatestComment ? { latestComment: latestComments.get(id) ?? null } : {}),
     ...(revisions ? { actionToken: inboxActionToken(id, revisions.get(id) ?? 0) } : {}),
   }));
 }

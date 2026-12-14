@@ -34,6 +34,26 @@ function fixture(t: TestContext) {
   return { db, dbFile, app, boardA, boardB, definition, query, token, settings, execute, undo };
 }
 
+test("inbox actions work with board-first sorts without changing legacy row projections", async t => {
+  const { db, app, boardA, definition, token } = fixture(t);
+  const ticket = db.createTicket({ boardId: boardA.board.id, laneId: boardA.lanes[0].id, title: "Review" });
+  for (const sort of ["position_asc", "content_activity_desc", "priority_desc"]) {
+    const read = async (includeActionToken?: boolean) => (await app.inject({
+      method: "POST", url: "/api/custom-views/query",
+      payload: { definition: { ...definition, sort }, trackedTicketIds: [ticket.id], includeActionToken },
+    })).json();
+    assert.equal((await read()).tickets[0].actionToken, undefined);
+    const page = await read(true);
+    const expected = await token(ticket.id);
+    assert.ok(expected);
+    assert.equal(page.tickets[0].actionToken, expected);
+    assert.equal(page.trackedTickets[0].actionToken, expected);
+    assert.equal(page.tickets[0].latestComment, undefined);
+    db.addComment({ ticketId: ticket.id, bodyMarkdown: sort });
+    assert.notEqual((await read(true)).tickets[0].actionToken, expected);
+  }
+});
+
 test("Inbox pages use latest comment order across boards, track off-page matches, and reject stale cursors", async t => {
   const { db, app, boardA, boardB, definition, query } = fixture(t);
   const empty = db.createTicket({ boardId: boardA.board.id, laneId: boardA.lanes[0].id, title: "No comment" });

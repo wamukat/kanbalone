@@ -3,11 +3,11 @@ import { icon } from "./icons.js";
 
 export const emptyDefinition = () => ({
   name: "", scope: "all", boardIds: [], rules: [], completion: "open",
-  sort: "position_asc", showBody: true, showLatestComment: true, presentation: "inbox",
+  sort: "latest_comment_asc", showBody: false, showLatestComment: true, presentation: "inbox",
 });
 
 export function definitionOf(view) {
-  return Object.fromEntries(Object.entries({ ...emptyDefinition(), presentation: "classic" })
+  return Object.fromEntries(Object.entries(emptyDefinition())
     .map(([key, fallback]) => [key, structuredClone(view[key] ?? fallback)]));
 }
 
@@ -31,12 +31,21 @@ function option(value, selected, label, esc) {
   return `<option value="${value}" ${value === selected ? "selected" : ""}>${esc(label)}</option>`;
 }
 
-export function sortOptions(selected, esc) {
+function sortChoices() {
   return [
+    ["latest_comment_asc", t("Oldest comment first")],
     ["position_asc", t("Lane and ticket order")],
     ["content_activity_desc", t("Newest body or comment update first")],
     ["priority_desc", t("Highest priority first")],
-  ].map(([value, label]) => option(value, selected, label, esc)).join("");
+  ];
+}
+
+export function sortLabel(sort) {
+  return sortChoices().find(([value]) => value === sort)?.[1] ?? "";
+}
+
+function sortOptions(selected, esc) {
+  return sortChoices().map(([value, label]) => option(value, selected, label, esc)).join("");
 }
 
 function checkChoices(items, ids, attribute, boardId, missing, emptyLabel, esc) {
@@ -45,17 +54,17 @@ function checkChoices(items, ids, attribute, boardId, missing, emptyLabel, esc) 
   return [...names].map(([id, name]) => `<label><input type="checkbox" ${attribute}="${boardId}" value="${id}" ${ids.includes(id) ? "checked" : ""}> ${esc(name)}</label>`).join("") || esc(emptyLabel);
 }
 
-export function createViewSettings(panel, definition, catalog, { escapeHtml: esc, onChange, onSave, editing, inboxMode }) {
+export function createViewSettings(panel, definition, catalog, { escapeHtml: esc, onChange, onSave, editing }) {
   const draft = definitionOf(definition);
   const knownIds = new Set(catalog.map(board => board.id));
   const referenced = new Set([...draft.boardIds, ...draft.rules.map(rule => rule.boardId)]);
   const boards = [...catalog, ...[...referenced].filter(id => !knownIds.has(id)).map(id => ({ id, name: missingBoard(id), tags: [], lanes: [] }))];
   const filterHelpLabel = esc(t("About board filters"));
-  const deleteLabel = esc(t(inboxMode ? "Delete inbox" : "Delete view"));
+  const deleteLabel = esc(t("Delete inbox"));
   panel.innerHTML = `
-    <header class="cv-header"><h2 id="custom-view-heading" tabindex="-1">${editing ? t(inboxMode ? "Edit inbox" : "Edit view") : t("New inbox")}</h2></header>
+    <header class="cv-header"><h2 id="custom-view-heading" tabindex="-1">${editing ? t("Inbox settings") : t("New inbox")}</h2></header>
     <form id="custom-view-form" class="cv-form">
-      <label class="cv-field">${t(inboxMode ? "Inbox name" : "View name")}<input name="name" required maxlength="200" autocomplete="off" value="${esc(draft.name)}"></label>
+      <label class="cv-field">${t("Inbox name")}<input name="name" required maxlength="200" autocomplete="off" value="${esc(draft.name)}"></label>
       <fieldset><legend>${t("Target boards")}</legend>
         <div class="cv-choices">${["all", "selected"].map(value => `<label><input type="radio" name="scope" value="${value}" ${value === draft.scope ? "checked" : ""}> ${value === "all" ? t("All boards") : t("Selected boards")}</label>`).join("")}</div>
         <div class="cv-choices cv-board-checks" ${draft.scope === "all" ? "hidden" : ""}>${boards.map(board => `<label><input type="checkbox" name="boards" value="${board.id}" ${draft.boardIds.includes(board.id) ? "checked" : ""}> ${esc(board.name)}</label>`).join("")}</div>
@@ -68,11 +77,7 @@ export function createViewSettings(panel, definition, catalog, { escapeHtml: esc
         <div class="cv-rules"></div>
       </fieldset>
       <label class="cv-field">${t("Completion status")}<select name="completion">${["open", "done", "all"].map(value => option(value, draft.completion, completionLabel(value), esc)).join("")}</select></label>
-      <label class="cv-field" ${inboxMode ? "hidden" : ""}>${t("Order within boards")}<select name="sort">${sortOptions(draft.sort, esc)}</select></label>
-      <fieldset ${inboxMode ? "hidden" : ""}><legend>${t("Show in list")}</legend><div class="cv-choices">
-        <label><input type="checkbox" name="showBody" ${draft.showBody ? "checked" : ""}> ${t("Body")}</label>
-        <label><input type="checkbox" name="showLatestComment" ${draft.showLatestComment ? "checked" : ""}> ${t("Latest comment")}</label>
-      </div></fieldset>
+      <label class="cv-field">${t("Target order")}<select name="sort">${sortOptions(draft.sort, esc)}</select></label>
       <p class="cv-preview muted" role="status"></p>
       <p class="cv-error" role="alert" hidden></p>
       <div class="cv-actions">
@@ -147,7 +152,6 @@ export function createViewSettings(panel, definition, catalog, { escapeHtml: esc
       const rule = draft.rules.find(item => item.boardId === Number(field.dataset.laneBoard));
       rule.laneIds = [...form.querySelectorAll(`[data-lane-board="${rule.boardId}"]:checked`)].map(input => Number(input.value));
     } else if (field.name === "completion" || field.name === "sort") draft[field.name] = field.value;
-    else if (field.name === "showBody" || field.name === "showLatestComment") draft[field.name] = field.checked;
     changed();
   });
   form.addEventListener("submit", event => {

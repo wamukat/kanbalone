@@ -7,76 +7,38 @@
 #custom-view-panel { overflow: auto; min-height: 0; padding: 0 var(--space-2) var(--space-5); scrollbar-gutter: stable; }
 #custom-view-panel :is(h2,h3,h4,p,dl,dd) { margin: 0; }
 #custom-view-panel :is(h2,h3,h4,label,dd,p,a) { overflow-wrap: anywhere; }
-.cv-header, .cv-toolbar, .cv-actions, .cv-group-line, .cv-paging { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.cv-header, .cv-toolbar, .cv-actions { flex-wrap: wrap; }
+.cv-header, .cv-actions, .cv-paging { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.cv-header, .cv-actions { flex-wrap: wrap; }
 .cv-header { padding: var(--space-2) 0 var(--space-4); }
 .cv-header h2 { font-size: 1.45rem; line-height: var(--line-height-tight); }
 .cv-heading-actions,
 .cv-confirm-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.cv-heading-actions h2 { min-width: 0; }
-.cv-header .cv-context { margin-top: var(--space-1) !important; color: var(--muted); }
-.cv-toolbar { padding: var(--space-3) 0; border-top: 1px solid var(--line); }
-.cv-toolbar > .cv-choices { flex: 1 1 24rem; }
-.cv-choices, .cv-meta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.cv-choices { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
 .cv-choices label { display: inline-flex; align-items: center; gap: var(--space-1); }
 .cv-choices input { margin: 0; accent-color: var(--accent); }
-.cv-form, .cv-empty { border: 1px solid var(--line); border-radius: var(--radius-surface); background: var(--panel); }
-.cv-group { margin-block-end: var(--space-6); }
-.cv-group > header {
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-surface);
-  background: color-mix(in srgb, var(--text-muted) 15%, var(--panel));
-}
-.cv-group > header h3 { font-size: var(--font-size-app-title); }
-.cv-group-line { justify-content: start; align-items: baseline; flex-wrap: wrap; }
-.cv-group-line span, .cv-condition, .cv-meta, .cv-excerpt h4, .cv-excerpt time { color: var(--muted); font-size: var(--font-size-meta); }
-.cv-ticket {
-  margin-block-start: var(--space-2);
-  margin-inline-start: var(--space-5);
-  padding: var(--space-4);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-surface);
-  background-color: var(--panel);
-}
-.cv-ticket :is(.cv-meta, .cv-excerpt) { padding-inline-start: var(--space-3); }
-.cv-ticket > h4 { display: flex; align-items: baseline; gap: var(--space-2); font-size: var(--font-size-section-title); }
-.cv-ticket > h4 a { align-items: baseline; overflow: visible; font-size: inherit; text-decoration: none; }
-.cv-ticket > h4 a:hover { color: var(--accent); text-decoration: underline; }
-.cv-ticket .ticket-id { max-width: 100%; padding-top: 0; font-size: var(--font-size-meta); color: var(--text-muted); }
-.cv-ticket .cv-meta { margin-top: var(--space-2) !important; }
-.cv-meta div, .cv-meta dd { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .3rem; }
-.cv-meta dt::after { content: ":"; }
-.cv-meta dd { color: var(--text); }
-.cv-excerpt { margin-top: var(--space-3); }
-.cv-excerpt h4 { font-weight: var(--font-weight-semibold); }
-.cv-excerpt time { margin-inline-start: var(--space-2); font-weight: normal; }
-.cv-excerpt p { white-space: pre-wrap; }
+.cv-form { border: 1px solid var(--line); border-radius: var(--radius-surface); background: var(--panel); }
 .cv-text-action { border: 0; background: transparent; color: var(--accent); padding: .25rem 0; text-decoration: underline; font-size: var(--font-size-label); }
 .cv-form { padding: var(--space-4); display: grid; gap: var(--space-4); max-width: 58rem; }
 .cv-form fieldset { margin: 0; padding: var(--space-3); border: 1px solid var(--line); min-width: 0; border-radius: var(--radius-control); }
 .cv-form legend, .cv-field { font-weight: var(--font-weight-semibold); }
 .cv-field { display: grid; gap: var(--space-1); }
-.cv-form :is(select, input[type="text"], input[name="name"]), .cv-order select { min-width: 0; max-width: 100%; padding: .5rem .65rem; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--control-bg); color: var(--text); }
+.cv-form :is(select, input[type="text"], input[name="name"]) { min-width: 0; max-width: 100%; padding: .5rem .65rem; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--control-bg); color: var(--text); }
 .cv-form select { width: fit-content; }
-.cv-order select[data-view-appearance="sort"],
 #custom-view-form select[name="sort"] { font-weight: var(--font-weight-regular); }
-.cv-form option, .cv-order option { background: var(--panel); color: var(--text); }
-.cv-choices .cv-order { flex-wrap: wrap; gap: var(--space-2); }
+.cv-form option { background: var(--panel); color: var(--text); }
 .cv-confirm-actions { margin-inline-start: auto; justify-content: end; }
 .cv-rules .cv-rule { margin-top: var(--space-3); border-top: 1px solid var(--line); padding-top: var(--space-3); }
+.cv-group-line { display: flex; gap: var(--space-3); align-items: baseline; flex-wrap: wrap; }
+.cv-group-line span { color: var(--muted); font-size: var(--font-size-meta); }
 .cv-rule h3 { font-size: var(--font-size-body); }
 .cv-rule-fields { display: grid; gap: var(--space-2); padding: var(--space-2) 0 0 var(--space-4); }
 .cv-rule-row > label { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: var(--space-2); align-items: center; }
 .cv-rule-row .cv-choices { margin: var(--space-2) 0 0 calc(3.5rem + var(--space-2)); }
 .cv-board-checks { margin-top: var(--space-2); }
 .cv-error { color: var(--danger); }
-#custom-view-panel .cv-empty { margin: var(--space-2) 0 var(--space-4); padding: var(--space-4); color: var(--muted); }
 .cv-paging { justify-content: center; flex-wrap: wrap; }
 @media (max-width: 680px) {
   #custom-view-panel { padding-inline: 0; }
 }
 
-.cv-ticket.resolved { background-image: linear-gradient(var(--resolved-row-bg), var(--resolved-row-bg)); }
-.cv-ticket .ticket-status-icon { flex: 0 0 auto; }
 .cv-warning { color: var(--warning); padding-block: var(--space-1); }

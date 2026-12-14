@@ -28,14 +28,6 @@ function renderInboxCommentImages(html) {
   return markup.innerHTML;
 }
 
-export function inboxPresentation(view) {
-  return read(local, `kanbalone:inbox:${view.id}:presentation`, view.presentation ?? "classic");
-}
-
-export function setInboxPresentation(id, presentation) {
-  write(local, `kanbalone:inbox:${id}:presentation`, presentation);
-}
-
 export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repaint, schedule }) {
   let live;
   let editor;

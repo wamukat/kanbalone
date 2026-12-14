@@ -46,10 +46,10 @@ async function seed(page: Page, base: string, developmentQuestion?: string) {
   }
   const view = await r.post(base + "/api/custom-views", { data: {
     name: "Decisions", scope: "all", boardIds: [], rules, completion: "open",
-    presentation: "inbox", showBody: false, showLatestComment: false,
+    presentation: "inbox", sort: "latest_comment_asc", showBody: false, showLatestComment: false,
   } });
   expect(view.status(), await view.text()).toBe(201);
-  await page.goto(base + "/views/" + (await view.json()).id);
+  await page.goto(base + "/inbox/" + (await view.json()).id);
   await expect(page.locator("[data-inbox-select]")).toHaveCount(3);
   return items;
 }
@@ -147,6 +147,11 @@ test("manual reply survives a failed submission and stays marked while matching"
   const { baseUrl, close } = await startTestApp(page);
   try {
     const [dev] = await seed(page, baseUrl);
+    await page.locator('[data-view-action="edit"]').click();
+    await page.locator('#custom-view-form select[name="sort"]').selectOption("priority_desc");
+    await page.locator('#custom-view-form button[type="submit"]').click();
+    await expect(page.locator(".inbox-queue-header")).toContainText("Highest priority first");
+    await page.locator(row(dev.id)).click();
     const comment = page.locator("#inbox-manual-comment");
     await comment.fill("One more test please");
     await page.route(dev.url + "/inbox-actions", route => route.fulfill({
@@ -288,8 +293,8 @@ test("Inbox renders the full latest Markdown safely, with a readable original an
   }
 });
 
-for (const labels of [{ locale: "en", list: "List view", inbox: "Inbox" }, { locale: "ja", list: "一覧表示", inbox: "インボックス" }]) {
-  test(`${labels.locale}: the List view and Inbox buttons switch the same saved view`, async ({ page }) => {
+for (const labels of [{ locale: "en", settings: "Inbox settings" }, { locale: "ja", settings: "インボックス設定" }]) {
+  test(`${labels.locale}: opening and cancelling Inbox settings preserves the reply draft`, async ({ page }) => {
     await page.addInitScript(locale => localStorage.setItem("kanbalone:language", locale), labels.locale);
     const { baseUrl, close } = await startTestApp(page);
     try {
@@ -297,10 +302,12 @@ for (const labels of [{ locale: "en", list: "List view", inbox: "Inbox" }, { loc
       const viewUrl = page.url();
       const draft = page.locator("#inbox-manual-comment");
       await draft.fill("Keep this Inbox draft");
-      await page.getByRole("button", { name: labels.list, exact: true }).press("Enter");
-      await expect(page.locator(`[data-view-ticket="${dev.id}"]`)).toBeVisible();
+      const settings = page.getByRole("button", { name: labels.settings, exact: true });
+      await settings.press("Enter");
+      await expect(page.locator('#custom-view-form select[name="sort"]')).toBeVisible();
       await expect(page).toHaveURL(viewUrl);
-      await page.getByRole("button", { name: labels.inbox, exact: true }).press("Enter");
+      await page.locator('[data-view-action="cancel"]').press("Enter");
+      await expect(settings).toBeFocused();
       await expect(page).toHaveURL(viewUrl);
       await expect(draft).toHaveValue("Keep this Inbox draft");
       expect(await dev.comments()).toEqual([dev.question]);
@@ -457,9 +464,9 @@ test("held items across pages and a live comment preserve the selected request",
     }
     const view = await page.request.post(baseUrl + "/api/custom-views", { data: {
       name: "Decisions", scope: "all", boardIds: [], rules: [{ boardId, mode: "all", tagIds: [] }],
-      completion: "open", presentation: "inbox", showBody: false, showLatestComment: false,
+      completion: "open", presentation: "inbox", sort: "latest_comment_asc", showBody: false, showLatestComment: false,
     } });
-    await page.goto(baseUrl + "/views/" + (await view.json()).id);
+    await page.goto(baseUrl + "/inbox/" + (await view.json()).id);
     await expect(page.locator("[data-inbox-select]")).toHaveCount(50);
     await page.locator(task("hold")).click();
     await expect(page.locator("[data-inbox-count=held]")).toHaveText("1");

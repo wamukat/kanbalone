@@ -108,10 +108,10 @@ for (const locale of ["en-US", "ja-JP"]) {
       } });
       expect(response.status()).toBe(201);
       const view = await response.json();
-      await page.goto(`${f.baseUrl}/views/${view.id}`);
+      await page.goto(`${f.baseUrl}/inbox/${view.id}`);
       await expect(archived).toBeHidden();
-      await expect(page.locator("[data-view-ticket]")).toHaveCount(1);
-      await expect(page.locator("[data-view-ticket]")).toContainText("Focus done visible");
+      await expect(page.locator("[data-inbox-select]")).toHaveCount(1);
+      await expect(page.locator("[data-inbox-select]")).toContainText("Focus done visible");
       const savedView = await page.request.get(`${f.baseUrl}/api/custom-views/${view.id}`);
       expect(await savedView.json()).toMatchObject({ completion: "done" });
       expect(await f.read()).toEqual(before);
