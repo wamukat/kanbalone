@@ -62,6 +62,11 @@ test("card titles use the former ID column and only resolved priority loses its 
         expect(bounds.height).toBeLessThanOrEqual(bounds.lineHeight * 3 + 1);
       }
       const archivedCard = page.locator(`.ticket-card[data-ticket-id="${archivedResolved.id}"]`);
+      const openTitle = page.locator(`.ticket-card[data-ticket-id="${archived.id}"] .ticket-link`);
+      await page.mouse.move(0, 0);
+      const restingColor = await openTitle.evaluate(element => getComputedStyle(element).color);
+      await openTitle.hover();
+      await expect(openTitle).not.toHaveCSS("color", restingColor);
       if (colorScheme === "light") {
         await archivedCard.hover();
         await expect(archivedCard).toHaveCSS("background-color", "rgb(251, 252, 251)");

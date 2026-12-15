@@ -313,6 +313,12 @@ for (const [language, theme] of [["en", "light"], ["ja", "dark"]] as const) {
       const lowBadge = badge(fixtures[0].open.id);
       await expect(lowBadge).toHaveCSS("filter", "none");
       expect((await priorityColors(lowBadge)).contrast).toBeGreaterThanOrEqual(4.5);
+      const lowTitle = page.locator(`.list-row[data-list-row-ticket-id="${fixtures[0].open.id}"] .list-ticket-link`);
+      await page.mouse.move(0, 0);
+      const restingColor = await lowTitle.evaluate(element => getComputedStyle(element).color);
+      await lowTitle.hover();
+      await expect(lowTitle).not.toHaveCSS("color", restingColor);
+      await page.mouse.move(0, 0);
       await expect(resolvedRow).toHaveCSS("opacity", "1");
       await expect(resolvedRow.locator(".ticket-status-icon-archived")).toBeVisible();
       await expect(resolvedRow.locator(".list-ticket-title")).toHaveCSS("font-weight", "400");
