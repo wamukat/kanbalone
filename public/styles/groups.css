@@ -232,6 +232,24 @@
     flex-wrap: nowrap;
   }
 }
+@container group-content (481px <= width < 800px) {
+  .group-ticket-action {
+    font-size: var(--font-size-label);
+    padding-inline: var(--space-1);
+  }
+  .group-ticket-action .icon {
+    display: none;
+  }
+  .group-ticket-toolbar > .group-result-count {
+    white-space: normal;
+    text-wrap: balance;
+    line-height: var(--line-height-control);
+    overflow: visible;
+  }
+  .group-ticket-toolbar > .ticket-filter-scope {
+    min-width: 6rem;
+  }
+}
 @container group-content (max-width: 480px) {
   .group-ticket-toolbar > .group-result-count {
     white-space: normal;
