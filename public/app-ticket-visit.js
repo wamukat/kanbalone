@@ -46,6 +46,7 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
   const unavailableNotice = updateNotice.querySelector("[data-visit-unavailable]");
   const comparisonNotice = updateNotice.querySelector("[data-visit-comparison-range]");
   const currentNotice = updateNotice.querySelector("[data-visit-current-update]");
+  const unverifiedNotice = updateNotice.querySelector("[data-visit-unverified]");
   const storageNotice = dialog.querySelector("#ticket-visit-storage");
   const scroll = dialog.querySelector(".editor-scroll");
   const gutter = createVisitGutter({ dialog, normal, displayedTicket, scroll, api });
@@ -59,7 +60,7 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
   let scrollTops = { normal: 0, changes: 0 };
 
   function isNormalStale(view) {
-    const tasks = displayedTasks();
+    const tasks = displayedTasks({ requireCurrent: false });
     return !matchesDetail(displayedTicket(), view.latest.state)
       || (tasks != null && !matchesTasks(tasks, view.latest.state.tasks));
   }
@@ -69,8 +70,10 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
     if (session?.normalStale) session.normalStale = isNormalStale(session);
     unavailableNotice.hidden = available;
     comparisonNotice.hidden = !(available && mode === "changes" && session?.didUpdate);
-    currentNotice.hidden = !(available && mode === "normal" && session?.normalStale);
-    updateNotice.hidden = unavailableNotice.hidden && comparisonNotice.hidden && currentNotice.hidden;
+    const normalView = available && mode === "normal";
+    unverifiedNotice.hidden = !(normalView && session?.unverified);
+    currentNotice.hidden = !(normalView && session?.normalStale && !session.unverified);
+    updateNotice.hidden = unavailableNotice.hidden && comparisonNotice.hidden && currentNotice.hidden && unverifiedNotice.hidden;
   }
 
   function applyMode() {
@@ -293,18 +296,24 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
         if (!view.isCurrent() || metadata.series !== checked.series) return;
         if (metadata.fingerprint === checked.fingerprint) {
           view.retryingSnapshot = false;
+          view.unverified = false;
+          syncUpdateNotice();
           return;
         }
+        // The comparison already has a fixed endpoint. Only the normal
+        // view needs the full state to tell whether it is up to date.
+        view.didUpdate = true;
+        gutter.invalidate();
+        syncUpdateNotice();
         needsSnapshot = true;
         const latest = await api(view.url, options);
         if (!view.isCurrent() || latest.ticketId !== view.ticketId
           || latest.series !== checked.series || compareVisitOrder(latest, checked) < 0
           || latest.fingerprint === checked.fingerprint) return;
         view.retryingSnapshot = false;
+        view.unverified = false;
         view.latest = latest;
-        view.didUpdate = true;
         view.normalStale = isNormalStale(view);
-        gutter.invalidate();
         syncUpdateNotice();
         if (viewing && mode === "normal" && view.normalStale) void refreshCurrentView(view);
       } catch (error) {
@@ -313,7 +322,11 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
           view.unavailable = true;
           gutter.invalidate();
           syncUpdateNotice();
-        } else if (needsSnapshot && !view.retryingSnapshot) {
+        } else if (view.retryingSnapshot) {
+          view.retryingSnapshot = false;
+          view.unverified = true;
+          syncUpdateNotice();
+        } else if (needsSnapshot) {
           view.retryingSnapshot = true;
           view.checkQueued = true;
         }

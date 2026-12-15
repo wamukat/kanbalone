@@ -80,6 +80,7 @@ export default {
   "The two displayed states match. Open activity to check intermediate operations.": "二つの表示時点の状態は同じです。途中の操作は履歴で確認できます。",
   "This comparison ends at the time you opened the ticket. Reopen to include newer changes.": "比較はチケットを開いた時点までです。開き直すと、その後の変更も比較できます。",
   "Newer ticket content is available. Reopen the ticket to see it.": "チケットに新しい内容があります。開き直すと確認できます。",
+  "Could not check the latest changes. Reopen the ticket to retry.": "最新の変更を確認できませんでした。チケットを開き直して再試行してください。",
   "This ticket is no longer available.": "このチケットは利用できなくなりました。",
   "Attributes and relationships": "属性・関係",
   "Context": "文脈",

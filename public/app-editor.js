@@ -131,7 +131,7 @@ export function createEditorModule(ctx) {
       boardName: state.boardDetail?.board.name,
       laneName: state.boardDetail?.lanes.find(lane => lane.id === state.dialogTicket.laneId)?.name,
     }),
-    displayedTasks: () => tasksModule.displayedTasks(),
+    displayedTasks: options => tasksModule.displayedTasks(options),
     refreshNormal: () => refreshDialogTicket(state.editingTicketId, null, { onlyIfPristine: true }).catch(() => null),
   });
 

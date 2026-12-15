@@ -504,7 +504,10 @@ export function createTicketTasks(host, ctx) {
   return {
     open,
     reset,
-    displayedTasks: () => active?.progressKnown ? active.tasks : null,
+    // Failed refreshes leave the last rendered rows in place. They can be
+    // checked for staleness, but must not advance the saved comparison point.
+    displayedTasks: ({ requireCurrent = true } = {}) =>
+      active?.loaded && (!requireCurrent || active.progressKnown) ? active.tasks : null,
     refresh: () => active ? load(active) : Promise.resolve(),
     hasUnsaved,
     isSaving: () => active?.busy === true,
