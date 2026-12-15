@@ -56,7 +56,8 @@ test("the displayed comparison stays fixed while the current ticket updates", as
     await expect(page.locator("#ticket-visit-update")).toHaveJSProperty("hidden", false);
     await expect(page.locator("#ticket-view-body")).toContainText("Revision A");
     expect(await page.evaluate(() => document.getSelection()?.toString())).toBe("Revision A");
-    await expect(page.locator("#ticket-visit-update")).toBeVisible();
+    await expect(page.locator("#ticket-visit-update")).toContainText("Reopen to include newer changes.");
+    await expect(page.locator("#ticket-visit-update")).toBeInViewport();
     await page.reload();
     await expect(changes(page)).toContainText("Revision A");
     await expect(changes(page)).toContainText("Revision B");
@@ -142,6 +143,48 @@ test("the displayed comparison stays fixed while the current ticket updates", as
     releaseRefresh.resolve();
     await close();
   }
+});
+
+test("a body save and a concurrent external update keep the opening comparison", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Visit after saving", laneNames: ["Work"] });
+    const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Notes", bodyMarkdown: "Opening body" });
+    const url = `${baseUrl}/tickets/${ticket.id}`;
+    const api = `${baseUrl}/api/tickets/${ticket.id}`;
+    await page.goto(url);
+    await expect.poll(() => savedBody(page, ticket.id)).toBe("Opening body");
+    await page.reload();
+    await expect(page.locator("#ticket-visit-toggle")).toBeVisible();
+
+    await page.route(api, async route => {
+      if (route.request().method() !== "PATCH") return route.continue();
+      const response = await route.fetch();
+      const comment = await page.request.post(`${api}/comments`, { data: { bodyMarkdown: "External note" } });
+      expect(comment.ok()).toBe(true);
+      await route.fulfill({ response });
+    });
+    await page.locator('[data-detail-edit="body"]').click();
+    await page.locator("[data-detail-body-input]").fill("My saved body");
+    await page.locator("[data-detail-save-body]").click();
+    await expect(page.locator("#editor-save-state")).toHaveText("Saved");
+    await expect(page.locator("#ticket-view-body")).toContainText("My saved body");
+    await expect(page.locator("#ticket-visit-update")).toBeInViewport();
+    await expect(page.locator("#ticket-visit-update")).toContainText("Reopen to include newer changes.");
+    expect(await savedBody(page, ticket.id)).toBe("Opening body");
+    const stored = await (await page.request.get(api)).json();
+    expect(stored.bodyMarkdown).toBe("My saved body");
+    expect(stored.comments.some(comment => comment.bodyMarkdown === "External note")).toBe(true);
+
+    await page.locator("#ticket-visit-toggle").click();
+    await expect(changes(page)).toContainText("No changes since last view");
+    await expect(changes(page)).not.toContainText("External note");
+    await page.reload();
+    await expect(changes(page)).toContainText("Opening body");
+    await expect(changes(page)).toContainText("My saved body");
+    await expect(changes(page)).toContainText("External note");
+    await expect.poll(() => savedBody(page, ticket.id)).toBe("My saved body");
+  } finally { await close(); }
 });
 
 for (const language of ["en", "ja"] as const) {

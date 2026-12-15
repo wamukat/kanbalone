@@ -36,6 +36,8 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
   const changes = dialog.querySelector("#ticket-visit-changes");
   const content = dialog.querySelector("#ticket-visit-content");
   const updateNotice = dialog.querySelector("#ticket-visit-update");
+  const unavailableNotice = updateNotice.querySelector("[data-visit-unavailable]");
+  const comparisonNotice = updateNotice.querySelector("[data-visit-comparison-range]");
   const storageNotice = dialog.querySelector("#ticket-visit-storage");
   const scroll = dialog.querySelector(".editor-scroll");
   const gutter = createVisitGutter({ dialog, normal, displayedTicket, scroll, api });
@@ -57,7 +59,8 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
     if (session?.result) {
       const showComparison = mode === "changes";
       const notices = showComparison ? content.querySelector("[data-visit-notices]") ?? changes : normal;
-      notices.append(updateNotice, storageNotice);
+      notices.prepend(updateNotice);
+      notices.append(storageNotice);
     }
     gutter.show(viewing && mode === "normal");
   }
@@ -169,6 +172,8 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
     scrollTops = { normal: 0, changes: 0 };
     render({ kind: "loading" });
     updateNotice.hidden = true;
+    unavailableNotice.hidden = true;
+    comparisonNotice.hidden = false;
     storageNotice.hidden = true;
     applyMode();
   }
@@ -267,6 +272,8 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
       } catch (error) {
         if (view.isCurrent() && error.status === 404) {
           gutter.invalidate();
+          comparisonNotice.hidden = true;
+          unavailableNotice.hidden = false;
           updateNotice.hidden = false;
         }
       } finally {

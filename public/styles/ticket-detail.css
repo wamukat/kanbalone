@@ -848,6 +848,7 @@ button.visit-marker:is(:hover, :focus-visible, [aria-expanded="true"]) {
 
 .ticket-visit-range .muted,
 .ticket-visit-guidance,
+.ticket-visit-update,
 .ticket-visit-action {
   font-size: var(--font-size-label);
 }
@@ -863,9 +864,12 @@ button.visit-marker:is(:hover, :focus-visible, [aria-expanded="true"]) {
   margin: 0;
 }
 
-.ticket-visit-guidance {
+.ticket-visit-guidance,
+.ticket-visit-update {
   padding-block: 0.2rem 0.35rem;
 }
+
+.ticket-visit-update { margin: 0; }
 
 .ticket-visit-notice {
   margin-block: 0.35rem;
