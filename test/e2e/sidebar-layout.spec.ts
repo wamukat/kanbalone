@@ -10,7 +10,15 @@ test("long board labels retain their suffix and tab titles follow navigation", a
   try {
     const names = ["プロダクト改善プロジェクト・国内版", "プロダクト改善プロジェクト・海外版", "International delivery team West", "Short"];
     for (const name of names) await createBoard(page.request, baseUrl, { name, laneNames: ["Todo"] });
+    const shared = ["プロダクト版国内版のリリース確認 2026", "プロダクト版海外版のリリース確認 2026"];
+    for (const name of shared) await createBoard(page.request, baseUrl, { name, laneNames: ["Todo"] });
     await page.goto(baseUrl + "/boards/1");
+    for (const name of shared) {
+      const button = page.getByRole("button", { name, exact: true });
+      await expect(button).toHaveText(name);
+      await expect(button.locator("span")).toHaveCount(0);
+      await expect(button).toHaveCSS("text-overflow", "ellipsis");
+    }
     for (const name of names) {
       const button = page.getByRole("button", { name, exact: true });
       await expect(button).toHaveText(name);

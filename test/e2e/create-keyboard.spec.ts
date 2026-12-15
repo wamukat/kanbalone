@@ -17,6 +17,30 @@ async function tickets(page: Page, baseUrl: string, id: number) {
   return (await (await page.request.get(`${baseUrl}/api/boards/${id}/tickets?archived=all`)).json()).tickets;
 }
 
+test("List creation remains available during a same-board search refresh", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "List", laneNames: ["Todo"] });
+    await createTicket(page.request, baseUrl, board.id, { title: "Visible", laneId: lanes[0].id });
+    await page.goto(`${baseUrl}/boards/${board.id}/list`);
+    const create = page.locator("#list-create-ticket");
+    await expect(create).toBeVisible();
+    const url = `${baseUrl}/api/boards/${board.id}`;
+    await page.route(url, async route => { await gate; await route.continue(); });
+    const pending = page.waitForRequest(url);
+    await page.locator("#search-input").fill("Vis");
+    await pending;
+    await create.click();
+    await expect(input(page)).toBeFocused();
+    const refreshed = page.waitForResponse(url);
+    release();
+    await refreshed;
+    await expect(page.locator("#ticket-lane")).toHaveValue(String(lanes[0].id));
+  } finally { release(); await close(); }
+});
+
 test("List creates from the toolbar without losing the filter, selection or origin", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {

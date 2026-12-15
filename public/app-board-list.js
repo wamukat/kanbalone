@@ -253,7 +253,8 @@ export function createListBoardModule(ctx, options) {
     }
     const createTicketButton = event.target.closest("[data-empty-create-ticket], [data-list-create-ticket]");
     if (createTicketButton && elements.listBoard.contains(createTicketButton)) {
-      if (!state.boardNavigationReady || state.boardDetail?.board.id !== state.activeBoardId) return;
+      // Same-board search refreshes do not invalidate the displayed lanes.
+      if (state.viewMode !== "list" || state.boardDetail?.board.id !== state.activeBoardId) return;
       const { listCreateTicket, emptyCreateTicket } = createTicketButton.dataset;
       ctx.openEditor(null, "edit", Number(listCreateTicket ?? emptyCreateTicket));
       return;
