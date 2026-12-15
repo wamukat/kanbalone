@@ -476,11 +476,13 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
   async function undo(entry) {
     if (!entry || live.busy || live.session.pending) return;
     const scope = live;
+    let undone = false;
     scope.busy = true;
     scope.failure = "";
     repaint();
     try {
       await sendJson(`${endpoint(entry.ticketId)}/${encodeURIComponent(entry.requestId)}/undo`, { method: "POST", body: {} });
+      undone = true;
       scope.session.history = scope.session.history.filter(item => item.requestId !== entry.requestId);
       saveSession(scope);
       if (live !== scope) return;
@@ -495,14 +497,17 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
       scope.busy = false;
       if (live === scope) {
         repaint();
-        focusUndoFollowup();
+        focusUndoFollowup(undone ? undefined : entry.requestId);
       }
     }
   }
 
-  function focusUndoFollowup() {
+  function focusUndoFollowup(failedRequestId) {
     if (document.activeElement === document.body || panel.contains(document.activeElement)) {
-      panel.querySelector("[data-inbox-undo-followup]")?.focus();
+      const selector = failedRequestId
+        ? `[data-inbox-request="${CSS.escape(failedRequestId)}"]`
+        : "[data-inbox-undo-followup]";
+      panel.querySelector(selector)?.focus();
     }
   }
 

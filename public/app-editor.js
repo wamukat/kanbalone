@@ -108,6 +108,7 @@ export function createEditorModule(ctx) {
 
   const detailModule = createTicketDetailModule({
     ...ctx,
+    refreshActivity,
     confirmDiscardChanges,
     refreshDialogTicket,
     updateDialogTicket,
@@ -226,6 +227,13 @@ export function createEditorModule(ctx) {
     isSaveShortcut,
   });
 
+  async function refreshActivity(ticketId) {
+    const isCurrent = captureDialogScope();
+    const request = ++activityRequest;
+    const payload = await ctx.api(`/api/tickets/${ticketId}/activity?compact=true`).catch(() => ({ activity: null }));
+    if (isCurrent() && request === activityRequest) detailModule.syncActivity(payload.activity ?? null);
+  }
+
   const tasksModule = createTicketTasks(elements.ticketTasks, {
     api: ctx.api,
     sendJson: ctx.sendJson,
@@ -237,14 +245,7 @@ export function createEditorModule(ctx) {
     imageAttachments,
     onProgress: visitModule.syncTaskProgress,
     onSaved: async (ticketId) => {
-      const isCurrent = captureDialogScope();
-      const request = ++activityRequest;
-      await Promise.all([
-        ctx.refreshBoardDetail(),
-        ctx.api(`/api/tickets/${ticketId}/activity?compact=true`).catch(() => ({ activity: null })).then((payload) => {
-          if (isCurrent() && request === activityRequest) detailModule.syncActivity(payload.activity ?? null);
-        }),
-      ]);
+      await Promise.all([ctx.refreshBoardDetail(), refreshActivity(ticketId)]);
     },
   });
 

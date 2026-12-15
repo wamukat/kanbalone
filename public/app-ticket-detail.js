@@ -26,6 +26,7 @@ export function createTicketDetailModule(ctx) {
     // Keep open inline editors and drafts in place while reflecting the saved membership.
     state.dialogTicket = { ...state.dialogTicket, groupId: updated.groupId, group: updated.group };
     elements.ticketViewMeta.innerHTML = renderers.renderTicketMeta(state.dialogTicket);
+    void ctx.refreshActivity(updated.id);
   });
   const bodyInput = () => elements.ticketViewBody.querySelector("[data-detail-body-input]");
 

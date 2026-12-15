@@ -17,7 +17,8 @@ test("Japanese ticket metadata translates UI labels without translating or injec
   assert.match(html, /Save &lt;script&gt;/);
   assert.match(html, /Delete &lt;img&gt;/);
   assert.doesNotMatch(html, /<script>|<img>/);
-  assert.match(renderers.renderTicketMeta({ laneId: 1, tags: [] }), /未所属/);
+  assert.match(renderers.renderTicketMeta({ laneId: 1, tags: [] }), /data-ticket-add-to-group>グループに追加/);
+  assert.match(renderers.renderTicketMeta({ laneId: 1, tags: [], isArchived: true }), /未所属/);
 });
 
 test("archived ticket metadata links the current Group and preserves the escaped historical name", () => {

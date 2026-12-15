@@ -175,7 +175,12 @@ export function createInlineTextForm({
   });
   if (!nameEdit) {
     form.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || composing?.(event)) return;
+      if (event.key !== "Escape" && event.key !== "Enter") return;
+      if (composing?.(event)) {
+        event.stopPropagation();
+        return;
+      }
+      if (event.key !== "Escape") return;
       event.preventDefault();
       onCancel();
     });

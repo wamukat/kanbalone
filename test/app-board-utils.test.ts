@@ -128,7 +128,7 @@ test("renderListActions exposes only relevant bulk actions", () => {
   const mixed = renderListActions(tickets, [1, 2, 3], true);
   assert.match(mixed, /3 selected/);
   assert.match(mixed, /aria-label="Clear selection" title="Clear selection"/);
-  assert.doesNotMatch(mixed, /aria-label="Move"/);
+  assert.doesNotMatch(mixed, /data-bulk-move-board/);
   assert.doesNotMatch(mixed, /Mark Resolved/);
   assert.doesNotMatch(mixed, /Reopen/);
   assert.match(mixed, /aria-label="Archive 2 tickets" title="Archive 2 tickets"/);
@@ -136,7 +136,8 @@ test("renderListActions exposes only relevant bulk actions", () => {
   assert.match(mixed, /aria-label="Delete"/);
 
   const openOnly = renderListActions(tickets, [1], true);
-  assert.match(openOnly, /aria-label="Move"/);
+  assert.match(openOnly, /data-bulk-move-board="true" aria-keyshortcuts="Shift\+m"/);
+  assert.match(openOnly, /<span>Move<\/span>/);
   assert.doesNotMatch(openOnly, /Mark Resolved/);
   assert.doesNotMatch(openOnly, /Reopen/);
   assert.match(openOnly, /aria-label="Archive 1 ticket"/);

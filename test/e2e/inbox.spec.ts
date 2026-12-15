@@ -116,6 +116,11 @@ test("board presets persist separately, hold retains drafts and history corrects
     const returnToDocs = page.locator(task("return-undone"));
     await expect(returnToDocs).toHaveText(`Return to #${docs.id}`);
     await expect(returnToDocs).toBeFocused();
+    const nextUndo = page.locator(task("undo"));
+    await page.route("**/undo", route => route.fulfill({ status: 409, json: { message: "Changed" } }), { times: 1 });
+    await nextUndo.click();
+    await expect(page.locator(".inbox-error")).toContainText("cannot be undone");
+    await expect(nextUndo).toBeFocused();
     await returnToDocs.click();
     await expect(page.locator(mode("target"))).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(row(docs.id))).toHaveAttribute("aria-pressed", "true");

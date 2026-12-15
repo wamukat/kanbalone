@@ -123,6 +123,9 @@ for (const locale of ["ja-JP", "en-US"]) {
       await page.locator("#ux-cancel-button").click();
       await expect(add).toBeFocused();
 
+      await page.locator("#comment-compose-toggle").click();
+      const draft = page.locator("#comment-body");
+      await draft.fill("Keep this draft");
       await add.click();
       await select.selectOption(String(group.id));
       await page.locator("#ux-submit-button").click();
@@ -130,6 +133,11 @@ for (const locale of ["ja-JP", "en-US"]) {
       await page.locator("#ux-submit-button").click();
       const link = page.locator(`[data-ticket-group="${group.id}"]`);
       await expect(link).toBeFocused();
+      await page.locator("#activity-tab-button").click();
+      await expect(page.locator("#ticket-activity")).toContainText(locale === "ja-JP" ? "グループの所属を変更しました" : "Group membership changed");
+      await expect(draft).toHaveValue("Keep this draft");
+      await page.locator("#comments-tab-button").click();
+      await draft.fill("");
       for (const id of [parent.id, child.id, concurrentChild.id]) {
         const saved = await readTicket(id);
         expect(saved.groupId).toBe(group.id);

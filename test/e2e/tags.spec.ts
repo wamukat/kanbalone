@@ -73,6 +73,17 @@ test("sidebar tag create and edit stay inline", async ({ page }) => {
     await expect(badge).toHaveClass(/tag-no-color/);
 
     await page.getByRole("button", { name: "Manage tags" }).click();
+    await page.locator("#new-sidebar-tag-button").click();
+    const draft = page.locator("[data-sidebar-tag-create-form] [data-sidebar-tag-name]");
+    await draft.fill("変換中");
+    await draft.dispatchEvent("compositionstart");
+    await draft.press("Enter");
+    await draft.press("Escape");
+    await expect(draft).toHaveValue("変換中");
+    await expect(manage).toHaveAttribute("aria-pressed", "true");
+    await draft.dispatchEvent("compositionend");
+    await draft.press("Escape");
+    await expect(draft).toHaveCount(0);
     await badge.click();
     await expect(page.locator("[data-sidebar-tag-edit-form]")).toBeVisible();
     await expect(page.locator(".sidebar-tag-preview-badge")).toHaveText("inline-tag");
