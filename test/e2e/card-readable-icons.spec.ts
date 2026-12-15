@@ -31,6 +31,11 @@ test("card titles use the former ID column and only resolved priority loses its 
         const card = page.locator(`.ticket-card[data-ticket-id="${ticket.id}"]`);
         await expect(card).toBeVisible();
         await expect(card).toHaveJSProperty("draggable", !ticket.isArchived);
+        if (ticket.isArchived) {
+          await expect(card).toHaveCSS("opacity", "1");
+          await expect(card.locator(".ticket-link")).toHaveCSS("font-weight", "400");
+          await expect(card.locator(".ticket-status-icon-archived")).toBeVisible();
+        }
         await expect(card.locator(".ticket-priority-icon .icon")).toHaveAttribute("data-kanban-card-icon", shapes[ticket.priority - 1]);
         await expect(card.locator(".ticket-priority-icon")).toHaveCSS("filter", ticket.isResolved ? "grayscale(1)" : "none");
         await expect(card.locator(".ticket-id")).toHaveText(`#${ticket.id}`);
@@ -57,6 +62,11 @@ test("card titles use the former ID column and only resolved priority loses its 
         expect(bounds.height).toBeLessThanOrEqual(bounds.lineHeight * 3 + 1);
       }
       const archivedCard = page.locator(`.ticket-card[data-ticket-id="${archivedResolved.id}"]`);
+      const openTitle = page.locator(`.ticket-card[data-ticket-id="${archived.id}"] .ticket-link`);
+      await page.mouse.move(0, 0);
+      const restingColor = await openTitle.evaluate(element => getComputedStyle(element).color);
+      await openTitle.hover();
+      await expect(openTitle).not.toHaveCSS("color", restingColor);
       if (colorScheme === "light") {
         await archivedCard.hover();
         await expect(archivedCard).toHaveCSS("background-color", "rgb(251, 252, 251)");

@@ -128,6 +128,39 @@ test("priority selections keep the desktop toolbar stable and empty-result recov
   }
 });
 
+test("Tab highlights the search clear button and Enter restores the list and input focus", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Search", laneNames: ["Todo"] });
+    await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Visible again" });
+    await page.goto(`${baseUrl}/boards/${board.id}/list`);
+    const search = page.locator("#search-input");
+    const clear = page.locator("#search-clear-button");
+    const field = page.locator(".toolbar-search");
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator(".list-row")).toContainText("Visible again");
+      const bounds = await field.boundingBox();
+      await search.fill("No matches");
+      await expect(page.locator(".list-row")).toHaveCount(0);
+      await search.press("Tab");
+      await expect(clear).toBeFocused();
+      await expect(clear).toHaveCSS("outline-style", "solid");
+      await expect(clear).toHaveCSS("outline-width", "2px");
+      await expect(clear).toHaveCSS("width", "24px");
+      await expect(clear).toHaveCSS("height", "24px");
+      expect(await field.boundingBox()).toEqual(bounds);
+      await page.keyboard.press("Enter");
+      await expect(clear).toBeHidden();
+      await expect(search).toHaveValue("");
+      await expect(search).toBeFocused();
+      await expect(page.locator(".list-row")).toContainText("Visible again");
+    }
+  } finally {
+    await close();
+  }
+});
+
 test("a query on a board with no unarchived tickets keeps the creation action and archive access", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {

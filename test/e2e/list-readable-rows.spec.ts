@@ -308,12 +308,29 @@ for (const [language, theme] of [["en", "light"], ["ja", "dark"]] as const) {
       }
       const archived = await updateTicket(page.request, baseUrl, urgent.done.id, { isArchived: true });
       expect(archived).toMatchObject({ isResolved: true, isArchived: true });
+      await updateTicket(page.request, baseUrl, fixtures[0].open.id, { isArchived: true });
       await page.locator("#include-archived-filter").click();
+      const lowBadge = badge(fixtures[0].open.id);
+      await expect(lowBadge).toHaveCSS("filter", "none");
+      expect((await priorityColors(lowBadge)).contrast).toBeGreaterThanOrEqual(4.5);
+      const lowTitle = page.locator(`.list-row[data-list-row-ticket-id="${fixtures[0].open.id}"] .list-ticket-link`);
+      await page.mouse.move(0, 0);
+      const restingColor = await lowTitle.evaluate(element => getComputedStyle(element).color);
+      await lowTitle.hover();
+      await expect(lowTitle).not.toHaveCSS("color", restingColor);
+      await page.mouse.move(0, 0);
+      await expect(resolvedRow).toHaveCSS("opacity", "1");
+      await expect(resolvedRow.locator(".ticket-status-icon-archived")).toBeVisible();
+      await expect(resolvedRow.locator(".list-ticket-title")).toHaveCSS("font-weight", "400");
+      expect((await priorityColors(resolvedRow.locator(".list-ticket-title"))).contrast).toBeGreaterThanOrEqual(4.5);
       const archivedBadge = page.locator(`.list-row.archived[data-list-row-ticket-id="${urgent.done.id}"] .ticket-priority-badge`);
       await expect(archivedBadge.locator("use")).toHaveAttribute("href", "/icons.svg#circle-alert");
       const visual = await priorityColors(archivedBadge);
       expect(visual.gray).toBe(true);
       expect(visual.contrast).toBeGreaterThanOrEqual(4.5);
+      await resolvedRow.locator("input").check();
+      await expect(resolvedRow).toHaveCSS("background-image", /linear-gradient/);
+      expect(await selectedTextContrast(resolvedRow.locator(".list-ticket-title"))).toBeGreaterThanOrEqual(4.5);
     } finally {
       await close();
     }
