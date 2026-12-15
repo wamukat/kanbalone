@@ -32,12 +32,29 @@ function watchNameClicks() {
   }, true);
 }
 
+// An IME can finish composition before the form's implicit Enter submission.
+/** @param {HTMLFormElement} form */
+function trackComposition(form) {
+  let composing = false;
+  let compositionEnter = false;
+  form.addEventListener("compositionstart", () => { composing = true; });
+  form.addEventListener("compositionend", () => { composing = false; });
+  form.addEventListener("keydown", event => {
+    if (event.key === "Enter") compositionEnter = composing || event.isComposing || event.keyCode === 229;
+  });
+  form.addEventListener("keyup", event => {
+    if (event.key === "Enter") compositionEnter = false;
+  });
+  form.addEventListener("focusout", () => { composing = compositionEnter = false; });
+  return (/** @type {KeyboardEvent | undefined} */ event = undefined) =>
+    composing || (event ? event.isComposing || event.keyCode === 229 : compositionEnter);
+}
+
 /** @typedef {{validateName?: (value: string) => string, nameSaveErrorMessage?: string}} NameValidation */
 /** @param {HTMLFormElement} form @param {HTMLInputElement} input @param {FormCallbacks & NameValidation & {validate(): boolean, nameEditScope?: Element | null}} handlers */
 function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate, validateName, nameSaveErrorMessage, nameEditScope }) {
   const scope = nameEditScope ?? form;
-  let composing = false;
-  let compositionEnter = false;
+  const composing = trackComposition(form);
   let closed = false;
   const error = document.createElement("div");
   error.className = "danger";
@@ -59,13 +76,9 @@ function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate, vali
   };
   nameEdits.set(form, { scope, cancel });
   watchNameClicks();
-  form.addEventListener("compositionstart", () => { composing = true; });
-  form.addEventListener("compositionend", () => { composing = false; });
   form.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" && event.key !== "Escape") return;
-    const imeKey = composing || event.isComposing || event.keyCode === 229;
-    if (event.key === "Enter") compositionEnter = imeKey;
-    if (imeKey) {
+    if (composing(event)) {
       // Leave the key's default action with the IME.
       event.stopPropagation();
       return;
@@ -76,9 +89,6 @@ function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate, vali
       if (event.key === "Escape") cancel("escape");
       else if (!event.repeat) form.requestSubmit();
     }
-  });
-  form.addEventListener("keyup", (event) => {
-    if (event.key === "Enter") compositionEnter = false;
   });
   /** @param {Event} event */
   function handleFocusOut(event) {
@@ -96,7 +106,7 @@ function bindInlineNameEditing(form, input, { onCancel, onSubmit, validate, vali
   };
   form.addEventListener("input", clearError);
   return async () => {
-    if (closed || !form.isConnected || composing || compositionEnter || savingNames.has(form)) return;
+    if (closed || !form.isConnected || composing() || savingNames.has(form)) return;
     if (!validate()) return;
     clearError();
     const validationMessage = validateName?.(input.value);
@@ -153,8 +163,10 @@ export function createInlineTextForm({
   const submitName = nameEdit
     ? bindInlineNameEditing(form, input, { onCancel, onSubmit, validate, validateName, nameSaveErrorMessage, nameEditScope })
     : null;
+  const composing = nameEdit ? null : trackComposition(form);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (composing?.()) return;
     if (submitName) await submitName();
     else if (validate()) await onSubmit(input);
   });
@@ -163,7 +175,7 @@ export function createInlineTextForm({
   });
   if (!nameEdit) {
     form.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || composing?.(event)) return;
       event.preventDefault();
       onCancel();
     });

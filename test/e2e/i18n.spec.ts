@@ -53,8 +53,18 @@ for (const locale of ["ja-JP", "en-US"]) {
       await newBoard.click();
       await expect(name).toBeFocused();
       await expect(newBoard).toBeHidden();
+      const hint = japanese ? "Enter で作成" : "Enter to create";
+      await expect(name).toHaveAccessibleDescription(hint);
+      await expect(page.locator("#board-create-hint")).toHaveText(hint);
+      await name.fill("変換中");
+      await name.dispatchEvent("compositionstart");
+      await name.press("Enter");
+      await name.press("Escape");
+      await expect(name).toHaveValue("変換中");
+      await name.dispatchEvent("compositionend");
       await name.press("Escape");
       await expect(name).toHaveCount(0);
+      await expect(page.locator("#board-create-hint")).toHaveCount(0);
       await expect.poll(guidanceContent).toBe(JSON.stringify(guidance));
 
       await newBoard.click();
