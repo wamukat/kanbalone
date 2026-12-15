@@ -85,6 +85,9 @@
 }
 
 .board-button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 0;
   min-width: 0;
   overflow: hidden;
   border-color: transparent;
@@ -94,6 +97,12 @@
   white-space: nowrap;
   background: transparent;
   cursor: grab;
+}
+
+.board-button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
 }
 
 .board-button:active {

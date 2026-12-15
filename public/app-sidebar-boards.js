@@ -1,6 +1,25 @@
 import { t as tr, getLocale } from "./app-i18n.js";
 import { readSidebarCollapsed } from "./app-preferences.js";
 import { createInlineTextForm } from "./app-inline-text-form.js";
+import { splitGraphemes } from "./app-tags.js";
+
+export function setBoardButtonName(button, name) {
+  button.title = name;
+  button.setAttribute("aria-label", name);
+  const parts = name.length > 8 ? splitGraphemes(name) : null;
+  if (!parts || parts.length <= 8) {
+    button.textContent = name;
+  } else {
+    // Let CSS truncate only the prefix, keeping the distinguishing suffix visible.
+    const prefix = document.createElement("span");
+    prefix.textContent = parts.slice(0, -4).join("");
+    button.replaceChildren(prefix, parts.slice(-4).join(""));
+  }
+  if (button.getAttribute("aria-current") === "page") {
+    const title = `${name} — Kanbalone`;
+    if (document.title !== title) document.title = title;
+  }
+}
 
 export function createSidebarBoardsModule(ctx, options) {
   const { state, elements } = ctx;
@@ -17,15 +36,16 @@ export function createSidebarBoardsModule(ctx, options) {
     }
     elements.shell.classList.toggle("no-boards", !hasBoards);
     elements.boardList.innerHTML = "";
+    const activeId = elements.shell.classList.contains("custom-view-active") ? null : state.activeBoardId;
+    if (!state.boards.some(board => board.id === activeId)) document.title = "Kanbalone";
     for (const board of state.boards) {
       const button = document.createElement("button");
-      const active = !elements.shell.classList.contains("custom-view-active") && board.id === state.activeBoardId;
+      const active = board.id === activeId;
       button.className = "board-button";
       if (active) button.setAttribute("aria-current", "page");
       button.draggable = true;
       button.dataset.boardId = String(board.id);
-      button.textContent = board.name;
-      button.title = board.name;
+      setBoardButtonName(button, board.name);
       button.addEventListener("click", async () => {
         cancelBoardCreate();
         options.cancelLaneCreate();

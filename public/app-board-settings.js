@@ -3,6 +3,7 @@ import { createCompletionSettingsModule } from "./app-completion-settings.js";
 import { createInlineTextForm } from "./app-inline-text-form.js";
 import { icon } from "./icons.js";
 import { createBoardSettingsPopover } from "./app-board-settings-popover.js";
+import { setBoardButtonName } from "./app-sidebar-boards.js";
 
 export function createBoardSettingsModule(ctx) {
   const { state, elements } = ctx;
@@ -139,10 +140,7 @@ export function createBoardSettingsModule(ctx) {
     const index = state.boards.findIndex((board) => board.id === boardId);
     if (index !== -1) state.boards[index] = { ...state.boards[index], name, updatedAt };
     const button = elements.boardList.querySelector(`[data-board-id="${boardId}"]`);
-    if (button) {
-      button.textContent = name;
-      button.title = name;
-    }
+    if (button) setBoardButtonName(button, name);
     const board = currentBoard();
     if (board?.id === boardId) {
       state.boardDetail.board = { ...board, name, updatedAt };

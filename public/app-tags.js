@@ -81,7 +81,7 @@ function truncateTagName(name, maxLength) {
 }
 
 /** @param {string} value @returns {string[]} */
-function splitGraphemes(value) {
+export function splitGraphemes(value) {
   if (typeof globalThis.Intl?.Segmenter === "function") {
     return [...new globalThis.Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(value)].map((segment) => segment.segment);
   }
