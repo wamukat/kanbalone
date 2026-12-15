@@ -4,6 +4,8 @@ import { createBoard, createTicket, startTestApp, updateTicket } from "./helpers
 
 const changes = (page: Page) => page.locator("#ticket-visit-changes");
 const snapshotPath = "**/api/tickets/*/change-snapshot";
+const newerContent = "Newer ticket content is available. Reopen the ticket to see it.";
+const comparisonCutoff = "This comparison ends at the time you opened the ticket. Reopen to include newer changes.";
 
 function deferred() {
   let resolve!: () => void;
@@ -56,7 +58,7 @@ test("the displayed comparison stays fixed while the current ticket updates", as
     await expect(page.locator("#ticket-visit-update")).toHaveJSProperty("hidden", false);
     await expect(page.locator("#ticket-view-body")).toContainText("Revision A");
     expect(await page.evaluate(() => document.getSelection()?.toString())).toBe("Revision A");
-    await expect(page.locator("#ticket-visit-update")).toContainText("Reopen to include newer changes.");
+    await expect(page.locator("#ticket-visit-update")).toHaveText(newerContent, { useInnerText: true });
     await expect(page.locator("#ticket-visit-update")).toBeInViewport();
     await page.reload();
     await expect(changes(page)).toContainText("Revision A");
@@ -82,6 +84,7 @@ test("the displayed comparison stays fixed while the current ticket updates", as
     const comment = await page.request.post(api() + "/comments", { data: { bodyMarkdown: "The attachment checks out", updater: "Ops" } });
     expect(comment.status()).toBe(201);
     await expect(changes(page).locator("#ticket-visit-update")).toBeVisible();
+    await expect(changes(page).locator("#ticket-visit-update")).toHaveText(comparisonCutoff, { useInnerText: true });
     await expect(changes(page)).not.toContainText("Revision C");
 
     let refreshStarted = false;
@@ -145,6 +148,120 @@ test("the displayed comparison stays fixed while the current ticket updates", as
   }
 });
 
+test("the comparison cutoff survives failed freshness reads and the normal view can recover", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Changes", laneNames: ["Work"] });
+    const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Plan", bodyMarkdown: "First" });
+    await page.goto(`${baseUrl}/tickets/${ticket.id}`);
+    await expect.poll(() => savedBody(page, ticket.id)).toBe("First");
+    await page.reload();
+    const toggle = page.locator("#ticket-visit-toggle");
+    await toggle.click();
+    const notice = page.locator("#ticket-visit-update");
+    let failures = 0;
+    await page.route(snapshotPath, route => {
+      failures++;
+      return route.fulfill({ status: 503, json: { error: "Temporary failure" } });
+    });
+    await updateTicket(page.request, baseUrl, ticket.id, { bodyMarkdown: "Second" });
+    await expect(notice).toHaveText(comparisonCutoff, { useInnerText: true });
+    await expect.poll(() => failures).toBeGreaterThanOrEqual(2);
+    await toggle.click();
+    await expect(notice).toHaveText("Could not check the latest changes. Reopen the ticket to retry.", { useInnerText: true });
+    await page.unroute(snapshotPath);
+    await page.reload();
+    await expect(page.locator("#ticket-view-body")).toContainText("Second");
+    await expect(notice).toBeHidden();
+  } finally { await close(); }
+});
+
+for (const delayed of [false, true]) {
+  test(`a failed Task refresh reports stale rows after a ${delayed ? "delayed" : "completed"} opening read`, async ({ page }) => {
+    const { baseUrl, close } = await startTestApp(page);
+    const release = deferred();
+    try {
+      const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Tasks", laneNames: ["Work"] });
+      const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Plan", bodyMarkdown: "Schedule" });
+      const url = `${baseUrl}/api/tickets/${ticket.id}/tasks`;
+      const task = await (await page.request.post(url, { data: { bodyMarkdown: "Check at 2pm" } })).json();
+      await page.goto(`${baseUrl}/tickets/${ticket.id}`);
+      const rows = page.locator("#ticket-tasks");
+      await expect(rows).toContainText("Check at 2pm");
+      await expect.poll(() => savedBody(page, ticket.id)).toBe("Schedule");
+      const toggle = page.locator("#ticket-visit-toggle");
+      if (delayed) {
+        const captured = deferred();
+        await page.route(url, async route => {
+          const response = await route.fetch();
+          captured.resolve();
+          await release.promise;
+          await route.fulfill({ response });
+        }, { times: 1 });
+        await page.reload();
+        await captured.promise;
+        await toggle.click();
+      }
+      await page.route(url, route => route.fulfill({ status: 503, json: { message: "Busy" } }));
+      const failed = page.waitForResponse(response => response.url() === url && response.status() === 503);
+      const latest = page.waitForResponse(response => response.url().endsWith("/change-snapshot"));
+      expect((await page.request.patch(url + "/" + task.number, {
+        data: { bodyMarkdown: "Check at 3pm", expectedRevision: task.revision },
+      })).ok()).toBe(true);
+      await (await latest).finished();
+      release.resolve();
+      await failed;
+      if (delayed) await toggle.click();
+      await expect(page.locator("#ticket-visit-update")).toHaveText(newerContent, { useInnerText: true });
+      await expect(rows).toContainText("Check at 2pm");
+      await page.unroute(url);
+      await page.reload();
+      await expect(rows).toContainText("Check at 3pm");
+      await expect(page.locator("#ticket-visit-update")).toBeHidden();
+    } finally { release.resolve(); await close(); }
+  });
+}
+
+test("a saved body only shows the update notice when newer content is missing from the view", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Notice after saving", laneNames: ["Work"] });
+    const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Notes", bodyMarkdown: "Opening body" });
+    await page.goto(`${baseUrl}/tickets/${ticket.id}`);
+    await expect.poll(() => savedBody(page, ticket.id)).toBe("Opening body");
+    await page.reload();
+    const toggle = page.locator("#ticket-visit-toggle");
+    const notice = page.locator("#ticket-visit-update");
+    await expect(toggle).toBeVisible();
+    await page.locator('[data-detail-edit="body"]').click();
+    const input = page.locator("[data-detail-body-input]");
+    await input.fill("My saved body");
+    await page.locator("[data-detail-save-body]").click();
+    await expect(page.locator("#editor-save-state")).toHaveText("Saved");
+    const detail = page.locator("#ticket-view-body");
+    await expect(detail).toContainText("My saved body");
+    await toggle.click();
+    await expect(notice).toHaveText(comparisonCutoff, { useInnerText: true });
+    await expect(changes(page)).not.toContainText("My saved body");
+    await toggle.click();
+    await expect(notice).toBeHidden();
+
+    await page.locator('[data-detail-edit="body"]').click();
+    await input.fill("Unsaved draft");
+    await page.route(snapshotPath, route => route.fulfill({ status: 503, json: { error: "Temporary failure" } }), { times: 1 });
+    await updateTicket(page.request, baseUrl, ticket.id, { bodyMarkdown: "External body" });
+    await expect(notice).toHaveText(newerContent, { useInnerText: true });
+    await expect(input).toHaveValue("Unsaved draft");
+    expect(await savedBody(page, ticket.id)).toBe("Opening body");
+    await page.reload();
+    await expect(detail).toContainText("External body");
+    await expect(notice).toBeHidden();
+    await expect.poll(() => savedBody(page, ticket.id)).toBe("External body");
+    expect((await page.request.delete(`${baseUrl}/api/tickets/${ticket.id}`)).ok()).toBe(true);
+    await expect(notice).toHaveText("This ticket is no longer available.", { useInnerText: true });
+  } finally { await close(); }
+});
+
 test("a body save and a concurrent external update keep the opening comparison", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {
@@ -169,16 +286,18 @@ test("a body save and a concurrent external update keep the opening comparison",
     await page.locator("[data-detail-save-body]").click();
     await expect(page.locator("#editor-save-state")).toHaveText("Saved");
     await expect(page.locator("#ticket-view-body")).toContainText("My saved body");
-    await expect(page.locator("#ticket-visit-update")).toBeInViewport();
-    await expect(page.locator("#ticket-visit-update")).toContainText("Reopen to include newer changes.");
+    await expect(page.locator("#ticket-view")).toContainText("External note");
     expect(await savedBody(page, ticket.id)).toBe("Opening body");
     const stored = await (await page.request.get(api)).json();
     expect(stored.bodyMarkdown).toBe("My saved body");
     expect(stored.comments).toContainEqual(expect.objectContaining({ bodyMarkdown: "External note" }));
 
     await page.locator("#ticket-visit-toggle").click();
+    await expect(page.locator("#ticket-visit-update")).toHaveText(comparisonCutoff, { useInnerText: true });
     await expect(changes(page)).toContainText("No changes since last view");
     await expect(changes(page)).not.toContainText("External note");
+    await page.locator("#ticket-visit-toggle").click();
+    await expect(page.locator("#ticket-visit-update")).toBeHidden();
     await page.reload();
     await expect(changes(page)).toContainText("Opening body");
     await expect(changes(page)).toContainText("My saved body");

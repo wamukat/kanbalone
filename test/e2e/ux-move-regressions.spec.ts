@@ -20,6 +20,8 @@ test("Shift+M focuses the selected List move without moving or opening a dialog"
     await box.press("Space");
     await expect(box).toBeFocused();
     await expect(move).toHaveAccessibleName("Move");
+    await expect(move.locator("kbd")).toHaveText("Shift+M → Enter");
+    await expect(move).toHaveAttribute("title", "Move (Shift+M → Enter)");
     for (const flags of [{ repeat: true }, { isComposing: true }, { keyCode: 229 }, { ctrlKey: true }]) {
       await box.dispatchEvent("keydown", { key: "M", shiftKey: true, bubbles: true, ...flags });
       await expect(box).toBeFocused();

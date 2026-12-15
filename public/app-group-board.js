@@ -901,6 +901,7 @@ export function createGroupBoardModule(ctx) {
     const targetGroupId = addGroupId;
     const createHadFocus = kind === "create" && form.contains(document.activeElement);
     /** @type {number | null} */ let createdGroupId = null;
+    let releaseUpdates;
     let membershipSaved = false;
     /** @type {number[]} */ let addedIds = [];
     busy = true;
@@ -922,6 +923,8 @@ export function createGroupBoardModule(ctx) {
             body: { name: String(data.get("name")).trim() },
           })
         );
+        // An SSE refresh must not supersede the read that restores title focus.
+        releaseUpdates = ctx.deferBoardUpdatesDuringCreationRefresh(group.boardId);
         selectedId = group.id;
         createdGroupId = group.id;
         creating = false;
@@ -964,6 +967,7 @@ export function createGroupBoardModule(ctx) {
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     } finally {
+      releaseUpdates?.();
       busy = false;
       render();
       if (membershipSaved) focusMembershipAction(targetBoardId, targetGroupId);

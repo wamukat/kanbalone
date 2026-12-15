@@ -16,6 +16,54 @@ async function keyboardActivate(page: Page, selector: string) {
 }
 
 for (const locale of ["ja-JP", "en-US"]) {
+  test(`Group picker filters long lists and requires an explicit choice (${locale})`, async ({ browser }) => {
+    const context = await browser.newContext({ locale });
+    const page = await context.newPage();
+    const { baseUrl, close } = await startTestApp(page);
+    try {
+      const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Groups", laneNames: ["Todo"] });
+      const path = `${baseUrl}/api/boards/${board.id}/groups`;
+      for (let i = 0; i < 8; i++) {
+        expect((await page.request.post(path, { data: { name: `地区 ${i} 大阪` } })).ok()).toBeTruthy();
+      }
+      const name = "地区 9 金沢 KZ <east>";
+      const group = await (await page.request.post(path, { data: { name } })).json();
+      const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Notes" });
+      const read = async () => (await page.request.get(`${baseUrl}/api/tickets/${ticket.id}`)).json();
+      await page.goto(`${baseUrl}/tickets/${ticket.id}`);
+      const add = page.locator("[data-ticket-add-to-group]");
+      await add.click();
+      const fields = page.locator("#ux-fields");
+      const filter = fields.getByRole("searchbox");
+      const review = page.locator("#ux-submit-button");
+      await expect(filter).toBeFocused();
+      await expect(fields.getByRole("radio")).toHaveCount(9);
+      await filter.fill(" ｋｚ ");
+      await expect(fields.getByRole("radio")).toHaveCount(1);
+      await fields.getByRole("radio", { name }).check();
+      await expect(review).toBeEnabled();
+      await filter.fill("missing");
+      await expect(fields.getByRole("status")).toHaveText(locale === "ja-JP" ? "一致するグループがありません" : "No matching Groups");
+      await expect(review).toBeDisabled();
+      await filter.clear();
+      await expect(fields.getByRole("radio")).toHaveCount(9);
+      await expect(fields.getByRole("radio", { name })).not.toBeChecked();
+      await filter.fill("金沢");
+      await filter.press("Enter");
+      await expect(review).toBeDisabled();
+      await filter.press("Tab");
+      await expect(fields.getByRole("radio", { name })).toBeFocused();
+      await page.keyboard.press("Space");
+      await review.click();
+      await expect(fields.locator(".group-impact-list")).toContainText("Notes");
+      await expect(page.locator("#ux-message")).toContainText(name);
+      expect((await read()).groupId).toBeNull();
+      await review.click();
+      await expect(page.locator(`[data-ticket-group="${group.id}"]`)).toBeFocused();
+      expect((await read()).groupId).toBe(group.id);
+    } finally { await close(); await context.close(); }
+  });
+
   test(`Group membership keeps a visible focus after success and cancellation (${locale})`, async ({ browser }) => {
     const context = await browser.newContext({ locale });
     const page = await context.newPage();
