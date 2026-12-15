@@ -291,10 +291,10 @@
         </div>
         <div class="editor-scroll" tabindex="0" role="region" aria-label="Ticket details" data-i18n-aria-label="Ticket details">
         <section id="ticket-visit-changes" class="ticket-visit-changes" aria-labelledby="ticket-visit-toggle" data-section-help-scope hidden>
-          <div id="ticket-visit-update" class="ticket-visit-notice" role="status" hidden>
-            <strong data-i18n="Updated while open">Updated while open</strong>
-            <p data-i18n="This comparison stays fixed. Reopen the ticket to see the update.">This comparison stays fixed. Reopen the ticket to see the update.</p>
-          </div>
+          <p id="ticket-visit-update" class="ticket-visit-update muted" role="status" hidden>
+            <span data-visit-comparison-range data-i18n="This comparison ends at the time you opened the ticket. Reopen to include newer changes.">This comparison ends at the time you opened the ticket. Reopen to include newer changes.</span>
+            <span data-visit-unavailable data-i18n="This ticket is no longer available." hidden>This ticket is no longer available.</span>
+          </p>
           <div id="ticket-visit-storage" class="ticket-visit-notice ticket-visit-warning" role="status" hidden>
             <strong data-i18n="Could not save the comparison point">Could not save the comparison point</strong>
             <p data-i18n="You can read this comparison, but the same changes may appear the next time you open this ticket.">You can read this comparison, but the same changes may appear the next time you open this ticket.</p>

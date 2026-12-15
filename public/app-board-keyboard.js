@@ -372,8 +372,20 @@ export function createBoardKeyboardModule(ctx, listModule, {
 
   function handleKeydown(event) {
     if (event.key.toLowerCase() !== 'n') pendingCreation = null;
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.altKey || event.ctrlKey || event.metaKey
         || elements.editorDialog.open || elements.uxDialog.open) return;
+    if (event.shiftKey) {
+      if (event.key.toLowerCase() !== "m" || event.repeat || state.viewMode !== "list"
+          || !state.boardNavigationReady || state.boardNavigationLoading || document.querySelector("dialog[open]")
+          || !elements.listBoard.contains(event.target)
+          || !event.target.matches(".list-ticket-link, [data-list-ticket-id], #list-select-all, [data-select-family-ticket-id]")) return;
+      const move = elements.listBoard.querySelector("#list-bulk-move:enabled");
+      if (visible(move)) {
+        event.preventDefault();
+        move.focus();
+      }
+      return;
+    }
     if (event.key === "/" && allowsCharacterShortcut(event) && state.viewMode !== "flow"
       && !elements.shell.classList.contains("custom-view-active")) {
       focusSearch(event);

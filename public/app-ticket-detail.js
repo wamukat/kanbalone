@@ -2,6 +2,7 @@ import { createChangeRequestLinks } from './app-change-request-links.js';
 import { t } from "./app-i18n.js";
 import { icon } from "./icons.js";
 import { createTicketDetailRenderers } from "./app-ticket-detail-renderers.js";
+import { createTicketGroupMembership } from "./app-ticket-group-membership.js";
 import { readRecordedText, renderRecordedText } from "./app-ticket-history.js";
 
 export { buildBodyDiffRows, getRemoteSnapshotFreshness } from "./app-ticket-detail-renderers.js";
@@ -19,6 +20,13 @@ export function createTicketDetailModule(ctx) {
     // Only update link metadata; preserve inline body/comment/Task drafts.
     state.dialogTicket = { ...state.dialogTicket, externalReferences: updated.externalReferences };
     syncRemoteSummary(state.dialogTicket);
+  });
+  const addToGroup = createTicketGroupMembership(ctx, updated => {
+    if (!updated) return;
+    // Keep open inline editors and drafts in place while reflecting the saved membership.
+    state.dialogTicket = { ...state.dialogTicket, groupId: updated.groupId, group: updated.group };
+    elements.ticketViewMeta.innerHTML = renderers.renderTicketMeta(state.dialogTicket);
+    void ctx.refreshActivity(updated.id);
   });
   const bodyInput = () => elements.ticketViewBody.querySelector("[data-detail-body-input]");
 
@@ -507,6 +515,7 @@ export function createTicketDetailModule(ctx) {
     if (!(target instanceof Element) || state.dialogMode !== "view") {
       return;
     }
+    if (target.closest("[data-ticket-add-to-group]")) { await addToGroup(); return; }
     if (hasUnsavedBody() && target.closest("[data-ticket-group], [data-ticket-body-tab], [data-refresh-remote-ticket], [data-detail-edit], [data-detail-state-action]")) {
       event.preventDefault();
       if (!await ctx.confirmDiscardChanges()) return;

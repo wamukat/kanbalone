@@ -11,6 +11,8 @@ export default {
   "While editing": "編集中",
   "Create a ticket on the current board": "現在のボードでチケットを新規作成",
   "Focus the visible search field": "表示中の検索欄へ移動",
+  "Go from search to the first ticket (Kanban / List)": "検索欄から先頭のチケットへ移動（カンバン／リスト）",
+  "Focus Move for selected tickets from a List title or checkbox": "リストのタイトルやチェック欄から選択中の「移動」にフォーカス",
   "Open keyboard shortcuts": "ショートカット一覧を開く",
   "Move between tickets (Kanban / List)": "チケット間を移動（カンバン／リスト）",
   "Move between lanes (Kanban)": "レーン間を移動（カンバン）",

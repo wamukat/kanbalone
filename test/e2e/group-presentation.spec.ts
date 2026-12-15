@@ -76,6 +76,9 @@ test("Group separates progress from search counts and explains the current Group
       await page.setViewportSize({ width, height: 1000 });
       expect(await toolbar.evaluate(element => element.getBoundingClientRect().height)).toBe(32);
       expect(await result.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await expect(toolbar.locator(".ticket-filter-scope")).toBeVisible();
+      await expect(toolbar.locator("[data-group-action=add]")).toHaveText("Add existing tickets");
+      await expect(toolbar.locator("[data-group-action=new-ticket]")).toHaveText("Create ticket");
     }
     await checkProgress(3, 5);
     await search.fill(`#${child.id}`);

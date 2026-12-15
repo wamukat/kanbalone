@@ -80,7 +80,11 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
   }
 
   function trackedIds() {
-    return [...new Set([selectedId(), ...live.held, ...live.session.history.map(entry => entry.ticketId)].filter(Boolean))];
+    return [...new Set([selectedId(), live.notice?.undoneId, ...live.held, ...live.session.history.map(entry => entry.ticketId)].filter(Boolean))];
+  }
+
+  function currentTicket(id) {
+    return data.page.tickets.find(row => row.id === id) ?? data.page.trackedTickets?.find(row => row.id === id);
   }
 
   function hasDraft(id) {
@@ -120,6 +124,7 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
       presetBoard: ticket?.boardId, presets, boardError: live.errors.get(ticket?.boardId),
       supplementId: live.supplement?.ticketId === ticket?.id ? live.supplement?.actionId : null,
       notice: live.notice, failure: live.failure, pending, busy: live.busy, disabled: Boolean(live.busy || pending), index,
+      undoneOutside: live.notice?.checked && !currentTicket(live.notice.undoneId),
       pinnedId: pinned?.id, storageWarning: live.storageWarning,
     };
   }
@@ -471,16 +476,18 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
   async function undo(entry) {
     if (!entry || live.busy || live.session.pending) return;
     const scope = live;
+    let undone = false;
     scope.busy = true;
     scope.failure = "";
     repaint();
     try {
       await sendJson(`${endpoint(entry.ticketId)}/${encodeURIComponent(entry.requestId)}/undo`, { method: "POST", body: {} });
+      undone = true;
       scope.session.history = scope.session.history.filter(item => item.requestId !== entry.requestId);
       saveSession(scope);
       if (live !== scope) return;
-      scope.notice = { message: t("Undid the answer for #{id}.", { id: entry.ticketId }) };
-      try { await refresh(); } catch (error) {
+      scope.notice = { message: t("Undid the answer for #{id}.", { id: entry.ticketId }), undoneId: entry.ticketId };
+      try { scope.notice.checked = await refresh({ metadata: true }); } catch (error) {
         scope.failure = t("The list could not be refreshed. {error}", { error: error.message });
         schedule();
       }
@@ -488,7 +495,46 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
       if (live === scope) scope.failure = error.status === 409 ? t("This answer cannot be undone because the ticket changed after it was sent.") : error.message;
     } finally {
       scope.busy = false;
-      if (live === scope) repaint();
+      if (live === scope) {
+        repaint();
+        focusUndoFollowup(undone ? undefined : entry.requestId);
+      }
+    }
+  }
+
+  function focusUndoFollowup(failedRequestId) {
+    if (document.activeElement === document.body || panel.contains(document.activeElement)) {
+      const selector = failedRequestId
+        ? `[data-inbox-request="${CSS.escape(failedRequestId)}"]`
+        : "[data-inbox-undo-followup]";
+      panel.querySelector(selector)?.focus();
+    }
+  }
+
+  async function returnToUndoneTicket() {
+    const scope = live;
+    const notice = scope.notice;
+    if (!notice?.undoneId || scope.session.pending) return;
+    scope.busy = true;
+    scope.failure = "";
+    repaint();
+    try {
+      if (!await refresh({ metadata: true }) || live !== scope || scope.notice !== notice) return;
+      notice.checked = true;
+      if (currentTicket(notice.undoneId)) {
+        select(scope.held.has(notice.undoneId) ? "held" : "target", String(notice.undoneId));
+      }
+    } catch (error) {
+      if (live === scope) {
+        scope.failure = t("The list could not be refreshed. {error}", { error: error.message });
+        schedule();
+      }
+    } finally {
+      scope.busy = false;
+      if (live === scope) {
+        repaint();
+        focusUndoFollowup();
+      }
     }
   }
 
@@ -554,6 +600,7 @@ export function createInbox({ panel, api, sendJson, esc, refresh, goNext, repain
       case "manual-submit": void execute(prepare(row)); break;
       case "retry": void execute(live.session.pending); break;
       case "undo": void undo(live.session.history.find(item => item.requestId === inboxRequest)); break;
+      case "return-undone": void returnToUndoneTicket(); break;
     }
   }
 

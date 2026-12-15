@@ -133,7 +133,8 @@
   text-align: start;
   padding: var(--space-2) var(--space-3);
 }
-.inbox-presets strong, .inbox-preset-arrow { color: var(--accent); }
+.inbox-presets strong { color: var(--accent); overflow-wrap: anywhere; }
+.inbox-preset-effect { color: var(--text); font-size: var(--font-size-label); }
 .inbox-presets .inbox-original { grid-column: 1 / -1; color: var(--muted); font-size: var(--font-size-label); }
 .inbox-compose { padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-control); }
 .inbox-compose fieldset { margin: 0; border: 1px solid var(--line); border-radius: var(--radius-control); }

@@ -117,7 +117,14 @@
 }
 
 .board-create-row {
-  display: block;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+#board-create-hint {
+  font-size: var(--font-size-meta);
+  text-align: end;
 }
 
 .board-create-row input {

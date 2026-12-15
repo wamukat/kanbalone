@@ -7,6 +7,37 @@ function deferred() {
   return { promise, resolve };
 }
 
+test("Shift+M focuses the selected List move without moving or opening a dialog", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Selection", laneNames: ["Todo", "Doing"] });
+    const item = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Focus" });
+    await page.goto(`${baseUrl}/boards/${board.id}/list`);
+    const box = page.locator(`[data-list-ticket-id="${item.id}"]`);
+    const move = page.locator("#list-bulk-move");
+    await box.press("Shift+m");
+    await expect(box).toBeFocused();
+    await box.press("Space");
+    await expect(box).toBeFocused();
+    await expect(move).toHaveAccessibleName("Move");
+    for (const flags of [{ repeat: true }, { isComposing: true }, { keyCode: 229 }, { ctrlKey: true }]) {
+      await box.dispatchEvent("keydown", { key: "M", shiftKey: true, bubbles: true, ...flags });
+      await expect(box).toBeFocused();
+    }
+    await box.press("Shift+m");
+    await expect(move).toBeFocused();
+    await expect(page.locator("#ux-dialog")).toBeHidden();
+    await move.press("Enter");
+    await expect(page.locator("[data-bulk-move-lane-select]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(move).toBeFocused();
+    await page.locator(".list-ticket-link").press("Shift+m");
+    await expect(move).toBeFocused();
+    await page.locator("#search-input").press("Shift+m");
+    await expect(page.locator("#search-input")).toBeFocused();
+  } finally { await close(); }
+});
+
 test("bulk move defaults to the current board even when it is not first", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {

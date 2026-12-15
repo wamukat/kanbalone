@@ -261,6 +261,7 @@ In Kanban or List, press **↓** in the search field to select a displayed ticke
 - **Kanban**: use ↑↓ within a lane and ←→ between lanes. Lanes with no matching tickets are skipped.
 - **Enter**: open the selected ticket.
 - **M**: choose another lane in the same board for the focused ticket. Select a lane and press **Ctrl+Enter** (**⌘+Enter** on Mac), or Tab to **Move**. **Esc** cancels. This does not move the other selected List tickets.
+- In List, select tickets and press **Shift+M** on a title or checkbox to focus **Move**. Press **Enter** to choose a destination for the selection.
 - **Esc**: close the detail and return to the same ticket and scroll position. Press it again on the ticket to return to search.
 
 Your filters stay in place, so you can continue to the next ticket. If the original ticket is no longer displayed, focus returns to search. Use **Show more** to reveal more tickets in a completion lane.
@@ -303,6 +304,8 @@ Bring tickets with a shared purpose together in a Group.
 1. Open **Group** beside the board title and use **＋** below the Group list to create one.
 2. Choose **Add existing tickets** to add tickets, or **Create ticket** to make a new one.
 3. Select a Group on the left to see its tickets.
+
+For an unassigned ticket, choose **Add to Group** in its details. Select a Group and choose **Review**. Check which parent and child tickets will be added before confirming. Restore archived tickets first.
 
 Click the Group name to rename it, or **Add description** to write a Markdown description. Save the description with Ctrl/Cmd+Enter; Enter alone inserts a new line. You can also open a Group from its link in ticket details.
 
@@ -374,8 +377,10 @@ Read requests from an AI or a teammate across boards and respond on the original
 1. For example, select the Review lane on Development and explicitly allow all tags. On Operations, select both the Doing lane and the Needs input tag. Check the count for each board and the total before saving.
 2. In a new inbox, tickets appear across boards in order of their latest comment, oldest first. Tickets without comments come last. Select a ticket to read the original comment and expand its body. Put it on hold to return later without changing the ticket.
 3. Choose a board in the action settings. Give the action a name and at least one operation. On Development, you could post “OK” and move to Doing. On Operations, require a note and remove Needs input. Saving settings leaves tickets unchanged.
-4. Only actions for the selected ticket’s board appear. Review the changes on the button before clicking. Fixed actions run immediately. If a note is required, enter it before submitting. Use the manual controls for a one-off response. Replies are ordinary comments.
+4. Only actions for the selected ticket’s board appear. **Reply now** posts a comment and **Apply now** makes changes without posting. Both run immediately. **Add supplement…** lets you enter a note before submitting. Use the manual controls for a one-off response. Replies are ordinary comments.
 5. Tickets that still match after a response are marked as answered. To correct an answer, check the ticket number and changes in the immediate notification or session history. If a later update prevents undo, open the ticket to review the current state. Undo cannot recall work by someone or an AI that already read the answer.
+
+After undoing an answer, choose **Return to #…** in the notice to check the ticket. If the ticket no longer matches the inbox filters, choose **Open ticket** to view its details.
 
 Holds are local to the browser. Drafts and answer history are local to the tab. Each inbox keeps these separately. Everyone using a board shares its action settings.
 

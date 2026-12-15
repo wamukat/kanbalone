@@ -54,7 +54,7 @@ export function createCustomViews(ctx) {
   });
   const inbox = createInbox({
     panel, api, sendJson, esc, repaint: paint, schedule,
-    refresh: () => refresh({ force: true }), goNext: nextInboxPage,
+    refresh: options => refresh({ ...options, force: true }), goNext: nextInboxPage,
   });
 
   async function queryInbox(args) {

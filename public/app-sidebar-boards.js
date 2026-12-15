@@ -80,9 +80,10 @@ export function createSidebarBoardsModule(ctx, options) {
   function createBoardInputRow() {
     return createInlineTextForm({
       className: "board-create-row",
-      html: `<input type="text" data-board-create-input aria-label="${tr("Board name")}" placeholder="${tr("Board name")}" autocomplete="off" />`,
+      html: `<input type="text" data-board-create-input aria-label="${tr("Board name")}" aria-describedby="board-create-hint" placeholder="${tr("Board name")}" autocomplete="off" />
+        <span id="board-create-hint" class="muted">${tr("Enter to create")}</span>`,
       inputSelector: "[data-board-create-input]",
-    requiredMessage: tr("Enter a name."),
+      requiredMessage: tr("Enter a name."),
       onSubmit: submitBoardCreate,
       onCancel: cancelBoardCreate,
     });

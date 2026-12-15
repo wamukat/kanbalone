@@ -32,12 +32,12 @@ export function inboxDraft(drafts, ticketId) {
   return drafts[ticketId]?.manual ?? emptyDraft;
 }
 
-export function inboxChanges(action, board) {
+export function inboxChanges(action, board, includeSupplement = true) {
   const lane = action.laneId && (board.lanes.find(lane => lane.id === action.laneId)?.name ?? missingLane(action.laneId));
   const tags = action.removeTagIds.map(id => board.tags.find(tag => tag.id === id)?.name ?? missingTag(id));
   return [
     action.commentMarkdown.trim() && t("Post “{comment}”", { comment: action.commentMarkdown.trim() }),
-    action.requiresSupplement && t("Enter a supplement"),
+    includeSupplement && action.requiresSupplement && t("Enter a supplement"),
     lane && t("Move to {lane}", { lane }),
     tags.length && t("Remove tags {tags}", { tags: tags.join(" / ") }),
   ].filter(Boolean).join(" · ");
@@ -61,7 +61,7 @@ function time(value, esc) {
 
 export function renderInbox(model, esc) {
   const { view, page, catalog, mode, rows, activeRow, targetCount, heldCount, answered,
-    history, rowDraft, notice, failure, pending, busy, index, pinnedId, storageWarning } = model;
+    history, rowDraft, notice, failure, pending, busy, index, pinnedId, storageWarning, undoneOutside } = model;
   const labels = { target: t("Target"), held: t("Held"), history: t("This session’s answers") };
   const counts = { target: targetCount, held: heldCount, history: history.length };
   const boardName = row => catalog.find(board => board.id === row.boardId)?.name ?? row.boardName ?? t("Deleted board #{id}", { id: row.boardId });
@@ -77,9 +77,14 @@ export function renderInbox(model, esc) {
         <button type="button" data-inbox-task="actions" ${catalog.length ? "" : "disabled"}>${t("Actions by board")}</button>
       </div>
     </div>
-    ${notice && mode !== "history" ? `<div class="inbox-notice" role="status">${esc(notice.message)}
-      ${notice.entry ? undoButton(notice.entry, esc, busy || pending) : ""}</div>` : ""}
-    ${notice && mode === "history" && !notice.entry ? `<div class="inbox-notice" role="status">${esc(notice.message)}</div>` : ""}
+    ${notice && (mode !== "history" || !notice.entry) ? `<div class="inbox-notice">
+      <span role="status">${esc(notice.message)}${undoneOutside ? " " + t("This ticket is outside the inbox results.") : ""}</span>
+      ${notice.entry ? undoButton(notice.entry, esc, busy || pending) : ""}
+      ${notice.undoneId ? undoneOutside
+        ? `<a href="/tickets/${notice.undoneId}" data-view-ticket="${notice.undoneId}" data-inbox-undo-followup>${t("Open ticket")}</a>`
+        : `<button type="button" data-inbox-task="return-undone" data-inbox-undo-followup ${busy || pending ? "disabled" : ""}>
+          ${esc(t("Return to #{id}", { id: notice.undoneId }))}</button>` : ""}
+    </div>` : ""}
     ${storageWarning ? `<p class="inbox-error" role="status">${t("Browser storage is unavailable. Recent drafts, holds or answers may be lost on reload.")}</p>` : ""}
     ${failure || pending ? `<div class="inbox-error" role="${failure ? "alert" : "status"}">${esc(failure || t("The result of the last action is pending."))}
       ${pending && !busy ? `<button type="button" data-inbox-task="retry">${t("Check and retry action")}</button>` : ""}
@@ -111,7 +116,7 @@ export function renderInbox(model, esc) {
               </span>
             </button>`;
           }).join("")}
-          ${!rows.length ? `<p class="inbox-empty">${mode === "history" ? t("No answers this session.") : mode === "held" ? t("No held tickets.") : t("No tickets on this page.")}</p>` : ""}
+          ${!rows.length && mode !== "history" ? `<p class="inbox-empty">${mode === "held" ? t("No held tickets.") : t("No tickets on this page.")}</p>` : ""}
         </div>
         ${mode === "target" && (index || page.nextCursor) ? `<nav class="cv-paging inbox-paging" aria-label="${t("Result pages")}">
           <button type="button" data-view-action="previous" ${index && !busy ? "" : "disabled"}>${t("Previous")}</button>
@@ -123,7 +128,9 @@ export function renderInbox(model, esc) {
         <div class="inbox-reading-scroll">
           ${activeRow ? renderReading(model, boardName(activeRow.ticket ?? activeRow), esc) :
             `<div class="inbox-finished"><h3>${esc(mode === "target" && !targetCount
-              ? t("0 to answer · {count} held", { count: heldCount }) : t("Select a ticket"))}</h3>
+              ? t("0 to answer · {count} held", { count: heldCount })
+              : mode === "history" ? t("No answers this session.") : t("Select a ticket"))}</h3>
+              ${mode === "history" ? `<p>${t("Answers sent from this inbox appear here.")}</p>` : ""}
               ${mode === "target" && !targetCount && answered.size ? `<p>${t("Answered tickets that still match the filters are marked in the list.")}</p>` : ""}
             </div>`}
         </div>
@@ -198,19 +205,24 @@ function renderPresets({ presets, board, supplementId, draft, disabled, stale },
   const chosen = presets.actions.find(action => action.id === supplementId && action.requiresSupplement);
   if (chosen) {
     const value = draft.supplements?.[`action:${chosen.id}`] ?? "";
+    const changes = inboxChanges(chosen, board, false);
     return `<div class="inbox-compose">
       <label class="cv-field" for="inbox-supplement">${esc(t("Supplement for {action}", { action: chosen.name }))}</label>
       <textarea id="inbox-supplement" rows="4" maxlength="32768" ${disabled ? "readonly" : ""}>\n${esc(value)}</textarea>
-      <p class="muted inbox-original">${esc(inboxChanges(chosen, board))}</p>
+      ${changes ? `<p class="muted inbox-original">${esc(changes)}</p>` : ""}
       <div class="cv-confirm-actions">
         <button type="button" data-inbox-task="close-supplement">${t("Close and keep draft")}</button>
         ${stale ? reviewNotice("supplement") : ""}
         <button class="primary-action" type="button" data-inbox-task="submit-supplement" ${disabled || stale || !value.trim() ? "disabled" : ""}>${t("Execute and go next")}</button>
       </div></div>`;
   }
-  return `<div class="inbox-presets">${presets.actions.map(action => `<button type="button" data-inbox-preset="${esc(action.id)}" ${disabled ? "disabled" : ""}>
-    <strong>${esc(action.name)}${action.requiresSupplement ? "…" : ""}</strong><span class="inbox-preset-arrow" aria-hidden="true">→</span>
-    <span class="inbox-original">${esc(inboxChanges(action, board))}</span></button>`).join("")}</div>`;
+  return `<div class="inbox-presets">${presets.actions.map(action => {
+    const effect = action.requiresSupplement ? "Add supplement…" : action.commentMarkdown.trim() ? "Reply now" : "Apply now";
+    const changes = inboxChanges(action, board, false);
+    return `<button type="button" data-inbox-preset="${esc(action.id)}" ${disabled ? "disabled" : ""}>
+      <strong>${esc(action.name)}</strong><span class="inbox-preset-effect">${t(effect)}</span>
+      ${changes ? `<span class="inbox-original">${esc(changes)}</span>` : ""}</button>`;
+  }).join("")}</div>`;
 }
 
 export function hasManualChange(draft) {
