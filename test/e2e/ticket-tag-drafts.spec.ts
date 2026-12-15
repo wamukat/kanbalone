@@ -3,6 +3,43 @@ import { KanbanDb } from "../../src/db.js";
 
 import { createBoard, createTag, createTicket, startTestApp, showCurrentTicket } from "./helpers.js";
 
+test("tag input tracks existing and new options and ignores IME confirmation", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Tags", laneNames: ["Todo"] });
+    const tag = await createTag(page.request, baseUrl, board.id, { name: "Design" });
+    const ticket = await createTicket(page.request, baseUrl, board.id, { title: "Tag test", laneId: lanes[0].id });
+    await page.goto(`${baseUrl}/tickets/${ticket.id}`);
+    await page.locator("#header-edit-button").click();
+    const input = page.getByRole("combobox", { name: "Tags" });
+    const active = page.locator('#ticket-tag-options [role=option][aria-selected=true]');
+    await input.fill("Des");
+    await expect(input).toHaveAttribute("aria-controls", "ticket-tag-options");
+    await expect(active).toHaveAccessibleName("Design");
+    await input.press("ArrowDown");
+    await expect(active).toHaveAccessibleName('Create "Des"');
+    await expect(input).toHaveAttribute("aria-activedescendant", (await active.getAttribute("id"))!);
+    await input.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+    await expect(input).toHaveValue("Des");
+    await input.press("Escape");
+    await expect(input).toBeFocused();
+    await expect(input).toHaveAttribute("aria-expanded", "false");
+    await expect(input).not.toHaveAttribute("aria-activedescendant");
+    await input.press("ArrowDown");
+    await input.press("Enter");
+    await expect(page.locator(`[data-remove-tag-id="${tag.id}"]`)).toBeVisible();
+    await input.fill("設計");
+    await input.press("Enter");
+    await expect(page.locator(".ticket-tag-chip-draft")).toContainText("設計");
+    const saved = page.waitForResponse(r => r.url().endsWith(`/api/tickets/${ticket.id}`) && r.request().method() === "PATCH");
+    await page.locator("#save-ticket-button").click();
+    expect((await saved).ok()).toBe(true);
+    await page.reload();
+    await expect(page.locator("#ticket-view-meta")).toContainText("Design");
+    await expect(page.locator("#ticket-view-meta")).toContainText("設計");
+  } finally { await close(); }
+});
+
 test("the editor preserves legacy tag reasons until an explicit repair saves", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const { baseUrl, dbFile, close } = await startTestApp(page);
@@ -194,7 +231,7 @@ test("the new-ticket form saves pending names with the ticket and closes even if
     await page.locator("#ticket-title").fill("New ticket with a draft");
     const search = page.locator("#ticket-tag-search");
     await search.fill("New board tag");
-    await page.getByRole("button", { name: 'Create "New board tag"' }).click();
+    await page.getByRole("option", { name: 'Create "New board tag"' }).click();
     await expect(page.locator(".ticket-tag-chip-draft")).toContainText("New board tag");
     expect((await (await page.request.get(tagUrl)).json()).tags).toEqual([]);
 
