@@ -75,12 +75,14 @@ test("board presets persist separately, hold retains drafts and history corrects
     expect(await dev.comments()).toEqual([dev.question]);
     await page.reload();
     await expect(page.locator(preset)).toContainText("OK");
+    await expect(page.locator(preset)).toContainText("Reply now");
     await page.locator(preset).click();
     await expect(page.locator(row(dev.id))).toHaveCount(0);
     expect((await dev.read()).laneId).toBe(dev.lanes[1].id);
     expect(await dev.comments()).toContain("OK");
 
     await expect(page.locator(preset)).toContainText("Reply to Operations");
+    await expect(page.locator(preset)).toContainText("Add supplement…");
     await page.locator(preset).click();
     await expect(page.locator(task("submit-supplement"))).toBeDisabled();
     await page.locator("#inbox-supplement").fill("Keep 30 days");
@@ -111,12 +113,55 @@ test("board presets persist separately, hold retains drafts and history corrects
     await expect(page.locator(task("undo"))).toContainText("#" + docs.id);
     await page.locator(task("undo")).click();
     await expect.poll(docs.comments).toEqual([docs.question]);
+    const returnToDocs = page.locator(task("return-undone"));
+    await expect(returnToDocs).toHaveText(`Return to #${docs.id}`);
+    await expect(returnToDocs).toBeFocused();
+    await returnToDocs.click();
+    await expect(page.locator(mode("target"))).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(row(docs.id))).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(row(docs.id))).toBeFocused();
     await page.reload();
     await page.locator(mode("target")).click();
     await expect(page.locator(row(docs.id))).toBeVisible();
     expect(await docs.read()).toMatchObject({ laneId: docs.lanes[0].id, tags: [{ id: docs.tag.id }] });
     expect(await dev.comments()).toHaveLength(2);
     expect(await ops.comments()).toHaveLength(2);
+  } finally {
+    await close();
+  }
+});
+
+test("the undo follow-up rechecks updated inbox filters and keeps the correct detail link", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    await page.route(baseUrl + "/api/custom-views/events", route => route.abort());
+    const [, , docs] = await seed(page, baseUrl);
+    await page.locator(mode("history")).click();
+    await expect(page.locator(".inbox-finished")).toContainText("Answers sent from this inbox appear here.");
+    await page.locator(mode("target")).click();
+    await page.locator(row(docs.id)).click();
+    await page.locator(preset).click();
+    await expect(page.locator(row(docs.id))).toHaveCount(0);
+    await page.locator(mode("history")).click();
+    await page.locator(task("undo")).click();
+    const returnToDocs = page.locator(task("return-undone"));
+    await expect(returnToDocs).toBeEnabled();
+    const viewId = page.url().split("/").at(-1);
+    const viewApi = `${baseUrl}/api/custom-views/${viewId}`;
+    const { id, version, ...definition } = await (await page.request.get(viewApi)).json();
+    const saved = await page.request.put(viewApi, { data: {
+      ...definition, expectedVersion: version,
+      rules: definition.rules.filter((rule: { boardId: number }) => rule.boardId !== docs.boardId),
+    } });
+    expect(saved.ok(), await saved.text()).toBeTruthy();
+    await returnToDocs.click();
+    await expect(page.locator(".inbox-notice")).toContainText("This ticket is outside the inbox results.");
+    await expect(page.locator(mode("history"))).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".inbox-finished")).toContainText("Answers sent from this inbox appear here.");
+    await expect(page.locator(".inbox-notice a")).toHaveAttribute("href", `/tickets/${docs.id}`);
+    expect(await docs.comments()).toEqual([docs.question]);
+    await page.locator(".inbox-notice a").click();
+    await expect(page).toHaveURL(`${baseUrl}/tickets/${docs.id}`);
   } finally {
     await close();
   }
