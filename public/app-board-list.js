@@ -84,11 +84,12 @@ export function createListBoardModule(ctx, options) {
       ? `${tr("{count} results", { count: matchedCount })} · ${tr("{count} archived", { count: matchedArchives })}`
       : listMatchCount(matchedCount, totalCount, contextTickets.length);
     const selectedTicketIds = new Set(state.selectedListTicketIds);
+    const firstLaneId = state.boardDetail?.lanes?.[0]?.id;
     if (detail.tickets.length === 0) {
       elements.listBoard.className = "list-board empty";
-      const firstLaneId = state.boardDetail?.lanes?.[0]?.id;
       const filtering = hasActiveTicketFilters();
-      elements.listBoard.innerHTML = renderListActions([], [], false, resultCount) + (filtering && totalCount > 0
+      const noMatches = filtering && totalCount > 0;
+      elements.listBoard.innerHTML = renderListActions([], [], false, resultCount, null, noMatches ? firstLaneId : null) + (noMatches
         ? renderEmptyState({
           iconName: "search",
           title: tr("No matching tickets"),
@@ -129,7 +130,7 @@ export function createListBoardModule(ctx, options) {
     const escape = ctx.escapeHtml;
     const move = state.boards.length > 1 || detail.lanes.length > 1;
     elements.listBoard.innerHTML = `
-      ${renderListActions(detail.tickets, state.selectedListTicketIds, move, resultCount, wideTitles)}
+      ${renderListActions(detail.tickets, state.selectedListTicketIds, move, resultCount, wideTitles, firstLaneId)}
       <div class="list-grid${wideTitles ? " list-wide-titles" : ""}" role="table" aria-label="${escape(tr("Ticket list"))}" aria-rowcount="${orderedTickets.length + 1}">
         <div class="list-header" role="row" aria-rowindex="1">
           <div role="columnheader"><input type="checkbox" id="list-select-all" aria-label="${escape(tr("Select all matching tickets"))}" ${allSelected ? "checked" : ""} /></div>
@@ -250,9 +251,11 @@ export function createListBoardModule(ctx, options) {
       void ctx.clearBoardSearch();
       return;
     }
-    const createTicketButton = event.target.closest("[data-empty-create-ticket]");
+    const createTicketButton = event.target.closest("[data-empty-create-ticket], [data-list-create-ticket]");
     if (createTicketButton && elements.listBoard.contains(createTicketButton)) {
-      ctx.openEditor(null, "edit", Number(createTicketButton.dataset.emptyCreateTicket));
+      if (!state.boardNavigationReady || state.boardDetail?.board.id !== state.activeBoardId) return;
+      const { listCreateTicket, emptyCreateTicket } = createTicketButton.dataset;
+      ctx.openEditor(null, "edit", Number(listCreateTicket ?? emptyCreateTicket));
       return;
     }
     const openButton = event.target.closest("[data-open-ticket-id]");

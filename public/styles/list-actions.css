@@ -38,8 +38,13 @@
   flex: 0 0 auto;
 }
 
-#list-wide-titles {
+#list-wide-titles,
+#list-create-ticket {
   flex: 0 0 auto;
+}
+
+#list-create-ticket {
+  color: var(--accent);
 }
 
 @container (max-width: 760px) {
