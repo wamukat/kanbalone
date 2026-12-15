@@ -1,6 +1,36 @@
 import { t as tr, getLocale } from "./app-i18n.js";
 import { readSidebarCollapsed } from "./app-preferences.js";
 import { createInlineTextForm } from "./app-inline-text-form.js";
+import { splitGraphemes } from "./app-tags.js";
+
+export function syncBoardNames(boardList, boards) {
+  const labels = new Map();
+  const counts = new Map();
+  for (const { id, name } of boards) {
+    const parts = name.length > 8 ? splitGraphemes(name) : null;
+    const suffix = parts && parts.length > 8 ? parts.slice(-4).join("") : "";
+    labels.set(id, { name, suffix });
+    counts.set(suffix, (counts.get(suffix) ?? 0) + 1);
+  }
+  let title = "Kanbalone";
+  for (const button of boardList.querySelectorAll(".board-button")) {
+    const label = labels.get(Number(button.dataset.boardId));
+    if (!label) continue;
+    const { name, suffix } = label;
+    button.title = name;
+    button.setAttribute("aria-label", name);
+    if (button.getAttribute("aria-current") === "page") title = `${name} — Kanbalone`;
+    // Shared endings add no information. Leave the full width for the start.
+    if (suffix && counts.get(suffix) === 1) {
+      const prefix = document.createElement("span");
+      prefix.textContent = name.slice(0, -suffix.length);
+      button.replaceChildren(prefix, suffix);
+    } else {
+      button.textContent = name;
+    }
+  }
+  if (document.title !== title) document.title = title;
+}
 
 export function createSidebarBoardsModule(ctx, options) {
   const { state, elements } = ctx;
@@ -17,15 +47,14 @@ export function createSidebarBoardsModule(ctx, options) {
     }
     elements.shell.classList.toggle("no-boards", !hasBoards);
     elements.boardList.innerHTML = "";
+    const activeId = elements.shell.classList.contains("custom-view-active") ? null : state.activeBoardId;
     for (const board of state.boards) {
       const button = document.createElement("button");
-      const active = !elements.shell.classList.contains("custom-view-active") && board.id === state.activeBoardId;
+      const active = board.id === activeId;
       button.className = "board-button";
       if (active) button.setAttribute("aria-current", "page");
       button.draggable = true;
       button.dataset.boardId = String(board.id);
-      button.textContent = board.name;
-      button.title = board.name;
       button.addEventListener("click", async () => {
         cancelBoardCreate();
         options.cancelLaneCreate();
@@ -34,6 +63,7 @@ export function createSidebarBoardsModule(ctx, options) {
       bindBoardDrag(button);
       elements.boardList.append(button);
     }
+    syncBoardNames(elements.boardList, state.boards);
     if (state.isCreatingBoard) {
       elements.boardList.append(createBoardInputRow());
     }

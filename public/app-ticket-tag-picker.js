@@ -61,7 +61,7 @@ export function createTicketTagPicker(ctx) {
 
     if (!createLabel) {
       elements.ticketTagOptions.innerHTML = "";
-      activeOptionIndex = 0;
+      closeOptions();
       return;
     }
 
@@ -86,16 +86,17 @@ export function createTicketTagPicker(ctx) {
             `;
           })
           .join("")
-      : `<div class="tag-picker-empty">${t("No matching tags")}</div>`;
+      : "";
     const createHtml = createLabel && !hasExactMatch
       ? `
-        <button type="button" class="tag-picker-item tag-picker-create" data-create-tag-from-query="${ctx.escapeHtml(createLabel)}">
+        <button type="button" role="option" class="tag-picker-item tag-picker-create" data-create-tag-from-query="${ctx.escapeHtml(createLabel)}">
           ${icon("plus")}
           <span>${ctx.escapeHtml(t('Create "{name}"', { name: createLabel }))}</span>
         </button>
       `
       : "";
-    elements.ticketTagOptions.innerHTML = `${optionHtml}${createHtml}`;
+    elements.ticketTagOptions.innerHTML = (optionHtml + createHtml)
+      || `<div class="tag-picker-empty" role="option" aria-disabled="true">${t("No matching tags")}</div>`;
     syncActiveOption();
   }
 
@@ -107,12 +108,14 @@ export function createTicketTagPicker(ctx) {
   function openOptions() {
     ctx.closePeerOptions();
     elements.ticketTagOptions.hidden = false;
-    elements.ticketTagToggle.setAttribute("aria-expanded", "true");
+    elements.ticketTagSearch.setAttribute("aria-expanded", "true");
+    syncActiveOption();
   }
 
   function closeOptions() {
     elements.ticketTagOptions.hidden = true;
-    elements.ticketTagToggle.setAttribute("aria-expanded", "false");
+    elements.ticketTagSearch.setAttribute("aria-expanded", "false");
+    elements.ticketTagSearch.removeAttribute("aria-activedescendant");
     activeOptionIndex = 0;
   }
 
@@ -137,6 +140,7 @@ export function createTicketTagPicker(ctx) {
 
   function handleSearchInput(event) {
     state.tagQuery = event.target.value;
+    activeOptionIndex = 0;
     syncOptions();
     if (state.tagQuery.trim()) {
       openOptions();
@@ -147,6 +151,10 @@ export function createTicketTagPicker(ctx) {
 
   function handleSearchKeydown(event) {
     if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Tab") {
+      closeOptions();
+      return;
+    }
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
       // Match relation pickers: save only after the candidate is committed.
       if (!elements.ticketTagOptions.hidden) event.preventDefault();
@@ -167,20 +175,20 @@ export function createTicketTagPicker(ctx) {
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       event.stopPropagation();
-      moveActiveOption(event.key === "ArrowDown" ? 1 : -1);
+      if (elements.ticketTagOptions.hidden && state.tagQuery.trim()) openOptions();
+      else moveActiveOption(event.key === "ArrowDown" ? 1 : -1);
       return;
     }
     if (event.key === "Enter") {
       event.preventDefault();
       event.stopPropagation();
-      selectActiveOption(event);
+      if (!elements.ticketTagOptions.hidden) selectActiveOption(event);
       return;
     }
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !elements.ticketTagOptions.hidden) {
       event.preventDefault();
       event.stopPropagation();
       closeOptions();
-      elements.ticketTagSearch.blur();
     }
   }
 
@@ -189,6 +197,7 @@ export function createTicketTagPicker(ctx) {
   }
 
   function syncActiveOption() {
+    elements.ticketTagSearch.removeAttribute("aria-activedescendant");
     const options = getOptionButtons();
     if (options.length === 0) {
       activeOptionIndex = 0;
@@ -197,9 +206,14 @@ export function createTicketTagPicker(ctx) {
     activeOptionIndex = Math.min(Math.max(activeOptionIndex, 0), options.length - 1);
     options.forEach((option, index) => {
       const active = index === activeOptionIndex;
+      option.id = `ticket-tag-option-${index}`;
+      option.tabIndex = -1;
       option.classList.toggle("active", active);
       option.setAttribute("aria-selected", String(active));
     });
+    if (!elements.ticketTagOptions.hidden) {
+      elements.ticketTagSearch.setAttribute("aria-activedescendant", options[activeOptionIndex].id);
+    }
   }
 
   function moveActiveOption(delta) {

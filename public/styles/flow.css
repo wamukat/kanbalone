@@ -42,6 +42,27 @@
   color: var(--warning);
 }
 
+.flow-next-title {
+  flex: 1 1 10rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#flow-show-next {
+  border-color: var(--line);
+  color: var(--accent);
+  background: var(--surface-1);
+}
+
+.flow-plan-details > summary {
+  width: fit-content;
+  cursor: pointer;
+  padding-block: var(--space-2);
+  font-size: var(--font-size-meta);
+  color: var(--accent);
+}
+
 .flow-plan {
   display: flex;
   flex-wrap: wrap;
@@ -54,16 +75,31 @@
   overflow-y: auto;
 }
 
-.flow-plan li {
+.flow-plan li button {
+  min-height: var(--control-height-compact);
   padding: var(--space-1) var(--space-2);
   background: var(--surface-2);
   border-radius: var(--radius-control);
 }
 
-.flow-plan li[aria-current="step"] {
+.flow-plan li[aria-current="step"] button {
   color: var(--accent);
   background: var(--accent-soft);
   font-weight: var(--font-weight-semibold);
+}
+
+.flow-plan button:hover,
+#flow-show-next:hover {
+  border-color: var(--accent);
+}
+
+.flow-plan button:focus-visible {
+  outline-offset: -3px;
+}
+
+.flow-card-title:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .flow-legend {

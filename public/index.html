@@ -415,13 +415,14 @@
               </select>
             </label>
             <div class="editor-field editor-attribute-tags">
-              <label for="ticket-tag-search" class="editor-field-label" data-i18n="Tags">Tags</label>
+              <label id="ticket-tag-label" for="ticket-tag-search" class="editor-field-label" data-i18n="Tags">Tags</label>
               <div class="ticket-tag-field">
-                <div id="ticket-tag-toggle" class="ticket-tag-input" role="combobox" aria-haspopup="listbox" aria-expanded="false">
+                <div id="ticket-tag-toggle" class="ticket-tag-input">
                   <div id="ticket-tag-summary" class="ticket-tag-summary"></div>
-                  <input id="ticket-tag-search" type="text" class="ticket-tag-search" placeholder="Add tags" data-i18n-placeholder="Add tags" autocomplete="off" />
+                  <input id="ticket-tag-search" type="text" class="ticket-tag-search" placeholder="Add tags" data-i18n-placeholder="Add tags" autocomplete="off"
+                    role="combobox" aria-autocomplete="list" aria-controls="ticket-tag-options" aria-expanded="false" />
                 </div>
-                <div id="ticket-tag-options" class="ticket-tag-options" hidden></div>
+                <div id="ticket-tag-options" class="ticket-tag-options" role="listbox" aria-labelledby="ticket-tag-label" hidden></div>
               </div>
               <p id="ticket-tag-draft-help" class="ticket-tag-draft-help muted" data-i18n="New tags are added to the board when you save the ticket." hidden>New tags are added to the board when you save the ticket.</p>
               <div id="ticket-tag-repair" hidden>

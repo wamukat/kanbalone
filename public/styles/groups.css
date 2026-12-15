@@ -107,6 +107,9 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
+.group-choice:is(.selected, :hover) small {
+  color: var(--text-muted-on-tint);
+}
 .group-add-button {
   width: 100%;
   height: 32px;

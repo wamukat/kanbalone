@@ -5,6 +5,7 @@
   --surface-inset: #f1f4f2;
   --text-strong: #15201c;
   --text-muted: #66736d;
+  --text-muted-on-tint: color-mix(in srgb, var(--text-muted) 80%, var(--text-strong));
   --text-subtle: #8a9690;
   --border-soft: rgba(21, 32, 28, 0.1);
   --border-strong: rgba(21, 32, 28, 0.18);

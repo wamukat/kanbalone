@@ -96,6 +96,18 @@
   cursor: grab;
 }
 
+.board-button:has(> span) {
+  display: flex;
+  justify-content: flex-start;
+  gap: 0;
+}
+
+.board-button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
 .board-button:active {
   cursor: grabbing;
 }

@@ -5,6 +5,36 @@ import { createBoard, createTag, startTestApp } from "./helpers.js";
 // Allow a layout scrollbar to appear in headless Chromium.
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 
+test("long board labels retain their suffix and tab titles follow navigation", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const names = ["プロダクト改善プロジェクト・国内版", "プロダクト改善プロジェクト・海外版", "International delivery team West", "Short"];
+    for (const name of names) await createBoard(page.request, baseUrl, { name, laneNames: ["Todo"] });
+    const shared = ["プロダクト版国内版のリリース確認 2026", "プロダクト版海外版のリリース確認 2026"];
+    for (const name of shared) await createBoard(page.request, baseUrl, { name, laneNames: ["Todo"] });
+    await page.goto(baseUrl + "/boards/1");
+    for (const name of shared) {
+      const button = page.getByRole("button", { name, exact: true });
+      await expect(button).toHaveText(name);
+      await expect(button.locator("span")).toHaveCount(0);
+      await expect(button).toHaveCSS("text-overflow", "ellipsis");
+    }
+    for (const name of names) {
+      const button = page.getByRole("button", { name, exact: true });
+      await expect(button).toHaveText(name);
+      if (name !== "Short") {
+        await expect(button.locator("span")).toHaveCSS("text-overflow", "ellipsis");
+        expect(await button.evaluate(el => el.lastChild?.textContent)).toBe(name.slice(-4));
+        expect(await button.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      }
+      await button.click();
+      await expect(page).toHaveTitle(name + " — Kanbalone");
+    }
+    await page.goBack();
+    await expect(page).toHaveTitle(names[2] + " — Kanbalone");
+  } finally { await close(); }
+});
+
 test("opening the tag editor preserves the surrounding sidebar layout", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 510 });
   const { baseUrl, close } = await startTestApp(page);

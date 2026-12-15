@@ -27,7 +27,7 @@ Press an information (i) button to read a short explanation in a balloon beside 
 Textarea help sits inside the bottom-right corner, with space reserved so it does not cover text or the resize handle. Other information buttons sit beside their headings. Comment actions share one row: attach patch on the left, close input and send on the right. Task input uses the same right-aligned × and send icon buttons for cancel and submit. Opening patch input focuses the patch textarea; folding it keeps the draft.
 
 - **Kanban**: drag tickets between lanes as work progresses.
-- **List**: review tickets in a table and act on several at once.
+- **List**: review tickets in a table and act on several at once. Choose **Create ticket** above the table to add a ticket to the first lane. If filters hide the new ticket, you can open it from the creation notice.
 - **Group**: see tickets with a shared purpose together.
 - **Flow**: see dependencies and the planned order of work.
 
@@ -38,6 +38,8 @@ When another tab or an API client updates a visible ticket, its card or row show
 ### Follow dependencies in Flow
 
 Choose **Flow** beside the board title to see the board's work. The diagram reads left to right. Solid lines indicate explicit prerequisites, and dashed lines connect children to their parent's completion. Independent tickets at the same dependency stage appear in the same column. Scroll the diagram to see further stages.
+
+The summary shows the next ready ticket's number and title. Choose **Show in diagram** to jump to its card. To find another ticket, choose its number in **Planned order**. Expand **Planned order** first if there are nine or more tickets.
 
 Click a ticket title to open its details. Tasks start collapsed; use each ticket's **Task count** button to expand or collapse them. Expanded Tasks appear as smaller nodes branching directly from their ticket, with completion marks and excerpts. Refreshing the flow or changing its filter preserves expansion; reloading the page resets it. Click a Task to open its ticket. Hover over a node or use Tab to focus it to highlight its direct connections. Related completed tickets appear individually. Turn on **Show unfinished only** to hide completed tickets and their branches.
 

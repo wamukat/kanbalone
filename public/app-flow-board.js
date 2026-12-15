@@ -201,10 +201,25 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     return "No unfinished tickets in the progress scope. Completed tickets are shown with related unfinished work.";
   }
 
+  function renderPlan(next) {
+    if (!next) return "";
+    const items = model.plan.map(id => {
+      const label = tr("Show #{id} in diagram: {title}", { id, title: model.byId.get(id).title });
+      return `<li${id === next ? ' aria-current="step"' : ""}><button type="button" class="ghost"
+        id="flow-jump-${id}" data-flow-jump="${id}" title="${label}" aria-label="${label}">#${id}</button></li>`;
+    });
+    const list = `<ol class="flow-plan" aria-label="${tr("Planned order")}">${items.join("")}</ol>`;
+    if (items.length <= 8) return list;
+    const expanded = host.querySelector(".flow-plan-details")?.open;
+    return `<details class="flow-plan-details"${expanded ? " open" : ""}>
+      <summary id="flow-plan-toggle">${tr("Planned order")} (${items.length})</summary>${list}</details>`;
+  }
+
   function paint(revealNext = false) {
     if (!detail || !model) return;
     const scroll = host.querySelector(".flow-scroll");
     const offset = [scroll?.scrollLeft ?? 0, scroll?.scrollTop ?? 0];
+    const planScroll = host.querySelector(".flow-plan")?.scrollTop ?? 0;
     const previousFocus = host.contains(document.activeElement) ? document.activeElement : null;
     const focusedId = previousFocus?.id;
     const focusedAction = previousFocus?.dataset.flowAction;
@@ -230,10 +245,11 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
       </div>
       ${readyStatus || message ? `<div class="flow-summary" aria-live="polite">
         ${readyStatus ? `<span>${readyStatus}</span>` : ""}
+        ${next ? `<strong class="flow-next-title" title="${esc(model.byId.get(next).title)}">${esc(model.byId.get(next).title)}</strong>
+          <button type="button" class="ghost filter-text-action" data-flow-jump="${next}" id="flow-show-next">${tr("Show in diagram")}</button>` : ""}
         ${message ? `<span class="flow-notice">${esc(message)}</span>` : ""}
       </div>` : ""}
-      ${model.plan.length ? `<ol class="flow-plan" aria-label="${tr("Planned order")}">${model.plan.map(id =>
-        `<li ${id === next ? 'aria-current="step"' : ""}>#${id}</li>`).join("")}</ol>` : ""}
+      ${renderPlan(next)}
       ${current.visible.length ? `
         <div class="flow-legend muted"><span>${tr("Dependency")}</span><span>${tr("Child completion")}</span>${current.visible.some(ticket => ticket.taskCount > 0 && expandedTasks.has(ticket.id)) ? '<span>Task</span>' : ""}</div>
         <div class="flow-scroll" role="region" aria-label="${tr("Ticket dependency diagram")}" tabindex="0">
@@ -286,6 +302,8 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
       graphObserver.observe(after);
       if (revealNext && next != null) revealCard(after, next);
     }
+    const plan = host.querySelector(".flow-plan");
+    if (plan && planScroll) plan.scrollTop = planScroll;
     const focus = focusedId ? host.querySelector(`#${focusedId}`) : focusedRetry
       ? host.querySelector(`[data-flow-task-retry="${focusedRetry}"]`) : focusedAction
         ? host.querySelector(`[data-flow-action="${focusedAction}"]`) : null;
@@ -340,7 +358,13 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     const button = event.target.closest("button");
     if (!button || !isCurrent()) return;
     const action = button.dataset.flowAction;
-    if (action === "refresh") {
+    if (button.dataset.flowJump) {
+      const id = Number(button.dataset.flowJump);
+      const target = host.querySelector(titleSelector(id));
+      if (!target) return;
+      target.focus();
+      revealCard(host.querySelector(".flow-scroll"), id);
+    } else if (action === "refresh") {
       void refreshBoardDetail().catch(error => showToast(error.message, "error"));
     } else if (action === "kanban") {
       const kanban = elements.viewModeButtons.find(control => control.dataset.viewMode === "kanban");

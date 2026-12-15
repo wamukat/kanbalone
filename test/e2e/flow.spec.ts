@@ -1,6 +1,32 @@
 import { expect, test } from "@playwright/test";
 import { createBoard, createCompletionLane, createTicket, startTestApp, updateTicket } from "./helpers.js";
 
+test("Flow names the next ticket and jumps through a long plan without opening the editor", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Plan", laneNames: ["Work"] });
+    for (let i = 0; i < 12; i++) {
+      await createTicket(page.request, baseUrl, board.id, { title: `Plan <${i}> & check`, laneId: lanes[0].id });
+    }
+    await page.goto(`${baseUrl}/boards/${board.id}/flow`);
+    const next = page.locator(".flow-card.is-next .flow-card-title");
+    await expect(next).toBeVisible();
+    await expect(page.locator(".flow-next-title")).toHaveText(await next.innerText());
+    const plan = page.locator(".flow-plan");
+    await expect(plan).toBeHidden();
+    await page.locator("#flow-plan-toggle").click();
+    const last = plan.getByRole("button").last();
+    const target = page.locator(`#flow-open-ticket-${await last.getAttribute("data-flow-jump")}`);
+    await last.click();
+    await expect(target).toBeFocused();
+    await expect(target).toBeInViewport();
+    await page.getByRole("button", { name: "Show in diagram", exact: true }).press("Enter");
+    await expect(next).toBeFocused();
+    await expect(next).toBeInViewport();
+    await expect(page.locator("#editor-dialog")).toBeHidden();
+  } finally { await close(); }
+});
+
 test("Flow explains empty and waiting states and links to Kanban", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {

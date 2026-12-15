@@ -51,6 +51,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
       return { query: `.lane[data-lane-id="${Number(element.closest('.lane')?.dataset.laneId)}"] .add-ticket-button` };
     }
     if (elements.listBoard.contains(element) && element.matches('[data-empty-create-ticket]')) return { query: '[data-empty-create-ticket]' };
+    if (elements.listBoard.contains(element) && element.matches("#list-create-ticket")) return { query: "#list-create-ticket" };
     return null;
   }
 

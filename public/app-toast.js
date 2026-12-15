@@ -1,6 +1,15 @@
 import { t, translateError } from "./app-i18n.js";
 export function createToastModule(state, elements) {
+  let currentToast;
+
   function showToast(message, kind = "info", action) {
+    function dismiss() {
+      if (currentToast !== dismiss) return;
+      clearTimeout(state.toastTimer);
+      currentToast = undefined;
+      elements.toast.hidden = true;
+    }
+    currentToast = dismiss;
     elements.toast.textContent = kind === "error" ? translateError(message) : message;
     elements.toast.dataset.kind = kind;
     if (action?.filterContext) elements.toast.dataset.filterContext = action.filterContext;
@@ -17,7 +26,7 @@ export function createToastModule(state, elements) {
       link.addEventListener("click", event => {
         if (!action.open || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        elements.toast.hidden = true;
+        dismiss();
         void action.open().then(handled => {
           if (!handled) window.location.assign(action.href);
         });
@@ -26,15 +35,14 @@ export function createToastModule(state, elements) {
       close.textContent = "×";
       close.setAttribute("aria-label", t("Dismiss"));
       close.onclick = () => {
-        elements.toast.hidden = true;
+        dismiss();
         document.querySelector("#search-input")?.focus({ preventScroll: true });
       };
       elements.toast.append(" ", link, close);
     } else {
-      state.toastTimer = window.setTimeout(() => {
-        elements.toast.hidden = true;
-      }, 2800);
+      state.toastTimer = window.setTimeout(dismiss, 2800);
     }
+    return dismiss;
   }
 
   return { showToast };

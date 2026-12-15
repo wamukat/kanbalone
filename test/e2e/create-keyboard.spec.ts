@@ -17,6 +17,59 @@ async function tickets(page: Page, baseUrl: string, id: number) {
   return (await (await page.request.get(`${baseUrl}/api/boards/${id}/tickets?archived=all`)).json()).tickets;
 }
 
+test("List creation remains available during a same-board search refresh", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "List", laneNames: ["Todo"] });
+    await createTicket(page.request, baseUrl, board.id, { title: "Visible", laneId: lanes[0].id });
+    await page.goto(`${baseUrl}/boards/${board.id}/list`);
+    const create = page.locator("#list-create-ticket");
+    await expect(create).toBeVisible();
+    const url = `${baseUrl}/api/boards/${board.id}`;
+    await page.route(url, async route => { await gate; await route.continue(); });
+    const pending = page.waitForRequest(url);
+    await page.locator("#search-input").fill("Vis");
+    await pending;
+    await create.click();
+    await expect(input(page)).toBeFocused();
+    const refreshed = page.waitForResponse(url);
+    release();
+    await refreshed;
+    await expect(page.locator("#ticket-lane")).toHaveValue(String(lanes[0].id));
+  } finally { release(); await close(); }
+});
+
+test("List creates from the toolbar without losing the filter, selection or origin", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "List", laneNames: ["Todo", "Doing"] });
+    await createTicket(page.request, baseUrl, board.id, { title: "Visible", laneId: lanes[1].id });
+    await page.goto(`${baseUrl}/boards/${board.id}/list`);
+    const search = page.locator("#search-input");
+    await search.fill("Visible");
+    const selected = page.locator("[data-list-ticket-id]");
+    await selected.check();
+    const create = page.locator("#list-create-ticket");
+    await create.click();
+    await expect(page.locator("#ticket-lane")).toHaveValue(String(lanes[0].id));
+    await input(page).fill("Outside filter");
+    await page.locator("#save-ticket-button").click();
+    await expect(create).toBeFocused();
+    await expect(selected).toBeChecked();
+    await expect(search).toHaveValue("Visible");
+    await expect(page.locator("#toast a")).toBeVisible();
+    expect(await tickets(page, baseUrl, board.id)).toContainEqual(expect.objectContaining({
+      title: "Outside filter", laneId: lanes[0].id,
+    }));
+    await search.fill("Nothing matches");
+    await expect(page.locator(".list-row")).toHaveCount(0);
+    await create.click();
+    await expect(input(page)).toBeFocused();
+  } finally { await close(); }
+});
+
 for (const locale of ["ja", "en"]) {
   for (const view of ["list", "kanban", "group"]) {
     test(`keyboard creation saves in the expected context and returns to its origin (${view}, ${locale})`, async ({ page }) => {

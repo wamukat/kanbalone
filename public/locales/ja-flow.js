@@ -9,6 +9,8 @@ export default {
   "No ticket ready": "着手可能なチケットはありません",
   "No ticket ready. Check the waiting reasons in the diagram.": "着手可能なチケットはありません。図で待機理由を確認できます。",
   "Planned order": "処理予定順",
+  "Show in diagram": "図で確認",
+  "Show #{id} in diagram: {title}": "図で確認：#{id} {title}",
   "Dependency": "明示依存",
   "Child completion": "子から親への完了条件",
   "Ticket dependency diagram": "チケット依存関係図",
