@@ -45,6 +45,7 @@
 
 #list-bulk-move kbd {
   font: inherit;
+  white-space: nowrap;
   color: var(--text-muted);
 }
 
