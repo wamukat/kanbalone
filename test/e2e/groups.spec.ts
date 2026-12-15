@@ -71,6 +71,35 @@ test("Group keeps completed work visible and aligns completion and archive marke
   } finally { await close(); }
 });
 
+test("Group creation keeps title focus and replays a board update received during refresh", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board } = await createBoard(page.request, baseUrl, { name: "Group board", laneNames: ["Todo"] });
+    await page.addInitScript(() => {
+      // Deliver the creation event at a deterministic point in the board read.
+      Object.assign(window, { EventSource: class extends EventTarget {
+        constructor() {
+          super();
+          window.addEventListener("deliver-update", () => this.dispatchEvent(new MessageEvent("board_updated", { data: "{}" })));
+        }
+        close() {}
+      } });
+    });
+    await page.goto(`${baseUrl}/boards/${board.id}/group`);
+    await page.getByRole("button", { name: "Add Group", exact: true }).click();
+    await page.getByLabel("Group name", { exact: true }).fill("Release");
+    let reads = 0;
+    await page.route(`${baseUrl}/api/boards/${board.id}`, async route => {
+      if (++reads === 1) await page.evaluate(() => window.dispatchEvent(new Event("deliver-update")));
+      await route.continue();
+    });
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await expect.poll(() => reads).toBe(2);
+    await expect(page.locator(".group-name")).toHaveText("Release");
+    await expect(page.locator('[data-group-action="rename-title"]')).toBeFocused();
+  } finally { await close(); }
+});
+
 test("Groups create, describe, search whole parent/child sets and remove with confirmation", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {

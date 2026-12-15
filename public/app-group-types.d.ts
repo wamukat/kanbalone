@@ -68,6 +68,7 @@ export type GroupContext = {
   syncBoardUrl(): void;
   showToast(message: string, tone?: "error"): void;
   refreshBoardDetail(options?: { awaitGroupLoad?: boolean }): Promise<void>;
+  deferBoardUpdatesDuringCreationRefresh(boardId: number): (() => void) | undefined;
   openFormDialog(options: FormDialogOptions): Promise<boolean>;
   confirmAndRun(options: {
     title: string;
