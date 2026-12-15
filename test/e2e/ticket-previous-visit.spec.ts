@@ -174,7 +174,7 @@ test("a body save and a concurrent external update keep the opening comparison",
     expect(await savedBody(page, ticket.id)).toBe("Opening body");
     const stored = await (await page.request.get(api)).json();
     expect(stored.bodyMarkdown).toBe("My saved body");
-    expect(stored.comments.some(comment => comment.bodyMarkdown === "External note")).toBe(true);
+    expect(stored.comments).toContainEqual(expect.objectContaining({ bodyMarkdown: "External note" }));
 
     await page.locator("#ticket-visit-toggle").click();
     await expect(changes(page)).toContainText("No changes since last view");
