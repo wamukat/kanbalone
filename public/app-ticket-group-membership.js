@@ -1,5 +1,48 @@
 import { t } from "./app-i18n.js";
 
+// Keep the native picker for short lists. For longer lists show eight rows
+// and let the user match any part of the name without changing the selection silently.
+function groupPicker(groups, escapeHtml) {
+  if (groups.length <= 8) {
+    return `<label>${t("Group")}<select name="group-id" required>
+      <option value="">${t("Select a Group")}</option>
+      ${groups.map(item => `<option value="${item.id}">${escapeHtml(item.name)}</option>`).join("")}
+    </select></label>`;
+  }
+  return `<div class="group-picker">
+    <label>${t("Filter Groups by name")}<input type="search" autocomplete="off"></label>
+    <span class="muted" role="status"></span>
+    <div class="group-picker-options" role="radiogroup" aria-label="${t("Group")}">
+      ${groups.map(item => `<label><input type="radio" name="group-id" value="${item.id}"><span>${escapeHtml(item.name)}</span></label>`).join("")}
+    </div>
+  </div>`;
+}
+
+function bindGroupFilter(picker, submit) {
+  const search = picker.querySelector("input[type=search]");
+  const options = picker.querySelector(".group-picker-options");
+  const status = picker.querySelector("[role=status]");
+  const normalize = value => value.normalize("NFKC").toLowerCase();
+  const rows = [...options.children].map(label => ({
+    label, radio: label.querySelector("input"), name: normalize(label.textContent),
+  }));
+  function filter() {
+    const query = normalize(search.value.trim());
+    let count = 0;
+    for (const row of rows) {
+      row.radio.checked = false;
+      row.label.hidden = !row.name.includes(query);
+      if (!row.label.hidden) count++;
+    }
+    options.scrollTop = 0;
+    status.textContent = count ? t("Matching Groups: {count}", { count }) : t("No matching Groups");
+    submit.disabled = true;
+  }
+  search.addEventListener("input", filter);
+  options.addEventListener("change", () => { submit.disabled = false; });
+  filter();
+}
+
 export function createTicketGroupMembership(ctx, applyMembership) {
   const { state, elements, escapeHtml } = ctx;
   let pending = false;
@@ -29,24 +72,29 @@ export function createTicketGroupMembership(ctx, applyMembership) {
         return;
       }
 
-      const reviewed = await ctx.openFormDialog({
+      const review = ctx.openFormDialog({
         title: t("Add to Group"),
-        fields: `<label>${t("Group")}<select name="group-id" required>
-          <option value="">${t("Select a Group")}</option>
-          ${groups.map(item => `<option value="${item.id}">${escapeHtml(item.name)}</option>`).join("")}
-        </select></label>`,
+        fields: groupPicker(groups, escapeHtml),
         submitLabel: t("Review"),
         onSubmit: async () => {
           if (!canAdd()) throw stale();
-          const selector = elements.uxFields.querySelector('[name="group-id"]');
-          group = groups.find(item => item.id === Number(selector.value));
+          const selector = elements.uxFields.querySelector('select[name="group-id"], input[name="group-id"]:checked');
+          group = groups.find(item => item.id === Number(selector?.value));
           if (!group) return false;
           const request = { ticketIds: [ticket.id], groupId: group.id };
-          preview = await ctx.sendJson(`${memberships}/preview`, { method: "POST", body: request });
+          elements.uxFields.inert = true;
+          try {
+            preview = await ctx.sendJson(`${memberships}/preview`, { method: "POST", body: request });
+          } finally {
+            elements.uxFields.inert = false;
+          }
           if (!canAdd() || !preview.tickets.some(item => item.id === ticket.id && item.groupId == null)
             || preview.tickets.some(item => item.groupId != null && item.groupId !== group.id)) throw stale();
         },
       });
+      const picker = elements.uxFields.querySelector(".group-picker");
+      if (picker) bindGroupFilter(picker, elements.uxSubmitButton);
+      const reviewed = await review;
       if (!reviewed || !canAdd()) return;
 
       const saved = await ctx.openFormDialog({
