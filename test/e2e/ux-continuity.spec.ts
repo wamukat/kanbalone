@@ -11,12 +11,13 @@ test("a ticket created outside Kanban search remains reachable with the search i
     const rowsTop = await page.locator("#lane-board").evaluate(el => el.getBoundingClientRect().top);
     await page.locator("#search-input").fill("No matching title");
     await expect(page.locator("#kanban-filter-empty")).toBeVisible();
+    await expect(page.locator(".add-ticket-guided")).toHaveCount(0);
     expect(await page.locator("#lane-board").evaluate(el => el.getBoundingClientRect().top)).toBe(rowsTop);
     await page.locator("#search-input").blur();
     await page.keyboard.press("n");
     await page.locator("#ticket-title").fill("Publish");
     await page.locator("#save-ticket-button").click();
-    await expect(page.locator("#toast a")).toHaveText("Open created ticket");
+    await expect(page.locator("#toast a")).toHaveText("Open #1 · Publish");
     const route = await page.evaluate(() => performance.timeOrigin);
     await page.locator("#toast a").click();
     await showCurrentTicket(page);

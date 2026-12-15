@@ -59,10 +59,14 @@ test("List creates from the toolbar without losing the filter, selection or orig
     await expect(create).toBeFocused();
     await expect(selected).toBeChecked();
     await expect(search).toHaveValue("Visible");
-    await expect(page.locator("#toast a")).toBeVisible();
+    await expect(page.locator("#toast a")).toHaveText(/^Open #\d+ · Outside filter$/);
     expect(await tickets(page, baseUrl, board.id)).toContainEqual(expect.objectContaining({
       title: "Outside filter", laneId: lanes[0].id,
     }));
+    await page.locator("#toast button").click();
+    await expect(search).toBeFocused();
+    await search.fill("Outside filter");
+    await expect(page.locator(".list-ticket-link")).toHaveText(/Outside filter/);
     await search.fill("Nothing matches");
     await expect(page.locator(".list-row")).toHaveCount(0);
     await create.click();

@@ -146,7 +146,7 @@ export function createBoardModule(ctx) {
           : ["list", "kanban"].includes(state.viewMode) && state.boardNavigationReady && ctx.hasActiveTicketFilters()
             && !state.boardDetail?.tickets.some(entry => entry.id === ticket.id);
         if (hidden) ctx.showToast(tr("Ticket created. It is hidden by the current filters."), "info", {
-          href: `/tickets/${ticket.id}`, label: tr("Open created ticket"),
+          href: `/tickets/${ticket.id}`, label: `${tr("Open #{id}", { id: ticket.id })} · ${ticket.title}`,
           filterContext: JSON.stringify([boardId, state.viewMode, state.filters]),
           open: async () => {
             if (state.activeBoardId !== boardId || elements.editorDialog.open) return false;

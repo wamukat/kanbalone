@@ -28,6 +28,14 @@
 }
 
 .toast:has(a) { padding-inline-end: 3rem; }
+.toast[data-filter-context] a {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .toast button {
   position: absolute;
   inset: var(--space-2) var(--space-2) auto auto;

@@ -53,6 +53,10 @@ export function createKanbanLane(ctx, lane, count, handlers) {
   addTicketButton.className = "add-ticket-button icon-button";
   addTicketButton.innerHTML = icon("plus");
   addTicketButton.title = tr("New ticket");
+  if (handlers.showCreateLabel) {
+    addTicketButton.classList.add("add-ticket-guided");
+    addTicketButton.append(addTicketButton.title);
+  }
   addTicketButton.setAttribute("aria-label", tr("New ticket"));
   addTicketButton.addEventListener("click", () => ctx.openEditor(null, "edit", lane.id));
 

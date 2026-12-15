@@ -269,6 +269,10 @@ for (const [language, theme] of [["en", "light"], ["ja", "dark"]] as const) {
         expect(visual.contrast).toBeGreaterThanOrEqual(4.5);
       }
       const urgent = fixtures[3];
+      const urgentFill = await badge(urgent.open.id).evaluate(el => getComputedStyle(el).backgroundColor);
+      await expect(badge(urgent.open.id)).toHaveCSS("border-top-color", urgentFill);
+      await expect(badge(fixtures[2].open.id)).not.toHaveCSS("background-color", urgentFill);
+      await expect(badge(urgent.done.id)).not.toHaveCSS("background-color", urgentFill);
       const openRow = page.locator(`.list-row[data-list-row-ticket-id="${urgent.open.id}"]`);
       const resolvedRow = page.locator(`.list-row[data-list-row-ticket-id="${urgent.done.id}"]`);
       const contrastLabels = [".list-ticket-title", ".ticket-hierarchy-id", ".list-lane-cell"];

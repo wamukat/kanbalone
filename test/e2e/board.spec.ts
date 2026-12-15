@@ -44,6 +44,15 @@ test("empty board onboarding focuses inline board creation", async ({ page }) =>
     await expect(page.locator(".shell")).not.toHaveClass(/no-boards/);
     await expect(page.locator(".toolbar")).toBeVisible();
     await expect(page.locator("#board-title")).toHaveText("First Board");
+    const firstTicket = page.locator(".add-ticket-button").first();
+    await expect(firstTicket).toHaveText("New ticket");
+    await expect(firstTicket).toHaveCSS("height", "32px");
+    await expect(page.locator(".add-ticket-guided")).toHaveCount(1);
+    await firstTicket.click();
+    await page.locator("#ticket-title").fill("First task");
+    await page.locator("#save-ticket-button").click();
+    await expect(page.locator(".ticket-card")).toContainText("First task");
+    await expect(page.locator(".add-ticket-guided")).toHaveCount(0);
     const addButtonBox = await page.locator("#new-board-button").boundingBox();
     expect(addButtonBox?.width).toBeGreaterThanOrEqual(31);
     expect(addButtonBox?.width).toBeLessThanOrEqual(33);

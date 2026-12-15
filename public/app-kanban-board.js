@@ -375,6 +375,8 @@ export function createKanbanBoardModule(ctx, options) {
     if (reuseReadyLanes && drag.deferRender(scope)) return;
     drag.prepareRender();
     const plans = planLaneTickets(detail);
+    const firstTarget = !detail.tickets.length && !ctx.hasActiveTicketFilters()
+      ? plans.find(plan => !plan.collapsed && !plan.lane.isCompletionLane)?.lane : null;
     const reuse = reuseReadyLanes ? retainOrdinaryLanes(scope, plans) : null;
     if (laneNameEdits.size > 0) {
       const laneIds = new Set(plans.map(({ lane }) => lane.id));
@@ -433,6 +435,7 @@ export function createKanbanBoardModule(ctx, options) {
       }
       const liveCount = page ? page.total - (page.archivedTotal ?? 0) : laneTickets.filter(ticket => !ticket.isArchived).length;
       const { laneElement, list } = createKanbanLane(ctx, lane, liveCount, {
+        showCreateLabel: lane === firstTarget,
         collapsed,
         toggleLane,
         bindDropZone: drag.bindDropZone,

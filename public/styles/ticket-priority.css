@@ -75,8 +75,15 @@
 }
 
 /* Small labels need more contrast than the matching standalone symbols. */
-.ticket-priority-badge:is(.ticket-priority-high, .ticket-priority-urgent) {
+.ticket-priority-badge.ticket-priority-high {
   color: color-mix(in srgb, var(--danger) 85%, var(--text-strong));
+}
+
+.ticket-priority-badge.ticket-priority-urgent:not(.ticket-priority-resolved),
+.ticket-card:not(.resolved) .ticket-priority-icon.ticket-priority-urgent {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--surface-1);
 }
 
 .ticket-priority-badge.ticket-priority-medium {

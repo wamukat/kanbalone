@@ -38,6 +38,9 @@ test("card titles use the former ID column and only resolved priority loses its 
         }
         await expect(card.locator(".ticket-priority-icon .icon")).toHaveAttribute("data-kanban-card-icon", shapes[ticket.priority - 1]);
         await expect(card.locator(".ticket-priority-icon")).toHaveCSS("filter", ticket.isResolved ? "grayscale(1)" : "none");
+        if (ticket.priority === 4 && !ticket.isResolved) {
+          await expect(card.locator(".ticket-priority-icon")).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+        }
         await expect(card.locator(".ticket-id")).toHaveText(`#${ticket.id}`);
         const bounds = await card.evaluate(c => {
           const title = c.querySelector(".ticket-link")!;
