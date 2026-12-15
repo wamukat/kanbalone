@@ -176,31 +176,51 @@ test("the comparison cutoff survives failed freshness reads and the normal view 
   } finally { await close(); }
 });
 
-test("a failed Task refresh keeps stale rows visible with a newer-content notice", async ({ page }) => {
-  const { baseUrl, close } = await startTestApp(page);
-  try {
-    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Tasks", laneNames: ["Work"] });
-    const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Plan", bodyMarkdown: "Schedule" });
-    const url = `${baseUrl}/api/tickets/${ticket.id}/tasks`;
-    const task = await (await page.request.post(url, { data: { bodyMarkdown: "Check at 2pm" } })).json();
-    await page.goto(`${baseUrl}/tickets/${ticket.id}`);
-    const rows = page.locator("#ticket-tasks");
-    await expect(rows).toContainText("Check at 2pm");
-    await expect.poll(() => savedBody(page, ticket.id)).toBe("Schedule");
-    await page.route(url, route => route.fulfill({ status: 503, json: { message: "Busy" } }));
-    const failed = page.waitForResponse(response => response.url() === url && response.status() === 503);
-    expect((await page.request.patch(url + "/" + task.number, {
-      data: { bodyMarkdown: "Check at 3pm", expectedRevision: task.revision },
-    })).ok()).toBe(true);
-    await failed;
-    await expect(page.locator("#ticket-visit-update")).toHaveText(newerContent, { useInnerText: true });
-    await expect(rows).toContainText("Check at 2pm");
-    await page.unroute(url);
-    await page.reload();
-    await expect(rows).toContainText("Check at 3pm");
-    await expect(page.locator("#ticket-visit-update")).toBeHidden();
-  } finally { await close(); }
-});
+for (const delayed of [false, true]) {
+  test(`a failed Task refresh reports stale rows after a ${delayed ? "delayed" : "completed"} opening read`, async ({ page }) => {
+    const { baseUrl, close } = await startTestApp(page);
+    const release = deferred();
+    try {
+      const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Tasks", laneNames: ["Work"] });
+      const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Plan", bodyMarkdown: "Schedule" });
+      const url = `${baseUrl}/api/tickets/${ticket.id}/tasks`;
+      const task = await (await page.request.post(url, { data: { bodyMarkdown: "Check at 2pm" } })).json();
+      await page.goto(`${baseUrl}/tickets/${ticket.id}`);
+      const rows = page.locator("#ticket-tasks");
+      await expect(rows).toContainText("Check at 2pm");
+      await expect.poll(() => savedBody(page, ticket.id)).toBe("Schedule");
+      const toggle = page.locator("#ticket-visit-toggle");
+      if (delayed) {
+        const captured = deferred();
+        await page.route(url, async route => {
+          const response = await route.fetch();
+          captured.resolve();
+          await release.promise;
+          await route.fulfill({ response });
+        }, { times: 1 });
+        await page.reload();
+        await captured.promise;
+        await toggle.click();
+      }
+      await page.route(url, route => route.fulfill({ status: 503, json: { message: "Busy" } }));
+      const failed = page.waitForResponse(response => response.url() === url && response.status() === 503);
+      const latest = page.waitForResponse(response => response.url().endsWith("/change-snapshot"));
+      expect((await page.request.patch(url + "/" + task.number, {
+        data: { bodyMarkdown: "Check at 3pm", expectedRevision: task.revision },
+      })).ok()).toBe(true);
+      await (await latest).finished();
+      release.resolve();
+      await failed;
+      if (delayed) await toggle.click();
+      await expect(page.locator("#ticket-visit-update")).toHaveText(newerContent, { useInnerText: true });
+      await expect(rows).toContainText("Check at 2pm");
+      await page.unroute(url);
+      await page.reload();
+      await expect(rows).toContainText("Check at 3pm");
+      await expect(page.locator("#ticket-visit-update")).toBeHidden();
+    } finally { release.resolve(); await close(); }
+  });
+}
 
 test("a saved body only shows the update notice when newer content is missing from the view", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);

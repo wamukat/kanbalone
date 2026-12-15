@@ -59,15 +59,14 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
   const markdown = createVisitMarkdown({ content, scroll, api });
   let scrollTops = { normal: 0, changes: 0 };
 
-  function isNormalStale(view) {
-    const tasks = displayedTasks({ requireCurrent: false });
-    return !matchesDetail(displayedTicket(), view.latest.state)
-      || (tasks != null && !matchesTasks(tasks, view.latest.state.tasks));
-  }
-
   function syncUpdateNotice() {
     const available = !session?.unavailable;
-    if (session?.normalStale) session.normalStale = isNormalStale(session);
+    if (session?.normalStale || session?.awaitingTasks) {
+      const tasks = displayedTasks({ requireCurrent: false });
+      session.awaitingTasks = tasks == null;
+      session.normalStale = !matchesDetail(displayedTicket(), session.latest.state)
+        || (tasks != null && !matchesTasks(tasks, session.latest.state.tasks));
+    }
     unavailableNotice.hidden = available;
     comparisonNotice.hidden = !(available && mode === "changes" && session?.didUpdate);
     const normalView = available && mode === "normal";
@@ -313,7 +312,9 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
         view.retryingSnapshot = false;
         view.unverified = false;
         view.latest = latest;
-        view.normalStale = isNormalStale(view);
+        // The opening Task read can finish after this snapshot. Recheck
+        // those rows when they arrive, even if the queued refresh fails.
+        view.awaitingTasks = true;
         syncUpdateNotice();
         if (viewing && mode === "normal" && view.normalStale) void refreshCurrentView(view);
       } catch (error) {
