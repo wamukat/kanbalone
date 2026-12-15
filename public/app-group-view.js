@@ -304,7 +304,12 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     return `<button type="button" class="ghost icon-button${extraClass ? " " + extraClass : ""}" data-group-action="${action}" aria-label="${label}" title="${label}">${icon(glyph)}</button>`;
   }
 
-  const createTicket = actionIcon("new-ticket", "Create ticket", "file-plus-2");
+  /** @param {string} action @param {string} wording @param {string} glyph */
+  function ticketAction(action, wording, glyph) {
+    return `<button type="button" class="ghost group-ticket-action action-with-icon" data-group-action="${action}">${icon(glyph)}<span>${esc(tr(wording))}</span></button>`;
+  }
+
+  const createTicket = ticketAction("new-ticket", "Create ticket", "file-plus-2");
   const matchedArchives = matchingIds ? tickets.filter(ticket => ticket.isArchived && matchingIds.has(ticket.id)).length : 0;
   const resultsLabel = filterStatus === "ready" && matchingIds && (selected || showUngrouped)
     ? [
@@ -326,7 +331,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     groupHeading(selected),
     description(),
     '<div class="group-ticket-toolbar">',
-    actionIcon("add", "Add existing tickets", "list-plus"),
+    ticketAction("add", "Add existing tickets", "list-plus"),
     `${createTicket}${resultStatus}${scope}</div>`,
     !selected.isActive
       ? `<p class="muted">${tr("This Group has no open tickets in the progress scope.")}</p>`

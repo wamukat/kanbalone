@@ -77,4 +77,69 @@ for (const locale of ["ja-JP", "en-US"]) {
       }
     } finally { await close(); await context.close(); }
   });
+
+  test(`Ticket detail reviews and saves the family in an existing Group (${locale})`, async ({ browser }) => {
+    const context = await browser.newContext({ locale });
+    const page = await context.newPage();
+    const { baseUrl, close } = await startTestApp(page);
+    try {
+      const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Release board", laneNames: ["Todo"] });
+      const path = `${baseUrl}/api/boards/${board.id}`;
+      const group = await (await page.request.post(`${path}/groups`, { data: { name: "Next release" } })).json();
+      const parent = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Parent" });
+      const child = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Child", parentTicketId: parent.id });
+      const archived = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Archived", isArchived: true });
+
+      await page.goto(`${baseUrl}/tickets/${archived.id}`);
+      await expect(page.locator(".ticket-group-meta")).toBeVisible();
+      await expect(page.locator("[data-ticket-add-to-group]")).toHaveCount(0);
+      await page.goto(`${baseUrl}/tickets/${child.id}`);
+      const add = page.getByRole("button", { name: locale === "ja-JP" ? "グループに追加" : "Add to Group", exact: true });
+      const select = page.locator('#ux-fields select[name="group-id"]');
+      const readTicket = async (id: number) => (await page.request.get(`${baseUrl}/api/tickets/${id}`)).json();
+      await add.click();
+      await expect(select).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(add).toBeFocused();
+
+      const review = async () => {
+        await add.click();
+        await select.selectOption(String(group.id));
+        await page.locator("#ux-submit-button").click();
+        await expect(page.locator("#ux-fields .group-impact-list li")).toHaveText([`#${parent.id} Parent`, `#${child.id} Child`]);
+      };
+      await review();
+      await page.locator("#ux-cancel-button").click();
+      await expect(add).toBeFocused();
+      expect((await readTicket(child.id)).groupId).toBeNull();
+
+      await review();
+      const concurrentChild = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "New child", parentTicketId: parent.id });
+      const stale = page.waitForResponse(response => response.request().method() === "PATCH" && response.url().endsWith("/group-memberships"));
+      await page.locator("#ux-submit-button").click();
+      expect((await stale).status()).toBe(409);
+      await expect(page.locator("#ux-error")).toBeVisible();
+      for (const id of [parent.id, child.id, concurrentChild.id]) expect((await readTicket(id)).groupId).toBeNull();
+      await page.locator("#ux-cancel-button").click();
+      await expect(add).toBeFocused();
+
+      await add.click();
+      await select.selectOption(String(group.id));
+      await page.locator("#ux-submit-button").click();
+      await expect(page.locator("#ux-fields .group-impact-list li")).toHaveCount(3);
+      await page.locator("#ux-submit-button").click();
+      const link = page.locator(`[data-ticket-group="${group.id}"]`);
+      await expect(link).toBeFocused();
+      for (const id of [parent.id, child.id, concurrentChild.id]) {
+        const saved = await readTicket(id);
+        expect(saved.groupId).toBe(group.id);
+        expect(saved.parentTicketId).toBe(id === parent.id ? null : parent.id);
+      }
+      await page.reload();
+      await expect(link).toHaveText(group.name);
+      await link.click();
+      await expect(page.locator(`[data-select-group="${group.id}"]`)).toHaveAttribute("aria-current", "true");
+      await expect(page.locator(`[data-group-ticket="${child.id}"]`)).toBeVisible();
+    } finally { await close(); await context.close(); }
+  });
 }

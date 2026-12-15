@@ -30,6 +30,9 @@ export function createTicketDetailRenderers(ctx) {
     const groupHistory = archivedGroupLabel && archivedGroup.name !== group?.name
       ? `<span class="muted">${ctx.escapeHtml(archivedGroupLabel)}</span>`
       : "";
+    const unassigned = ticket.isArchived
+      ? `<span class="muted">${t("Unassigned")}</span>`
+      : `<button type="button" class="ghost ticket-group-assign" data-ticket-add-to-group>${t("Add to Group")}</button>`;
     const children = ticket.children ?? [];
     const done = children.filter(child => child.isResolved).length;
     const total = children.length;
@@ -38,7 +41,7 @@ export function createTicketDetailRenderers(ctx) {
       : "";
     return `
       <div class="ticket-meta-row ticket-lane-meta">${icon("columns-3")}<span class="visually-hidden">${t("Lane:")}</span> <span>${ctx.escapeHtml(laneLabel)}</span></div>
-      <div class="ticket-meta-row ticket-group-meta">${icon("folder-tree")}<span class="visually-hidden">${t("Group:")}</span> ${groupLink || groupHistory ? groupLink + groupHistory : `<span class="muted">${t("Unassigned")}</span>`}</div>
+      <div class="ticket-meta-row ticket-group-meta">${icon("folder-tree")}<span class="visually-hidden">${t("Group:")}</span> ${groupLink || groupHistory ? groupLink + groupHistory : unassigned}</div>
       ${tags ? `<div class="ticket-meta-row ticket-tags-meta">${tags}</div>` : ""}
       ${childProgress}
     `;

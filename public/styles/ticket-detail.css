@@ -30,6 +30,12 @@
   min-width: 0;
 }
 
+.ticket-group-assign {
+  min-height: var(--control-height-compact);
+  padding: 0 var(--space-2);
+  font-size: inherit;
+}
+
 .ticket-lane-meta {
   color: var(--text);
 }

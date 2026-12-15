@@ -53,8 +53,8 @@ test("Group keeps the List alignment and shows both ticket actions at the top le
     await expect(removeIcon).toHaveAttribute("aria-hidden", "true");
     const add = page.getByRole("button", { name: "Add existing tickets", exact: true });
     const create = page.getByRole("button", { name: "Create ticket", exact: true });
-    await expect(add).toBeVisible();
-    await expect(create).toBeVisible();
+    await expect(add).toHaveText("Add existing tickets");
+    await expect(create).toHaveText("Create ticket");
     const rowBeforeHover = await title.boundingBox();
     const addBeforeHover = await add.boundingBox();
     await add.hover();

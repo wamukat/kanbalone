@@ -32,6 +32,10 @@ export default {
   "This MR/PR is already linked to this ticket.": "このMR/PRは既にこのチケットに紐づいています。",
   "This link changed. Cancel and reopen the confirmation.": "紐づけが変更されました。キャンセルして確認画面を開き直してください。",
   "This ticket changed. Close and reopen the dialog.": "対象チケットが変わりました。ダイアログを開き直してください。",
+  "Add to Group": "グループに追加",
+  "Select a Group": "グループを選択",
+  "Add these tickets to “{name}”?": "表示中のチケットを「{name}」に追加しますか？",
+  "Ticket relationships or Group membership changed. Cancel and review again.": "親子関係またはグループ所属が変わりました。キャンセルして確認し直してください。",
   "Link saved, but the view could not refresh. Reload to continue.": "紐づけの変更は保存されましたが、表示を更新できませんでした。再読み込みしてください。",
 
   "Diff details": "差分の詳細",
