@@ -1,12 +1,18 @@
 .add-ticket-button {
   flex: 0 0 auto;
   width: calc(100% - 1.5rem);
-  height: 2.1rem;
+  height: var(--control-height-compact);
   margin: 0 0.75rem 0.75rem;
   border-color: transparent;
   background: transparent;
   color: var(--text-muted);
   font-size: var(--font-size-body);
+}
+
+.add-ticket-guided {
+  gap: var(--space-1);
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .add-ticket-button:hover {
