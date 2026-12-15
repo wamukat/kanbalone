@@ -4,14 +4,14 @@
   border-radius: var(--radius-control);
   overflow: hidden;
   background: color-mix(in srgb, var(--surface-1) 92%, transparent);
-  min-height: 2.45rem;
+  min-height: var(--control-height-toolbar);
 }
 
 .filter-toggle button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
+  gap: var(--space-1);
   border: none;
   border-right: 1px solid var(--line);
   border-radius: 0;
@@ -59,9 +59,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  min-height: 2.45rem;
-  padding: 0 0.75rem;
+  gap: var(--space-1);
+  min-height: var(--control-height-toolbar);
+  padding: 0 var(--space-2);
   color: var(--muted);
 }
 
@@ -70,8 +70,8 @@
 }
 
 .toolbar-reset-filters {
-  min-height: 2.45rem;
-  padding: 0 0.75rem;
+  min-height: var(--control-height-toolbar);
+  padding: 0 var(--space-2);
   border-color: color-mix(in srgb, var(--accent) 30%, transparent);
   background: color-mix(in srgb, var(--accent) 7%, transparent);
   color: var(--accent);
@@ -99,8 +99,8 @@
 
 @container toolbar-filter-bar (max-width: 680px) {
   .toolbar-reset-filters {
-    width: 2.45rem;
-    min-width: 2.45rem;
+    width: var(--control-height-toolbar);
+    min-width: var(--control-height-toolbar);
     padding: 0;
   }
 

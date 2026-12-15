@@ -200,7 +200,7 @@
 }
 .group-ticket-toolbar {
   justify-content: flex-start;
-  min-height: 32px;
+  min-height: var(--control-height-compact);
   margin: var(--space-4) 0 var(--space-2);
   gap: var(--space-2);
 }
@@ -238,12 +238,14 @@
   white-space: nowrap;
 }
 .group-ticket-table {
-  --group-ticket-columns: minmax(0, 1fr) 86px 62px 34px;
+  /* Allow a short lane name beside the two reserved status slots. */
+  --group-lane-width: 8rem;
+  --group-ticket-columns: minmax(0, 1fr) var(--group-lane-width) 62px 34px;
   min-width: 0;
   margin-top: var(--space-2);
 }
 :lang(en) .group-ticket-table {
-  --group-ticket-columns: minmax(0, 1fr) 86px 80px 34px;
+  --group-ticket-columns: minmax(0, 1fr) var(--group-lane-width) 88px 34px;
 }
 .group-ticket-table .group-list-header,
 .group-ticket-table .group-ticket-row {
@@ -558,15 +560,6 @@
 /* Context-only archived parents use the same metrics as ordinary ticket links. */
 .group-ticket-context .group-ticket-title {
   color: var(--text-muted);
-}
-
-.group-ticket-toolbar > .group-text-action,
-.toolbar-filters > .filter-text-action {
-  border-color: var(--line);
-}
-.group-ticket-toolbar > .group-text-action:hover,
-.toolbar-filters > .filter-text-action:hover {
-  border-color: var(--accent);
 }
 
 :lang(ja) .group-list-controls { column-gap: var(--space-2); }

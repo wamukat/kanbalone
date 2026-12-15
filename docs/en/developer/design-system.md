@@ -83,6 +83,15 @@ Scale:
 | Metadata | 12px | 400 |
 | Tiny counter | 11px | 600 |
 
+## Ticket states and action hierarchy
+
+Make outstanding work easy to spot when scanning tickets.
+
+- Kanban, List, Group and detail use `isResolved` to mute priority. Preserve each level's symbol, accessible name and badge text. Restore color on reopening. Archiving alone does not imply completion.
+- Keep the check mark and category tags recognizable in their own colors. Keep editing choices and available actions visibly enabled.
+- Align search and filters to `--control-height-toolbar`. Use `--control-height-compact` (32px minimum) for secondary list actions. Allow 4px between an icon and its label, 8px between controls and 12px on either side of a list action row. Distinguish pressed filters with a background and underline, keyboard focus with an outline.
+- Reuse the same component for the same action. Views own positioning and wrapping. Record exceptions in the component contract and compare open, resolved, pressed and keyboard states in both themes.
+
 ## Spacing, Radius, Shadows
 
 Use a 4px spacing base.

@@ -74,7 +74,7 @@ button:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
+  gap: var(--space-1);
 }
 
 .action-with-icon .icon {

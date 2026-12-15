@@ -37,7 +37,7 @@
   padding: 0.5rem 0.7rem;
   padding-inline-end: calc(0.7rem + var(--list-viewport-gutter, 0px));
   background: color-mix(in srgb, var(--accent) 8%, transparent);
-  color: var(--muted);
+  color: color-mix(in srgb, var(--text-muted) 80%, var(--text-strong));
   font-size: var(--font-size-label);
   font-weight: var(--font-weight-semibold);
 }
@@ -75,7 +75,8 @@
 .list-sort-button {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--space-1);
+  min-height: var(--control-height-compact);
   min-width: 0;
   width: fit-content;
   max-width: 100%;
@@ -208,13 +209,6 @@
 
 .list-priority-cell .ticket-priority-badge {
   max-width: 100%;
-}
-
-.list-grid .list-row.resolved .list-priority-cell .ticket-priority-badge {
-  color: color-mix(in srgb, var(--text-muted) 80%, var(--text-strong));
-  background: var(--surface-inset);
-  border-color: var(--border-strong);
-  filter: grayscale(1);
 }
 
 .list-grid .list-row.resolved.archived .list-priority-cell .ticket-priority-badge {

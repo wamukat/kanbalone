@@ -21,7 +21,10 @@ test("wide list titles keep the same tickets, hierarchy, sort and selection", as
     const order = () => page.locator("[data-list-row-ticket-id]").evaluateAll(rows => rows.map(element => element.getAttribute("data-list-row-ticket-id")));
     await expect(wide).toBeVisible();
     const defaultWidth = await titleWidth();
+    const wideBounds = await wide.boundingBox();
     await checkbox.check();
+    await expect(page.locator(".list-selected-actions")).toBeVisible();
+    expect(await wide.boundingBox()).toEqual(wideBounds);
     await wide.press("Enter");
     await expect(wide).toBeFocused();
     await expect(wide).toHaveAttribute("aria-pressed", "true");
@@ -175,14 +178,16 @@ function priorityColors(badge: Locator) {
     canvas.width = 3;
     canvas.height = 1;
     const ctx = canvas.getContext("2d")!;
+    // Open badges can be translucent. Composite them over the List surface.
+    ctx.fillStyle = getComputedStyle(element.closest(".list-board")!).backgroundColor;
+    ctx.fillRect(0, 0, 3, 1);
+    ctx.fillStyle = getComputedStyle(element.closest(".list-row")!).backgroundColor;
+    ctx.fillRect(0, 0, 2, 1);
     ctx.filter = style.filter;
     ctx.fillStyle = style.color;
     ctx.fillRect(0, 0, 1, 1);
     ctx.fillStyle = style.backgroundColor;
     ctx.fillRect(1, 0, 1, 1);
-    ctx.filter = "none";
-    ctx.fillStyle = getComputedStyle(element.closest(".list-board")!).backgroundColor;
-    ctx.fillRect(2, 0, 1, 1);
     const pixels = ctx.getImageData(0, 0, 3, 1).data;
     const gray = pixels[0] === pixels[1] && pixels[1] === pixels[2]
       && pixels[4] === pixels[5] && pixels[5] === pixels[6];
@@ -258,6 +263,7 @@ for (const [language, theme] of [["en", "light"], ["ja", "dark"]] as const) {
         await expect(resolvedBadge).toHaveText(label!);
         await expect(resolvedBadge.locator("use")).toHaveAttribute("href", `/icons.svg#${icon}`);
         await expect(badge(open.id)).toHaveCSS("filter", "none");
+        expect((await priorityColors(badge(open.id))).contrast).toBeGreaterThanOrEqual(4.5);
         const visual = await priorityColors(resolvedBadge);
         expect(visual.gray).toBe(true);
         expect(visual.contrast).toBeGreaterThanOrEqual(4.5);
@@ -283,7 +289,12 @@ for (const [language, theme] of [["en", "light"], ["ja", "dark"]] as const) {
       if (language === "en") {
         await page.locator('[data-view-mode="group"]').click();
         const groupRow = page.locator(`.group-ticket-row[data-group-row-id="${urgent.done.id}"]`);
-        await expect(groupRow.locator(".ticket-priority-badge")).toHaveCSS("filter", "none");
+        await expect(groupRow.locator(".ticket-priority-badge")).toHaveCSS("filter", "grayscale(1)");
+        const openGroupRow = page.locator(`.group-ticket-row[data-group-row-id="${urgent.open.id}"]`);
+        await expect(openGroupRow.locator(".ticket-priority-badge")).toHaveCSS("filter", "none");
+        await groupRow.locator(".group-ticket-title").press("Enter");
+        await expect(page.locator("[data-detail-edit=priority] .ticket-priority-badge")).toHaveCSS("filter", "grayscale(1)");
+        await page.keyboard.press("Escape");
         expect((await groupRow.boundingBox())!.height).toBeGreaterThanOrEqual(76);
         await page.locator('[data-view-mode="list"]').click();
         const saved = await updateTicket(page.request, baseUrl, urgent.open.id, { laneId: completion.id });
