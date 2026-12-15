@@ -120,8 +120,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.45rem;
-  height: 1.45rem;
+  width: 24px;
+  height: 24px;
   border: none;
   border-radius: var(--radius-control);
   background: transparent;
@@ -136,8 +136,8 @@
 }
 
 .search-clear-button:focus-visible {
-  outline: none;
-  box-shadow: var(--control-focus-ring);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .search-clear-button[hidden] {

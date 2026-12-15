@@ -70,3 +70,10 @@
   color: var(--text-muted);
   font-weight: var(--font-weight-semibold);
 }
+
+/* De-emphasize only the title. Keep tags and priority readable on tinted rows. */
+.ticket-table-row:is(.archived, .group-ticket-archived) .ticket-hierarchy-open,
+.ticket-card.archived .ticket-link {
+  color: color-mix(in srgb, var(--text-muted) 85%, var(--text-strong));
+  font-weight: var(--font-weight-regular);
+}

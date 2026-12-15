@@ -590,8 +590,7 @@
 .group-ticket-row.group-ticket-resolved:not(.group-ticket-context) {
   background: var(--resolved-row-bg);
 }
-.group-ticket-resolved .group-ticket-title,
-.group-ticket-archived .group-ticket-title {
+.group-ticket-resolved .group-ticket-title {
   color: var(--text-muted);
   font-weight: var(--font-weight-regular);
 }

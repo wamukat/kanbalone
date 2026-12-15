@@ -211,11 +211,6 @@
   max-width: 100%;
 }
 
-.list-grid .list-row.resolved.archived .list-priority-cell .ticket-priority-badge {
-  /* Keep the label legible through the archived row's opacity. */
-  color: var(--text-strong);
-}
-
 .list-status-cell {
   display: inline-flex;
   flex-wrap: wrap;
@@ -344,8 +339,4 @@
     color: var(--muted);
     font-size: var(--font-size-label);
   }
-}
-
-.list-row.archived {
-  opacity: 0.74;
 }

@@ -31,7 +31,7 @@
 }
 
 .ticket-status-icon-archived {
-  border-color: var(--border-soft);
-  color: var(--text-subtle);
+  border-color: var(--border-strong);
+  color: var(--text-muted);
   background: color-mix(in srgb, var(--surface-inset) 82%, transparent);
 }

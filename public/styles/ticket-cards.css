@@ -300,9 +300,6 @@
   color: var(--text-muted);
   filter: grayscale(1);
 }
-.ticket-card.resolved.archived .ticket-priority-icon {
-  color: var(--text-strong);
-}
 .ticket-card-meta-icons .icon {
   width: var(--icon-size-default);
   height: var(--icon-size-default);
@@ -331,8 +328,4 @@
   font-size: var(--font-size-meta);
   line-height: var(--line-height-body);
   overflow-wrap: anywhere;
-}
-
-.ticket-card.archived {
-  opacity: 0.74;
 }
