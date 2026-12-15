@@ -83,6 +83,9 @@
 .inbox-row:hover { background: var(--panel-strong); }
 .inbox-row[aria-pressed="true"] { background: var(--accent-soft); border-inline-start-color: var(--accent); }
 .inbox-row:focus-visible { outline-offset: -3px; }
+.inbox-row:is([aria-pressed="true"], :hover) :is(.inbox-row-meta, .inbox-row-excerpt) {
+  color: var(--text-muted-on-tint);
+}
 .inbox-row-meta, .inbox-row-excerpt, .inbox-ticket-meta, .inbox-reason, .inbox-request-label, .inbox-history-note {
   color: var(--muted);
   font-size: var(--font-size-label);

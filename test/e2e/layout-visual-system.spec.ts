@@ -2,11 +2,61 @@ import { expect, test } from "@playwright/test";
 
 import {
   createBoard,
+  createCompletionLane,
   createTag,
   createTicket,
   startTestApp,
   showCurrentTicket,
 } from "./helpers.js";
+
+test("small metadata stays readable on tinted group, detail and inbox surfaces", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Contrast", laneNames: ["Todo"] });
+    const done = await createCompletionLane(page.request, baseUrl, board.id);
+    const group = await (await page.request.post(`${baseUrl}/api/boards/${board.id}/groups`, { data: { name: "Group" } })).json();
+    const completed = await createTicket(page.request, baseUrl, board.id, { title: "Finished", groupId: group.id, laneId: done.id });
+    const open = await createTicket(page.request, baseUrl, board.id, { title: "Open", groupId: group.id, laneId: lanes[0].id });
+    await page.request.post(`${baseUrl}/api/tickets/${open.id}/comments`, { data: { bodyMarkdown: "Update" } });
+    const view = await (await page.request.post(baseUrl + "/api/custom-views", { data: {
+      name: "Inbox", scope: "all", boardIds: [], rules: [{ boardId: board.id, mode: "all", tagIds: [] }],
+      completion: "open", presentation: "inbox", sort: "latest_comment_asc", showBody: false, showLatestComment: false,
+    } })).json();
+    async function check(selector: string) {
+      const label = page.locator(selector).first();
+      await expect(label).toBeVisible();
+      const ratio = await label.evaluate(el => {
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d")!;
+        const layers = [];
+        for (let node: Element | null = el; node; node = node.parentElement) layers.unshift(getComputedStyle(node).backgroundColor);
+        const luminance = (color: string) => {
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+          const rgb = ctx.getImageData(0, 0, 1, 1).data;
+          return [0.2126, 0.7152, 0.0722].reduce((sum, weight, i) => {
+            const v = rgb[i] / 255;
+            return sum + weight * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+          }, 0);
+        };
+        const bg = layers.map(luminance).at(-1)!;
+        const fg = luminance(getComputedStyle(el).color);
+        return (Math.max(bg, fg) + 0.05) / (Math.min(bg, fg) + 0.05);
+      });
+      expect(ratio, selector).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(`${baseUrl}/boards/${board.id}/group`);
+      await check(".group-choice.selected small");
+      await page.goto(`${baseUrl}/tickets/${completed.id}`);
+      await check(".ticket-state-pill-resolved");
+      await page.goto(`${baseUrl}/inbox/${view.id}`);
+      await check('.inbox-row[aria-pressed="true"] .inbox-row-meta');
+      await check('.inbox-row[aria-pressed="true"] .inbox-row-excerpt');
+    }
+  } finally { await close(); }
+});
 
 test("core typography follows the design system scale", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);

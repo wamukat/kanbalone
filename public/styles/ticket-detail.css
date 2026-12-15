@@ -623,13 +623,13 @@ a.ticket-external-reference-ref:hover {
 
 .ticket-state-pill-resolved {
   background: var(--surface-inset);
-  color: var(--text-muted);
+  color: var(--text-muted-on-tint);
   border-color: color-mix(in srgb, var(--text-muted) 18%, transparent);
 }
 
 .ticket-state-pill-archived {
   background: color-mix(in srgb, var(--surface-inset) 82%, transparent);
-  color: var(--text-muted);
+  color: var(--text-muted-on-tint);
   border-color: var(--border-soft);
 }
 

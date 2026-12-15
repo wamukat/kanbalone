@@ -1,6 +1,5 @@
 .list-grid {
   --list-row-min-height: 52px;
-  --list-selection-muted: color-mix(in srgb, var(--text-muted) 80%, var(--text-strong));
   --list-columns:
     20px minmax(0, 2.8fr) minmax(85px, 0.8fr) minmax(120px, 1.1fr)
     80px 88px 48px;
@@ -262,8 +261,8 @@
 }
 
 :where(:root[data-color-scheme="light"]) .list-grid .list-row.is-selected {
-  --text-muted: var(--list-selection-muted);
-  --muted: var(--list-selection-muted);
+  --text-muted: var(--text-muted-on-tint);
+  --muted: var(--text-muted-on-tint);
 }
 
 /* Focus is distinct from the checkboxes used for bulk selection. */
