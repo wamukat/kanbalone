@@ -261,6 +261,7 @@ In Kanban or List, press **↓** in the search field to select a displayed ticke
 - **Kanban**: use ↑↓ within a lane and ←→ between lanes. Lanes with no matching tickets are skipped.
 - **Enter**: open the selected ticket.
 - **M**: choose another lane in the same board for the focused ticket. Select a lane and press **Ctrl+Enter** (**⌘+Enter** on Mac), or Tab to **Move**. **Esc** cancels. This does not move the other selected List tickets.
+- In List, select tickets and press **Shift+M** on a title or checkbox to focus **Move**. Press **Enter** to choose a destination for the selection.
 - **Esc**: close the detail and return to the same ticket and scroll position. Press it again on the ticket to return to search.
 
 Your filters stay in place, so you can continue to the next ticket. If the original ticket is no longer displayed, focus returns to search. Use **Show more** to reveal more tickets in a completion lane.

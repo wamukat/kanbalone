@@ -26,7 +26,9 @@ function renderSelectedActions(tickets, selectedTicketIds, hasMoveTarget) {
   const openCount = selectedTickets.length - archivedCount;
   const buttons = [actionIcon("list-clear-selection", "", tr("Clear selection"), "x")];
   if (hasMoveTarget && !archivedCount) {
-    buttons.push(actionIcon("list-bulk-move", 'data-bulk-move-board="true"', tr("Move"), "columns-3"));
+    buttons.push(`<button type="button" id="list-bulk-move" class="list-action-button ghost filter-text-action"
+      data-bulk-move-board="true" aria-keyshortcuts="Shift+m" title="${tr("Move")} (Shift+M)">
+      ${icon("columns-3")}<span>${tr("Move")}</span><kbd aria-hidden="true">Shift+M</kbd></button>`);
   }
   if (openCount) {
     const label = tr(openCount === 1 ? "Archive {count} ticket" : "Archive {count} tickets", { count: openCount });

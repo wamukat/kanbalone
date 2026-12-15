@@ -38,6 +38,20 @@
   flex: 0 0 auto;
 }
 
+#list-bulk-move {
+  border-color: var(--line);
+  color: var(--accent);
+}
+
+#list-bulk-move kbd {
+  font: inherit;
+  color: var(--text-muted);
+}
+
+@container (max-width: 900px) {
+  #list-bulk-move kbd { display: none; }
+}
+
 #list-wide-titles,
 #list-create-ticket {
   flex: 0 0 auto;

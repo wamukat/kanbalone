@@ -17,6 +17,7 @@ export function initializeShortcutHelp() {
     section('Across the screen', [
       ['N', 'Create a ticket on the current board'],
       ['/', 'Focus the visible search field'],
+      ['↓', 'Go from search to the first ticket (Kanban / List)'],
       ['?', 'Open keyboard shortcuts'],
     ]),
     section('On a ticket', [
@@ -24,6 +25,7 @@ export function initializeShortcutHelp() {
       ['← →', 'Move between lanes (Kanban)'],
       ['Enter', 'Open the focused ticket'],
       ['M', 'Move the focused ticket to a lane (Kanban / List)'],
+      ['Shift + M', 'Focus Move for selected tickets from a List title or checkbox'],
       ['Esc', 'Return to search (Kanban / List)'],
     ]),
     section('While editing', [
