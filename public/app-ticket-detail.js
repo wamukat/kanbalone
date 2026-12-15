@@ -10,6 +10,7 @@ export function createTicketDetailModule(ctx) {
   const { state, elements } = ctx;
   let activeInlineEdit = null;
   let expandedStateAction = null;
+  let bodySaveFailure = null;
   const pendingExternalReferences = new Set();
   const renderers = createTicketDetailRenderers({ ...ctx,
     isExternalReferenceRefreshing: kind => pendingExternalReferences.has(`${state.dialogTicket?.id}:${kind}`),
@@ -339,7 +340,23 @@ export function createTicketDetailModule(ctx) {
       return;
     }
     expandedStateAction = null;
-    await ctx.updateDialogTicket(patch, savedMessage);
+    return ctx.updateDialogTicket(patch, savedMessage);
+  }
+
+  async function saveInlineBody(bodyMarkdown) {
+    const ticketId = state.dialogTicket?.id;
+    const isCurrent = ctx.captureDialogScope();
+    try {
+      const updated = await updateInlineTicket({ bodyMarkdown });
+      if (updated && bodySaveFailure?.ticketId === ticketId) {
+        bodySaveFailure.dismiss();
+        bodySaveFailure = null;
+      }
+    } catch (error) {
+      if (isCurrent()) {
+        bodySaveFailure = { ticketId, dismiss: ctx.showToast(error.message, "error") };
+      }
+    }
   }
 
   function renderBodyEditor() {
@@ -547,7 +564,7 @@ export function createTicketDetailModule(ctx) {
     if (target.closest("[data-detail-save-body]")) {
       const input = bodyInput();
       if (!ctx.imageAttachments.canSave(input)) return;
-      updateInlineTicket({ bodyMarkdown: input?.value ?? "" }).catch((error) => ctx.showToast(error.message, "error"));
+      void saveInlineBody(input?.value ?? "");
     }
   }
 
