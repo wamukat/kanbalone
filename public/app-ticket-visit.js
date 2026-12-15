@@ -26,6 +26,13 @@ function matchesDetail(ticket, state) {
   });
 }
 
+function matchesTasks(tasks, shown) {
+  return tasks.length === shown.length && tasks.every((task, i) => {
+    const item = shown[i];
+    return task.number === item.number && task.bodyMarkdown === item.bodyMarkdown && task.done === item.done;
+  });
+}
+
 export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showActivity, refreshNormal, displayedTicket, displayedTasks }) {
   const controls = dialog.querySelector("#ticket-visit-controls");
   const toggle = dialog.querySelector("#ticket-visit-toggle");
@@ -38,6 +45,7 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
   const updateNotice = dialog.querySelector("#ticket-visit-update");
   const unavailableNotice = updateNotice.querySelector("[data-visit-unavailable]");
   const comparisonNotice = updateNotice.querySelector("[data-visit-comparison-range]");
+  const currentNotice = updateNotice.querySelector("[data-visit-current-update]");
   const storageNotice = dialog.querySelector("#ticket-visit-storage");
   const scroll = dialog.querySelector(".editor-scroll");
   const gutter = createVisitGutter({ dialog, normal, displayedTicket, scroll, api });
@@ -49,6 +57,21 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
   let fullText = [];
   const markdown = createVisitMarkdown({ content, scroll, api });
   let scrollTops = { normal: 0, changes: 0 };
+
+  function isNormalStale(view) {
+    const tasks = displayedTasks();
+    return !matchesDetail(displayedTicket(), view.latest.state)
+      || (tasks != null && !matchesTasks(tasks, view.latest.state.tasks));
+  }
+
+  function syncUpdateNotice() {
+    const available = !session?.unavailable;
+    if (session?.normalStale) session.normalStale = isNormalStale(session);
+    unavailableNotice.hidden = available;
+    comparisonNotice.hidden = !(available && mode === "changes" && session?.didUpdate);
+    currentNotice.hidden = !(available && mode === "normal" && session?.normalStale);
+    updateNotice.hidden = unavailableNotice.hidden && comparisonNotice.hidden && currentNotice.hidden;
+  }
 
   function applyMode() {
     normal.hidden = !viewing || mode !== "normal";
@@ -62,6 +85,7 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
       notices.prepend(updateNotice);
       notices.append(storageNotice);
     }
+    syncUpdateNotice();
     gutter.show(viewing && mode === "normal");
   }
 
@@ -71,7 +95,7 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
     mode = next;
     applyMode();
     scroll.scrollTop = scrollTops[mode];
-    if (mode === "normal" && session?.didUpdate) refreshCurrentView(session);
+    if (mode === "normal" && session?.normalStale) void refreshCurrentView(session);
   }
 
   function reveal(target, section = target) {
@@ -111,7 +135,11 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
   function syncTaskProgress(summary) {
     if (session?.result?.current && summary) {
       const view = session;
-      queueMicrotask(() => writeOutcome(view));
+      queueMicrotask(() => {
+        if (!view.isCurrent()) return;
+        writeOutcome(view);
+        syncUpdateNotice();
+      });
     }
     taskProgress.textContent = summary ? `${summary.done}/${summary.total}` : "";
     taskProgress.hidden = !summary;
@@ -128,14 +156,12 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
     const tasks = displayedTasks();
     if (!tasks || view.didUpdate) return;
     const shown = view.result.current.state;
-    const matchesTasks = tasks.length === shown.tasks.length && tasks.every((task, i) => {
-      const item = shown.tasks[i];
-      return task.number === item.number && task.bodyMarkdown === item.bodyMarkdown && task.done === item.done;
-    });
-    if (!matchesTasks || !matchesDetail(displayedTicket(), shown)) {
+    if (!matchesTasks(tasks, shown.tasks) || !matchesDetail(displayedTicket(), shown)) {
       view.didUpdate = true;
+      view.latest = view.result.current;
+      view.normalStale = true;
       gutter.invalidate();
-      updateNotice.hidden = false;
+      syncUpdateNotice();
       return;
     }
     view.saving = true;
@@ -171,9 +197,6 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
     hasBaseline = false;
     scrollTops = { normal: 0, changes: 0 };
     render({ kind: "loading" });
-    updateNotice.hidden = true;
-    unavailableNotice.hidden = true;
-    comparisonNotice.hidden = false;
     storageNotice.hidden = true;
     applyMode();
   }
@@ -191,12 +214,14 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
   }
 
   async function refreshCurrentView(view) {
-    if (view.normalRefreshed || view.refreshingNormal) return;
+    if (view.unavailable || view.normalRefreshed === view.latest || view.refreshingNormal) return;
+    const snapshot = view.latest;
     view.refreshingNormal = true;
     try {
-      view.normalRefreshed = Boolean(await refreshNormal());
+      if (await refreshNormal()) view.normalRefreshed = snapshot;
     } finally {
       view.refreshingNormal = false;
+      if (view.isCurrent()) syncUpdateNotice();
     }
   }
 
@@ -252,7 +277,7 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
 
   function scheduleUpdateCheck() {
     const view = session;
-    if (!view || !view.isCurrent() || !updateNotice.hidden) return;
+    if (!view || !view.isCurrent() || view.unavailable) return;
     view.checkQueued = true;
     if (!view.result?.current || view.checking || view.checkTimer) return;
     view.checkTimer = setTimeout(async () => {
@@ -260,21 +285,37 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
       if (!view.isCurrent()) return;
       view.checking = true;
       view.checkQueued = false;
+      let needsSnapshot = false;
       try {
-        const latest = await api(view.url + "?metadataOnly=true", { signal: view.controller.signal });
-        const shown = view.result.current;
-        if (view.isCurrent() && latest.series === shown.series && latest.fingerprint !== shown.fingerprint) {
-          view.didUpdate = true;
-          gutter.invalidate();
-          updateNotice.hidden = false;
-          if (viewing && mode === "normal") void refreshCurrentView(view);
+        const options = { signal: view.controller.signal };
+        const metadata = await api(view.url + "?metadataOnly=true", options);
+        const checked = view.latest ?? view.result.current;
+        if (!view.isCurrent() || metadata.series !== checked.series) return;
+        if (metadata.fingerprint === checked.fingerprint) {
+          view.retryingSnapshot = false;
+          return;
         }
+        needsSnapshot = true;
+        const latest = await api(view.url, options);
+        if (!view.isCurrent() || latest.ticketId !== view.ticketId
+          || latest.series !== checked.series || compareVisitOrder(latest, checked) < 0
+          || latest.fingerprint === checked.fingerprint) return;
+        view.retryingSnapshot = false;
+        view.latest = latest;
+        view.didUpdate = true;
+        view.normalStale = isNormalStale(view);
+        gutter.invalidate();
+        syncUpdateNotice();
+        if (viewing && mode === "normal" && view.normalStale) void refreshCurrentView(view);
       } catch (error) {
-        if (view.isCurrent() && error.status === 404) {
+        if (!view.isCurrent()) return;
+        if (error.status === 404) {
+          view.unavailable = true;
           gutter.invalidate();
-          comparisonNotice.hidden = true;
-          unavailableNotice.hidden = false;
-          updateNotice.hidden = false;
+          syncUpdateNotice();
+        } else if (needsSnapshot && !view.retryingSnapshot) {
+          view.retryingSnapshot = true;
+          view.checkQueued = true;
         }
       } finally {
         view.checking = false;
@@ -316,5 +357,5 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
     }));
   }, true);
 
-  return { open, reset, setViewing, scheduleUpdateCheck, syncTaskProgress, syncRelationLink };
+  return { open, reset, setViewing, scheduleUpdateCheck, syncTaskProgress, syncRelationLink, syncUpdateNotice };
 }

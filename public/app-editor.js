@@ -427,6 +427,7 @@ export function createEditorModule(ctx) {
       detailModule.setDetailTab("comments");
       detailModule.setBodyTab("local");
     }
+    visitModule.syncUpdateNotice();
   }
 
   function hydrateEditorForm(ticket) {
@@ -520,13 +521,14 @@ export function createEditorModule(ctx) {
     };
     if (isBusy()) return null;
     const isCurrent = captureDialogScope();
+    const displayed = state.dialogTicket;
     const request = ++activityRequest;
     const [ticket, activityPayload, eventsPayload] = await Promise.all([
       savedTicket ?? ctx.api(`/api/tickets/${ticketId}`),
       ctx.api(`/api/tickets/${ticketId}/activity?compact=true`).catch(() => ({ activity: null })),
       ctx.api(`/api/tickets/${ticketId}/events`).catch(() => ({ events: [] })),
     ]);
-    if (!isCurrent() || isBusy()) return null;
+    if (!isCurrent() || isBusy() || (onlyIfPristine && state.dialogTicket !== displayed)) return null;
     if (ticket.boardId !== state.activeBoardId) throw new Error(t("Ticket moved to a different board. Reopen it from the updated list."));
     if (savedTicket && state.boardDetail?.board.id === ticket.boardId) {
       // The committed payload may have tags that the board refresh has not loaded yet.
