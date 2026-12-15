@@ -257,7 +257,6 @@ export default {
   "Selection or filters changed. Select the tickets again.": "選択または条件が変わりました。課題を選び直してください。",
   "The ticket is no longer in the current results": "課題が現在の絞り込み結果にありません",
   "Ticket created. It is hidden by the current filters.": "チケットを作成しました。現在の絞り込み条件では表示されません。",
-  "Open created ticket": "作成したチケットを開く",
   "No tickets match the current filters.": "絞り込み条件に一致するチケットがありません。",
   "Could not read this file. Choose a Kanbalone board export in JSON format.": "ファイルを読み込めませんでした。Kanbaloneから書き出したJSONファイルを選んでください。",
   "This file could not be imported. Choose a valid Kanbalone board export.": "ファイルを取り込めませんでした。Kanbaloneから書き出した有効なファイルを選んでください。",

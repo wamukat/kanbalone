@@ -16,7 +16,7 @@ test("a ticket created outside Kanban search remains reachable with the search i
     await page.keyboard.press("n");
     await page.locator("#ticket-title").fill("Publish");
     await page.locator("#save-ticket-button").click();
-    await expect(page.locator("#toast a")).toHaveText("Open created ticket");
+    await expect(page.locator("#toast a")).toHaveText("Open #1 · Publish");
     const route = await page.evaluate(() => performance.timeOrigin);
     await page.locator("#toast a").click();
     await showCurrentTicket(page);

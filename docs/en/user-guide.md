@@ -27,7 +27,7 @@ Press an information (i) button to read a short explanation in a balloon beside 
 Textarea help sits inside the bottom-right corner, with space reserved so it does not cover text or the resize handle. Other information buttons sit beside their headings. Comment actions share one row: attach patch on the left, close input and send on the right. Task input uses the same right-aligned × and send icon buttons for cancel and submit. Opening patch input focuses the patch textarea; folding it keeps the draft.
 
 - **Kanban**: drag tickets between lanes as work progresses.
-- **List**: review tickets in a table and act on several at once. Choose **Create ticket** above the table to add a ticket to the first lane. If filters hide the new ticket, you can open it from the creation notice.
+- **List**: review tickets in a table and act on several at once. Choose **Create ticket** above the table to add a ticket to the first lane. If filters hide the new ticket, select its number and title in the notice to open it directly. After dismissing the notice, choose **Clear all** and search by title or ticket number.
 - **Group**: see tickets with a shared purpose together.
 - **Flow**: see dependencies and the planned order of work.
 
