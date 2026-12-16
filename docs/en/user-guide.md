@@ -6,9 +6,9 @@ Kanbalone is a local board for developers working solo or with AI. Keep research
 
 ## Find a task
 
-- [Work on a ticket](./tickets.md) — Notes, Tasks, comments and change history
-- [Find and move tickets](./organize.md) — Search, tags, List, bulk actions and restore
-- [Groups and Flow](./planning.md) — Track progress and follow dependencies
+- <a id="5-read-a-ticket"></a>[Work on a ticket](./tickets.md) — Notes, Tasks, comments and change history
+- <a id="find-and-open-tickets-with-the-keyboard"></a>[Find and move tickets](./organize.md) — Search, tags, List, bulk actions and restore
+- <a id="13-organize-work-with-groups"></a>[Groups and Flow](./planning.md) — Track progress and follow dependencies
 - [Respond in an inbox](./inbox.md) — Review requests across boards and set up actions
 - [Connect external issues](./remote.md) — GitHub, GitLab, Redmine and PR or MR links
 - <a id="implementation-records"></a>[Record code changes](./records.md) — Attach a patch or post from Git
