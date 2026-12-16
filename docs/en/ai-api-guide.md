@@ -1,6 +1,6 @@
 # Kanbalone API guide
 
-Use `curl` to choose a board, create a ticket and mark it complete. Stop after step 2 if you only want to read data.
+Use `curl` to choose a board, create a ticket and mark it complete. With an existing board, the first two steps are read-only.
 
 <a id="recommended-workflow"></a>
 ## 1. Check the connection
@@ -14,6 +14,8 @@ curl -fsS "$BASE/api/boards"
 ```
 
 Check `version` in the first response. Pick a board’s `id` from `boards` in the second. Replace the example IDs below with your own.
+
+If `boards` is empty, [create a board](./api-examples.md#create-board) before listing boards again.
 
 ## 2. Check lanes and tickets
 

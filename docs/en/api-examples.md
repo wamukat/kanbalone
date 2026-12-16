@@ -107,7 +107,7 @@ Read the data you intend to edit and send its quoted `ETag` as `If-Match` with t
 | Required | Ticket archive/restore and full child-set replacement, Task body edit and delete, Group edit and delete, Custom View replace and delete, completion and progress-excluded lane selections |
 | Optional for compatibility | Other ticket PATCH, transition and delete, completion-only Task PATCH, comment PATCH and delete |
 
-Stale conditions return 412 and missing required conditions return 428. `If-Match: *` cannot verify a version. Send any required confirmation tokens for Group or parent changes separately.
+A stale `If-Match` returns 412. Missing required conditions return 428. Stale legacy fields such as `expectedRevision` can return 409 depending on the operation. `If-Match: *` cannot verify a version. Send any required confirmation tokens for Group or parent changes separately.
 
 ## Health Check
 
