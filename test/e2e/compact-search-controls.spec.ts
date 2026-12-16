@@ -182,7 +182,7 @@ test("Tab highlights the search clear button and Enter restores the list and inp
       await search.press("Tab");
       await expect(clear).toBeFocused();
       await expect(clear).toHaveCSS("outline-style", "solid");
-      await expect(clear).toHaveCSS("outline-width", "2px");
+      await expect(clear).toHaveCSS("outline-width", "1px");
       await expect(clear).toHaveCSS("width", "24px");
       await expect(clear).toHaveCSS("height", "24px");
       expect(await field.boundingBox()).toEqual(bounds);

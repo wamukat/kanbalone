@@ -1,5 +1,16 @@
 # UI部品カタログ
 
+## 基準版から変わった操作
+
+下記の観測は撮影時の基準版のままです。現行の操作は[デザインシステム](../../ja/developer/design-system.md#buttons-and-actions)と[画面横断の検査表](../design-consistency-checklist.md)で確認します。
+
+| 対象 | 現行の仕様 |
+| --- | --- |
+| [Kanban](screens/kanban.md) の `kanban.new-ticket`、`kanban.new-ticket-icon` | 初回も通常も「チケットを作成」。レーン追加の＋と区別する。 |
+| [List](screens/list.md) の `list.empty-create`、通常の作成ボタン、[Group](screens/group.md) の `group.new-ticket` | Kanbanと同じ書類に＋の記号。両ツールバーは同じ高さ・文字・配色を使う。 |
+| [編集](screens/ticket-edit.md) の `ticket-edit.move` と `list.bulk-move` | 移動は右矢印。別ボードに限定する場合はラベルで示す。 |
+| Kanban・List・Group の検索結果0件 | ×で検索語のみ、回転矢印で条件を含めた全解除。検索語と他の条件が共存するときは両方を表示する。 |
+
 画面ごとの現状を記録し、その一覧が揃ってから同じ役割の要素を比較するためのカタログです。対象の基準は `2ff8489d889706a6dc6392fd28aeff073e0b515c` です。画面別の記録は、後で共通部品へ置き換えても残します。
 
 ## 調査の順序

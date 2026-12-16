@@ -2,6 +2,7 @@
 import { t as tr } from "./app-i18n.js";
 import { renderTicketStatusIcons } from "./app-ticket-status.js";
 import { icon } from "./icons.js";
+import { renderCreateTicketButton, renderFilterRecovery } from "./app-board-actions.js";
 import { ticketInlineIcon } from "./app-ticket-inline-icons.js";
 import { renderTicketMetadataContent } from "./app-ticket-row-metadata.js";
 import { getListTicketComparator } from "./app-ticket-sort.js";
@@ -305,12 +306,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     return `<button type="button" class="ghost icon-button${extraClass ? " " + extraClass : ""}" data-group-action="${action}" aria-label="${label}" title="${label}">${icon(glyph)}</button>`;
   }
 
-  /** @param {string} action @param {string} wording @param {string} glyph */
-  function ticketAction(action, wording, glyph) {
-    return `<button type="button" class="ghost group-ticket-action action-with-icon" data-group-action="${action}">${icon(glyph)}<span>${esc(tr(wording))}</span></button>`;
-  }
-
-  const createTicket = ticketAction("new-ticket", "Create ticket", "file-plus-2");
+  const createTicket = renderCreateTicketButton('data-group-action="new-ticket"');
   const matchedArchives = matchingIds ? tickets.filter(ticket => ticket.isArchived && matchingIds.has(ticket.id)).length : 0;
   const resultsLabel = filterStatus === "ready" && matchingIds && (selected || showUngrouped)
     ? [
@@ -332,7 +328,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     groupHeading(selected),
     description(),
     '<div class="group-ticket-toolbar">',
-    ticketAction("add", "Add existing tickets", "list-plus"),
+    `<button type="button" class="ghost ticket-toolbar-action" data-group-action="add">${icon("list-plus")}<span>${esc(tr("Add existing tickets"))}</span></button>`,
     `${createTicket}${resultStatus}${scope}</div>`,
     !selected.isActive
       ? `<p class="muted">${tr("This Group has no open tickets in the progress scope.")}</p>`
@@ -366,10 +362,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
   const showFilterRecovery = filterStatus === "ready" && tickets.length > 0 && hasFilters;
   const filterRecovery = showFilterRecovery ? `
     ${filterDescription ? `<p>${esc(filterDescription)}</p>` : ""}
-    <div class="empty-state-actions">
-      ${hasSearchTerm ? `<button type="button" class="ghost group-text-action" data-group-action="clear-search">${searchOnly ? tr("Clear search") : tr("Clear search term only")}</button>` : ""}
-      ${searchOnly ? "" : `<button type="button" class="ghost group-text-action" data-group-action="reset-filters">${tr("Clear search and filters")}</button>`}
-    </div>` : "";
+    ${renderFilterRecovery({ hasSearchTerm, searchOnly, group: true })}` : "";
   const rows = !includeTickets || ticketWindow ? null : families
     ? families.map(renderFamily).join("") || (filterStatus === "ready" ? `<div class="group-empty muted"><p>${emptyTicketMessage()}</p>${allArchived ? `<button type="button" class="ghost group-text-action" data-group-action="include-archived">${tr("Include archived tickets")}</button>` : ""}${filterRecovery}</div>` : "")
     : `<p class="group-empty muted">${groups.length ? tr("Select All to see your inactive Groups.") : tr("Create a Group to organize tickets.")}</p>`;

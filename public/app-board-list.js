@@ -8,6 +8,7 @@ import { createListRowWindow } from "./app-board-list-window.js";
 import { createListSelectionModule } from "./app-board-list-selection.js";
 import { indexTicketHierarchy } from "./app-ticket-hierarchy.js";
 import { icon } from "./icons.js";
+import { renderCreateTicketButton, renderFilterRecovery } from "./app-board-actions.js";
 
 export { renderListActions } from "./app-board-list-actions.js";
 
@@ -89,18 +90,13 @@ export function createListBoardModule(ctx, options) {
       elements.listBoard.className = "list-board empty";
       const filtering = hasActiveTicketFilters();
       const noMatches = filtering && totalCount > 0;
-      const searchOnly = state.filters.q && !hasActiveTicketFilters({ ignoreSearch: true });
+      const searchOnly = !!state.filters.q && !hasActiveTicketFilters({ ignoreSearch: true });
       elements.listBoard.innerHTML = renderListActions([], [], false, resultCount, null, noMatches ? firstLaneId : null) + (noMatches
         ? renderEmptyState({
           iconName: "search",
           title: tr("No matching tickets"),
           body: describeTicketFilters(state.filters, detail.lanes, detail.tags),
-          actionLabel: searchOnly ? tr("Clear search") : tr("Clear search and filters"),
-          actionAttr: searchOnly ? "data-empty-clear-search" : "data-empty-reset-filters",
-          actionIcon: "rotate-ccw",
-          secondaryAction: state.filters.q && !searchOnly
-            ? `<button type="button" class="ghost empty-state-action" data-empty-clear-search>${tr("Clear search term only")}</button>`
-            : "",
+          actions: renderFilterRecovery({ hasSearchTerm: !!state.filters.q, searchOnly }),
         })
         : renderEmptyState({
           iconName: "list",
@@ -110,8 +106,7 @@ export function createListBoardModule(ctx, options) {
               ? "Create a ticket or adjust the search and filters."
               : "Use Include archived tickets to find archived tickets."
             : "Create the first ticket, then switch between Kanban and List as it grows."),
-          actionLabel: firstLaneId ? tr("Create ticket") : "",
-          actionAttr: firstLaneId ? `data-empty-create-ticket="${firstLaneId}"` : "",
+          actions: firstLaneId ? renderCreateTicketButton(`data-empty-create-ticket="${firstLaneId}"`, true) : "",
         }));
       listModel = null;
       return;

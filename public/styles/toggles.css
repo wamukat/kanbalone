@@ -75,7 +75,7 @@
 
 .toggle-switch-input:focus-visible + .toggle-switch-control,
 .completion-toggle input:focus-visible + .completion-toggle-control {
-  outline: 2px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  outline: var(--focus-outline);
   outline-offset: 2px;
 }
 

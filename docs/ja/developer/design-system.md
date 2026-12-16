@@ -161,6 +161,18 @@ Shadow:
 
 ### Buttons And Actions
 
+同じ操作には画面をまたいで同じ記号を使います。作成先や対象の違いはラベルや周囲の文脈で示します。
+
+| 操作 | 記号 | 使用箇所と例外 |
+| --- | --- | --- |
+| チケットを作成 | `file-plus-2` | カンバン、リスト、グループで共通。レーン内の通常表示はアイコンのみで、ボタン名は維持。空の一覧では主操作として強調。 |
+| 既存チケットを追加 | `list-plus` | グループへ所属させる操作。汎用の追加には `plus`。 |
+| 移動 | `arrow-right` | 編集と一括操作。別ボードへの移動に限定する場合はラベルで明示。 |
+| 検索語だけをクリア | `x` | 検索欄と0件表示。検索以外の条件を残す。 |
+| 条件をすべて解除 | `rotate-ccw` | ツールバーと0件表示。検索語と条件を両方解除する。 |
+
+共通の描画は `public/app-board-actions.js` に集約します。リストとグループの作成操作は `.ticket-toolbar-action` と `.ticket-create-action` を使い、幅に応じて余白を調整しても記号とラベルを残します。
+
 - Primary: Create, Save など確定操作。背景 `--accent`、文字 `--on-accent`。
 - Secondary: 標準操作。背景 `--surface-1`、border `--border-soft`。
 - Danger: Delete は foreground を `--danger`。削除確認の最終 Delete は背景 `--danger`、前景 `--on-accent`。
@@ -197,7 +209,7 @@ Feedback placement:
 
 ## Accessibility
 
-- Focus ring は `--accent` を使う。
+- キーボード操作では `--focus-outline`（通常はテーマ色の1px）を使う。標準ボタンには `--control-focus-ring` の淡い外周を添える。表示領域の端では輪郭を内側に置き、強制カラーモードではシステム色の2px枠を使う。
 - 色だけで状態を伝えない。アイコン、テキスト、tooltip を併用する。
 - タグやボタンは最小 32px 程度のクリック領域を確保する。
 - コントラスト不足になりやすいタグ色は前景色自動選択で補正する。

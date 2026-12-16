@@ -85,10 +85,7 @@ type ListBoardOptions = {
     iconName: string;
     title: string;
     body: string;
-    actionLabel?: string;
-    actionAttr?: string;
-    actionIcon?: string;
-    secondaryAction?: string;
+    actions?: string;
   }): string;
   renderTicketStatusIcons(ticket: ListBoardTicket): string;
 };

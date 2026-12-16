@@ -33,7 +33,7 @@ test("ticket editor hides remote import when no provider credentials are configu
     });
 
     await page.goto(`${baseUrl}/boards/${boardPayload.board.id}`);
-    await page.getByRole("button", { name: "New ticket" }).click();
+    await page.getByRole("button", { name: "Create ticket" }).click();
 
     await expect(page.locator("#remote-import-create-button")).toBeHidden();
   } finally {
@@ -59,7 +59,7 @@ test("ticket editor keeps remote import hidden when metadata fails to load", asy
     });
 
     await page.goto(`${baseUrl}/boards/${boardPayload.board.id}`);
-    await page.getByRole("button", { name: "New ticket" }).click();
+    await page.getByRole("button", { name: "Create ticket" }).click();
 
     await expect(page.locator("#editor-dialog")).toHaveJSProperty("open", true);
     await expect(page.locator("#remote-import-create-button")).toBeHidden();
@@ -93,7 +93,7 @@ test("ticket editor remote import lists configured providers only", async ({ pag
     });
 
     await page.goto(`${baseUrl}/boards/${boardPayload.board.id}`);
-    await page.getByRole("button", { name: "New ticket" }).click();
+    await page.getByRole("button", { name: "Create ticket" }).click();
     await page.locator("#remote-import-create-button").click();
 
     await expect(page.locator("[data-remote-provider-option='github']")).toBeVisible();
@@ -149,7 +149,7 @@ test("remote import keeps the backlink control inline and submits the selected o
     const laneId = lanes[1].id;
     const importPath = `${baseUrl}/api/boards/${board.id}/remote-import`;
     await page.goto(`${baseUrl}/boards/${board.id}`);
-    await page.getByRole("button", { name: "New ticket" }).first().click();
+    await page.getByRole("button", { name: "Create ticket" }).first().click();
 
     const open = page.getByRole("button", { name: "Import remote issue" });
     const drawer = page.locator("#editor-remote-import-sheet");
@@ -248,7 +248,7 @@ test("duplicate import opens the existing ticket without losing the new-ticket d
       existingTicketId: ticket.id, existingTicketRef: `#${ticket.id}`,
     } }));
     await page.goto(`${baseUrl}/boards/${board.id}`);
-    await page.getByRole("button", { name: "New ticket" }).click();
+    await page.getByRole("button", { name: "Create ticket" }).click();
     await page.locator("#ticket-title").fill("Keep this draft");
     await page.locator("#remote-import-create-button").click();
     await page.locator("#editor-remote-lane").selectOption(String(lanes[0].id));

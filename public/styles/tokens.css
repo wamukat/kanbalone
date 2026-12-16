@@ -85,6 +85,7 @@
     transparent
   );
   --control-focus-border: color-mix(in srgb, var(--accent) 42%, transparent);
+  --focus-outline: 1px solid var(--accent);
   --control-focus-ring: 0 0 0 3px
     color-mix(in srgb, var(--accent) 10%, transparent);
   --active-filter-ring: 0 0 0 2px
@@ -94,6 +95,12 @@
   --attention-ring-strong: 0 0 0 5px
     color-mix(in srgb, var(--accent) 16%, transparent);
   font-family: var(--font-family-ui);
+}
+
+@media (forced-colors: active) {
+  :root {
+    --focus-outline: 2px solid Highlight;
+  }
 }
 
 :root[data-color-scheme="light"] {

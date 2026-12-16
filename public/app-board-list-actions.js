@@ -1,5 +1,6 @@
 import { t as tr } from "./app-i18n.js";
 import { icon } from "./icons.js";
+import { renderCreateTicketButton } from "./app-board-actions.js";
 
 export function listMatchCount(count, total, references) {
   const matching = count === total
@@ -14,7 +15,7 @@ export function renderListActions(tickets, selectedTicketIds, hasMoveTarget = fa
     ${selectedTicketIds.length ? renderSelectedActions(tickets, selectedTicketIds, hasMoveTarget) : ""}
     <span class="ticket-filter-scope muted">${tr("Search scope: entire board")}</span>
     ${wideTitles === null ? "" : `<button type="button" id="list-wide-titles" class="ghost filter-text-action" aria-pressed="${wideTitles}">${tr("Wide titles")}</button>`}
-    ${firstLaneId ? `<button type="button" id="list-create-ticket" class="ghost filter-text-action" data-list-create-ticket="${firstLaneId}" aria-keyshortcuts="n">${icon("plus")}<span>${tr("Create ticket")}</span></button>` : ""}
+    ${firstLaneId ? renderCreateTicketButton(`id="list-create-ticket" data-list-create-ticket="${firstLaneId}"`) : ""}
   </div>`;
 }
 
@@ -28,7 +29,7 @@ function renderSelectedActions(tickets, selectedTicketIds, hasMoveTarget) {
   if (hasMoveTarget && !archivedCount) {
     buttons.push(`<button type="button" id="list-bulk-move" class="list-action-button ghost filter-text-action"
       data-bulk-move-board="true" aria-keyshortcuts="Shift+m" title="${tr("Move")} (Shift+M → Enter)">
-      ${icon("columns-3")}<span>${tr("Move")}</span><kbd aria-hidden="true">Shift+M → Enter</kbd></button>`);
+      ${icon("arrow-right")}<span>${tr("Move")}</span><kbd aria-hidden="true">Shift+M → Enter</kbd></button>`);
   }
   if (openCount) {
     const label = tr(openCount === 1 ? "Archive {count} ticket" : "Archive {count} tickets", { count: openCount });

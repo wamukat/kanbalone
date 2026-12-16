@@ -1,4 +1,5 @@
-/* Shared compact text actions for Group controls and board filters. */
+/* Shared compact text actions for ticket toolbars, Group controls and board filters. */
+.ticket-toolbar-action,
 .group-text-action,
 .filter-text-action {
   display: inline-flex;
@@ -12,6 +13,7 @@
   font-size: var(--font-size-meta);
   font-weight: var(--font-weight-medium);
 }
+.ticket-toolbar-action:hover,
 .group-text-action:hover,
 .filter-text-action:hover {
   border-color: transparent;
@@ -19,11 +21,22 @@
   color: var(--accent);
 }
 
+.ticket-toolbar-action {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ticket-toolbar-action.ticket-create-action {
+  color: var(--accent);
+}
+
+.ticket-toolbar-action,
 .group-ticket-toolbar > .group-text-action,
 .toolbar-filters > .filter-text-action,
 .list-actions > .filter-text-action {
   border-color: var(--line);
 }
+.ticket-toolbar-action:hover,
 .group-ticket-toolbar > .group-text-action:hover,
 .toolbar-filters > .filter-text-action:hover,
 .list-actions > .filter-text-action:hover {

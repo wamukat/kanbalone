@@ -1,6 +1,7 @@
 import { t as tr } from "./app-i18n.js";
 import { createInlineTextForm } from "./app-inline-text-form.js";
 import { icon } from "./icons.js";
+import { createTicketIcon, createTicketLabel } from "./app-board-actions.js";
 
 export function createKanbanLane(ctx, lane, count, handlers) {
   const laneElement = document.createElement("section");
@@ -51,13 +52,13 @@ export function createKanbanLane(ctx, lane, count, handlers) {
   const addTicketButton = document.createElement("button");
   addTicketButton.type = "button";
   addTicketButton.className = "add-ticket-button icon-button";
-  addTicketButton.innerHTML = icon("plus");
-  addTicketButton.title = tr("New ticket");
+  addTicketButton.innerHTML = icon(createTicketIcon);
+  addTicketButton.title = createTicketLabel();
   if (handlers.showCreateLabel) {
     addTicketButton.classList.add("add-ticket-guided");
     addTicketButton.append(addTicketButton.title);
   }
-  addTicketButton.setAttribute("aria-label", tr("New ticket"));
+  addTicketButton.setAttribute("aria-label", addTicketButton.title);
   addTicketButton.addEventListener("click", () => ctx.openEditor(null, "edit", lane.id));
 
   header.querySelector("[data-action='rename-lane']").addEventListener("click", () => {

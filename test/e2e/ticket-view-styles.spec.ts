@@ -41,7 +41,7 @@ test("keyboard focus uses the theme on a ticket title and the system color in fo
         expect(sizeBefore).not.toBeNull();
         await search.press("ArrowDown");
         await expect(title).toBeFocused();
-        await expect(title).toHaveCSS("outline-width", "2px");
+        await expect(title).toHaveCSS("outline-width", forcedColors === "active" ? "2px" : "1px");
         await expect(title).toHaveCSS("outline-style", "solid");
         await expect(title).toHaveCSS("outline-color", await expectedFocusColor(title, forcedColors === "active"));
         if (view === "list") await expect(title).toHaveCSS("outline-offset", "-2px");

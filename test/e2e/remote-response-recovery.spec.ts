@@ -47,7 +47,7 @@ test("a lost committed import response recovers through preview without another 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.addInitScript(() => localStorage.setItem("kanbalone:language", "en"));
     await page.goto(`${origin}/boards/${f.board.id}`);
-    await page.getByRole("button", { name: "New ticket", exact: true }).click();
+    await page.getByRole("button", { name: "Create ticket", exact: true }).click();
     await page.locator("#ticket-title").fill("Keep recovery draft");
     await page.locator("#remote-import-create-button").click();
     await page.locator("#editor-remote-lane").selectOption(String(f.lane.id));

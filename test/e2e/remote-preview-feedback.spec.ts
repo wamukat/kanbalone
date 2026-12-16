@@ -16,7 +16,7 @@ for (const locale of ['ja', 'en']) test(`${locale}: preview progress survives st
       await route.fulfill(index===1 ? {status:503,json:{error:'Simulated outage'}} : {json:{provider:'github',displayRef:`example/repo#${index+1}`,state:'open',title:`Preview ${index+1}`,duplicate:false}});
     });
     await page.goto(`${baseUrl}/boards/${board.id}`);
-    await page.getByRole('button',{name:locale==='ja'?'新しいチケット':'New ticket',exact:true}).click();
+    await page.getByRole('button',{name:locale==='ja'?'チケットを作成':'Create ticket',exact:true}).click();
     await page.locator('#remote-import-create-button').click();
     const url=page.locator('#editor-remote-url'),button=page.locator('#editor-remote-import-preview-button');
     await url.fill('https://github.com/example/repo/issues/1');
