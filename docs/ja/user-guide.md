@@ -41,8 +41,17 @@ WindowsではDocker DesktopまたはWSL2を使うRancher Desktopで、上の名�
 
 次の例は、このPCの [ポート3457](http://127.0.0.1:3457) で起動します。ポートを変えるときも `127.0.0.1:` は残してください。
 
+**Bash / Zsh**
+
 ```bash
 KANBAN_PORT=127.0.0.1:3457 docker compose -f docker-compose.image.yml up
+```
+
+**PowerShell**
+
+```powershell
+$env:KANBAN_PORT = '127.0.0.1:3457'
+docker compose -f docker-compose.image.yml up
 ```
 
 リバースプロキシを使う場合は、起動前に[公開オリジンの設定](./ai-api-guide.md#ブラウザoriginの方針)を確認してください。

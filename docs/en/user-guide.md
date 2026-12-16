@@ -41,8 +41,17 @@ In the repository root, check `image` in `docker-compose.image.yml` and set the 
 
 This command uses [port 3457 on your computer](http://127.0.0.1:3457). Keep the `127.0.0.1:` prefix when changing the port.
 
+**Bash / Zsh**
+
 ```bash
 KANBAN_PORT=127.0.0.1:3457 docker compose -f docker-compose.image.yml up
+```
+
+**PowerShell**
+
+```powershell
+$env:KANBAN_PORT = '127.0.0.1:3457'
+docker compose -f docker-compose.image.yml up
 ```
 
 If you use a reverse proxy, check the [public origin setting](./ai-api-guide.md#browser-origin-policy) before starting.
