@@ -4,7 +4,9 @@ Find your running version at the bottom of the sidebar or in the `version` field
 
 ## Choose your upgrade path
 
-This guide covers **stable releases through v1.12.1**. The newest releases appear first. Select rows where the version on the right is **newer than your current version and no later than your target**. Then follow the [common steps](#upgrade-steps). When crossing several versions, test the upgrade on a restored copy first.
+This guide covers **stable releases through v1.12.1**. The newest releases appear first. Select rows where the version on the right is **newer than your current version and no later than your target**. The last two rows cover ranges. If a range overlaps your upgrade, open its link and apply the same rule to the individual releases.
+
+Then follow the [common steps](#upgrade-steps). When crossing several versions, test the upgrade on a restored copy first.
 
 | From → To | What to check |
 | --- | --- |
