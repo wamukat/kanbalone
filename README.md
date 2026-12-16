@@ -1,63 +1,40 @@
 # Kanbalone
 
-[日本語](README.ja.md)
+[日本語](README.ja.md) · [User guide](https://wamukat.github.io/kanbalone/en/user-guide/) · [API](https://wamukat.github.io/kanbalone/en/api/) · [Upgrades](https://wamukat.github.io/kanbalone/en/migration/)
 
-<p align="center">
-  <img src="public/app-icon.svg" alt="Kanbalone app icon" width="120" height="120" />
-</p>
+Kanbalone is a local board for developers working solo or with AI. Keep research and implementation notes on a ticket so you can pick up the same work in the browser or through an AI tool using the API.
 
-Kanbalone is a local workspace for individuals who develop with AI.
+Start with your own tasks or import an issue from GitHub, GitLab or Redmine. Keep working notes separate from the original issue and send back only the comments you choose.
 
-Turn an external request into actionable work, keeping research, implementation notes, and progress together. People use the interface; AI tools use the API to continue the same work.
-
-Refer to the original GitHub, GitLab, or Redmine issue while developing your own implementation notes, then send back the comments you choose. You can also start with personal tasks, without an external issue.
-
-[Who Kanbalone helps, and how](docs/en/product-positioning.md)
-
-![Concept diagram showing remote issues flowing into Kanbalone as a local execution workspace](docs/assets/remote-issue-workspace.svg)
-
-![Remote tracked ticket detail with Local Body in Kanbalone](docs/assets/user-guide/16-remote-ticket-detail-local.png)
-
-![Remote comment push states in Kanbalone](docs/assets/user-guide/18-remote-comment-push.png)
-
-![Kanbalone kanban screenshot](docs/assets/kanbalone-kanban.png)
-
-![Kanbalone demo showing ticket creation, tags, drag and drop, search, filters, comments, and list view](docs/assets/kanbalone-demo.webp)
-
-## What Kanbalone makes easier
-
-- **Explain the work less often.** Keep the context people and AI need on the same ticket.
-- **Develop your approach locally.** Separate the shared request from implementation notes and choose what to report back.
-- **See what needs your attention.** Review stages and remaining work by purpose, then complete work you have checked.
-
-## Organize work with Groups
-
-Starting with v0.11.0, use Groups to organize tickets with a shared purpose. See the [user guide](docs/en/user-guide.md#13-organize-work-with-groups) and [Group migration notes](docs/en/migration-guide.md#group-migration).
+![A developer meetup board with four lanes](docs/assets/user-guide/en-kanban.png)
 
 ## Quick Start
 
-Run the published Docker image:
+Kanbalone has no built-in authentication. This example binds the port to your computer’s loopback address. [Back up the database and attachments before upgrading](docs/en/migration-guide.md#database-and-image-backup)
 
 ```bash
 docker run --rm \
-  -p 3000:3000 \
+  -p 127.0.0.1:3000:3000 \
   -v kanbalone-data:/app/data \
   ghcr.io/wamukat/kanbalone:v1.12.1
 ```
 
-Open:
+Open [Kanbalone](http://127.0.0.1:3000) in your browser. The `kanbalone-data` volume keeps your work when you recreate the container. [Finish your first ticket](https://wamukat.github.io/kanbalone/en/user-guide/first-ticket/)
 
-```text
-http://127.0.0.1:3000
-```
+Use `ghcr.io/wamukat/kanbalone:latest` for the latest stable version.
 
-User guide:
+## Explore workflows
 
-```text
-https://wamukat.github.io/kanbalone/
-```
+- [Work on a ticket](docs/en/tickets.md) — Notes, Tasks, comments and change history
+- [Find and move tickets](docs/en/organize.md) — Search, tags, List, bulk actions and restore
+- [Groups and Flow](docs/en/planning.md) — Track progress and follow dependencies
+- [Respond in an inbox](docs/en/inbox.md) — Review requests across boards and set up actions
+- [Connect external issues](docs/en/remote.md) — GitHub, GitLab, Redmine and PR or MR links
+- [Record code changes](docs/en/records.md) — Attach a patch or post from Git
+- [Who Kanbalone helps](docs/en/product-positioning.md)
 
-Use `ghcr.io/wamukat/kanbalone:latest` for the latest stable release. To try a release candidate, specify the candidate’s version tag.
+<details>
+<summary>Docker Compose, storage and reverse proxies</summary>
 
 ## Docker Compose
 
@@ -89,6 +66,11 @@ Kanbalone does not include authentication. Do not expose it directly to untruste
 
 Browser API writes require the same origin. If a reverse proxy changes the public scheme, host or port, set `KANBALONE_PUBLIC_ORIGIN=https://kanbalone.example` in the server environment (or before starting Compose). Use the exact origin without a trailing slash. See the [browser request policy](docs/en/ai-api-guide.md#browser-origin-policy). CLI requests without an Origin header keep working.
 
+</details>
+
+<details>
+<summary>Local development and testing integrations</summary>
+
 ## Local Development
 
 ```bash
@@ -112,6 +94,8 @@ pnpm sandbox:remote-providers
 Kanbalone shows the remote issue import action only when at least one remote provider credential is configured. The import panel lists configured providers only.
 
 See [Remote provider sandbox](docs/en/developer/remote-provider-sandbox.md).
+
+</details>
 
 ## Codex Skill
 
@@ -137,14 +121,10 @@ The skill runs from the host and talks to the Kanbalone HTTP API, for example `h
 
 ## Documentation
 
-Published user guide:
-
-- <https://wamukat.github.io/kanbalone/>
-
 For users and API clients:
 
 - [User guide](docs/en/user-guide.md)
-- [Completion-state migration guide (users and AI)](docs/en/migration-guide.md)
+- [Upgrade and migration guide (users and AI)](docs/en/migration-guide.md)
 - [Data model and concepts](docs/en/concepts.md)
 - [AI API guide](docs/en/ai-api-guide.md)
 - [API examples](docs/en/api-examples.md)

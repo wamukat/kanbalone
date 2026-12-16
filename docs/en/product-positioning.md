@@ -35,7 +35,7 @@ Groups keep related parent and child tickets together by purpose. Completed work
 
 Capture an idea, find the relevant work, and take the next action without unnecessary steps.
 Keep everyday screens quiet and avoid adding administrative work.
-In the current development version, `N` opens ticket creation and `/` focuses search. In Kanban and List, arrow keys and Enter let you navigate, open a ticket and return. `M` opens the lane picker, and Ctrl+Enter / Cmd+Enter confirms. See the [user guide](user-guide.md#find-and-open-tickets-with-the-keyboard) for shortcut scope, cancellation and saving.
+`N` opens ticket creation and `/` focuses search. In Kanban and List, arrow keys and Enter let you navigate, open a ticket and return. `M` opens the lane picker, and Ctrl+Enter / Cmd+Enter confirms. See the [user guide](organize.md#find-and-open-tickets-with-the-keyboard) for shortcut scope, cancellation and saving.
 
 Discoverability and the effort required by real users remain subjects for evaluation.
 

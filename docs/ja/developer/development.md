@@ -113,3 +113,9 @@ E2E は、filter そのものの動作を `test/e2e/filters.spec.ts`、localStor
 
 
 [ユーザー・AI向けの詳細な移行手順](../migration-guide.md)を参照してください。
+
+## 公開ガイドを更新する
+
+- 操作名・位置・保存結果を変更するときは、日英のREADMEと `docs/{ja,en}/user-guide.md` から該当する手順をたどり、本文と画像を確認します。ページ追加時は `scripts/build-pages.mjs` の `topics` と日英の目次を更新します。
+- `docs/assets/user-guide/` の画像は言語ごとに、個人データを含まない検証用ボードで撮影します。現在の例は v1.12.1、Chromium、1600×900、ライト、架空の勉強会です。デモはボード名入力、初期レーン、作成画面、未着手、進行中、完了の順です。保存結果を確認してから撮影します。
+- `KANBALONE_PAGES_BASE_PATH=/kanbalone pnpm docs:build` で公開時のパスと節リンクを検査します。出力先は `dist/pages` です。日英の切替、READMEから入門への経路、既存データのバックアップへの経路をブラウザで確認してください。
