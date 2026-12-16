@@ -63,7 +63,7 @@ A lane can be deleted once every live ticket has moved out. Archived tickets are
 
 ## 4. Create A Ticket
 
-Click **＋** in a lane and enter a title and body. The body supports Markdown. Use `- [ ]` and `- [x]` to display unchecked and checked tasks.
+Click **Create ticket** (the page with a plus sign) at the bottom of a lane and enter a title and body. The body supports Markdown. Use `- [ ]` and `- [x]` to display unchecked and checked tasks.
 
 Set **Lane**, **Priority**, and **Tags** as needed. Under **Relations**, you can choose a parent ticket or blockers—tickets that must be finished first.
 
