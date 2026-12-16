@@ -10,13 +10,13 @@ Select **＋** (New board) in the sidebar, type **Developer meetup** and press *
 
 ## 2. Create a ticket
 
-Choose **Create ticket** (the page with a plus sign) at the bottom of Todo. Type **Book a room** as the title and select **Save**. A card appears in Todo.
+Click **Create ticket** in the Todo lane. Type **Book a room** as the title and select **Save**. A card appears in Todo.
 
 ## 3. Move the ticket to Done
 
 Drag the card to Doing when you contact the venue. Once the booking is confirmed, drag it to Done. A check mark indicates completion. Move the card back to Doing to reopen it.
 
-[Watch the walkthrough](../assets/user-guide/en-demo.webp) from board creation to completion.
+[Watch how to create a board and drag a ticket to Done](../assets/user-guide/en-demo.webp) (22 seconds, captioned).
 
 Select a board in the sidebar and switch views beside its name. Select **ⓘ** for help and press **Esc** to close it. Press **?** to see keyboard shortcuts.
 
