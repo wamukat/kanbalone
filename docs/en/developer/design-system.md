@@ -209,7 +209,7 @@ Feedback placement:
 
 ## Accessibility
 
-- Use `--accent` for focus rings.
+- Use `--focus-outline` for keyboard focus. Pair the 1px accent outline with the subtle `--control-focus-ring` on standard buttons. Inset the outline where it could be clipped. In forced colors, use a 2px system highlight.
 - Do not communicate state by color alone. Combine icon, text, and tooltip where needed.
 - Keep interactive targets around 32px or larger.
 - Use automatic tag foreground selection to avoid poor contrast.

@@ -55,7 +55,7 @@
 }
 
 .lane-collapsed-button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-outline);
   outline-offset: -3px;
 }
 

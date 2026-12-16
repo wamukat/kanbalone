@@ -102,7 +102,7 @@
 }
 
 .flow-card-title:focus {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-outline);
   outline-offset: 1px;
 }
 

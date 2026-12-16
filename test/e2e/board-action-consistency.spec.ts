@@ -11,7 +11,8 @@ async function action(button: Locator, label: string, glyph: string) {
 
 async function metrics(button: Locator) {
   await button.focus();
-  await expect(button).toHaveCSS("outline-width", "2px");
+  await expect(button).toHaveCSS("outline-width", "1px");
+  await expect(button).toHaveCSS("box-shadow", /3px/);
   return button.evaluate(el => {
     const s = getComputedStyle(el);
     return [s.height, s.padding, s.gap, s.fontSize, s.fontWeight, s.color, s.border, s.borderRadius, s.backgroundColor, s.outline, s.outlineOffset];
@@ -44,6 +45,9 @@ test("ticket actions keep their meaning across empty, populated, selected and ed
     await create(groupCreate);
     await page.keyboard.press("Tab");
     expect(await metrics(page.locator(groupCreate))).toEqual(list);
+    await page.emulateMedia({ forcedColors: "active" });
+    await expect(page.locator(groupCreate)).toHaveCSS("outline-width", "2px");
+    await page.emulateMedia({ forcedColors: "none" });
     await action(page.locator('[data-group-action="add"]'), "Add existing tickets", "list-plus");
     await page.goto(baseUrl + "/tickets/" + ticket.id);
     await page.locator("#header-edit-button").click();
