@@ -126,7 +126,7 @@ For users and API clients:
 - [User guide](docs/en/user-guide.md)
 - [Upgrade and migration guide (users and AI)](docs/en/migration-guide.md)
 - [Data model and concepts](docs/en/concepts.md)
-- [AI API guide](docs/en/ai-api-guide.md)
+- [API guide](docs/en/ai-api-guide.md)
 - [API examples](docs/en/api-examples.md)
 - [OpenAPI](docs/openapi.yaml)
 

@@ -82,7 +82,7 @@ Startup adds columns and indexes for external integration identities.
 
 - **Writes.** Send only writable fields with the specified JSON types. Unknown fields and incorrect types return 400. Remove `groupId` (including `null`) from existing ticket PATCH and change previews. Use the [Group membership API](./api-examples.md#groups).
 - **Proxies.** Cross-origin browser writes return 403. Behind a TLS-terminating proxy, set `KANBALONE_PUBLIC_ORIGIN` to the public origin without a path or trailing slash.
-- **Lost responses.** Disable blind retries. Check local state and the external issue. For `push_failed`, avoid resending a published comment. Use the latest `retryToken` only after confirming the post is missing. If `pushing` remains after sending has stopped, follow the [API guide](./ai-api-guide.md) to reconcile the external comment.
+- **Lost responses.** Disable blind retries. Check local state and the external issue. For `push_failed`, avoid resending a published comment. Use the latest `retryToken` only after confirming the post is missing. If `pushing` remains after sending has stopped, [reconcile the external comment](./api-examples.md#remote-comments).
 
 <a id="comment-preconditions-migration"></a>
 ### Editing and deleting comments

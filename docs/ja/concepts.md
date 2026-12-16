@@ -53,5 +53,5 @@ GitHub・GitLab・Redmineから取り込んだチケットは、元の依頼と�
 ## API リファレンス
 
 - [OpenAPI](../openapi.yaml)
-- [AI API ガイド](ai-api-guide.md)
+- [APIガイド](ai-api-guide.md)
 - [API 例](api-examples.md)

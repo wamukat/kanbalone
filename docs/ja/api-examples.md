@@ -2,6 +2,8 @@
 
 以下の例は `http://127.0.0.1:3000` を使います。IDと名前は例です。実際のボードでレーンを確認し、対象を置き換えてください。更新の例はそれぞれ独立しています。
 
+[初めてのAPI操作](./ai-api-guide.md) · [更新条件](#write-conditions) · [コメントの送信と照合](#remote-comments) · [実装記録](#implementation-records) · [グループ](#groups) · [Codex Skill](#install-skill)
+
 ## 先に完了レーンを確認する
 
 ```bash
@@ -47,6 +49,8 @@ curl -fsS -X POST "$TASKS" -H 'content-type: application/json' \
   --data '{"bodyMarkdown":"確認: **復元**手順を試す","updater":"レビュー担当"}'
 curl -fsS --get "$TASKS" --data-urlencode 'q=確認:' --data-urlencode 'done=false'
 ```
+
+POSTが成功するたびに、新しい番号のTaskが作成されます。応答を受け取れなかった場合は、一覧で保存状態を確認してから再作成するか判断してください。本文の一致だけでは、元の要求で作成されたTaskか判断できません。
 
 完了状態はPATCH 1回で指定できます。応答には現在のrevisionが含まれます。本文を編集したり削除したりする場合は、確認したrevisionを使います。
 
@@ -94,6 +98,18 @@ curl -fsS --get http://127.0.0.1:3000/api/boards/3/tickets \
 
 すべてのリクエストに`limit=1..200`が必要です。並び順は`id_asc`に固定されており、明示的に指定することもできます。`page.nextCursor`がnullになるまで、同じボードとエンドポイントで続きを取得します。各ページは`X-Kanbalone-Ticket-Revision`ヘッダと、その読み取り時点のボード内の全チケット数を示す`page.total`を返します。
 
+<a id="write-conditions"></a>
+## 更新前に必要な条件
+
+編集するデータを取得し、受け取った `ETag` を引用符ごと `If-Match` に指定して書き込みます。チケット、Task、Group、Custom View、コメントの一覧では項目の `etag` を使えます。チケットのタグは編集可能項目、関係ID、所属ボードとアーカイブの世代を保護します。コメント、Task、履歴の変更ではチケットのタグは変わりません。
+
+| 条件 | 操作 |
+| --- | --- |
+| 必須 | チケットのアーカイブ・復元と子集合の置換、Taskの本文編集・削除、Groupの編集・削除、Custom Viewの置換・削除、完了レーン・進捗対象外レーンの一括設定 |
+| 互換性のため任意 | その他のチケットPATCH・transition・削除、完了状態だけのTask PATCH、コメントのPATCH・削除 |
+
+`If-Match` が古いと412、必須の条件がないと428になります。`expectedRevision` などの互換入力が古い場合は、操作によって409が返ります。`If-Match: *` は版の確認には使えません。グループや親子関係の変更で求められる確認トークンは別に指定します。
+
 ## ヘルスチェック
 
 ```bash
@@ -119,9 +135,11 @@ curl -s -X POST http://127.0.0.1:3000/api/boards \
   -H 'content-type: application/json' \
   --data '{
     "name": "Agent Tasks",
-    "laneNames": ["todo", "doing", "review", "done"]
+    "defaultLaneLanguage": "ja"
   }'
 ```
+
+この例では既定の4レーンが作られ、最後の「完了」が完了レーンになります。`laneNames` で独自の名前を指定した場合は、[完了レーンを別途設定](#完了レーンの選択を一括設定)します。
 
 ## タグ作成
 
@@ -171,6 +189,7 @@ curl -s -X PATCH http://127.0.0.1:3000/api/tickets/6 \
   }'
 ```
 
+<a id="bulk-transition"></a>
 <a id="複数チケットをまとめて-resolved-にする"></a>
 <a id="lane-名で複数チケットをまとめて移動する"></a>
 ## レーン名で複数のチケットをまとめて移動する
@@ -204,6 +223,7 @@ curl -s -X PATCH http://127.0.0.1:3000/api/tickets/5 \
   }'
 ```
 
+<a id="add-comment"></a>
 ## コメント追加
 
 ```bash
@@ -242,6 +262,30 @@ curl -s -X PATCH http://127.0.0.1:3000/api/comments/12 \
 curl -s -X DELETE http://127.0.0.1:3000/api/comments/12 -H "If-Match: $COMMENT_ETAG"
 ```
 
+<a id="remote-issues"></a>
+## 外部Issueを取り込む
+
+1. `GET /api/meta` の `remoteProviders` で連携先を確認します。接続できない場合は、[外部連携の設定](./remote.md)と `/api/remote-diagnostics` を確認します。
+2. `POST /api/boards/:boardId/remote-import/preview` で課題と重複の有無を確認し、同じ対象を `POST /api/boards/:boardId/remote-import` で取り込みます。
+3. `postBacklinkComment: true` は外部にも投稿します。投稿前にチケットは保存されるため、応答が途切れたらボードと外部Issueの両方を確認してください。
+
+外部のタイトルと本文は `POST /api/tickets/:ticketId/remote-refresh` で更新できます。手元の `bodyMarkdown` は別に保存されます。[外部Issueと手元の作業](./concepts.md#remote-issue-workspace)
+
+<a id="remote-comments"></a>
+## 外部コメントの二重投稿を防ぐ
+
+`POST /api/comments/:commentId/push-remote` の結果が分からない場合は、ローカルのコメントと送信先のIssueを確認します。**外部に投稿済みなら再送しません。**
+
+| 状態 | 対応 |
+| --- | --- |
+| `push_failed` | 照合APIの対象外です。未投稿を確認して再送する場合だけ、409 `REMOTE_COMMENT_OUTCOME_UNKNOWN` の最新の `details.retryToken` を `{"retryToken":"…"}` として同じ送信先に送ります。本文や宛先が変わったら再確認します。 |
+| `pushing` | 409 `REMOTE_COMMENT_PUSH_UNRESOLVED` では再送できません。送信処理が終了し、外部Issueとのリンクがあり、該当する外部コメントが見つかった場合は次の手順で照合します。 |
+
+1. `POST /api/comments/:commentId/reconcile-remote` に `{"remoteCommentId":"501"}` を送ります。これは読み取り専用のプレビューです。
+2. 送信先、ID、作成日時、Markdownの完全一致を確認します。記録された送信先が変わっている場合は先に元のリンクを確認してください。
+3. 同じAPIに同じIDと応答の `confirmationToken` を送ります。`status: "applied"` なら関連付けが保存されています。外部への新規投稿はありません。競合時や応答が届かない場合は、コメントを読み直してください。
+
+<a id="archive-ticket"></a>
 ## チケットをアーカイブする
 
 まず対象チケットと応答の `ETag` を取得します。
@@ -267,6 +311,7 @@ curl -sS --fail-with-body -X PATCH "$URL/archive" \
 元のレーンが削除されていれば復元先の指定が必要です。完了状態が変わる場合やブロッカーが再び有効になる場合は、復元前に影響を確認します。409の詳細と `restore` の各項目は[復元時の契約](./migration-guide.md#upgrade-v1-10)に従い、競合する関係を自動的に解除しないでください。
 
 <a id="チケット-summary-を絞り込む"></a>
+<a id="filter-tickets"></a>
 ## チケットの一覧を絞り込む
 
 ```bash
@@ -432,6 +477,33 @@ curl -s -X PUT http://127.0.0.1:3000/api/tickets/101/external-references/pr-main
     "url":"https://github.com/example/project/pull/123"
   }'
 ```
+
+### MR/PR URLの追加と安全な解除
+
+URLから既存参照を上書きせず追加するには `POST /api/tickets/:ticketId/change-request-links` に `{ "url": "https://github.com/owner/repo/pull/42" }` を送ります。正規化重複は409、外部通信なし、kindは内部生成です。解除は `DELETE /api/tickets/:ticketId/change-request-links/:referenceId` と `{ "expectedRevision": 0 }`。直前GETで得た参照の `revision` を使います。参照の変更・削除・再追加は409で拒否し、外部MR/PR自体は変更しません。従来のkind指定PUT/DELETEは互換のままで、PUTは同値でもrevisionを増やします。
+
+<a id="implementation-records"></a>
+## 実装記録
+
+投稿時点のパッチと、任意の新規ローカルコメントをまとめて保存できます。Gitのalias登録やブラウザの操作は[ユーザーガイド](./records.md)を参照してください。
+
+`POST /api/tickets/:ticketId/implementation-records` はJSONとURLエンコードしたフォームに対応します。`patch` にはUTF-8の統一形式diff、またはGitのformat-patchで生成した一件のパッチを指定します。パッチの上限は1 MiB、エンコード後のリクエスト全体の上限は8 MiBです。空のパッチやマージ用のcombined diffは未対応です。Gitのバイナリデータは元のパッチに保持し、ブラウザのプレビューではバイナリ変更があることを表示します。
+
+コミット本文を含むパッチを手動で作る場合は、区切り行と変更統計を含むGitの標準のインライン出力を使ってください。`--no-stat` で生成し、ファイル差分の前に本文が含まれている場合は、変更統計を付けて作り直すか、差分だけを統一形式diffとして投稿してください。
+
+`repository`、`commitOid`、`baseOid`、`summary`、`commentMarkdown` は任意です。GitのオブジェクトIDには40桁または64桁の完全な16進数を使用します。format-patchのヘッダーからコミットIDを読み取り、別途指定したIDと食い違う場合は拒否します。単純な件名は要約として使用できます。リポジトリや比較元が不明な場合は指定を省略してください。コメントは空白以外の内容を含め、64 KiB以下にします。コメントと実装記録は同時に保存し、Gitの情報は投稿された情報として扱います。
+
+```sh
+curl --fail-with-body http://127.0.0.1:3000/api/tickets/123/implementation-records \
+  -H 'Idempotency-Key: implementation-example-1' \
+  --data-urlencode 'patch@record.patch' \
+  --data-urlencode 'repository=my-project' \
+  --data-urlencode 'commentMarkdown@report.md'
+```
+
+意図した投稿ごとに新しい `Idempotency-Key` を使います。応答を受け取れなかった場合は、元のキーと同じ記録・コメント内容で再試行します。保存時は201、保存済みの同じ要求の再送時は200です。再送時は既存の記録と現在の関連コメントを返し、元の作成者を保持します。別の内容に同じキーを使った場合や、関連する記録が削除済みの場合は409です。成功応答には `{record, comment}` と `Location` ヘッダーが含まれます。コメントがない、または削除済みの場合はcommentがnullになります。
+
+一覧は `GET /api/tickets/:ticketId/implementation-records`、記録とETagの単件取得は `GET /api/implementation-records/:recordId`、元のパッチの取得は `GET /api/implementation-records/:recordId/patch` を使います。削除は `DELETE /api/implementation-records/:recordId` にそのETagを `If-Match` で指定します。412の場合は最新の状態を読みレビューしてからやり直してください。コメントと記録は個別に削除でき、外部へのコメント送信にはパッチは含まれません。
 
 <a id="完了レーンの選択を一括設定"></a>
 
@@ -626,6 +698,34 @@ catalog は各ボードの `lanes` もレーン順に返します。各ruleに `
 
 内容の更新時刻を進めるのは本文の実変更とコメント投稿・内容編集です。タイトル・タグ・レーン・優先度の変更やコメント削除では進めません。抜粋の表示状態や「最終コメント」として表示するコメントの選択とも独立です。過去の本文編集時刻は不明なので、移行時は記録済みの作成/コメント時刻を使い、移行日時や一般的な課題更新日時で代用しません。DB全体の復元では履歴を保ち、ボードJSONのインポートでは課題/コメントを新規作成し、取り込み時刻から開始します。
 
-### MR/PR URLの追加と安全な解除
+<a id="install-skill"></a>
+## Codex Skill
 
-URLから既存参照を上書きせず追加するには `POST /api/tickets/:ticketId/change-request-links` に `{ "url": "https://github.com/owner/repo/pull/42" }` を送ります。正規化重複は409、外部通信なし、kindは内部生成です。解除は `DELETE /api/tickets/:ticketId/change-request-links/:referenceId` と `{ "expectedRevision": 0 }`。直前GETで得た参照の `revision` を使います。参照の変更・削除・再追加は409で拒否し、外部MR/PR自体は変更しません。従来のkind指定PUT/DELETEは互換のままで、PUTは同値でもrevisionを増やします。
+Kanbalone には、API だけで Kanban を操作するための Codex skill を `skills/kanbalone-api` に同梱しています。
+
+リポジトリを手元に取得している場合は、ルートディレクトリで実行します。
+
+```bash
+mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
+cp -R skills/kanbalone-api "${CODEX_HOME:-$HOME/.codex}/skills/"
+```
+
+Dockerイメージだけを使う場合は、Codexを使うPCで次の例を実行します。`jq` で稼働中のKanbaloneのバージョンを読み、同じリリースのスキルを取得します。接続先が異なる場合は `BASE` を変更してください。
+
+```bash
+(
+  set -eo pipefail
+  BASE=http://127.0.0.1:3000
+  version=$(curl -fsS "$BASE/api/meta" | jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?$"))')
+  tmpdir=$(mktemp -d)
+  trap 'rm -rf "$tmpdir"' EXIT
+  curl -fsSL "https://github.com/wamukat/kanbalone/archive/refs/tags/v$version.tar.gz" \
+    | tar -xz -C "$tmpdir" "kanbalone-$version/skills/kanbalone-api"
+  mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
+  cp -R "$tmpdir/kanbalone-$version/skills/kanbalone-api" "${CODEX_HOME:-$HOME/.codex}/skills/"
+)
+```
+
+インストールしたスキルは起動中のKanbalone APIにHTTPで接続します。
+
+同梱のAPIヘルパーでは `--header 'Name: Value'` を繰り返し指定でき、JSON引数、標準入力のJSON、Markdownの `--body-file` と併用できます。ヘッダ名では大文字と小文字を区別せず、最後の指定がそれ以前の値や既定値を上書きします。既定値は `Accept: application/json` と、本文がある場合の `Content-Type: application/json` です。指定したヘッダは最初のリクエストで送信します。`If-Match` の使い方は [Group削除の例](./api-examples.md#groupの編集削除) を参照してください。
