@@ -18,6 +18,12 @@ button:hover {
   border-color: var(--accent);
 }
 
+/* Keep specialized inset rings on controls inside clipped regions. */
+:where(button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .ghost {
   background: transparent;
 }
