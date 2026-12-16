@@ -359,7 +359,7 @@ Open the board settings from the sidebar gear. Under **This browser**, choose **
 docker run --rm \
   -p 3000:3000 \
   -v kanbalone-data:/app/data \
-  ghcr.io/wamukat/kanbalone:v1.11.1
+  ghcr.io/wamukat/kanbalone:v1.12.0
 ```
 
 Open:
