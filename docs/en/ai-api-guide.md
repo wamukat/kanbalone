@@ -15,7 +15,7 @@ curl -fsS "$BASE/api/boards"
 
 Check `version` in the first response. Pick a board’s `id` from `boards` in the second. Replace the example IDs below with your own.
 
-If `boards` is empty, [create a board](./api-examples.md#create-board) before listing boards again.
+If `boards` is empty, [create a board](./api-boards.md#create-board) before listing boards again.
 
 ## 2. Check lanes and tickets
 
@@ -27,7 +27,7 @@ curl -fsS "$BASE/api/boards/$BOARD/tickets?resolved=false"
 
 In the board’s `lanes`, find the ID of your starting lane and a lane with `isCompletionLane: true`. The second command lists open tickets so you can check for existing work.
 
-If there is no completion lane, check the [lane settings](./api-examples.md#replace-the-completion-lane-selection) before step 4.
+If there is no completion lane, check the [lane settings](./api-boards.md#replace-the-completion-lane-selection) before step 4.
 
 ## 3. Create a ticket
 
@@ -62,7 +62,7 @@ curl -sS --fail-with-body -X PATCH "$BASE/api/tickets/$TICKET" \
 ### Completion and archiving
 
 - **Completion** follows the lane. Check that the response shows `isResolved: true`. This field is read-only. To reopen the ticket, move it to a normal lane.
-- **Archiving** hides the ticket from the default list and preserves its completion state. Restoring applies the destination lane’s current setting. [Archive and restore example](./api-examples.md#archive-ticket)
+- **Archiving** hides the ticket from the default list and preserves its completion state. Restoring applies the destination lane’s current setting. [Archive and restore example](./api-tickets.md#archive-ticket)
 
 <a id="error-handling"></a><a id="concurrent-changes"></a>
 ## When a write fails
@@ -71,17 +71,17 @@ curl -sS --fail-with-body -X PATCH "$BASE/api/tickets/$TICKET" \
 | --- | --- |
 | 409 | Check `code` and `details` for conflicts or changes requiring confirmation. |
 | 412 | Read the current state and reconcile your edits before retrying. |
-| 428 | Check the [required conditions for this operation](./api-examples.md#write-conditions). |
+| 428 | Check the [required conditions for this operation](./api-basics.md#write-conditions). |
 | 5xx or no response | The change may have been saved. Check the list or body before creating a ticket or appending text again. |
 
-If a comment might have reached an external issue, stop automatic retries and [check the destination](./api-examples.md#remote-comments).
+If a comment might have reached an external issue, stop automatic retries and [check the destination](./api-remote.md#remote-comments).
 
 <a id="common-patterns"></a>
 <a id="implementation-records"></a><a id="ticket-tasks"></a><a id="paged-ticket-lists"></a><a id="codex-skill"></a>
 ## Find an example
 
-- [Pagination](./api-examples.md#paged-ticket-lists) · [Search tickets](./api-examples.md#filter-tickets) · [Move several tickets](./api-examples.md#bulk-transition) · [Comments](./api-examples.md#add-comment) · [Tasks](./api-examples.md#ticket-tasks) · [Groups](./api-examples.md#groups)
-- [Import issues](./api-examples.md#remote-issues) · [Implementation records](./api-examples.md#implementation-records) · [Install the Codex Skill](./api-examples.md#install-skill)
+- [Pagination](./api-search.md#paged-ticket-lists) · [Search tickets](./api-search.md#filter-tickets) · [Move several tickets](./api-tickets.md#bulk-transition) · [Comments](./api-comments.md#add-comment) · [Tasks](./api-comments.md#ticket-tasks) · [Groups](./api-groups.md#groups)
+- [Import issues](./api-remote.md#remote-issues) · [Implementation records](./api-history.md#implementation-records) · [Install the Codex Skill](./api-basics.md#install-skill)
 - Check `GET /api/docs` and `GET /openapi.json` for your running version. See the [migration guide](./migration-guide.md#deprecated-api-removal) for retired APIs.
 
 ### Browser origin policy

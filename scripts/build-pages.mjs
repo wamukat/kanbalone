@@ -23,18 +23,38 @@ const topics = [
   ["settings", "ボードと表示の設定", "Board and display settings", "レーン・完了条件・言語・外観", "Lanes, completion, language and appearance"],
 ];
 
-const pages = [
-  ...topics.flatMap(([slug, ja, en, jaSummary, enSummary]) => ["ja", "en"].map(lang => ({
+const apiTopics = [
+  ["basics", "接続と更新の準備", "Connect and prepare writes", "稼働確認、リクエストの形式、更新条件、Codex Skill", "Health checks, request bodies, write conditions and the Codex Skill"],
+  ["boards", "ボードとレーンの設定", "Set up a board", "ボードとタグの作成、完了レーンの設定、書き出しと取り込み", "Boards, tags, completion lanes, export and import"],
+  ["tickets", "チケットの作成と移動", "Create and move tickets", "本文の追記、完了と再開、一括移動、アーカイブと復元", "Append text, complete, reopen, move in bulk, archive and restore"],
+  ["search", "検索と並べ替え", "Find and reorder tickets", "絞り込み、ページング、レーン内の表示順", "Filters, pagination and positions within a lane"],
+  ["comments", "Taskとコメント", "Tasks and comments", "確認項目の管理、コメントの取得・追加・編集・削除", "Track work within a ticket and read, post, edit or delete comments"],
+  ["relations", "チケット同士の関連付け", "Link tickets", "関連候補の検索、ブロッカーと親チケットの設定", "Find related tickets and set blockers or a parent"],
+  ["groups", "グループと所属の変更", "Manage Groups", "所属先の変更、親子関係の一括保存、グループの編集と削除", "Membership, parent and child updates, editing and deletion"],
+  ["inbox", "インボックスの操作", "Work with inboxes", "複数ボードの抽出条件、並び順、定型アクション", "Cross-board filters, sorting and saved actions"],
+  ["remote", "外部IssueとPR・MR", "Connect issues and PRs or MRs", "Issueの取り込み、コメントの送信と照合、PR・MRの登録と解除", "Import issues, reconcile comments and manage change request links"],
+  ["history", "履歴と実装記録", "Track activity and patches", "更新者の記録、変更履歴、更新通知の購読、パッチの投稿", "Record the updater, compare changes, subscribe to events and post patches"],
+];
+
+function topicPages(directory, entries) {
+  const isApi = directory === "api-examples";
+  return entries.flatMap(([slug, ja, en, jaSummary, enSummary]) => ["ja", "en"].map(lang => ({
     lang,
     title: (lang === "ja" ? ja : en) + " · Kanbalone",
     description: lang === "ja" ? jaSummary : enSummary,
-    source: `docs/${lang}/${slug}.md`,
-    output: `${lang}/user-guide/${slug}/index.html`,
-    path: `/${lang}/user-guide/${slug}/`,
-    section: "user-guide",
+    source: `docs/${lang}/${isApi ? "api-" : ""}${slug}.md`,
+    output: `${lang}/${directory}/${slug}/index.html`,
+    path: `/${lang}/${directory}/${slug}/`,
+    section: isApi ? "api" : "user-guide",
+    directory,
     switchLabel: lang === "ja" ? "English" : "日本語",
-    switchHref: `${BASE_PATH}/${lang === "ja" ? "en" : "ja"}/user-guide/${slug}/`,
-  }))),
+    switchHref: `${BASE_PATH}/${lang === "ja" ? "en" : "ja"}/${directory}/${slug}/`,
+  })));
+}
+
+const pages = [
+  ...topicPages("user-guide", topics),
+  ...topicPages("api-examples", apiTopics),
   {
     lang: "ja",
     title: "Kanbalone バージョン間の移行ガイド",
@@ -92,8 +112,8 @@ const pages = [
   },
   {
     lang: "ja",
-    title: "Kanbalone API 例",
-    description: "curl で Kanbalone API を操作するための実例集です。",
+    title: "Kanbalone APIの使用例",
+    description: "ボードの準備、チケットの操作、外部連携など、目的別にKanbalone APIの使用例を探せます。",
     source: "docs/ja/api-examples.md",
     output: "ja/api-examples/index.html",
     path: "/ja/api-examples/",
@@ -164,18 +184,24 @@ function navLink(href, label, active) {
   return `<a${active ? ' class="active"' : ""} href="${href}">${label}</a>`;
 }
 
-function guideMenu(lang, pagePath) {
-  const home = `/${lang}/user-guide/`;
+function guideMenu(lang, pagePath, directory, contents) {
+  const home = `/${lang}/${directory}/`;
+  const isApi = directory === "api-examples";
+  const overview = isApi
+    ? (lang === "ja" ? "APIの使用例一覧" : "All API examples")
+    : (lang === "ja" ? "ガイドの目次" : "Guide overview");
   const items = [
-    [home, lang === "ja" ? "ガイドの目次" : "Guide overview"],
-    ...topics.map(([slug, ja, en]) => [home + slug + "/", lang === "ja" ? ja : en]),
+    [home, overview],
+    ...(isApi ? apiTopics : topics).map(([slug, ja, en]) => [home + slug + "/", lang === "ja" ? ja : en]),
   ];
-  return items.map(([href, label]) =>
-    `<a href="${BASE_PATH}${href}"${href === pagePath ? ' aria-current="page"' : ""}>${escapeHtml(label)}</a>`
-  ).join("\n");
+  return items.map(([href, label]) => {
+    const current = href === pagePath;
+    const link = `<a href="${BASE_PATH}${href}"${current ? ' aria-current="page"' : ""}>${escapeHtml(label)}</a>`;
+    return current && isApi ? `${link}<div class="topic-sections">${contents}</div>` : link;
+  }).join("\n");
 }
 
-function renderPage({ lang, contents, title, description, body, switchLabel, switchHref, path: pagePath, section }) {
+function renderPage({ lang, contents, title, description, body, switchLabel, switchHref, path: pagePath, section, directory }) {
   const pageUrl = `${SITE_BASE_URL}${pagePath}`;
   const imageUrl = `${SITE_BASE_URL}/assets/app-icon-512.png`;
   return `<!doctype html>
@@ -220,7 +246,7 @@ function renderPage({ lang, contents, title, description, body, switchLabel, swi
     </header>
     <div class="layout">
       <nav class="chapters" aria-label="${lang === "ja" ? "目次" : "Contents"}">
-        ${section === "user-guide" && pagePath !== `/${lang}/user-guide/` ? guideMenu(lang, pagePath) : contents}
+        ${directory ? guideMenu(lang, pagePath, directory, contents) : contents}
       </nav>
       <main class="content">
         ${body}
@@ -338,6 +364,11 @@ a {
   overflow-wrap: anywhere;
 }
 
+.topic-sections a {
+  padding: .25rem .85rem .25rem 1.6rem;
+  font-size: .88em;
+}
+
 .chapters a:hover, .chapters [aria-current] {
   color: var(--accent);
   background: #e0ebe4;
@@ -350,6 +381,7 @@ a {
 
 .content { overflow-wrap: anywhere; }
 .content [id] { scroll-margin-top: 6rem; }
+.content li > a[id]:target ~ a[href] { background: #e0ebe4; }
 .content a { text-underline-offset: .2em; }
 .content li + li { margin-top: .5rem; }
 .content table { display: block; overflow-x: auto; border-collapse: collapse; }
