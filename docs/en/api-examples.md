@@ -134,9 +134,11 @@ curl -s -X POST http://127.0.0.1:3000/api/boards \
   -H 'content-type: application/json' \
   --data '{
     "name": "Agent Tasks",
-    "laneNames": ["todo", "doing", "review", "done"]
+    "defaultLaneLanguage": "en"
   }'
 ```
+
+This creates four default lanes with Done as the completion lane. If you supply custom names in `laneNames`, [set the completion lane separately](#replace-the-completion-lane-selection).
 
 ## Create Tag
 

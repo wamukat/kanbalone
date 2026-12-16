@@ -135,9 +135,11 @@ curl -s -X POST http://127.0.0.1:3000/api/boards \
   -H 'content-type: application/json' \
   --data '{
     "name": "Agent Tasks",
-    "laneNames": ["todo", "doing", "review", "done"]
+    "defaultLaneLanguage": "ja"
   }'
 ```
+
+この例では既定の4レーンが作られ、最後の「完了」が完了レーンになります。`laneNames` で独自の名前を指定した場合は、[完了レーンを別途設定](#完了レーンの選択を一括設定)します。
 
 ## タグ作成
 
