@@ -1,6 +1,50 @@
 import { expect, test } from "@playwright/test";
 import { createBoard, createCompletionLane, createTicket, startTestApp, updateTicket } from "./helpers.js";
 
+test("Flow explains why a board search is paused and keeps it when returning to List", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Release", laneNames: ["Todo"] });
+    await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Publish announcement" });
+    await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Review sources" });
+    await page.goto(`${baseUrl}/boards/${board.id}/list`);
+    const search = page.locator("#search-input");
+    const rows = page.locator("[data-list-ticket-id]");
+    const flow = page.locator('[data-view-mode="flow"]');
+    const scope = page.getByText("Board search and filters do not apply in Flow.");
+    await search.fill("announcement");
+    await expect(rows).toHaveCount(1);
+    await flow.click();
+    await expect(page.locator("[data-flow-ticket]")).toHaveCount(2);
+    await expect(scope).toBeVisible();
+    await page.locator('[data-view-mode="list"]').click();
+    await expect(search).toHaveValue("announcement");
+    await expect(rows).toHaveCount(1);
+    await search.clear();
+    await expect(rows).toHaveCount(2);
+    await flow.click();
+    await expect(page.locator("[data-flow-ticket]")).toHaveCount(2);
+    await expect(scope).toHaveCount(0);
+  } finally { await close(); }
+});
+
+test("Flow gives independent titles more room and reserves space for dependency connectors", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Release", laneNames: ["Todo"] });
+    const first = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Arrange a meeting and verify participant availability before sending invitations" });
+    const second = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Publish summary" });
+    await page.goto(`${baseUrl}/boards/${board.id}/flow`);
+    const title = page.locator(`#flow-open-ticket-${first.id}`);
+    await expect(title).toBeVisible();
+    const width = async () => (await title.boundingBox())?.width;
+    const independentWidth = (await width()) ?? 0;
+    await updateTicket(page.request, baseUrl, second.id, { blockerIds: [first.id] });
+    await expect(page.locator(`.flow-wires [data-flow-from="${first.id}"][data-flow-to="${second.id}"]`)).toHaveCount(1);
+    expect(independentWidth).toBeGreaterThan(((await width()) ?? 0) + 100);
+  } finally { await close(); }
+});
+
 test("Flow names the next ticket and jumps through a long plan without opening the editor", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {
