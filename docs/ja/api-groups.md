@@ -63,6 +63,8 @@ curl -sS --fail-with-body -X PATCH "$BASE/api/boards/$BOARD_ID/group-memberships
 
 ## 所属先を指定してチケットを作る
 
+次のJSONの `groupId: 7` と `laneId: 9` は、作成先のグループとレーンのIDに置き換えてください。`GROUP_ID` の値は自動では反映されません。
+
 ```bash
 curl -sS --fail-with-body -X POST "$BASE/api/boards/$BOARD_ID/tickets" \
   -H 'content-type: application/json' \

@@ -27,9 +27,16 @@ Create a definition with `POST /api/custom-views`:
 
 `scope: "all"` considers every current board and future additions. Each board still needs its own rule. Missing rules are unset (zero matches), `mode: "tags"` with an empty `tagIds` array also matches nothing, and only explicit `mode: "all"` disables tag filtering. Tags are OR within their own board. Deleted references are reported in `warnings` and never broaden a query. Same-name new boards or tags have different IDs. `completion` is `open`, `done` or `all`; archived tickets are excluded.
 
-Read without saving by posting `{definition, limit: 50}` to `POST /api/custom-views/query`. The result contains `total`, `boardCounts`, `warnings`, `tickets`, `nextCursor` and `revision`. Counts cover all matches at the time of that read. The default limit is 50 and the maximum is 100. Follow `nextCursor` with the same definition. Edits leave the cursor usable, though tickets that change order or matching status may repeat or be skipped. A malformed cursor or a cursor for different conditions returns 400. A recognized legacy format returns 409 `stale_cursor`; start without a cursor in that case.
+## Read a page of results
 
-By default, rows follow board order, lane order and ticket position, with IDs breaking ties. Body and latest-comment excerpts are returned only when enabled, bounded to 360 Unicode code points. The latest comment is the newest by creation time, then ID. It has a timestamp but no author field. Use `GET /api/custom-views/tickets/:ticketId/text?field=body`, or `field=comment&commentId=N`, to expand exact original Markdown. A comment ID must belong to the ticket.
+To query without saving, send `{definition, limit: 50}` to `POST /api/custom-views/query`. The default limit is 50 and the maximum is 100. Read the current page from `tickets`, with overall and per-board counts in `total` and `boardCounts`.
+
+Send the same definition and pass the previous `nextCursor` as `cursor` for the next page. Start over when changing filters or sort order.
+
+- **`latest_comment_asc`** returns 409 `stale_cursor` if the revision changes between pages. Restart without a cursor for this error, including when using an obsolete cursor format.
+- **Other sort orders** allow paging across data changes. Rows can repeat or be skipped when their order or eligibility changes. Invalid cursors and mismatched query conditions return 400.
+
+Excerpts are limited to 360 Unicode code points. Use `showBody` and `showLatestComment` to request them. With `latest_comment_asc`, the latest comment excerpt is included even when `showLatestComment` is false. Read the original Markdown with `GET /api/custom-views/tickets/:ticketId/text?field=body` or `field=comment&commentId=N`.
 
 `GET /api/custom-views/events` emits invalidation events (`views_updated` or `board_updated`); it is not a durable event log. Re-query on reconnect and after returning from ticket details. Changing or deleting a view never changes its matching tickets. Full DB backups retain view definitions; single-board JSON exports do not transfer them.
 
@@ -37,7 +44,12 @@ By default, rows follow board order, lane order and ticket position, with IDs br
 
 The catalog also returns each board's `lanes` in lane order. Each rule accepts `laneMode: "all" | "selected"` and `laneIds`. Use `all` with `[]` for unrestricted lanes, or `selected` with IDs from that board. Selected lanes match with OR, together with the tag and completion predicates using AND. An empty selected set matches nothing. Deleted lane references produce `missing_lane` warnings; IDs are not rebound by name. Creating or updating a saved view rejects a lane belonging to another board. An unsaved query reports it as a missing lane in that board; only valid selected lanes can match.
 
-The definition accepts `sort: "position_asc" | "content_activity_desc" | "priority_desc"`. Board order is unchanged. Within each board, the latter two sort by recorded body/comment activity or priority descending, then use existing lane/ticket order for ties. Sorting precedes pagination. Reset the cursor when changing the definition.
+| Definition `sort` | Order |
+| --- | --- |
+| `position_asc` | Board, lane and ticket position (default) |
+| `content_activity_desc` | Most recent body or comment activity first within each board |
+| `priority_desc` | Highest priority first within each board |
+| `latest_comment_asc` | Sort all boards by time of last comment, oldest first. Tickets without comments come last. |
 
 For example, a rule can be `{"boardId":1,"mode":"all","tagIds":[],"laneMode":"selected","laneIds":[11,12]}`, with `"sort":"priority_desc"` on the definition. These are synthetic IDs; discover your own with the catalog.
 
@@ -47,7 +59,7 @@ Content activity advances for an actual body change or comment post/content edit
 
 ## Inbox actions
 
-The API accepts both `classic` and `inbox` for `presentation` for compatibility. Both open the inbox. To request action tokens with any sort, pass `includeActionToken: true` alongside `definition` in the query body. Query with `sort: "latest_comment_asc"` to merge boards by latest comment time, oldest first, then tickets without comments. This query always includes the latest comment excerpt and an opaque `actionToken`. When data changes, restart from the beginning on 409 `stale_cursor`.
+Both `classic` and `inbox` values for `presentation` open the inbox. The `latest_comment_asc` sort includes an `actionToken` for each ticket. For other sorts, pass `includeActionToken: true` alongside `definition` in the query.
 
 Read `GET /api/boards/7/inbox-actions`. To replace the board’s presets, PUT the full list to the same URL with the version you read. This example assumes version 0 and lane 12 on board 7.
 

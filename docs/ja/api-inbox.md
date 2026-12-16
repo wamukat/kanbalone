@@ -27,9 +27,16 @@
 
 `scope: "all"` は現在と将来追加される全ボードを対象としますが、タグ条件はボードごとに必要です。ルールなしは未設定で0件、`mode: "tags"` かつ `tagIds: []` も0件です。明示的な `mode: "all"` だけがタグで絞りません。タグは所属ボード内のOR条件です。削除された参照は `warnings` に示し、条件を広げません。同名のボード・タグを作り直してもIDは別です。`completion` は `open`・`done`・`all`、アーカイブ済みは対象外です。
 
-保存せずに取得するには `POST /api/custom-views/query` に `{definition, limit: 50}` を送ります。結果は `total`・`boardCounts`・`warnings`・`tickets`・`nextCursor`・`revision` を含みます。件数は読み取り時点で条件に一致する全課題の数です。limitの既定値は50、最大100です。同じ定義と `nextCursor` で続きを取得します。データが変わってもカーソルは継続できますが、並び順や条件への一致状況が変わった課題は重複したり読み飛ばされたりします。不正なカーソルや条件の異なるカーソルは400です。旧形式のカーソルと判定された場合は409 `stale_cursor` が返るので、カーソルを付けず先頭から取得します。
+## 結果をページごとに取得する
 
-既定の並び順はボード順・レーン順・課題位置で、同順位はIDで確定します。本文と最新コメントの抜粋は表示が有効な場合だけ返し、最大360 Unicodeコードポイントです。最新コメントは投稿日時、同時刻ならIDの新しいものです。投稿日時を含み、投稿者フィールドはありません。原文Markdownは `GET /api/custom-views/tickets/:ticketId/text?field=body` または `field=comment&commentId=N` で取得します。コメントIDはその課題に属している必要があります。
+保存せずに試すには `POST /api/custom-views/query` に `{definition, limit: 50}` を送ります。`limit` の既定値は50、最大は100です。応答の `tickets` にそのページのチケット、`total` と `boardCounts` に全体とボード別の件数が入ります。
+
+続きは同じ定義のまま、前回の `nextCursor` を `cursor` に指定して取得します。並べ替えや条件を変えたら先頭から取得します。
+
+- **最新コメントが古い順**では、取得中に `revision` が変わると409 `stale_cursor` が返ります。旧形式のカーソルで同じエラーが出た場合も、`cursor` を外して先頭から取得します。
+- **その他の順序**では、データが更新されても続きから取得できます。表示順や対象が変わると重複や取りこぼしが起こり得ます。不正なカーソルや別の条件のカーソルは400です。
+
+抜粋は最大360文字です。`showBody` と `showLatestComment` で表示を指定します。`latest_comment_asc` では `showLatestComment: false` でも最新コメントの抜粋が返ります。原文は `GET /api/custom-views/tickets/:ticketId/text?field=body` または `field=comment&commentId=N` で取得します。
 
 `GET /api/custom-views/events` は更新を知らせる `views_updated`・`board_updated` を配信します。永続イベントログではないため、再接続時や詳細からの復帰時は再取得します。ビュー設定の変更・削除で課題を変更しません。DB全体のバックアップには定義が含まれますが、単一ボードのJSONでは移しません。
 
@@ -37,7 +44,12 @@
 
 catalog は各ボードの `lanes` もレーン順に返します。各ruleに `laneMode: "all" | "selected"` と `laneIds` を指定できます。全レーンは `all` と `[]`、レーン指定は `selected` とそのボードのIDを使います。レーン内はOR、タグ・レーン・完了条件間はANDです。選択0件は0結果です。削除済みレーンは `missing_lane` 警告となり、同名IDに置換しません。保存時には他ボードのレーンIDを拒否します。未保存queryでは対象ボードに存在しないレーンとして警告し、有効な選択レーンだけが一致対象になります。
 
-定義の `sort` は `position_asc`・`content_activity_desc`・`priority_desc` です。ボード順は維持し、後者2つは各ボード内で記録済み本文/コメント更新時刻または優先度の降順にします。同値は既存のレーン・課題順です。全候補を並べ替えてからページ化します。条件を変えるときはカーソルをリセットしてください。
+| 定義の `sort` | 並び順 |
+| --- | --- |
+| `position_asc` | ボード順、レーン順、チケットの位置順（既定） |
+| `content_activity_desc` | ボードごとに本文・コメントの更新が新しい順 |
+| `priority_desc` | ボードごとに優先度が高い順 |
+| `latest_comment_asc` | 全ボードを通して最新コメントの投稿が古い順。コメントのないチケットは最後 |
 
 たとえばruleを `{"boardId":1,"mode":"all","tagIds":[],"laneMode":"selected","laneIds":[11,12]}` とし、定義に `"sort":"priority_desc"` を指定します。これらは合成IDです。実際のIDはcatalogで取得してください。
 
@@ -47,7 +59,7 @@ catalog は各ボードの `lanes` もレーン順に返します。各ruleに `
 
 ## インボックスの定型アクション
 
-保存設定の `presentation` は互換性のため `classic` と `inbox` を受け付けます。画面はどちらもインボックスで開きます。任意の並び順で回答用のトークンを取得するには、クエリの `definition` と同じ階層に `includeActionToken: true` を指定します。クエリで `sort: "latest_comment_asc"` を指定すると、全ボードを横断して最新コメントの古い順に並び、コメントなしの課題が最後に続きます。この場合は必ず最新コメントの抜粋と `actionToken` が返ります。更新によって409 `stale_cursor` が返ったら先頭から再取得します。
+`presentation` が `classic` でも `inbox` でも、画面ではインボックスが開きます。`latest_comment_asc` では各チケットの `actionToken` が返ります。他の並び順でも取得するには、クエリで `definition` と同じ階層に `includeActionToken: true` を指定します。
 
 `GET /api/boards/7/inbox-actions` で取得したバージョンと操作一覧全体を同じURLにPUTします。次の例はボード7の初期バージョンが0、移動先のレーンが12の場合です。
 

@@ -63,6 +63,8 @@ You can also call `POST /api/boards/:boardId/group-memberships/preview` before a
 
 ## Create a ticket in a Group
 
+Replace `groupId: 7` and `laneId: 9` in the JSON with the intended Group and lane IDs. This request does not read `GROUP_ID`.
+
 ```bash
 curl -sS --fail-with-body -X POST "$BASE/api/boards/$BOARD_ID/tickets" \
   -H 'content-type: application/json' \
