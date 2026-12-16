@@ -5066,7 +5066,7 @@ components:
           type: [string, 'null']
           format: date-time
           readOnly: true
-          description: Time of the latest arrival in a completion lane, including a move between completion lanes. Reopening clears it; edits and reordering preserve it. Null for unresolved tickets or unknown historical completion dates. Millisecond precision; equal timestamps have no chronological ordering guarantee.
+          description: Ordinary moves into a completion lane set the completion time, even between completion lanes. Restore preserves the saved time if still complete and sets the restore time if newly complete. Reopening clears it; edits and reordering preserve it. Null for unresolved tickets or unknown historical completion dates. Millisecond precision; equal timestamps have no chronological ordering guarantee.
         isArchived:
           type: boolean
         archiveOrigin:
@@ -5253,7 +5253,7 @@ components:
           type: [string, 'null']
           format: date-time
           readOnly: true
-          description: Time of the latest arrival in a completion lane, including a move between completion lanes. Reopening clears it; edits and reordering preserve it. Null for unresolved tickets or unknown historical completion dates. Millisecond precision; equal timestamps have no chronological ordering guarantee.
+          description: Ordinary moves into a completion lane set the completion time, even between completion lanes. Restore preserves the saved time if still complete and sets the restore time if newly complete. Reopening clears it; edits and reordering preserve it. Null for unresolved tickets or unknown historical completion dates. Millisecond precision; equal timestamps have no chronological ordering guarantee.
         isArchived:
           type: boolean
         archiveOrigin:

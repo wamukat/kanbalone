@@ -29,7 +29,7 @@ Kanbaloneはローカルで動作する個人向けのツールです。通常�
 
 #### 完了日時とレーン設定
 
-- 読み取り専用の `resolvedAt` は、現在の完了レーンへ入った日時です。別の完了レーンへの移動でも更新され、通常レーンへ戻すと `null` になります。通常編集・同じレーンでの並べ替えでは更新しません。既存データなどで日時が不明な場合も `null` です。チケットの作成・更新入力には含めないでください。Kanbanの完了レーンはこの日時の降順（不明分は既存位置順）で表示しますが、APIの `position` 契約は変わりません。
+- `resolvedAt` は読み取り専用の完了日時です。通常の移動では、完了レーンに入るたびに更新され、通常レーンに戻すと `null` になります。通常編集・同じレーンでの並べ替えでは更新しません。既存データなどで日時が不明な場合も `null` です。チケットの作成・更新入力には含めないでください。Kanbanの完了レーンはこの日時の降順（不明分は既存位置順）で表示しますが、APIの `position` 契約は変わりません。
 - 言語指定なしのAPI作成では `todo`、`doing`、`Acceptance`（通常）、`done`（完了）です。任意の `defaultLaneLanguage: "en" | "ja"` で新規の初期名を選べます。UIは現在の表示言語を指定します。明示した `laneNames` は優先され、通常レーンになるため完了属性を明示設定してください。既存レーン名は翻訳しません。
 - 受け入れ確認の運用では、そのボードの確認用レーンへ引き継ぎ、確認後に完了レーンへ移動します。固定の英語名を仮定せず、実際のレーン名・IDを取得して使ってください。
 - `PATCH /api/lanes/:laneId` で完了属性を変更すると、ボード上のチケットに適用されます。属性変更時は完了レーン設定から取得した ETag を `If-Match` に指定します。
@@ -100,6 +100,7 @@ Kanbaloneはローカルで動作する個人向けのツールです。通常�
 
 - **アーカイブ時**に完了状態を保存します。後からレーン設定を変更したり元のレーンを削除したりしても、保存した状態は変わりません。
 - **復元時**に復元先レーンの設定で完了状態が決まります。元のレーンが削除されていれば復元先を選びます。
+- **復元後の `resolvedAt`** は、完了のままなら以前の値（不明なら `null`）、未完了から完了に変われば復元日時、復元後に未完了なら `null` です。
 - **一覧取得時**は既定でアーカイブ済みを除きます。`archived=true` でアーカイブ済みだけを、`archived=all` で両方を取得します。たとえば `GET /api/boards/3/tickets?archived=true&resolved=false` はアーカイブ済みの未完了チケットを返します。
 
 <a id="7-正規参照が返る"></a>
@@ -178,25 +179,30 @@ v1.1.0-rc.1からページングを利用できます。`limit`と`cursor`を指
 
 Kanbalone には、API だけで Kanban を操作するための Codex skill を `skills/kanbalone-api` に同梱しています。
 
-repository checkout からインストールする場合:
+リポジトリを手元に取得している場合は、ルートディレクトリで実行します。
 
 ```bash
 mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
 cp -R skills/kanbalone-api "${CODEX_HOME:-$HOME/.codex}/skills/"
 ```
 
-Docker image だけを使う場合は、GitHub release tag から skill を取得して Codex が動くホスト側へコピーします。
+Dockerイメージだけを使う場合は、Codexを使うPCで次の例を実行します。`jq` で稼働中のKanbaloneのバージョンを読み、同じリリースのスキルを取得します。接続先が異なる場合は `BASE` を変更してください。
 
 ```bash
-tmpdir=$(mktemp -d)
-curl -L https://github.com/wamukat/kanbalone/archive/refs/tags/v1.9.3.tar.gz \
-  | tar -xz -C "$tmpdir" kanbalone-1.9.3/skills/kanbalone-api
-mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
-cp -R "$tmpdir"/kanbalone-1.9.3/skills/kanbalone-api "${CODEX_HOME:-$HOME/.codex}/skills/"
-rm -rf "$tmpdir"
+(
+  set -eo pipefail
+  BASE=http://127.0.0.1:3000
+  version=$(curl -fsS "$BASE/api/meta" | jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?$"))')
+  tmpdir=$(mktemp -d)
+  trap 'rm -rf "$tmpdir"' EXIT
+  curl -fsSL "https://github.com/wamukat/kanbalone/archive/refs/tags/v$version.tar.gz" \
+    | tar -xz -C "$tmpdir" "kanbalone-$version/skills/kanbalone-api"
+  mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
+  cp -R "$tmpdir/kanbalone-$version/skills/kanbalone-api" "${CODEX_HOME:-$HOME/.codex}/skills/"
+)
 ```
 
-Codex は Kanbalone container の外側で動くため、skill はホスト側にインストールします。そのうえで、起動中の Kanbalone API に HTTP で接続します。
+インストールしたスキルは起動中のKanbalone APIにHTTPで接続します。
 
 同梱のAPIヘルパーでは `--header 'Name: Value'` を繰り返し指定でき、JSON引数、標準入力のJSON、Markdownの `--body-file` と併用できます。ヘッダ名では大文字と小文字を区別せず、最後の指定がそれ以前の値や既定値を上書きします。既定値は `Accept: application/json` と、本文がある場合の `Content-Type: application/json` です。指定したヘッダは最初のリクエストで送信します。`If-Match` の使い方は [Group削除の例](./api-examples.md#groupの編集削除) を参照してください。
 

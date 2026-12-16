@@ -29,7 +29,7 @@ Move a ticket to a completion lane to finish it, or to a normal lane to reopen i
 
 #### Completion time and lane settings
 
-- Read-only `resolvedAt` records arrival in the current completion lane. Moving to another completion lane updates it; reopening clears it to `null`. Ordinary edits and same-lane reordering preserve it. It is also `null` when the historical completion time is unknown. Omit it from ticket create/update inputs. Kanban sorts completion lanes by this time descending, with existing position as the fallback for unknown times; the API `position` contract is unchanged.
+- Read-only `resolvedAt` records the completion time. Ordinary moves into a completion lane update it, including moves between completion lanes. Reopening clears it to `null`. Ordinary edits and same-lane reordering preserve it. It is also `null` when the historical completion time is unknown. Omit it from ticket create/update inputs. Kanban sorts completion lanes by this time descending, with existing position as the fallback for unknown times; the API `position` contract is unchanged.
 - API-created boards without a language option have `todo`, `doing`, `Acceptance` (normal lanes), and `done` (completion lane). Optional `defaultLaneLanguage: "en" | "ja"` localizes newly generated defaults; the UI supplies its current language. Explicit `laneNames` take precedence and default to normal lanes; configure completion explicitly. Existing lane names are never translated.
 - For acceptance workflows, hand work off to the board’s review lane and move accepted work to a completion lane. Read the board’s actual lane names and IDs rather than assuming fixed English names.
 - `PATCH /api/lanes/:laneId` changes completion for live tickets only. Send the ETag from the completion settings in `If-Match` when changing the flag.
@@ -99,6 +99,7 @@ Completion records whether work is finished. Archiving hides a ticket from the d
 
 - **Archiving** saves the current completion state. Changing lane settings or deleting the original lane leaves that snapshot intact.
 - **Restoring** sets completion from the destination lane. Choose a destination if the original lane was deleted.
+- **Completion time on restore.** If the ticket stays complete, `resolvedAt` keeps its old value, including `null`. If it becomes complete, it gets the restore time. If it is open after restoration, the value is `null`.
 - **Listing** omits archived tickets by default. Use `archived=true` for archived tickets alone or `archived=all` for both. For example, `GET /api/boards/3/tickets?archived=true&resolved=false` returns archived tickets that were unfinished.
 
 ### 7. Canonical References Are Returned
@@ -181,15 +182,20 @@ mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
 cp -R skills/kanbalone-api "${CODEX_HOME:-$HOME/.codex}/skills/"
 ```
 
-If you use only the Docker image, fetch the skill from the GitHub release tag to the host running Codex:
+If you use only the Docker image, run this on the computer running Codex. It uses `jq` to read the running Kanbalone version and fetch the matching release. Adjust `BASE` for your installation.
 
 ```bash
-tmpdir=$(mktemp -d)
-curl -L https://github.com/wamukat/kanbalone/archive/refs/tags/v1.9.3.tar.gz \
-  | tar -xz -C "$tmpdir" kanbalone-1.9.3/skills/kanbalone-api
-mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
-cp -R "$tmpdir"/kanbalone-1.9.3/skills/kanbalone-api "${CODEX_HOME:-$HOME/.codex}/skills/"
-rm -rf "$tmpdir"
+(
+  set -eo pipefail
+  BASE=http://127.0.0.1:3000
+  version=$(curl -fsS "$BASE/api/meta" | jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?$"))')
+  tmpdir=$(mktemp -d)
+  trap 'rm -rf "$tmpdir"' EXIT
+  curl -fsSL "https://github.com/wamukat/kanbalone/archive/refs/tags/v$version.tar.gz" \
+    | tar -xz -C "$tmpdir" "kanbalone-$version/skills/kanbalone-api"
+  mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
+  cp -R "$tmpdir/kanbalone-$version/skills/kanbalone-api" "${CODEX_HOME:-$HOME/.codex}/skills/"
+)
 ```
 
 The skill is installed on the host because Codex runs outside the Kanbalone container. It then talks to the running Kanbalone API over HTTP.
