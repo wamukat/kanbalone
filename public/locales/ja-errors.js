@@ -1,4 +1,9 @@
 export default {
+  "Remote comment push failed. Check the provider URL, issue reference, permissions, and server logs.": "外部へのコメント送信を確認できませんでした。再送前に外部の投稿状況と連携先URL、Issue、権限、サーバーログを確認してください。",
+  "Remote provider credential does not have permission to post this comment.": "設定された認証情報では外部にこのコメントを投稿できません。",
+  "Remote issue was not found or is not visible with the configured credential.": "外部Issueが見つからないか、設定された認証情報では表示できません。",
+  "Remote provider rate limit was reached. Retry later.": "外部サービスの利用上限に達しました。時間をおいて再試行してください。",
+  "Remote provider redirected the request. Configure the canonical provider URL and verify remote state before retrying.": "外部サービスから転送されました。正規のURLを設定し、再試行前に外部の状態を確認してください。",
   "Archived ticket count changed. Review the deletion again.": "アーカイブ済みのチケット件数が変わりました。削除内容をもう一度確認してください。",
   "ticket archive state changed": "アーカイブ状態が変わりました。チケットを開き直して確認してください。",
   "Enter an updater of 1 to 80 valid Unicode characters, with at least one non-whitespace character and no control characters.": "更新者は1〜80文字で入力してください。空白のみの値や制御文字は使えません。",
