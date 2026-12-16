@@ -240,7 +240,7 @@ test("ticket move ignores a stale lane response and guards a committed move when
   }
 });
 
-for (const scenario of ["retry", "renamed lane", "changed selection", "lost response", "refresh failed"] as const) {
+for (const scenario of ["retry", "renamed lane", "missing board", "changed selection", "lost response", "refresh failed"] as const) {
   test(`bulk move protects the destination after a failure: ${scenario}`, async ({ page }) => {
     const { baseUrl, close } = await startTestApp(page);
     const release = deferred();
@@ -302,6 +302,8 @@ for (const scenario of ["retry", "renamed lane", "changed selection", "lost resp
       }
       if (scenario === "lost response") {
         await expect(page.locator("#ux-title")).toHaveText("Move result unknown");
+        await expect(page.locator("#ux-message")).toContainText("Destination: Target / Review");
+        await expect(page.locator("#ux-message li")).toHaveText([/1 First$/, /2 Second$/]);
         await expect(submit).toBeHidden();
         await page.locator("#ux-dismiss-button").click();
         expect(writes).toHaveLength(1);
@@ -314,8 +316,12 @@ for (const scenario of ["retry", "renamed lane", "changed selection", "lost resp
       await expect(lane).toBeFocused();
       await expect(submit).toBeEnabled();
       expect(await savedLanes()).toEqual([from, from, from]);
-      if (scenario === "renamed lane") {
-        expect((await page.request.patch(`${baseUrl}/api/lanes/${to}`, { data: { name: "Different" } })).ok()).toBeTruthy();
+      if (scenario === "renamed lane" || scenario === "missing board") {
+        if (scenario === "missing board") {
+          await page.route(`${baseUrl}/api/boards/${target.board.id}`, route => route.fulfill({ status: 404, json: { error: "Missing" } }));
+        } else {
+          expect((await page.request.patch(`${baseUrl}/api/lanes/${to}`, { data: { name: "Different" } })).ok()).toBeTruthy();
+        }
         await submit.click();
         await expect(page.locator("#ux-message")).toContainText("The destination changed");
         await expect(submit).toBeHidden();

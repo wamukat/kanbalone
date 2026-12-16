@@ -186,7 +186,16 @@ export function createListSelectionModule(ctx) {
       try {
         // A rejected request may have left an outdated selection or destination.
         if (retry) await ctx.refreshBoardDetail();
-        const target = boardId === sourceBoardId ? state.boardDetail : await ctx.api(`/api/boards/${boardId}`);
+        const destinationChanged = { title: tr("Move failed"), message: tr("The destination changed. Close this dialog and select the destination again.") };
+        let target = state.boardDetail;
+        if (boardId !== sourceBoardId) {
+          try {
+            target = await ctx.api(`/api/boards/${boardId}`);
+          } catch (error) {
+            if (error.status === 404) return destinationChanged;
+            throw error;
+          }
+        }
         if (!confirmSelection(snapshot)) return;
         if (matchedTickets().some(ticket => selectedIds.has(ticket.id)
           && (ticket.isArchived || sourceLanes.get(ticket.id) !== ticket.laneId))) {
@@ -198,7 +207,7 @@ export function createListSelectionModule(ctx) {
         const lane = target.lanes.find(item => item.id === laneId);
         if (!board || target.board.id !== boardId || target.board.name !== board.name
           || !offered || !lane || lane.name !== offered.name || lane.isCompletionLane !== offered.isCompletionLane) {
-          return { title: tr("Move failed"), message: tr("The destination changed. Close this dialog and select the destination again.") };
+          return destinationChanged;
         }
         try {
           await ctx.sendJson(`/api/boards/${sourceBoardId}/tickets/bulk-move`, {
@@ -215,7 +224,9 @@ export function createListSelectionModule(ctx) {
           await refreshAfterSelection(snapshot).catch(() => {});
           return {
             title: tr("Move result unknown"),
-            message: tr("Reload and check the selected tickets on both boards before trying again."),
+            message: tr("Reload and check where these tickets are before trying again."),
+            detailsLabel: tr("Destination: {board} / {lane}", { board: board.name, lane: lane.name }),
+            details: selectedTickets.map(ticket => `${ticket.shortRef} ${ticket.title}`),
           };
         }
       } catch (error) {
