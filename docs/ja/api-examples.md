@@ -1,21 +1,17 @@
 # API 例
 
-Kanbalone v1.0.0で非推奨だった完了状態のAPI項目とエンドポイントを削除しました。公開済み環境には、そのリリースタグのドキュメントとスキルを使用してください。[移行一覧](./migration-guide.md#deprecated-api-removal)を参照してください。
+以下の例は `http://127.0.0.1:3000` を使います。IDと名前は例です。実際のボードでレーンを確認し、対象を置き換えてください。更新の例はそれぞれ独立しています。
 
-完了状態は名前ではなく `isCompletionLane` で決まります。以下はレーン11 / `Done` が完了レーン、レーン9が通常レーンとして設定済みの例です。レーン属性を明示的に設定できます。
+## 先に完了レーンを確認する
 
 ```bash
-curl -s -X PATCH http://127.0.0.1:3000/api/lanes/11 \
-  -H 'content-type: application/json' \
-  --data '{"isCompletionLane":true}'
+curl -sS --fail-with-body http://127.0.0.1:3000/api/boards/3 \
+  | jq '.lanes[] | {id, name, isCompletionLane}'
 ```
 
-この設定はレーン内の非アーカイブ票の完了状態を変更します。アーカイブ票は復元まで保存された完了状態を保持します。人間の受入を行う場合、AIは通常レーンの `Acceptance` に渡し、人間がDoneへ移します。
+ここではレーン11（Done）が完了レーン、レーン9（Todo）が通常レーンとします。チケットを完了するには、完了レーンへ移動します。応答の `isResolved` で結果を確認できます。旧項目 `isCompleted` は[移行一覧](./migration-guide.md#deprecated-api-removal)を参照してください。
 
-
-影響を確認してボード設定を変更する場合は、期待値の不一致を拒否する[一括設定API](#完了レーンの選択を一括設定)を優先してください。上記PATCHにはその検査はありません。
-
-すべて `http://127.0.0.1:3000` を前提にしています。
+**レーン自体の設定を変える場合**は、[完了レーンの一括設定](#完了レーンの選択を一括設定)で影響件数を確認してください。設定変更はレーン内のアーカイブしていない全チケットに適用されます。
 
 <a id="discover-the-running-api"></a>
 ## 稼働中のAPIの仕様を確認する
@@ -153,7 +149,8 @@ curl -s -X POST http://127.0.0.1:3000/api/boards/3/tickets \
   }'
 ```
 
-## チケットを Done に移動して Resolved にする
+<a id="チケットを-done-に移動して-resolved-にする"></a>
+## 完了レーンに移してチケットを完了する
 
 ```bash
 curl -s -X PATCH http://127.0.0.1:3000/api/tickets/6 \
@@ -163,7 +160,8 @@ curl -s -X PATCH http://127.0.0.1:3000/api/tickets/6 \
   }'
 ```
 
-## チケットを Todo に戻して Unresolved にする
+<a id="チケットを-todo-に戻して-unresolved-にする"></a>
+## 通常レーンに戻してチケットを再開する
 
 ```bash
 curl -s -X PATCH http://127.0.0.1:3000/api/tickets/6 \
@@ -173,18 +171,9 @@ curl -s -X PATCH http://127.0.0.1:3000/api/tickets/6 \
   }'
 ```
 
-## 複数チケットをまとめて Resolved にする
-
-```bash
-curl -s -X POST http://127.0.0.1:3000/api/boards/3/tickets/bulk-transition \
-  -H 'content-type: application/json' \
-  --data '{
-    "ticketIds": [4, 5, 6],
-    "laneName": "Done"
-  }'
-```
-
-## Lane 名で複数チケットをまとめて移動する
+<a id="複数チケットをまとめて-resolved-にする"></a>
+<a id="lane-名で複数チケットをまとめて移動する"></a>
+## レーン名で複数のチケットをまとめて移動する
 
 ```bash
 curl -s -X POST http://127.0.0.1:3000/api/boards/3/tickets/bulk-transition \
@@ -255,23 +244,37 @@ curl -s -X DELETE http://127.0.0.1:3000/api/comments/12 -H "If-Match: $COMMENT_E
 
 ## チケットをアーカイブする
 
+まず対象チケットと応答の `ETag` を取得します。
+
 ```bash
-curl -s -X PATCH http://127.0.0.1:3000/api/tickets/6 \
-  -H 'content-type: application/json' \
-  --data '{
-    "isArchived": true
-  }'
+URL=http://127.0.0.1:3000/api/tickets/6
+REVIEW_DIR=$(mktemp -d)
+curl -sS --fail-with-body -D "$REVIEW_DIR/headers" "$URL" -o "$REVIEW_DIR/data.json"
+jq . "$REVIEW_DIR/data.json"
+ETAG=$(awk 'tolower($1) == "etag:" { sub(/\r$/, "", $2); print $2 }' "$REVIEW_DIR/headers")
 ```
 
-新しいクライアントでは、チケットの `ETag` を `If-Match` に指定する `PATCH /api/tickets/:ticketId/archive` を優先してください。復元は `isArchived: false` です。元レーンを削除した票は復元先指定が必要になり、関係の復元でブロッカーの再有効化や確認が必要になる場合があります。409の詳細と `restore` の各項目は[復元時の契約](./migration-guide.md#upgrade-v1-10)に従い、競合する関係を自動的に解除しないでください。
+番号、タイトル、現在の状態を確認してからアーカイブします。
 
-## チケット summary を絞り込む
+```bash
+curl -sS --fail-with-body -X PATCH "$URL/archive" \
+  -H "If-Match: $ETAG" -H 'content-type: application/json' \
+  --data '{"isArchived":true}'
+```
+
+アーカイブしても `isResolved` は変わりません。復元するときはチケットを再取得し、新しい `ETag` で `{"isArchived":false}` を送ります。412の場合は状態を読み直して、意図した操作か確認してください。
+
+元のレーンが削除されていれば復元先の指定が必要です。完了状態が変わる場合やブロッカーが再び有効になる場合は、復元前に影響を確認します。409の詳細と `restore` の各項目は[復元時の契約](./migration-guide.md#upgrade-v1-10)に従い、競合する関係を自動的に解除しないでください。
+
+<a id="チケット-summary-を絞り込む"></a>
+## チケットの一覧を絞り込む
 
 ```bash
 curl -s 'http://127.0.0.1:3000/api/boards/3/tickets?resolved=false'
 curl -s 'http://127.0.0.1:3000/api/boards/3/tickets?lane_id=11'
 curl -s 'http://127.0.0.1:3000/api/boards/3/tickets?tag=frontend'
 curl -s 'http://127.0.0.1:3000/api/boards/3/tickets?archived=all'
+curl -s 'http://127.0.0.1:3000/api/boards/3/tickets?archived=true&resolved=false'
 curl -s 'http://127.0.0.1:3000/api/boards/3/tickets?q=sidebar'
 curl -s 'http://127.0.0.1:3000/api/boards/3/tickets?q=%23123'
 ```
@@ -375,7 +378,8 @@ curl -s http://127.0.0.1:3000/api/tickets/6/activity
 curl -s http://127.0.0.1:3000/api/tickets/6/relations
 ```
 
-## Lane 名で Transition する
+<a id="lane-名で-transition-する"></a>
+## レーン名で移動する
 
 ```bash
 curl -s -X PATCH http://127.0.0.1:3000/api/tickets/6/transition \

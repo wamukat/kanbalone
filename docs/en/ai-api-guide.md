@@ -1,86 +1,34 @@
 # Kanbalone AI API Guide
 
-Kanbalone v1.0.0 removed deprecated completion API fields and endpoints. For a released instance, use the documentation and skill from its release tag. See the [migration table](./migration-guide.md#deprecated-api-removal).
-
-Before upgrading an existing database, read the [upgrade guide](./migration-guide.md) for backup, automatic migration, reconciliation, rollback and the AI execution contract.
-
-This API is a local, single-user Kanbalone API. The base URL is usually `http://127.0.0.1:3000`.
-
-## Browser origin policy
-
-For `POST`, `PUT`, `PATCH` and `DELETE` API requests, an `Origin` header must exactly match the server request's scheme, host and port. A different, opaque (`null`) or malformed Origin returns 403 with `code: ORIGIN_NOT_ALLOWED` before any database or provider action. Requests marked `Sec-Fetch-Site: cross-site` or `same-site` are also rejected: same-site still identifies a different origin. GET/HEAD remain readable; this does not enable CORS.
-
-CLI and API helpers normally omit Origin and remain supported. Do not add an unrelated browser Origin to automation requests. A rejected request has not run; correct the URL/deployment configuration before retrying.
-
-For a TLS-terminating proxy, set `KANBALONE_PUBLIC_ORIGIN` to the exact external HTTP(S) origin, for example `https://kanbalone.example` or `http://192.168.1.20:3457`. No trailing slash, path, query or credentials are allowed. When set, this replaces the request-origin comparison; other browser origins are rejected. Both supplied Compose files forward the environment variable. The proxy must preserve the browser Origin. Forwarded and X-Forwarded headers are not trusted for this decision. A direct LAN URL whose origin already matches the request does not need this setting.
-
-This is a browser cross-origin write boundary, not authentication or complete DNS-rebinding protection. Keep Kanbalone on trusted networks. Existing clients sending a foreign Origin and proxy deployments whose public origin differs must update their configuration when adopting this behavior.
-
-## Paged ticket lists
-
-Pagination is available starting with v1.1.0-rc.1. Existing requests without `limit` and `cursor` still return the full list in the existing order and response shape. Use documentation matching your running release.
-
-Use `limit=1..200` and repeat the returned `page.nextCursor` to get the next page. Keep the same board, effective filters, and `order`. You can change the page size. `page.total` is the number of all matching tickets; `nextCursor: null` marks the end. There is no page number or `hasMore` field.
-
-Data changes between pages can alter counts, move tickets past the cursor or cause a ticket to appear again. Deduplicate by ID when combining pages and verify current matches before decisions or mutations that require a complete set. Parents and children may appear on different pages. See the [pagination examples](./api-examples.md#paged-ticket-lists).
-
-## Remote request deadlines
-
-Remote provider API requests do not follow redirects, including same-origin redirects. Use the canonical provider instance URL; configurations that previously relied on redirects now fail explicitly. This prevents forwarding credentials or comment bodies to a redirect target. A rejected redirect does not prove that the original endpoint performed no write; inspect the remote issue before retrying.
-
-Remote provider HTTP requests use a 15-second deadline per attempt, including response-body reading. Existing retry limits still apply; comment POSTs are not automatically retried. A timeout does not prove an external write failed: inspect the remote issue before retrying a comment whose outcome is unknown.
-
-## Codex Skill
-
-Kanbalone ships with a Codex skill for API-only kanban operations at `skills/kanbalone-api`.
-
-Install it from a repository checkout:
-
-```bash
-mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
-cp -R skills/kanbalone-api "${CODEX_HOME:-$HOME/.codex}/skills/"
-```
-
-If you use only the Docker image, fetch the skill from the GitHub release tag to the host running Codex:
-
-```bash
-tmpdir=$(mktemp -d)
-curl -L https://github.com/wamukat/kanbalone/archive/refs/tags/v1.9.3.tar.gz \
-  | tar -xz -C "$tmpdir" kanbalone-1.9.3/skills/kanbalone-api
-mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
-cp -R "$tmpdir"/kanbalone-1.9.3/skills/kanbalone-api "${CODEX_HOME:-$HOME/.codex}/skills/"
-rm -rf "$tmpdir"
-```
-
-The skill is installed on the host because Codex runs outside the Kanbalone container. It then talks to the running Kanbalone API over HTTP.
-
-The bundled API helper accepts repeatable `--header 'Name: Value'` options alongside a JSON argument, piped JSON, or a Markdown `--body-file`. Names are case-insensitive, and the last value replaces earlier values and any helper default for that name. The defaults are `Accept: application/json` and, when there is a body, `Content-Type: application/json`. Custom headers are sent only on the initial request. See the [Group deletion example](./api-examples.md#edit-or-delete-a-group) for `If-Match`.
+Kanbalone runs locally for one user. The default base URL is `http://127.0.0.1:3000`. Read `GET /api/docs` for an index and `GET /openapi.json` for the running server’s schema.
 
 ## Recommended Workflow
 
-1. List boards first.
-   `GET /api/boards`
-2. Fetch the target board shell.
-   `GET /api/boards/:boardId`
-3. Before updating tickets, fetch either the lightweight ticket list or a single ticket.
-   `GET /api/boards/:boardId/tickets`
-   `GET /api/tickets/:ticketId`
-4. Use dedicated endpoints when you need comments or relations.
-   `GET /api/tickets/:ticketId/comments`
-   `GET /api/tickets/:ticketId/activity`
-   `GET /api/tickets/:ticketId/relations`
-5. Use `PATCH /api/tickets/:ticketId` with the smallest necessary change.
-   Use `PATCH /api/tickets/:ticketId/transition` for lane-name-based moves.
-   Use board-scoped bulk endpoints when changing multiple tickets.
-6. Subscribe to `GET /api/boards/:boardId/events` when the kanban UI needs automatic updates.
+1. Choose a board with `GET /api/boards`. Read its lanes and tags with `GET /api/boards/:boardId`.
+2. Find a ticket with `GET /api/boards/:boardId/tickets`. Read the full ticket with `GET /api/tickets/:ticketId` and keep the response’s `ETag` for updates.
+3. Append `/comments`, `/activity` or `/relations` to the ticket URL to read comments, history or related tickets.
+4. Send only changed fields to `PATCH /api/tickets/:ticketId` with the reviewed `ETag` in `If-Match`. Use `PATCH /api/tickets/:ticketId/transition` to move by lane name, or board-level bulk operations for multiple tickets.
+5. Subscribe to `GET /api/boards/:boardId/events` for ongoing change notifications.
 
-## Important Semantics
+Use the [API examples](./api-examples.md) and skill for your release. Before upgrading, review the [backup and migration guide](./migration-guide.md).
+
+<a id="important-semantics"></a>
+## Ticket states and operations
 
 ### 1. Completion Comes From The Lane
 
-- Inspect `lanes[].isCompletionLane`; names do not determine completion.
-- Moving to a completion lane resolves a ticket. Moving to a normal lane reopens it.
-- Read-only `isResolved` reflects the lane. Ticket writes reject `isResolved` and `isCompleted` with 400, without changes; omit both fields. The `isCompleted` response alias and `completed` query alias have been removed. Use `resolved` to filter completion.
+Move a ticket to a completion lane to finish it, or to a normal lane to reopen it. For example, if lane 11 is a completion lane, send `{"laneId":11}` to `PATCH /api/tickets/6`.
+
+| Goal | Field |
+| --- | --- |
+| Find a completion lane | Look for `lanes[].isCompletionLane: true` on the board. Lane names can change. |
+| Check a ticket | Read-only `isResolved` is `true` for completed work and `false` for open work. |
+| Filter a list | Use `resolved=true` for completed tickets or `resolved=false` for open tickets. |
+
+**Upgrading an older client?** Version 1.0.0 removed the response alias `isCompleted` and the query parameter `completed`. Sending either `isResolved` or `isCompleted` when creating, updating or moving tickets returns HTTP 400 without changes. See the [migration table](./migration-guide.md#deprecated-api-removal).
+
+#### Completion time and lane settings
+
 - Read-only `resolvedAt` records arrival in the current completion lane. Moving to another completion lane updates it; reopening clears it to `null`. Ordinary edits and same-lane reordering preserve it. It is also `null` when the historical completion time is unknown. Omit it from ticket create/update inputs. Kanban sorts completion lanes by this time descending, with existing position as the fallback for unknown times; the API `position` contract is unchanged.
 - API-created boards without a language option have `todo`, `doing`, `Acceptance` (normal lanes), and `done` (completion lane). Optional `defaultLaneLanguage: "en" | "ja"` localizes newly generated defaults; the UI supplies its current language. Explicit `laneNames` take precedence and default to normal lanes; configure completion explicitly. Existing lane names are never translated.
 - For acceptance workflows, hand work off to the board’s review lane and move accepted work to a completion lane. Read the board’s actual lane names and IDs rather than assuming fixed English names.
@@ -144,11 +92,14 @@ Ticket detail and ticket summaries include `taskCount` and `doneTaskCount`. Task
 
 See [working examples](./api-examples.md#ticket-tasks) and [backup and transfer compatibility](./migration-guide.md#ticket-task-migration).
 
-### 6. Archive State Is Separate From Completion
+<a id="6-archive-state-is-separate-from-completion"></a>
+### 6. Completion and archiving
 
-- `isArchived` is independent from `isResolved`.
-- Archived tickets are hidden from board lists by default.
-- Use `GET /api/boards/:boardId/tickets?archived=all` to include archived tickets.
+Completion records whether work is finished. Archiving hides a ticket from the default list. For example, you can shelve an unfinished idea with `isResolved: false` and `isArchived: true`.
+
+- **Archiving** saves the current completion state. Changing lane settings or deleting the original lane leaves that snapshot intact.
+- **Restoring** sets completion from the destination lane. Choose a destination if the original lane was deleted.
+- **Listing** omits archived tickets by default. Use `archived=true` for archived tickets alone or `archived=all` for both. For example, `GET /api/boards/3/tickets?archived=true&resolved=false` returns archived tickets that were unfinished.
 
 ### 7. Canonical References Are Returned
 
@@ -171,13 +122,12 @@ See [working examples](./api-examples.md#ticket-tasks) and [backup and transfer 
 - A provider lookup failure returns a sanitized 400; an adapter error explicitly carrying `statusCode: 409` retains 409. Built-in adapters do not forward upstream HTTP status codes. An issue identity failure returns 400, and a link that changes during lookup returns 409. Unexpected local failures return a generic 500. After a 500 or lost response, read the ticket and its activity before deciding whether to retry.
 - Refresh records the current issue ID while retaining the saved locator. A different issue returned for a previously verified link is rejected. Comment sends check the current issue before sending. After an explicit link change has been saved and verified, review the new destination and obtain a fresh retry token if the failed-send retry is still intended.
 
-### 9. External References Are Non-Tracking Provenance
+<a id="9-external-references-are-non-tracking-provenance"></a>
+### 9. External links and imported issues
 
-- `externalReferences` stores structured remote provenance that is not a tracked import.
-- Use `PUT /api/tickets/:ticketId/external-references/:kind` to idempotently set a reference such as `source`.
-- External references do not violate the one-import-per-remote-issue rule.
-- External references do not expose refresh, sync, or push actions.
-- Use this when generated tickets need to point back to a source requirement without becoming another imported remote ticket.
+To link a ticket to its source, use `PUT /api/tickets/:ticketId/external-references/:kind` with a kind such as `source`. Reusing a kind replaces its reference. Links do not count as issue imports, synchronize issue text or send comments.
+
+For a GitHub pull request or GitLab merge request, use `POST /api/tickets/:ticketId/external-references/:kind/refresh` to fetch its status. Refresh is manual. A failed request preserves the last successful status.
 
 ### 10. `/api/meta` Exposes Remote Provider Availability
 
@@ -196,6 +146,56 @@ See [working examples](./api-examples.md#ticket-tasks) and [backup and transfer 
 - Credential scopes are normalized per provider: GitHub and GitLab use the URL origin, while Redmine keeps the path so subpath instances such as `https://redmine.example.test/redmine` can use separate credentials.
 - Wildcard credentials are not used for GitHub or GitLab. Configure an explicit origin credential for each GitHub Enterprise or self-hosted GitLab instance.
 
+## Browser origin policy
+
+For `POST`, `PUT`, `PATCH` and `DELETE` API requests, an `Origin` header must exactly match the server request's scheme, host and port. A different, opaque (`null`) or malformed Origin returns 403 with `code: ORIGIN_NOT_ALLOWED` before any database or provider action. Requests marked `Sec-Fetch-Site: cross-site` or `same-site` are also rejected: same-site still identifies a different origin. GET/HEAD remain readable; this does not enable CORS.
+
+CLI and API helpers normally omit Origin and remain supported. Do not add an unrelated browser Origin to automation requests. A rejected request has not run; correct the URL/deployment configuration before retrying.
+
+For a TLS-terminating proxy, set `KANBALONE_PUBLIC_ORIGIN` to the exact external HTTP(S) origin, for example `https://kanbalone.example` or `http://192.168.1.20:3457`. No trailing slash, path, query or credentials are allowed. When set, this replaces the request-origin comparison; other browser origins are rejected. Both supplied Compose files forward the environment variable. The proxy must preserve the browser Origin. Forwarded and X-Forwarded headers are not trusted for this decision. A direct LAN URL whose origin already matches the request does not need this setting.
+
+This is a browser cross-origin write boundary, not authentication or complete DNS-rebinding protection. Keep Kanbalone on trusted networks. Existing clients sending a foreign Origin and proxy deployments whose public origin differs must update their configuration when adopting this behavior.
+
+## Paged ticket lists
+
+Pagination is available starting with v1.1.0-rc.1. Existing requests without `limit` and `cursor` still return the full list in the existing order and response shape. Use documentation matching your running release.
+
+Use `limit=1..200` and repeat the returned `page.nextCursor` to get the next page. Keep the same board, effective filters, and `order`. You can change the page size. `page.total` is the number of all matching tickets; `nextCursor: null` marks the end. There is no page number or `hasMore` field.
+
+Data changes between pages can alter counts, move tickets past the cursor or cause a ticket to appear again. Deduplicate by ID when combining pages and verify current matches before decisions or mutations that require a complete set. Parents and children may appear on different pages. See the [pagination examples](./api-examples.md#paged-ticket-lists).
+
+## Remote request deadlines
+
+Remote provider API requests do not follow redirects, including same-origin redirects. Use the canonical provider instance URL; configurations that previously relied on redirects now fail explicitly. This prevents forwarding credentials or comment bodies to a redirect target. A rejected redirect does not prove that the original endpoint performed no write; inspect the remote issue before retrying.
+
+Remote provider HTTP requests use a 15-second deadline per attempt, including response-body reading. Existing retry limits still apply; comment POSTs are not automatically retried. A timeout does not prove an external write failed: inspect the remote issue before retrying a comment whose outcome is unknown.
+
+## Codex Skill
+
+Kanbalone ships with a Codex skill for API-only kanban operations at `skills/kanbalone-api`.
+
+Install it from a repository checkout:
+
+```bash
+mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
+cp -R skills/kanbalone-api "${CODEX_HOME:-$HOME/.codex}/skills/"
+```
+
+If you use only the Docker image, fetch the skill from the GitHub release tag to the host running Codex:
+
+```bash
+tmpdir=$(mktemp -d)
+curl -L https://github.com/wamukat/kanbalone/archive/refs/tags/v1.9.3.tar.gz \
+  | tar -xz -C "$tmpdir" kanbalone-1.9.3/skills/kanbalone-api
+mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
+cp -R "$tmpdir"/kanbalone-1.9.3/skills/kanbalone-api "${CODEX_HOME:-$HOME/.codex}/skills/"
+rm -rf "$tmpdir"
+```
+
+The skill is installed on the host because Codex runs outside the Kanbalone container. It then talks to the running Kanbalone API over HTTP.
+
+The bundled API helper accepts repeatable `--header 'Name: Value'` options alongside a JSON argument, piped JSON, or a Markdown `--body-file`. Names are case-insensitive, and the last value replaces earlier values and any helper default for that name. The defaults are `Accept: application/json` and, when there is a body, `Content-Type: application/json`. Custom headers are sent only on the initial request. See the [Group deletion example](./api-examples.md#edit-or-delete-a-group) for `If-Match`.
+
 ## Common Patterns
 
 ### Request validation and compatibility
@@ -210,7 +210,7 @@ Check the operation's OpenAPI bounds before sending a request. Identifiers with 
 
 This changes clients that depended on silent field removal or body type conversion. Send only writable fields rather than copying a GET representation, correct misspelled query parameters, and send properly typed JSON. URL path/query values retain their existing conversion because they arrive as text. The supported `updater` field is still validated before operation-schema validation. Portable board import retains its separate versioned parser and compatibility rules; schemas that permit extra fields remain open.
 
-Portable board import accepts lanes without `isCompletionLane`. The imported original lane is a regular lane, and any resolved tickets from it move to a separate completion lane. Supply a Boolean when setting the flag explicitly. Board and lane responses and export payloads always include it.
+Portable board import accepts lanes without `isCompletionLane`. The imported original lane is a regular lane, and resolved tickets move to a separate completion lane. Archived tickets in format 6 retain their saved completion state. Supply a Boolean when setting the flag explicitly. Board and lane responses and export payloads always include it.
 
 ### Search Tickets In A Board
 
@@ -222,7 +222,7 @@ Add query parameters to `GET /api/boards/:boardId/tickets`.
 - Use `GET /api/tickets/:ticketId` when you need details.
 - Filter one lane with `lane_id` or its exact name in `lane`. Filter one tag by its exact name in `tag`.
 - `lane_ids=11,12&tag_ids=3,4` matches tickets in one of the selected lanes that have at least one of the selected tags. Omit either comma-separated list to include all values for that field. Use at most one lane parameter and one tag parameter.
-- Use `resolved=true|false` to filter by completion derived from the lane. The removed `completed` query returns 400.
+- Use `resolved=true|false` to filter by the ticket’s `isResolved` value. The removed `completed` query returns 400.
 - Use `archived=false` for unarchived tickets (the default), `archived=true` for archived tickets only, or `archived=all` for both. When `archived` is omitted, the legacy `includeArchived=true` means `archived=all` and `includeArchived=false` means `archived=false`. An explicit `archived` takes precedence, and an invalid supplied `includeArchived` still returns 400. Equivalent canonical and legacy archive filters can continue each other's cursors on this endpoint.
 - Use `lane_id`, `lane_ids`, `lane`, `tag_ids`, `tag`, `resolved`, and `archived` as the query names. `groupId` keeps its camel-case spelling. Ticket write bodies use fields such as `laneId`, `tagIds`, and `isArchived`; `isResolved` is a read-only response field. List references, the Group projection, and Custom View queries have separate filter contracts.
 - Keep the query name `include_blocker_references` as spelled. With `include_blocker_references=true` and `limit`, each summary includes `blockerReferences` for its existing blockers, independently of the list filters.
@@ -293,7 +293,8 @@ Content-Type: application/json
 - Returns comment creation/update/delete, ticket updates, transitions, archive changes, and similar history.
 - Activity is returned newest first.
 
-### Mark A Ticket Resolved
+<a id="mark-a-ticket-resolved"></a>
+### Complete or reopen a ticket
 
 - `PATCH /api/tickets/:ticketId`
 - Set `laneId` to a lane with `isCompletionLane: true`. Reopening requires moving to a normal lane.
@@ -383,7 +384,7 @@ A Group belongs to one board. A ticket can belong to at most one Group. Live par
 | List/sort Groups | `status=active\|inactive\|all`, `sort=createdAt\|name`, `order=asc\|desc` |
 | Create Group | `POST /api/boards/:boardId/groups` with `{name,descriptionMarkdown?}` |
 | Read/edit Group | `GET` / `PATCH /api/groups/:groupId`. Send the reviewed `ETag` in `If-Match`. |
-| Delete empty Group | `DELETE /api/groups/:groupId` with the GET response's `ETag` in `If-Match` |
+| Delete a Group with no unarchived tickets | `DELETE /api/groups/:groupId` with the GET response's `ETag` in `If-Match` |
 | Read members | `GET /api/boards/:boardId/tickets?groupId=7&archived=all` |
 | Find ungrouped tickets | `GET /api/boards/:boardId/tickets?ungrouped=true&q=guide` |
 | Preview membership | `POST /api/boards/:boardId/group-memberships/preview` |
@@ -416,7 +417,7 @@ Group error codes (schema validation and generic errors may omit `code`):
 | 400 | `GROUP_WRITE_ENDPOINT` | Use membership preview/apply for existing ticket membership. |
 | 400 | `INVALID_RELATIONS / INVALID_RELATION_EXPECTATIONS / INVALID_GROUP_RESOLUTION` | Correct the full relation request or choose a returned candidate. |
 | 404 | `BOARD_NOT_FOUND / GROUP_NOT_FOUND / TICKET_NOT_FOUND` | Reload available resources. |
-| 409 | `GROUP_NAME_EXISTS / GROUP_NOT_EMPTY` | Choose a distinct name; only delete an empty Group. |
+| 409 | `GROUP_NAME_EXISTS / GROUP_NOT_EMPTY` | Choose a distinct name; before deleting a Group, remove all unarchived tickets, including completed ones. |
 | 409 | `GROUP_CONFIRMATION_REQUIRED` | Review the additional affected tickets and resubmit the same membership change with `details.expectedToken`. |
 | 409 | `GROUP_CONFLICT` | Review details/candidates and resubmit the same edit with resolution and token. |
 | 409 | `STALE_GROUP / STALE_GROUP_CONTEXT / STALE_TICKET_EDIT / STALE_RELATIONS` | Reload and review the changed state before retrying. |

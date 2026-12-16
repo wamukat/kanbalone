@@ -216,6 +216,8 @@ PY
 
 ## 6. 移行後の必須チェック
 
+以下は、チケットごとの完了設定を初めてレーン方式に移す際の検査です。移行後にアーカイブしたチケットは、保存した完了状態と現在のレーン設定が異なっていても正常です。
+
 同じインスタンスから、再び全レーンと `tickets?archived=all` を取得します。必要に応じて `GET /api/tickets/:ticketId` で本文や関係を照合します。DBの検査は停止中DBまたは整合性の取れたコピーで行います。
 
 | チェック | 合格条件 |
@@ -250,6 +252,8 @@ PY
 | 作成・更新・移動・一括移動・作成／変更プレビューのリクエスト `isResolved`／`isCompleted` | `laneId` または `laneName` を指定し、両フラグを省略 | レーンと一致する値でも、無変更で400 |
 | `POST /api/boards/:boardId/tickets/bulk-complete` | `POST /api/boards/:boardId/tickets/bulk-transition` | 404 |
 | `POST /api/boards/:boardId/tickets/reorder` | 1件は `PATCH /api/tickets/:ticketId/position`、レーン内の複数件は `POST /api/lanes/:laneId/tickets/reorder` | 404 |
+
+古いボードのバックアップを取り込むときは、互換性のため旧形式の `isCompleted` を読み取れます。`isResolved` と両方ある場合は値が一致している必要があります。通常のチケット作成・更新にはどちらも送らないでください。
 
 読み取り専用の `isResolved`、クエリの `resolved`、レーン内の並べ替え、チケットの位置変更は維持します。旧ボード全体の並べ替えを複数リクエストに置き換える場合、ボード全体を一括更新する原子性はありません。必要なレーン・チケットごとの操作を計画してください。
 

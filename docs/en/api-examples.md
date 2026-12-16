@@ -1,21 +1,17 @@
 # API Examples
 
-Kanbalone v1.0.0 removed deprecated completion API fields and endpoints. For a released instance, use the documentation and skill from its release tag. See the [migration table](./migration-guide.md#deprecated-api-removal).
+The examples use `http://127.0.0.1:3000`. Each write is a separate example. Check your board first and substitute its actual IDs and names.
 
-Completion is determined by `isCompletionLane`, not the lane name. The examples below assume lane 11 / `Done` is configured as a completion lane and lane 9 is normal. Configure a lane explicitly:
+## Find the completion lane first
 
 ```bash
-curl -s -X PATCH http://127.0.0.1:3000/api/lanes/11 \
-  -H 'content-type: application/json' \
-  --data '{"isCompletionLane":true}'
+curl -sS --fail-with-body http://127.0.0.1:3000/api/boards/3 \
+  | jq '.lanes[] | {id, name, isCompletionLane}'
 ```
 
-This changes completion for unarchived tickets in the lane. Archived tickets keep their stored completion state until restored. For human acceptance, hand AI work off to the normal `Acceptance` lane before a human moves it to Done.
+Here, lane 11 (Done) is a completion lane and lane 9 (Todo) is a normal lane. Complete a ticket by moving it to the completion lane. Check `isResolved` in the response. See the [migration table](./migration-guide.md#deprecated-api-removal) for the retired `isCompleted` alias.
 
-
-For reviewed board configuration, prefer the [atomic selection endpoint](#replace-the-completion-lane-selection), which rejects stale expectations. The PATCH example above does not perform that check.
-
-All examples assume `http://127.0.0.1:3000`.
+To change how a lane works, [review the completion lane selection](#replace-the-completion-lane-selection) first. Changing a lane setting affects all unarchived tickets in that lane.
 
 ## Discover the running API
 
@@ -152,7 +148,8 @@ curl -s -X POST http://127.0.0.1:3000/api/boards/3/tickets \
   }'
 ```
 
-## Move Ticket To Done And Mark Resolved
+<a id="move-ticket-to-done-and-mark-resolved"></a>
+## Complete a ticket by moving it to a completion lane
 
 ```bash
 curl -s -X PATCH http://127.0.0.1:3000/api/tickets/6 \
@@ -162,7 +159,8 @@ curl -s -X PATCH http://127.0.0.1:3000/api/tickets/6 \
   }'
 ```
 
-## Move Ticket Back To Todo And Reopen
+<a id="move-ticket-back-to-todo-and-reopen"></a>
+## Reopen a ticket by moving it to a normal lane
 
 ```bash
 curl -s -X PATCH http://127.0.0.1:3000/api/tickets/6 \
@@ -172,18 +170,9 @@ curl -s -X PATCH http://127.0.0.1:3000/api/tickets/6 \
   }'
 ```
 
-## Bulk Mark Resolved
-
-```bash
-curl -s -X POST http://127.0.0.1:3000/api/boards/3/tickets/bulk-transition \
-  -H 'content-type: application/json' \
-  --data '{
-    "ticketIds": [4, 5, 6],
-    "laneName": "Done"
-  }'
-```
-
-## Bulk Transition By Lane Name
+<a id="bulk-mark-resolved"></a>
+<a id="bulk-transition-by-lane-name"></a>
+## Move several tickets by lane name
 
 ```bash
 curl -s -X POST http://127.0.0.1:3000/api/boards/3/tickets/bulk-transition \
@@ -254,15 +243,27 @@ curl -s -X DELETE http://127.0.0.1:3000/api/comments/12 -H "If-Match: $COMMENT_E
 
 ## Archive Ticket
 
+Read the ticket and capture its response `ETag` first.
+
 ```bash
-curl -s -X PATCH http://127.0.0.1:3000/api/tickets/6 \
-  -H 'content-type: application/json' \
-  --data '{
-    "isArchived": true
-  }'
+URL=http://127.0.0.1:3000/api/tickets/6
+REVIEW_DIR=$(mktemp -d)
+curl -sS --fail-with-body -D "$REVIEW_DIR/headers" "$URL" -o "$REVIEW_DIR/data.json"
+jq . "$REVIEW_DIR/data.json"
+ETAG=$(awk 'tolower($1) == "etag:" { sub(/\r$/, "", $2); print $2 }' "$REVIEW_DIR/headers")
 ```
 
-For new clients, prefer `PATCH /api/tickets/:ticketId/archive` with the ticket's `ETag` in `If-Match`. Restore with `isArchived: false`; an archived ticket whose lane was deleted needs a destination, and restored relationships can reactivate blockers or require confirmation. Follow the [restoration contract](./migration-guide.md#upgrade-v1-10) for the 409 response details and `restore` fields; do not automatically detach conflicting relationships.
+Review the ID, title and current state before archiving.
+
+```bash
+curl -sS --fail-with-body -X PATCH "$URL/archive" \
+  -H "If-Match: $ETAG" -H 'content-type: application/json' \
+  --data '{"isArchived":true}'
+```
+
+Archiving preserves `isResolved`. To restore, read the ticket again and send `{"isArchived":false}` with the new `ETag`. After a 412, fetch the current state and review the change again.
+
+Choose a destination if the original lane was deleted. Review the effects before confirming a restore that changes completion or reactivates blockers. Follow the [restoration contract](./migration-guide.md#upgrade-v1-10) for the 409 response details and `restore` fields; do not automatically detach conflicting relationships.
 
 ## Filter Ticket Summaries
 
@@ -271,6 +272,7 @@ curl -s 'http://127.0.0.1:3000/api/boards/3/tickets?resolved=false'
 curl -s 'http://127.0.0.1:3000/api/boards/3/tickets?lane_id=11'
 curl -s 'http://127.0.0.1:3000/api/boards/3/tickets?tag=frontend'
 curl -s 'http://127.0.0.1:3000/api/boards/3/tickets?archived=all'
+curl -s 'http://127.0.0.1:3000/api/boards/3/tickets?archived=true&resolved=false'
 curl -s 'http://127.0.0.1:3000/api/boards/3/tickets?q=sidebar'
 curl -s 'http://127.0.0.1:3000/api/boards/3/tickets?q=%23123'
 ```

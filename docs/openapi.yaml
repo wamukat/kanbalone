@@ -1169,7 +1169,7 @@ paths:
       - $ref: '#/components/parameters/TicketTagIds'
       - name: resolved
         in: query
-        description: Filters by completion derived from the current lane.
+        description: Filters by isResolved, using the saved completion state for archived tickets.
         schema:
           type: boolean
       - name: archived
@@ -3067,7 +3067,7 @@ paths:
   /api/boards/{boardId}/groups:
     get:
       summary: List board Groups
-      description: Defaults to active Groups. Empty Groups are active. Otherwise a Group is active while a member is unresolved and unarchived.
+      description: Defaults to active Groups. Empty Groups are active. Otherwise a Group is active if it has an unresolved, unarchived member in a lane included in progress.
         Ticket archive filtering is independent.
       operationId: listGroups
       parameters:
@@ -5061,7 +5061,7 @@ components:
         isResolved:
           type: boolean
           readOnly: true
-          description: Completion derived from the lane.
+          description: Live lane completion or the saved completion state of an archived ticket.
         resolvedAt:
           type: [string, 'null']
           format: date-time
@@ -5248,7 +5248,7 @@ components:
         isResolved:
           type: boolean
           readOnly: true
-          description: Completion derived from the lane.
+          description: Live lane completion or the saved completion state of an archived ticket.
         resolvedAt:
           type: [string, 'null']
           format: date-time

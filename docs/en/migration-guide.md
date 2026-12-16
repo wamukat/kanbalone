@@ -214,6 +214,8 @@ The stopped-state backup is authoritative. If writes occurred between the API sn
 
 ## 6. Required Post-Migration Checks
 
+These checks apply when first migrating ticket-level completion to lanes. A ticket archived after migration can legitimately retain a completion state different from the current lane setting.
+
 Read all lanes and `tickets?archived=all` from the same instance again. Use `GET /api/tickets/:ticketId` when checking bodies and relationships. Inspect the stopped DB or a consistent copy for database-level checks.
 
 | Check | Passing condition |
@@ -248,6 +250,8 @@ These removals apply to v1.0.0. They are **not part of v0.11.0**; confirm the ta
 | `isResolved` / `isCompleted` in ticket create, update, transition, bulk-transition and create/change-preview requests | Select `laneId` or `laneName`; omit both flags | 400 without changes, even if a supplied value matches the lane |
 | `POST /api/boards/:boardId/tickets/bulk-complete` | `POST /api/boards/:boardId/tickets/bulk-transition` | 404 |
 | `POST /api/boards/:boardId/tickets/reorder` | `PATCH /api/tickets/:ticketId/position` for one ticket; `POST /api/lanes/:laneId/tickets/reorder` for an ordered lane prefix | 404 |
+
+The board importer can read `isCompleted` from older backups. If both `isResolved` and `isCompleted` are present, their values must agree. Omit both when creating or updating tickets through the ticket API.
 
 Read-only `isResolved`, the `resolved` filter, lane-scoped ordering and ticket position updates remain supported. A replacement for the removed full-board reorder must be planned as separate lane or ticket operations; several requests are not one atomic board-wide operation.
 
