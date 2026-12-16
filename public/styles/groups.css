@@ -136,6 +136,7 @@
   text-overflow: ellipsis;
 }
 .group-name .ticket-inline-title-button:focus-visible {
+  outline: var(--focus-outline);
   outline-offset: -2px;
 }
 .group-name-slot {
