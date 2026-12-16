@@ -37,8 +37,8 @@ const pages = [
   }))),
   {
     lang: "ja",
-    title: "Kanbalone 更新・バックアップ・復元ガイド",
-    description: "既存DBのバックアップ、自動移行、照合、ロールバックとAI向け手順。",
+    title: "Kanbalone バージョン間の移行ガイド",
+    description: "更新元と更新先から、必要な作業、APIの変更、バックアップと復元の手順を確認できます。",
     source: "docs/ja/migration-guide.md",
     output: "ja/migration/index.html",
     path: "/ja/migration/",
@@ -48,8 +48,8 @@ const pages = [
   },
   {
     lang: "en",
-    title: "Kanbalone Upgrades, Backups and Recovery",
-    description: "Backup, automatic migration, reconciliation, rollback and AI execution instructions.",
+    title: "Kanbalone | Upgrading between versions",
+    description: "Find the migration steps, API changes, backup and recovery instructions for your upgrade path.",
     source: "docs/en/migration-guide.md",
     output: "en/migration/index.html",
     path: "/en/migration/",
