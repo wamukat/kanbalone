@@ -61,6 +61,15 @@ export function initializeCardTooltips() {
     tooltip.style.maxWidth = `${Math.max(0, width - margin * 2)}px`;
     tooltip.style.maxHeight = `${Math.max(0, height - margin * 2)}px`;
     const box = tooltip.getBoundingClientRect();
+    const views = source.closest(".board-view-switch");
+    if (views && !views.nextElementSibling?.getClientRects().length) {
+      const x = views.getBoundingClientRect().right + margin;
+      if (x + box.width + margin <= left + width) {
+        tooltip.style.left = `${x}px`;
+        tooltip.style.top = `${Math.max(top + margin, rect.top + (rect.height - box.height) / 2)}px`;
+        return;
+      }
+    }
     const below = rect.bottom + margin;
     const y = below + box.height <= top + height - margin ? below : rect.top - margin - box.height;
     tooltip.style.left = `${Math.max(left + margin, Math.min(rect.left, left + width - margin - box.width))}px`;
@@ -73,7 +82,7 @@ export function initializeCardTooltips() {
     cancelLeave();
     source = element;
     focused = fromFocus;
-    tooltip.textContent = element.dataset.cardTooltip ?? "";
+    tooltip.textContent = element.dataset.cardTooltip ?? element.getAttribute("aria-description") ?? "";
     tooltip.hidden = false;
     position();
     if (source) observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "class"] });
@@ -81,7 +90,9 @@ export function initializeCardTooltips() {
 
   /** @param {EventTarget | null} target */
   function trigger(target) {
-    return target instanceof Element ? target.closest(".ticket-card [data-card-tooltip]") : null;
+    return target instanceof Element
+      ? target.closest('.ticket-card [data-card-tooltip], [data-view-mode="list"][aria-pressed="false"]')
+      : null;
   }
 
   document.addEventListener("pointerover", event => {
@@ -106,7 +117,7 @@ export function initializeCardTooltips() {
   });
   document.addEventListener("focusin", event => {
     const element = trigger(event.target);
-    if (element instanceof HTMLElement) show(element, true);
+    if (element instanceof HTMLElement && (!element.dataset.viewMode || element.matches(":focus-visible"))) show(element, true);
     else hide();
   });
   document.addEventListener("focusout", event => {
@@ -114,7 +125,9 @@ export function initializeCardTooltips() {
     if (focused) hide();
   });
   document.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || tooltip.hidden) return;
+    if (tooltip.hidden) return;
+    if (source?.dataset.viewMode && (event.key === "Enter" || event.key === " ")) hide();
+    if (event.key !== "Escape") return;
     dismissed = source;
     hide();
     // Dismiss the description without consuming the board's Escape action

@@ -42,8 +42,8 @@ export function createTicketTasks(host, ctx) {
         <button id="ticket-task-search" type="button" class="ghost icon-button" aria-controls="ticket-task-query" aria-expanded="false" aria-label="${searchLabel}" title="${searchLabel}" hidden>
           ${icon("search")}
         </button>
-        <button id="ticket-task-add" type="button" class="ghost icon-button" aria-controls="ticket-task-form" aria-expanded="false" aria-label="${addLabel}" title="${addLabel}">
-          ${icon("plus")}
+        <button id="ticket-task-add" type="button" class="ghost action-with-icon filter-text-action" aria-controls="ticket-task-form" aria-expanded="false" aria-label="${addLabel}" title="${addLabel}">
+          ${icon("plus")}<span>${addLabel}</span>
         </button>
       </div>
     </header>

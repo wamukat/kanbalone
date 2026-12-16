@@ -30,6 +30,8 @@ for (const locale of ['ja', 'en']) test(`${locale}: Group shares List metadata w
     await expect(row(child.id).locator('.list-remote-ref-row')).toContainText('example/product#42');
     await expect(row(blocked.id).locator('.group-ticket-blockers')).toContainText(`#${child2.id}`);
     await expect(page.locator('.group-list-header > [role="columnheader"]')).toHaveCount(4);
+    await expect(page.locator(".group-list-header > div").nth(1)).toHaveText(locale === "ja" ? "優先度" : "Priority");
+    await expect(page.locator(".group-ticket-row").first().locator(".group-ticket-priority + .group-ticket-meta")).toBeVisible();
     const columnStarts = await page.locator('.group-list-header, .group-ticket-row').evaluateAll(rows =>
       rows.map(row => Array.from(row.children, cell => cell.getBoundingClientRect().left)));
     for (const starts of columnStarts) {

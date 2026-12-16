@@ -143,6 +143,10 @@ export function createTicketCommentsModule(ctx) {
     toggle.title = t(isCommentComposerOpen ? "Hide Comment Form" : "Add Comment");
     toggle.setAttribute("aria-label", toggle.title);
     toggle.innerHTML = icon(isCommentComposerOpen ? "x" : "plus");
+    toggle.classList.toggle("icon-button", isCommentComposerOpen);
+    toggle.classList.toggle("action-with-icon", !isCommentComposerOpen);
+    toggle.classList.toggle("filter-text-action", !isCommentComposerOpen);
+    if (!isCommentComposerOpen) toggle.append(toggle.title);
     ctx.syncDialogScrollLock?.();
   }
 

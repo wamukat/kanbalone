@@ -80,6 +80,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     ticketLoadError = "",
     filterDescription = "",
     hasSearchTerm = false,
+    searchOnly = false,
     creating,
     createName,
     descriptionEditing,
@@ -150,8 +151,8 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     });
     return `<div data-group-row-id="${t.id}" role="row" class="ticket-table-row group-ticket-row ${context ? "group-ticket-context" : ""} ${t.isResolved ? "group-ticket-resolved" : ""} ${t.isArchived ? "group-ticket-archived" : ""}">
     ${title}
-    <div role="cell" class="group-ticket-meta">${fields ? `<span>${fields.laneName}${excluded ? ` <small class="muted" data-progress-excluded>${esc(tr("Excluded from progress"))}</small>` : ""}</span>${status ? `<span class="ticket-status-icons group-ticket-status">${status}</span>` : ""}` : ""}</div>
     <div role="cell" class="group-ticket-priority">${fields?.priority ?? ""}</div>
+    <div role="cell" class="group-ticket-meta">${fields ? `<span>${fields.laneName}${excluded ? ` <small class="muted" data-progress-excluded>${esc(tr("Excluded from progress"))}</small>` : ""}</span>${status ? `<span class="ticket-status-icons group-ticket-status">${status}</span>` : ""}` : ""}</div>
     <div role="cell" class="group-row-actions">
     ${canRemove ? `<button class="ghost icon-button group-remove-button group-text-action" data-group-remove="${t.id}" title="${count === 1 ? tr("Remove 1 ticket from Group") : removeLabel}" aria-label="${removeLabel}" ${busy ? "disabled" : ""}>${rowIcon("folder-minus")}</button>` : ""}
     </div>
@@ -366,8 +367,8 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
   const filterRecovery = showFilterRecovery ? `
     ${filterDescription ? `<p>${esc(filterDescription)}</p>` : ""}
     <div class="empty-state-actions">
-      ${hasSearchTerm ? `<button type="button" class="ghost group-text-action" data-group-action="clear-search">${tr("Clear search term only")}</button>` : ""}
-      <button type="button" class="ghost group-text-action" data-group-action="reset-filters">${tr("Clear search and filters")}</button>
+      ${hasSearchTerm ? `<button type="button" class="ghost group-text-action" data-group-action="clear-search">${searchOnly ? tr("Clear search") : tr("Clear search term only")}</button>` : ""}
+      ${searchOnly ? "" : `<button type="button" class="ghost group-text-action" data-group-action="reset-filters">${tr("Clear search and filters")}</button>`}
     </div>` : "";
   const rows = !includeTickets || ticketWindow ? null : families
     ? families.map(renderFamily).join("") || (filterStatus === "ready" ? `<div class="group-empty muted"><p>${emptyTicketMessage()}</p>${allArchived ? `<button type="button" class="ghost group-text-action" data-group-action="include-archived">${tr("Include archived tickets")}</button>` : ""}${filterRecovery}</div>` : "")
@@ -379,6 +380,6 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     `<p class="group-error" role="alert">${esc(error)}</p>`,
     ticketLoadError ? `<p class="group-error" data-group-load-error role="alert">${esc(ticketLoadError)}</p>` : "",
   ].join("");
-  const columns = selected || showUngrouped ? `<div class="list-header group-list-header" role="row">${["ID / Title", "Lane / Status", "Priority"].map(label => `<div role="columnheader">${tr(label)}</div>`).join("")}<div role="columnheader"><span class="visually-hidden">${tr("Remove from Group")}</span></div></div>` : "";
+  const columns = selected || showUngrouped ? `<div class="list-header group-list-header" role="row">${["ID / Title", "Priority", "Lane / Status"].map(label => `<div role="columnheader">${tr(label)}</div>`).join("")}<div role="columnheader"><span class="visually-hidden">${tr("Remove from Group")}</span></div></div>` : "";
   return { list: groupList(), header, columns, tickets: rows, footer, ticketWindow };
 }

@@ -61,7 +61,7 @@ export function initializeLanguage() {
   document.querySelectorAll("[data-i18n]").forEach((element) => {
     element.textContent = t(element.getAttribute("data-i18n") ?? "");
   });
-  for (const attribute of ["title", "aria-label", "placeholder"]) {
+  for (const attribute of ["title", "aria-label", "aria-description", "placeholder"]) {
     document.querySelectorAll(`[data-i18n-${attribute}]`).forEach((element) => {
       element.setAttribute(attribute, t(element.getAttribute(`data-i18n-${attribute}`) ?? ""));
     });

@@ -576,6 +576,7 @@ export function createGroupBoardModule(ctx) {
         filterDescription: filterStatus === "ready" && matchingIds.size === 0
           ? describeTicketFilters(state.filters, lanes, state.boardDetail?.tags ?? []) : "",
         hasSearchTerm: filterStatus === "ready" && !!state.filters.q,
+        searchOnly: !!state.filters.q && !ctx.hasActiveTicketFilters({ ignoreSearch: true }),
         creating,
         createName,
         ...drafts.view,
