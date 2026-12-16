@@ -1,88 +1,35 @@
 # Kanbalone AI API ガイド
 
-Kanbalone v1.0.0で非推奨だった完了状態のAPI項目とエンドポイントを削除しました。公開済み環境には、そのリリースタグのドキュメントとスキルを使用してください。[移行一覧](./migration-guide.md#deprecated-api-removal)を参照してください。
-
-既存DBを更新する場合は、先に[更新・移行ガイド](./migration-guide.md)を確認してください。バックアップ・自動移行・照合・ロールバックとAI向け作業契約をまとめています。
-
-この API は、ローカル環境で動作する単一ユーザー向けの Kanbalone API です。
-ベース URL は通常 `http://127.0.0.1:3000` です。
-
-## ブラウザOriginの方針
-
-APIの`POST`・`PUT`・`PATCH`・`DELETE`では、`Origin`ヘッダーがある場合、サーバへの要求のscheme・host・portとの完全一致を要求します。異なるOrigin、不透明な`null`、不正形式はDB・外部サービス処理の前に403と`code: ORIGIN_NOT_ALLOWED`を返します。`Sec-Fetch-Site: cross-site`と`same-site`も拒否します。same-siteも別Originを示すためです。GET/HEADの参照は維持し、CORSを許可する変更は行いません。
-
-通常のCLI・APIヘルパーはOriginを送らず、引き続き利用できます。自動化要求に別ブラウザのOriginを付けないでください。拒否された要求は未実行です。URL・配備設定を修正してから再試行してください。
-
-TLS終端プロキシなどでは`KANBALONE_PUBLIC_ORIGIN`に外部の正確なHTTP(S) Originを設定します。例は`https://kanbalone.example`や`http://192.168.1.20:3457`です。末尾の`/`、path、query、資格情報は指定できません。設定時は要求先Originの比較を置き換え、そのOrigin以外のブラウザ要求を拒否します。同梱の両Composeファイルはこの環境変数をサーバへ渡します。プロキシはブラウザのOriginを保持してください。Forwarded・X-Forwarded系ヘッダーは判定に使いません。要求先とOriginが一致するLANへの直接アクセスは追加設定不要です。
-
-この制約はブラウザの異Origin書込み境界であり、認証やDNS rebinding全体の対策ではありません。信頼できるネットワーク内で使用してください。異Originを送っていた既存クライアントや外部Originが変わるプロキシ構成では、導入時に設定の更新が必要です。
-
-## チケット一覧のページング
-
-v1.1.0-rc.1からページングを利用できます。`limit`と`cursor`を指定しない既存の呼び出しは、全件取得・並び順・応答形式を維持します。稼働中のリリースに対応するドキュメントを利用してください。
-
-`limit=1..200`で取得件数を指定し、返された`page.nextCursor`を渡して続きを取得します。ボード・実効の検索条件・`order`は維持し、取得件数は変更できます。`page.total`は条件に一致する全件数、`nextCursor: null`は最後のページです。ページ番号や`hasMore`はありません。
-
-ページ間の変更で件数が変わり、表示順や一致条件の変化によりチケットが重複したり読み飛ばされたりします。ページをまとめるときはIDで重複を除き、全件を前提とする判断や書き込みの前には現在の対象を確認してください。親子が別のページに分かれる場合もあります。[ページングの使用例](./api-examples.md#チケット一覧のページング)を参照してください。
-
-## 外部要求のタイムアウト
-
-外部プロバイダーAPIへの要求は、同一Originを含めリダイレクトを追跡しません。正規のプロバイダーインスタンスURLを指定してください。従来リダイレクトに依存していた設定は明示的に失敗します。転送先への資格情報・コメント本文の送信を防ぐためです。リダイレクトの拒否は元の送信先で書込みがなかったことを保証しません。再送前に外部Issueを確認してください。
-
-外部プロバイダーへのHTTP要求は、応答本文の読取りを含めて1試行15秒の期限を適用します。既存の再試行回数制限は維持し、コメントPOSTを自動再送しません。タイムアウトでも外部書込みの失敗が確定するわけではありません。成否不明のコメントを再送する前に外部Issueを確認してください。
-
-## Codex Skill
-
-Kanbalone には、API だけで Kanban を操作するための Codex skill を `skills/kanbalone-api` に同梱しています。
-
-repository checkout からインストールする場合:
-
-```bash
-mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
-cp -R skills/kanbalone-api "${CODEX_HOME:-$HOME/.codex}/skills/"
-```
-
-Docker image だけを使う場合は、GitHub release tag から skill を取得して Codex が動くホスト側へコピーします。
-
-```bash
-tmpdir=$(mktemp -d)
-curl -L https://github.com/wamukat/kanbalone/archive/refs/tags/v1.9.3.tar.gz \
-  | tar -xz -C "$tmpdir" kanbalone-1.9.3/skills/kanbalone-api
-mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
-cp -R "$tmpdir"/kanbalone-1.9.3/skills/kanbalone-api "${CODEX_HOME:-$HOME/.codex}/skills/"
-rm -rf "$tmpdir"
-```
-
-Codex は Kanbalone container の外側で動くため、skill はホスト側にインストールします。そのうえで、起動中の Kanbalone API に HTTP で接続します。
-
-同梱のAPIヘルパーでは `--header 'Name: Value'` を繰り返し指定でき、JSON引数、標準入力のJSON、Markdownの `--body-file` と併用できます。ヘッダ名では大文字と小文字を区別せず、最後の指定がそれ以前の値や既定値を上書きします。既定値は `Accept: application/json` と、本文がある場合の `Content-Type: application/json` です。指定したヘッダは最初のリクエストで送信します。`If-Match` の使い方は [Group削除の例](./api-examples.md#groupの編集削除) を参照してください。
+Kanbaloneはローカルで動作する個人向けのツールです。通常の接続先は `http://127.0.0.1:3000` です。稼働中のAPIの入口は `GET /api/docs`、仕様は `GET /openapi.json` で確認できます。
 
 ## 推奨ワークフロー
 
-1. まずボード一覧を取得する。
-   `GET /api/boards`
-2. 操作対象ボードの shell を取る。
-   `GET /api/boards/:boardId`
-3. チケット操作前に、必要なら軽量チケット一覧または単票を取得する。
-   `GET /api/boards/:boardId/tickets`
-   `GET /api/tickets/:ticketId`
-4. コメントや relation を個別取得したい場合は専用 endpoint を使う。
-   `GET /api/tickets/:ticketId/comments`
-   `GET /api/tickets/:ticketId/activity`
-   `GET /api/tickets/:ticketId/relations`
-5. 更新は最小差分で `PATCH /api/tickets/:ticketId` を使う。
-   lane 名ベース遷移は `PATCH /api/tickets/:ticketId/transition` を使う。
-   複数チケットをまとめて扱うときは board 単位の bulk endpoint を使う。
-6. Kanban 画面の自動更新が必要なら `GET /api/boards/:boardId/events` を購読する。
+1. `GET /api/boards` でボードを選び、`GET /api/boards/:boardId` でレーンとタグを確認します。
+2. `GET /api/boards/:boardId/tickets` でチケットを探します。本文や最新の状態は `GET /api/tickets/:ticketId` で読み、更新に備えて応答の `ETag` を保持します。
+3. 必要に応じてチケットのURLに `/comments`、`/activity`、`/relations` を付け、コメント、履歴、関連チケットを取得します。
+4. `PATCH /api/tickets/:ticketId` に変更する項目だけを送り、確認した `ETag` を `If-Match` に指定します。レーン名で移動する場合は `PATCH /api/tickets/:ticketId/transition`、複数件の移動にはボードの一括操作を使います。
+5. 変更を継続的に検知するには `GET /api/boards/:boardId/events` を購読します。
 
-## 重要な意味論
+[APIの使用例](./api-examples.md)とスキルは利用中のリリースに合わせてください。既存データを更新する前に[バックアップと移行の手順](./migration-guide.md)を確認してください。
+
+<a id="重要な意味論"></a>
+## チケットの状態と操作のルール
 
 ### 1. 完了状態は所属レーンから決まる
 
-- `lanes[].isCompletionLane` を確認します。名前から完了を判定しません。
-- 完了レーンへの移動で完了、通常レーンへの移動で再開します。
-- 読み取り専用の `isResolved` はレーンの状態を表します。チケットへの書き込みで `isResolved`／`isCompleted` を指定すると、無変更で400を返します。どちらも送らないでください。レスポンスの `isCompleted` とクエリの `completed` は削除済みです。完了状態の絞り込みには `resolved` を使います。
-- 読み取り専用の `resolvedAt` は、現在の完了レーンへ入った日時です。別の完了レーンへの移動でも更新され、通常レーンへ戻すと `null` になります。通常編集・同じレーンでの並べ替えでは更新しません。既存データなどで日時が不明な場合も `null` です。チケットの作成・更新入力には含めないでください。Kanbanの完了レーンはこの日時の降順（不明分は既存位置順）で表示しますが、APIの `position` 契約は変わりません。
+ボード上のチケットは、完了レーンに移すと完了し、通常レーンに戻すと再開します。たとえばレーン11が完了レーンなら、`PATCH /api/tickets/6` に `{"laneId":11}` を送ります。
+
+| 目的 | 使う項目 |
+| --- | --- |
+| 完了レーンを探す | ボードの `lanes[].isCompletionLane` が `true` のレーンを選びます。名前は自由に変えられます。 |
+| 完了状態を読む | チケットの `isResolved` は読み取り専用です。完了なら `true`、未完了なら `false` です。 |
+| 一覧を絞り込む | `resolved=true` で完了、`resolved=false` で未完了を取得します。 |
+
+**旧APIから移行する場合**　v1.0.0で応答の `isCompleted` と検索条件の `completed` は廃止されました。チケットの作成・更新・移動時に `isResolved` や `isCompleted` を送ると、HTTP 400で拒否されます。[旧APIとの対応表](./migration-guide.md#deprecated-api-removal)
+
+#### 完了日時とレーン設定
+
+- `resolvedAt` は読み取り専用の完了日時です。通常の移動では、完了レーンに入るたびに更新され、通常レーンに戻すと `null` になります。通常編集・同じレーンでの並べ替えでは更新しません。既存データなどで日時が不明な場合も `null` です。チケットの作成・更新入力には含めないでください。Kanbanの完了レーンはこの日時の降順（不明分は既存位置順）で表示しますが、APIの `position` 契約は変わりません。
 - 言語指定なしのAPI作成では `todo`、`doing`、`Acceptance`（通常）、`done`（完了）です。任意の `defaultLaneLanguage: "en" | "ja"` で新規の初期名を選べます。UIは現在の表示言語を指定します。明示した `laneNames` は優先され、通常レーンになるため完了属性を明示設定してください。既存レーン名は翻訳しません。
 - 受け入れ確認の運用では、そのボードの確認用レーンへ引き継ぎ、確認後に完了レーンへ移動します。固定の英語名を仮定せず、実際のレーン名・IDを取得して使ってください。
 - `PATCH /api/lanes/:laneId` で完了属性を変更すると、ボード上のチケットに適用されます。属性変更時は完了レーン設定から取得した ETag を `If-Match` に指定します。
@@ -93,13 +40,13 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 
 設定と影響を受けるチケットの状態は1トランザクションで変更します。不正な選択IDは400、ボード不存在は404です。レーン集合・完了属性・件数が変わった場合は無変更で412です。412の場合は設定を再取得し、影響を確認してから再試行します。[API例](./api-examples.md#完了レーンの選択を一括設定)も参照してください。
 
-### 2. Blocker は「このチケットが依存している相手」
+<a id="2-blocker-はこのチケットが依存している相手"></a>
+### 2. 作業の前提となるチケット（ブロッカー）
 
-- `ticket.blockerIds = [6]` は「このチケットは `#6` に blocked される」を意味します。
-- チケット一覧の `unresolvedBlockerCount` は、ボード上の対象票に対する、ボード上の未完了ブロッカー数です。片方をアーカイブすると作用は休止します。進捗対象外レーンの未完了票はブロッカーとして引き続き作用します。
-- 自分自身は blocker にできません。
-- 相互 blocker は禁止です。
-  - `#1` が `#2` に blocked されているなら、`#2` を `#1` に blocked させることはできません。
+- `ticket.blockerIds = [6]` は「このチケットは `#6` の完了を待つ」を意味します。
+- チケット一覧の `unresolvedBlockerCount` は、アーカイブされていない未完了のブロッカー数です。片方をアーカイブすると作用は休止します。進捗対象外レーンの未完了票はブロッカーとして引き続き作用します。
+- 自分自身はブロッカーにできません。
+- 互いをブロッカーにすることはできません。たとえば `#1` が `#2` に依存している場合、`#2` のブロッカーに `#1` は指定できません。
 
 ### 3. 親子関係は 1 階層だけ
 
@@ -108,7 +55,8 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 - 子チケットは親になれません。
 - 子を持つチケットは、別の親の子にはできません。
 
-### 4. タグは board 単位
+<a id="4-タグは-board-単位"></a>
+### 4. タグの適用範囲
 
 - タグはボードごとに独立しています。
 - チケット更新時は `tagIds` に、そのボード内のタグ ID を指定してください。
@@ -145,57 +93,118 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 
 [APIの使用例](./api-examples.md#ticket-tasks) と [バックアップ・移行の互換性](./migration-guide.md#ticket-task-migration) を参照してください。
 
-### 6. Archive はResolved 状態と独立
+<a id="6-archive-はresolved-状態と独立"></a>
+### 6. 完了とアーカイブの違い
 
-- `isArchived` は `isResolved` と独立です。
-- archived ticket は board 一覧からは通常隠れます。
-- 一覧に含めたいときは `GET /api/boards/:boardId/tickets?archived=all` を使います。
+完了は作業が終わったかどうかを表します。アーカイブはチケットを通常の一覧から外す操作です。たとえば、着手を見送ったチケットは未完了のままアーカイブできます。このとき `isResolved: false`、`isArchived: true` になります。
 
-### 7. 正規参照が返る
+- **アーカイブ時**に完了状態を保存します。後からレーン設定を変更したり元のレーンを削除したりしても、保存した状態は変わりません。
+- **復元時**に復元先レーンの設定で完了状態が決まります。元のレーンが削除されていれば復元先を選びます。
+- **復元後の `resolvedAt`** は、完了のままなら以前の値（不明なら `null`）、未完了から完了に変われば復元日時、復元後に未完了なら `null` です。
+- **一覧取得時**は既定でアーカイブ済みを除きます。`archived=true` でアーカイブ済みだけを、`archived=all` で両方を取得します。たとえば `GET /api/boards/3/tickets?archived=true&resolved=false` はアーカイブ済みの未完了チケットを返します。
 
-- ticket 系レスポンスには `ref` と `shortRef` が含まれます。
+<a id="7-正規参照が返る"></a>
+### 7. チケット番号の参照形式
+
+- チケットの詳細には `ref` と `shortRef` が含まれます。
 - 形式は `BoardName#TicketId` と `#TicketId` です。
 
-### 8. Remote tracked ticket では title と body の意味が分かれる
+<a id="8-remote-tracked-ticket-では-title-と-body-の意味が分かれる"></a>
+### 8. 外部Issueのタイトルと本文
 
-- `title` は remote から import した read-only title です。
-- `bodyMarkdown` は local body です。
-- `remote.bodyMarkdown` / `remote.bodyHtml` は remote 側 snapshot です。
-- `POST /api/boards/:boardId/remote-import/preview` で import 前に remote issue を解決し、duplicate status を確認します。
-- `POST /api/boards/:boardId/remote-import` で remote tracked ticket を作成します。
+- `title` は 外部Issueのタイトルで、読み取り専用 です。
+- `bodyMarkdown` は 手元で編集できる本文です。
+- `remote.bodyMarkdown` / `remote.bodyHtml` は 外部Issueから取得した本文です。
+- `POST /api/boards/:boardId/remote-import/preview` で取り込み前に外部Issueを取得し、重複を確認します。
+- `POST /api/boards/:boardId/remote-import` で外部Issueに紐づくチケットを作成します。
 - インポート時は、別表記のリンクも外部サービスが返す現在の課題IDで照合します。同じ課題番号の旧リンクを確認できない場合や、一致するリンクが複数ある場合は、該当チケットIDを `details.ticketIds` に含む409を返します。再試行前に対象チケットと外部サービスへのアクセスを確認してください。既存リンクは保持されます。移動によって番号が変わった旧課題は、この照合の対象外になることがあります。
 - remote import で `postBacklinkComment: true` を指定した場合だけ、Kanbalone は remote issue へ backlink comment を 1 回投稿します。Kanbalone に public URL がない場合があるため `backlinkUrl` は任意です。指定する場合は absolute `http` / `https` URL が必要です。provider token には comment/write permission が必要です。
 - インポートと事前確認では、外部課題の取得失敗は従来の情報を伏せた400、予期しないローカル保存障害は一般化した500を返します。ローカルの取り込みと最終読み戻しは同じトランザクションですが、任意のbacklink送信はその確定後です。その後の履歴保存や応答で失敗すると、チケットや外部への書き込みが残る場合があります。再試行前にpreviewと既存チケットを確認してください。重複インポートは409となり、backlinkを再送しません。backlink履歴は外部呼び出しの受理・失敗を記録するもので、特定の外部コメントや外部への書き込みが無かったことを証明しません。
 - importの201本文はローカル作成時点のチケットです。同時編集・移動後の現在状態は返されたIDでGETしてください。backlink結果の履歴は別トランザクションで現在のボードを確認して保存し、取り込み元と、異なる場合は履歴保存先のボードへ更新を通知します。外部呼び出しの待機中に削除された場合、履歴保存は確定後の500となり、復元や再送は行いません。過去の履歴を遡って付け替える変更はありません。
-- `POST /api/tickets/:ticketId/remote-refresh` で remote snapshot を更新します。
+- `POST /api/tickets/:ticketId/remote-refresh` で外部Issueの情報を再取得します。
 - 成功・失敗の履歴を保存する際に、現在のチケットとリンク世代を確認します。取得中にボード移動した場合は移動先へ履歴を記録します。削除済みは履歴を追加せず404、リンクが変わっていれば古い取得結果を保存せず409となります。成功時の更新通知先も現在のボードです。
 - 外部課題を取得できない場合は詳細を伏せた400を返します。アダプターの例外に明示的な `statusCode: 409` がある場合は409を維持しますが、組み込みアダプターは外部HTTPステータスをそのまま転送しません。確認した課題が一致しない場合は400、取得中にローカルのリンクが変わると409、予期しないローカル障害では汎用メッセージの500を返します。500や応答消失時は、再試行を判断する前にチケットと履歴を読み直してください。
 - 更新時は保存済みの参照先を保持して現在の課題IDを記録し、確認済みリンクが別の課題に解決された場合は拒否します。コメント送信前にも現在の課題を確認します。新しいリンクを明示的に保存して確認した後、先の送信失敗を再試行する場合は、新しい宛先を確認し直して新しい再送トークンを取得してください。
 
-### 9. External references は tracking しない provenance
+<a id="9-external-references-は-tracking-しない-provenance"></a>
+### 9. 外部リンクとIssue取り込みの違い
 
-- `externalReferences` は、tracked import ではない構造化された remote provenance です。
-- `PUT /api/tickets/:ticketId/external-references/:kind` で、`source` などの参照を冪等に設定できます。
-- External references は one-import-per-remote-issue 制約に影響しません。
-- External references には refresh / sync / push 操作は表示されません。
-- 生成チケットが元の要件を指したいが、別の remote tracked ticket にはしたくない場合に使います。
+元の要件へのリンクだけを残すには、`PUT /api/tickets/:ticketId/external-references/:kind` で `source` などの参照を登録します。同じ種類の参照は置き換わります。Issueの取り込み件数には数えず、本文の同期やコメントの送信も行いません。
 
-### 10. `/api/meta` で remote provider の利用可否を返す
+GitHubのPRとGitLabのMRは、`POST /api/tickets/:ticketId/external-references/:kind/refresh` で状態を取得できます。自動更新はありません。取得に失敗すると、前回取得できた状態が残ります。
+
+<a id="10-apimeta-で-remote-provider-の利用可否を返す"></a>
+### 10. 利用できる外部サービスを調べる
 
 - `GET /api/meta` は `remoteProviders` を返します。
-- 各要素は `id` と `hasCredential` を持ちます。
-- UI はこの情報を使って、credential が 1 つ以上ある場合だけ remote import を表示し、設定済み provider だけを一覧します。
-- API client 側でも、この metadata を使って表示する provider workflow を調整できます。
+- 各要素の `id` がサービス名、`hasCredential` が認証情報の設定有無を表します。
+- 画面では、認証情報を設定したサービスだけが取り込み先の候補になります。
 
-### 11. `/api/remote-diagnostics` で remote credential を診断する
+<a id="11-apiremote-diagnostics-で-remote-credential-を診断する"></a>
+### 11. 外部サービスの接続を診断する
 
-- `GET /api/remote-diagnostics` は provider ごとの credential 設定有無を返します。
-- `POST /api/remote-diagnostics` は provider と remote issue lookup を受け取り、設定済み credential でその issue を読めるか確認します。
-- 診断結果は token を含まず、`reachable`、`auth_failed`、`permission_failed`、`not_found`、`missing_credential` などの status を返します。
+- `GET /api/remote-diagnostics` は サービスごとの認証情報の設定有無を返します。
+- `POST /api/remote-diagnostics` は サービスと外部Issueの情報を受け取り、設定済みの認証情報でそのIssue を読めるか確認します。
+- 診断結果はトークンを含まず、`reachable`、`auth_failed`、`permission_failed`、`not_found`、`missing_credential` などの状態 を返します。
 - JSON解析またはスキーマ検証で拒否された入力は、プロバイダーへ通信する前にHTTP 400と `{error,code,details}` を返します。診断ルートが処理する失敗は `{provider,hasCredential,status,message?}` 形式です。JSON本文の項目には宣言された型を指定します。
-- 診断実行では target instance に対する exact scope の credential が必要です。user が指定した diagnostic URL に wildcard credential は使いません。
-- credential scope は provider ごとに正規化します。GitHub/GitLab は URL origin 単位、Redmine は path を保持するため、`https://redmine.example.test/redmine` のような subpath instance に別 credential を割り当てられます。
-- GitHub/GitLab では wildcard credential を使いません。GitHub Enterprise や self-hosted GitLab は instance ごとに explicit origin credential を設定します。
+- 接続診断には対象のサービスに一致する認証情報が必要です。指定された診断用URLにはワイルドカードの認証情報を使いません。
+- 認証情報の適用範囲は、GitHubとGitLabではURLのオリジン単位です。Redmineではパスも区別するため、`https://redmine.example.test/redmine` のようなサブパスに別の認証情報 を割り当てられます。
+- GitHubとGitLabではワイルドカードの認証情報は使えません。GitHub Enterpriseや自前で運用するGitLabも、オリジンごとに認証情報を設定します。
+
+## ブラウザOriginの方針
+
+APIの`POST`・`PUT`・`PATCH`・`DELETE`では、`Origin`ヘッダーがある場合、サーバへの要求のscheme・host・portとの完全一致を要求します。異なるOrigin、不透明な`null`、不正形式はDB・外部サービス処理の前に403と`code: ORIGIN_NOT_ALLOWED`を返します。`Sec-Fetch-Site: cross-site`と`same-site`も拒否します。same-siteも別Originを示すためです。GET/HEADの参照は維持し、CORSを許可する変更は行いません。
+
+通常のCLI・APIヘルパーはOriginを送らず、引き続き利用できます。自動化要求に別ブラウザのOriginを付けないでください。拒否された要求は未実行です。URL・配備設定を修正してから再試行してください。
+
+TLS終端プロキシなどでは`KANBALONE_PUBLIC_ORIGIN`に外部の正確なHTTP(S) Originを設定します。例は`https://kanbalone.example`や`http://192.168.1.20:3457`です。末尾の`/`、path、query、資格情報は指定できません。設定時は要求先Originの比較を置き換え、そのOrigin以外のブラウザ要求を拒否します。同梱の両Composeファイルはこの環境変数をサーバへ渡します。プロキシはブラウザのOriginを保持してください。Forwarded・X-Forwarded系ヘッダーは判定に使いません。要求先とOriginが一致するLANへの直接アクセスは追加設定不要です。
+
+この制約はブラウザの異Origin書込み境界であり、認証やDNS rebinding全体の対策ではありません。信頼できるネットワーク内で使用してください。異Originを送っていた既存クライアントや外部Originが変わるプロキシ構成では、導入時に設定の更新が必要です。
+
+## チケット一覧のページング
+
+v1.1.0-rc.1からページングを利用できます。`limit`と`cursor`を指定しない既存の呼び出しは、全件取得・並び順・応答形式を維持します。稼働中のリリースに対応するドキュメントを利用してください。
+
+`limit=1..200`で取得件数を指定し、返された`page.nextCursor`を渡して続きを取得します。ボード・実効の検索条件・`order`は維持し、取得件数は変更できます。`page.total`は条件に一致する全件数、`nextCursor: null`は最後のページです。ページ番号や`hasMore`はありません。
+
+ページ間の変更で件数が変わり、表示順や一致条件の変化によりチケットが重複したり読み飛ばされたりします。ページをまとめるときはIDで重複を除き、全件を前提とする判断や書き込みの前には現在の対象を確認してください。親子が別のページに分かれる場合もあります。[ページングの使用例](./api-examples.md#チケット一覧のページング)を参照してください。
+
+## 外部要求のタイムアウト
+
+外部プロバイダーAPIへの要求は、同一Originを含めリダイレクトを追跡しません。正規のプロバイダーインスタンスURLを指定してください。従来リダイレクトに依存していた設定は明示的に失敗します。転送先への資格情報・コメント本文の送信を防ぐためです。リダイレクトの拒否は元の送信先で書込みがなかったことを保証しません。再送前に外部Issueを確認してください。
+
+外部プロバイダーへのHTTP要求は、応答本文の読取りを含めて1試行15秒の期限を適用します。既存の再試行回数制限は維持し、コメントPOSTを自動再送しません。タイムアウトでも外部書込みの失敗が確定するわけではありません。成否不明のコメントを再送する前に外部Issueを確認してください。
+
+## Codex Skill
+
+Kanbalone には、API だけで Kanban を操作するための Codex skill を `skills/kanbalone-api` に同梱しています。
+
+リポジトリを手元に取得している場合は、ルートディレクトリで実行します。
+
+```bash
+mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
+cp -R skills/kanbalone-api "${CODEX_HOME:-$HOME/.codex}/skills/"
+```
+
+Dockerイメージだけを使う場合は、Codexを使うPCで次の例を実行します。`jq` で稼働中のKanbaloneのバージョンを読み、同じリリースのスキルを取得します。接続先が異なる場合は `BASE` を変更してください。
+
+```bash
+(
+  set -eo pipefail
+  BASE=http://127.0.0.1:3000
+  version=$(curl -fsS "$BASE/api/meta" | jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?$"))')
+  tmpdir=$(mktemp -d)
+  trap 'rm -rf "$tmpdir"' EXIT
+  curl -fsSL "https://github.com/wamukat/kanbalone/archive/refs/tags/v$version.tar.gz" \
+    | tar -xz -C "$tmpdir" "kanbalone-$version/skills/kanbalone-api"
+  mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
+  cp -R "$tmpdir/kanbalone-$version/skills/kanbalone-api" "${CODEX_HOME:-$HOME/.codex}/skills/"
+)
+```
+
+インストールしたスキルは起動中のKanbalone APIにHTTPで接続します。
+
+同梱のAPIヘルパーでは `--header 'Name: Value'` を繰り返し指定でき、JSON引数、標準入力のJSON、Markdownの `--body-file` と併用できます。ヘッダ名では大文字と小文字を区別せず、最後の指定がそれ以前の値や既定値を上書きします。既定値は `Accept: application/json` と、本文がある場合の `Content-Type: application/json` です。指定したヘッダは最初のリクエストで送信します。`If-Match` の使い方は [Group削除の例](./api-examples.md#groupの編集削除) を参照してください。
 
 ## よくある操作パターン
 
@@ -211,7 +220,7 @@ JSON本文は文書で定義した型で送信してください。数値・真�
 
 従来の項目黙殺や本文の型変換に依存したクライアントは修正が必要です。GET表現を丸ごと送り返さず書込み可能な項目だけを送信し、クエリ名の誤記を直し、正しい型のJSONを指定してください。URLのpath/query値はテキストで届くため従来の型変換を維持します。対応する `updater` 項目も操作スキーマの検証前に引き続き検証します。ボードのportable importは別の版管理されたパーサーと互換性規則を維持し、追加項目を許すスキーマも維持します。
 
-ボードの取り込みでは、レーンの `isCompletionLane` を省略できます。省略した元のレーンは通常レーンになり、そこにある完了済みチケットは別の完了レーンに移ります。明示する場合は真偽値を指定してください。ボード・レーンの応答とエクスポートにはこの項目が含まれます。
+ボードの取り込みでは、レーンの `isCompletionLane` を省略できます。省略した元のレーンは通常レーンになり、完了済みチケットは別の完了レーンに移ります。ただし形式6のアーカイブ済みチケットは保存された完了状態を保持します。明示する場合は真偽値を指定してください。ボード・レーンの応答とエクスポートにはこの項目が含まれます。
 
 ### ボード内のチケットを検索したい
 
@@ -223,7 +232,7 @@ JSON本文は文書で定義した型で送信してください。数値・真�
 - 詳細が必要なら `GET /api/tickets/:ticketId` を使います。
 - レーン1件を指定するには `lane_id` または完全一致のレーン名を指定する `lane` を使います。タグ1件を完全一致の名前で指定するには `tag` を使います。
 - `lane_ids=11,12&tag_ids=3,4` は、いずれかの対象レーンにあり、いずれかの対象タグが付いたチケットに一致します。すべてのレーンやタグを対象にするには、対応するリストを省略します。レーンとタグのパラメータは、それぞれ1種類を指定できます。
-- `resolved=true|false` はレーンから決まる完了状態で絞り込みます。削除済みの `completed` クエリは400を返します。
+- `resolved=true|false` はチケットの `isResolved` で絞り込みます。削除済みの `completed` クエリは400を返します。
 - `archived=false` は未アーカイブのみ（既定）、`archived=true` はアーカイブ済みのみ、`archived=all` は両方を返します。`archived` を省略した場合、旧形式の `includeArchived=true` は `archived=all`、`includeArchived=false` は `archived=false` と同じです。明示した `archived` が優先され、同時指定した `includeArchived` が不正なら400を返します。この一覧では同じアーカイブ条件になる現行・旧形式でカーソルを引き継げます。
 - クエリ名は `lane_id`、`lane_ids`、`lane`、`tag_ids`、`tag`、`resolved`、`archived` を使います。`groupId` は従来の表記です。チケットの書き込みには `laneId`、`tagIds`、`isArchived` などを使い、`isResolved` は応答の読み取り専用項目です。参照用一覧、Group向けの一覧、カスタムビューにはそれぞれの絞り込み条件があります。
 - `include_blocker_references` も従来の表記を維持します。`include_blocker_references=true` と `limit` を指定すると、各要約の `blockerReferences` に既存のブロッカー参照を含めます。参照は一覧の絞り込み条件とは独立です。
@@ -238,7 +247,7 @@ JSON本文は文書で定義した型で送信してください。数値・真�
 | --- | --- | --- | --- |
 | 単件遷移 | `PATCH /api/tickets/:ticketId/transition` | 同じボードの `laneName` | 更新済みチケット。チケット不在は404、レーン不在は400。 |
 | 単件の位置変更 | `PATCH /api/tickets/:ticketId/position` | `laneId`、任意の位置・アンカーと事前条件 | 更新済みチケット。チケット不在は移動元の事前条件ありで409、省略時は404。 |
-| 単件アーカイブ・復元 | `PATCH /api/tickets/:ticketId/archive` | `{isArchived}` とチケットのタグを指定した `If-Match` | 更新済みチケット。現在のタグで同じ状態を指定すると無変更で成功します。 |
+| 単件アーカイブ・復元 | `PATCH /api/tickets/:ticketId/archive` | `{isArchived}` とチケットの `ETag` を指定した `If-Match` | 更新済みチケット。現在の `ETag` で同じ状態を指定すると無変更で成功します。 |
 | 単件移動 | `POST /api/tickets/:ticketId/move` | 移動先の `boardId`、`laneId` | 更新済みチケット。移動先ボード不在は404。 |
 | 一括遷移 | `POST /api/boards/:boardId/tickets/bulk-transition` | `ticketIds`、元ボードの `laneName` | `{tickets}` のサマリー。元ボード不在は404、レーン不在は400。 |
 | 一括移動 | `POST /api/boards/:boardId/tickets/bulk-move` | `ticketIds`、移動先の `boardId`、`laneId` | 移動先の `{tickets}` サマリー。元ボード不在は404、移動先ボード不在は400。 |
@@ -281,21 +290,24 @@ Content-Type: application/json
 - 成功時は更新後のチケットが返ります。`GET /api/boards/:boardId/tickets?lane_id=9` で各チケットの `position` を確認できます。
 - 1件の並べ替えには `position`、同じレーン内の複数件には `POST /api/lanes/:laneId/tickets/reorder` を使います。削除済みのボード全体の並べ替えAPIは404を返します。
 
-### Relation を取得したい
+<a id="relation-を取得したい"></a>
+### チケットの関係を調べる
 
 - `GET /api/tickets/:ticketId/relations`
 - `parent`, `children`, `blockers`, `blockedBy` が返る
-- `blockers` は「このチケットを block している相手」
-- `blockedBy` は「このチケットに block されている相手」
-- `GET /api/tickets/:ticketId` の詳細にも同じ relation フィールドが含まれる
+- `blockers` は「このチケットが待っている相手」
+- `blockedBy` は「このチケットの完了を待つ相手」
+- `GET /api/tickets/:ticketId` の詳細にも同じ関係が含まれます
 
-### Activity を取得したい
+<a id="activity-を取得したい"></a>
+### 履歴を取得する
 
 - `GET /api/tickets/:ticketId/activity`
 - comment 追加/更新/削除、ticket 更新、transition、archive などの履歴が返る
-- 返却順は新しい activity が先です。
+- 返却順は新しい履歴が先です。
 
-### チケットを Resolved にしたい
+<a id="チケットを-resolved-にしたい"></a>
+### チケットを完了する・再開する
 
 - `PATCH /api/tickets/:ticketId`
 - `isCompletionLane: true` のレーンを `laneId` に指定します。再開する場合は通常レーンへ移します。
@@ -306,7 +318,8 @@ Content-Type: application/json
 - 更新時には短い `data: {...}` イベントが流れる
 - UI 側はイベント受信後に `GET /api/boards/:boardId` と `GET /api/boards/:boardId/tickets` を再取得する
 
-### 大量データを board ごと投入したい
+<a id="大量データを-board-ごと投入したい"></a>
+### ボードを一括で取り込む
 
 - `POST /api/boards/import` を使う
 - 64 MiBまでのJSONを受け付けます。base64フィールドの長さ超過など、不正なポータブルデータは400です。要求本文またはデコード済み画像のバイト数が上限を超えると413、未対応のメディアタイプは415です。
@@ -385,7 +398,7 @@ Groupは1つのボードに属し、チケットの所属は最大1つです。�
 | 一覧・並び順 | `status=active\|inactive\|all`、`sort=createdAt\|name`、`order=asc\|desc` |
 | Group作成 | `POST /api/boards/:boardId/groups` に `{name,descriptionMarkdown?}` |
 | Group取得・編集 | `GET` / `PATCH /api/groups/:groupId`。確認時の `ETag` を `If-Match` に指定します。 |
-| 空のGroupを削除 | `DELETE /api/groups/:groupId`。GETで受け取った `ETag` を `If-Match` に指定 |
+| 非アーカイブのチケットがないGroupを削除 | `DELETE /api/groups/:groupId`。GETで受け取った `ETag` を `If-Match` に指定 |
 | 所属チケット取得 | `GET /api/boards/:boardId/tickets?groupId=7&archived=all` |
 | 未所属チケット検索 | `GET /api/boards/:boardId/tickets?ungrouped=true&q=guide` |
 | 所属変更preview | `POST /api/boards/:boardId/group-memberships/preview` |
@@ -395,7 +408,7 @@ Groupは1つのボードに属し、チケットの所属は最大1つです。�
 
 所属の追加・解除・別Groupへの移動は、所属変更用のPATCH 1回で指定できます。変更するチケットIDと移動先のGroup IDを指定し、解除には `groupId:null` を使います。`PUT` は同じ部分更新を行う互換エイリアスです。所属が変わらない再送は履歴を増やさず、ボード更新時刻と通常の通知は更新します。
 
-Groupは実所属が空か、進捗対象レーンに未完了でボード上のチケットがあるとactiveです。進捗には `progressTicketCount`、`progressResolvedTicketCount`、`progressOpenTicketCount`、`progressExcludedTicketCount` を使います。既存の保存上の件数も応答に含まれます。`status=all` はinactiveを含む指定です。チケットのアーカイブ状態の絞り込みは各取得リクエストで指定します。
+グループが空の場合、または進捗対象レーンにアーカイブされていない未完了チケットがある場合は `active` です。進捗には `progressTicketCount`、`progressResolvedTicketCount`、`progressOpenTicketCount`、`progressExcludedTicketCount` を使います。既存の保存上の件数も応答に含まれます。`status=all` はinactiveを含む指定です。チケットのアーカイブ状態の絞り込みは各取得リクエストで指定します。
 
 **所属変更。** `{ticketIds:[...],groupId:7}` を所属変更用のPATCHに送ります。ボード上の子を選ぶと、つながっている現役の親・兄弟にも変更が及ぶ場合があります。選択外の所属が変わる場合は `409 GROUP_CONFIRMATION_REQUIRED` と対象一覧、`details.expectedToken` が返ります。対象を確認して同じ本文にtokenを加えます。事前のpreviewも使えます。古いtokenでは全件の所属を保ち、`409 STALE_GROUP_CONTEXT` を返します。
 
@@ -418,7 +431,7 @@ Groupのエラーコード（スキーマ検証や汎用エラーでは `code` �
 | 400 | `GROUP_WRITE_ENDPOINT` | 既存チケットの所属は所属変更preview/applyを使う。 |
 | 400 | `INVALID_RELATIONS / INVALID_RELATION_EXPECTATIONS / INVALID_GROUP_RESOLUTION` | 親子編集の入力を修正するか、返却された候補を選ぶ。 |
 | 404 | `BOARD_NOT_FOUND / GROUP_NOT_FOUND / TICKET_NOT_FOUND` | 対象の存在を再確認する。 |
-| 409 | `GROUP_NAME_EXISTS / GROUP_NOT_EMPTY` | 重複しない名前にする。空のGroupだけ削除できる。 |
+| 409 | `GROUP_NAME_EXISTS / GROUP_NOT_EMPTY` | 重複しない名前にする。削除するには、完了済みを含め、アーカイブしていないチケットをすべてグループから外す。 |
 | 409 | `GROUP_CONFIRMATION_REQUIRED` | 追加の対象を確認し、同じ所属変更に `details.expectedToken` を付けて再送する。 |
 | 409 | `GROUP_CONFLICT` | detailsの候補を確認し、同じ編集内容に解決先とtokenを付けて再送する。 |
 | 409 | `STALE_GROUP / STALE_GROUP_CONTEXT / STALE_TICKET_EDIT / STALE_RELATIONS` | 現状を読み直し、変化した内容を確認してから再試行する。 |

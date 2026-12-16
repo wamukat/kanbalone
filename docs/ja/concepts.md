@@ -2,55 +2,56 @@
 
 ## 基本モデル
 
-- Board は lane、tag、ticket を持ちます。
-- Lane はワークフロー上の位置を表します。
-- `isResolved` はレーンの `isCompletionLane` を反映します。チケット単体では変更しません。
-- `isArchived` は通常のボード一覧から ticket を隠します。
-- Tag は board ごとに独立しています。
-- Comment は ticket に属します。
-- Blocker と親子リンクで ticket 間の関係を表します。
+ボードは、作業単位であるチケットと、作業の段階を示すレーンをまとめます。たとえば「勉強会」のボードで「会場を予約する」というチケットを「未着手」から「進行中」に移します。
 
-## Remote Issue Workspace
-
-- Kanbalone は remote issue tracker の代替ではなく、GitHub Issues、GitLab、Redmine などの remote issue のローカル実装ワークスペースです。
-- remote issue を import した ticket には `remote` metadata が付きます。
-- remote tracked ticket では、`title` は remote 由来の read-only 値になります。
-- `bodyMarkdown` は local body として扱われ、実装本文や AI 向け指示を育てる場所になります。
-- `remote.bodyMarkdown` / `remote.bodyHtml` は read-only snapshot です。
-- remote へ push する対象は comment のみです。
+- **タグ**はボードごとに作成し、1件のチケットに複数付けられます。
+- **Task** はチケット内の確認項目です。すべてのTaskを終えても、チケットの完了状態は変わりません。
+- **コメント**はチケットに紐づく相談や作業記録です。
 
 ## チケット状態
 
-- 完了レーンへの移動で完了、通常レーンへの移動で再開します。標準ボードの `Acceptance` は人間の受入待ちを表す通常レーン、`done` は完了レーンです。
-- Archived ticket はデフォルトではボード一覧に表示されません。
-- Ticket には正規参照として `ref` と `shortRef` が含まれます。
-- UI と API は同じ priority 値を使います。`1 = low`、`2 = medium`、`3 = high`、`4 = urgent` です。
+| 確認したいこと | 読む項目 | 変更方法 |
+| --- | --- | --- |
+| 作業が完了したか | `isResolved` | 完了レーンに移すと完了、通常レーンに戻すと再開 |
+| 通常の一覧から外したか | `isArchived` | アーカイブまたは復元 |
+
+レーンの役割は `isCompletionLane` で確認します。たとえば「確認待ち」は通常レーンなので、人に確認を依頼した時点では未完了です。名前を変更しても役割は変わりません。
+
+アーカイブしたチケットでは、アーカイブ時の完了状態を保持します。元のレーンが削除されると `laneId` は `null` になります。復元時には復元先のレーンが完了状態を決めます。
+
+- `ref` は `BoardName#123`、`shortRef` は `#123` 形式の参照です。
+- 優先度は画面とAPIで共通です。1が低、2が中、3が高、4が緊急です。
 
 ## 関係
 
-- Blocker は「この ticket が、どの ticket にブロックされているか」を表します。
-- 相互 blocker は許可されません。
-- 親子関係は 1 階層までです。
+- `blockerIds: [6]` は、このチケットの作業がチケット6に依存することを表します。互いをブロッカーにすることはできません。
+- 親子関係は1階層です。親または子をアーカイブすると、その関係は復元まで休止します。
+
+## Group
+
+グループは同じ目的のチケットをボード内でまとめます。チケットが所属できるグループは最大1つです。アーカイブされていない親子は同じグループに所属します。片方をアーカイブするとこの制約は休止します。親子関係を解除しても所属は残ります。別のボードへ移動すると、移動したチケットの所属が外れます。
+
+- **表示**　空のグループ、または進捗対象の未完了チケットが1件以上あるグループが `active` です。アーカイブ済みや進捗対象外のチケットは進捗に数えません。一覧は既定で `active` のみを返し、`status=all` で全件を取得できます。
+- **削除**　アーカイブしていないチケットが1件でも残っていると、完了済みでも削除できません。アーカイブ済みだけが残るグループを削除すると、チケットはアーカイブされたまま所属なしになります。
+- **所属の確認**　チケットの `groupId` と `group`（IDと名前）を確認します。所属チケットの一覧にアーカイブ済みも含めるには `archived=all` を指定します。
+
+<a id="remote-issue-workspace"></a>
+## 外部Issueと手元の作業
+
+GitHub・GitLab・Redmineから取り込んだチケットは、元の依頼と自分の作業メモを分けて管理します。
+
+- `title` と `remote.bodyMarkdown`、`remote.bodyHtml` は元のIssueから読み取った内容です。元のサービスで編集してから再取得します。
+- `bodyMarkdown` は手元の本文です。ローカルの編集は元のIssueに反映されません。
+- 共有するコメントは個別に送信します。取り込み時にリンクを知らせるコメントを投稿するには、明示的に `postBacklinkComment: true` を指定します。
 
 ## API の考え方
 
-- `GET /api/boards/:boardId` は board shell のみを返します。含まれるのは board、lanes、tags です。
-- Tickets は `GET /api/boards/:boardId/tickets` で別に取得します。
-- Ticket list route は、ボード描画や自動化スキャン向けの軽量 summary を返します。
-- 詳細が必要な場合は `GET /api/tickets/:ticketId` を使います。
-- 複数 ticket の Resolved 状態変更や lane 名ベースの遷移には、board 単位の bulk endpoint を使います。
-- remote import / refresh / comment push は専用 endpoint で行います。
+1. `GET /api/boards/:boardId` でボード、レーン、タグを確認します。
+2. `GET /api/boards/:boardId/tickets` でチケットの一覧を取得します。
+3. `GET /api/tickets/:ticketId` で本文や関係を読み、更新するときは応答の `ETag` を `If-Match` に指定します。詳細には従来の競合検出用の `editToken` も含まれます。
 
 ## API リファレンス
 
 - [OpenAPI](../openapi.yaml)
 - [AI API ガイド](ai-api-guide.md)
 - [API 例](api-examples.md)
-
-## Group
-
-Groupはボード内の作業のまとまりで、名前と任意のMarkdown説明を持ちます。複数のタグを付けられるのに対し、チケットのGroup所属は最大1つです。アーカイブ済みを含む親子チケットは同じGroupに所属します。親子関係を解除しても双方の所属を保持し、ボード間移動では移動対象の所属だけ解除します。
-
-activeは保存するワークフロー状態ではなく、所属チケットから決まります。空のGroupはactive、それ以外は未完了かつ未アーカイブのチケットが1件以上ある間だけactiveです。inactiveでも所属は残り、取得できます。Group自身の完了・アーカイブ操作はありません。削除できるのは、アーカイブ済みを含め所属が0件の場合だけです。
-
-Group一覧は通常activeのみ返します。チケットのアーカイブ条件とは独立しているため、全所属チケットが必要なら `archived=all` を指定します。チケットには `groupId` と `{id,name}` のGroup要約が含まれ、チケット詳細には競合検出用の `editToken` も含まれます。
