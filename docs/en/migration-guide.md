@@ -1,10 +1,10 @@
 # Upgrading between versions
 
-Find your running version at the bottom of the sidebar or in the `version` field of `GET /api/meta`. Check the [release tag](https://github.com/wamukat/kanbalone/releases) of the version you plan to install.
+Find your running version at the bottom of the sidebar or in the `version` field of `GET /api/meta`. For older versions without `/api/meta`, check the running image or source tag. Check the [release tag](https://github.com/wamukat/kanbalone/releases) of the version you plan to install.
 
 ## Choose your upgrade path
 
-This guide covers **stable releases through v1.12.1**. Read the rows after your current version up to and including your target, then follow the [common steps](#upgrade-steps). When crossing several versions, test the upgrade on a restored copy first.
+This guide covers **stable releases through v1.12.1**. The newest releases appear first. Select rows where the version on the right is **newer than your current version and no later than your target**. Then follow the [common steps](#upgrade-steps). When crossing several versions, test the upgrade on a restored copy first.
 
 | From → To | What to check |
 | --- | --- |
@@ -27,10 +27,12 @@ This guide covers **stable releases through v1.12.1**. Read the rows after your 
 <a id="upgrade-steps"></a>
 ## Common upgrade steps
 
-1. **Record your starting point.** Save drafts and pause writes from browsers, AI and scripts. Keep the old version, a usable copy of its image, database path, volume, ports and startup settings. Use `GET /api/boards/:boardId/tickets?archived=all` on each board to record counts, IDs, lanes, completion and archive states. Pick representative tickets and images to verify.
+**Upgrading from SoloBoard?** If `SOLOBOARD_DB_FILE` points to `/app/data/soloboard.sqlite`, use that file in the backup examples below and set `KANBALONE_DB_FILE=/app/data/soloboard.sqlite` when starting Kanbalone. A different default filename can create an empty database even on the same volume.
+
+1. **Record your starting point.** Save drafts and pause writes from browsers, AI and scripts. Keep the old version, a usable copy of its image, database path, volume, ports and startup settings. Use the UI or, where supported, `GET /api/boards/:boardId/tickets?archived=all` on each board to record counts, IDs, lanes, completion and archive states. Pick representative tickets and images to verify.
 2. **Prepare for recovery.** [Back up the database and images together](#database-and-image-backup) and verify restoration to a separate location.
 3. **Start the target version.** Stop the old application and switch images or binaries while retaining the storage and settings. Never run both versions against the same database. The first startup applies required migrations automatically. No board reimport is needed.
-4. **Verify before resuming writes.** Check `ok` from `GET /api/health`, the version from `GET /api/meta`, the recorded ticket lists, bodies, comments, relationships and images. Reconcile counts and states against the changes below. Reload the browser. Verify saving and persistence across a restart on an isolated restored copy.
+4. **Verify before resuming writes.** Check `ok` from `GET /api/health`, the target version, the recorded ticket lists, bodies, comments, relationships and images. Reconcile counts and states against the changes below. Reload the browser. Verify saving and persistence across a restart on an isolated restored copy.
 5. **Stop if results differ unexpectedly.** Preserve the upgraded data and follow [rollback](#rollback). Once verified, match API clients and skills to the target version and resume writes.
 
 <a id="upgrade-v1-11"></a>
@@ -74,6 +76,8 @@ Startup adds tables for implementation records and retry keys. Exports with impl
 <a id="upgrade-v1-9"></a>
 ## v1.8.0 → v1.9.0 · Integrations and API inputs
 
+Startup adds columns and indexes for external integration identities.
+
 - **Writes.** Send only writable fields with the specified JSON types. Unknown fields and incorrect types return 400. Remove `groupId` (including `null`) from existing ticket PATCH and change previews. Use the [Group membership API](./api-examples.md#groups).
 - **Proxies.** Cross-origin browser writes return 403. Behind a TLS-terminating proxy, set `KANBALONE_PUBLIC_ORIGIN` to the public origin without a path or trailing slash.
 - **Lost responses.** Disable blind retries. Check local state and the external issue. For `push_failed`, avoid resending a published comment. Use the latest `retryToken` only after confirming the post is missing. If `pushing` remains after sending has stopped, follow the [API guide](./ai-api-guide.md) to reconcile the external comment.
@@ -99,6 +103,8 @@ Startup adds tables for implementation records and retry keys. Exports with impl
 
 <a id="ticket-task-migration"></a>
 ### v1.6.0 → v1.7.0 · Ticket Tasks
+
+Startup adds storage for Tasks, updater identities, change tracking and PR/MR references. From v1.7.0 until v1.10.0, move all tickets, including archives, before deleting a lane.
 
 Existing tickets start with zero Tasks. Once Task numbers have been issued, even deleting every Task still produces format 4. Exports include current content, revisions, the highest number issued and referenced images. Back up the database and images for history, including deleted content and updater identities.
 
