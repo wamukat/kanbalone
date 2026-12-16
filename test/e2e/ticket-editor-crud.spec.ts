@@ -20,7 +20,7 @@ test("ticket editor creates updates archives restores and deletes tickets", asyn
 
     await page.goto(`${baseUrl}/boards/${boardPayload.board.id}`);
     const todoColumn = page.locator(".lane", { has: page.locator(".lane-title", { hasText: "Todo" }) });
-    await todoColumn.getByRole("button", { name: "New ticket" }).click();
+    await todoColumn.getByRole("button", { name: "Create ticket" }).click();
     await expect(page.locator("#editor-dialog")).toHaveJSProperty("open", true);
     await expect(page.locator("#editor-form")).toBeVisible();
     await expect(page.locator("#ticket-resolved-row")).toBeHidden();

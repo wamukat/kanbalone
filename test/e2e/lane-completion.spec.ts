@@ -76,7 +76,7 @@ test("completion settings preserve drafts, review impacts and leave other settin
 });
 
 async function addTicket(page: Page, title: string) {
-  await page.getByRole("button", { name: "New ticket", exact: true }).first().click();
+  await page.getByRole("button", { name: "Create ticket", exact: true }).first().click();
   await page.locator("#ticket-title").fill(title);
   await page.locator("#save-ticket-button").click();
   await expect(page.locator("#editor-dialog")).not.toBeVisible();

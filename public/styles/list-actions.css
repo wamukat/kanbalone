@@ -53,13 +53,8 @@
   #list-bulk-move kbd { display: none; }
 }
 
-#list-wide-titles,
-#list-create-ticket {
+#list-wide-titles {
   flex: 0 0 auto;
-}
-
-#list-create-ticket {
-  color: var(--accent);
 }
 
 @container (max-width: 760px) {

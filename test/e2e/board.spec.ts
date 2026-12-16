@@ -45,7 +45,7 @@ test("empty board onboarding focuses inline board creation", async ({ page }) =>
     await expect(page.locator(".toolbar")).toBeVisible();
     await expect(page.locator("#board-title")).toHaveText("First Board");
     const firstTicket = page.locator(".add-ticket-button").first();
-    await expect(firstTicket).toHaveText("New ticket");
+    await expect(firstTicket).toHaveText("Create ticket");
     await expect(firstTicket).toHaveCSS("height", "32px");
     await expect(page.locator(".add-ticket-guided")).toHaveCount(1);
     await firstTicket.click();

@@ -227,7 +227,7 @@ test("the new-ticket form saves pending names with the ticket and closes even if
     const tagUrl = `${baseUrl}/api/boards/${board.id}/tags`;
     const boardUrl = `${baseUrl}/api/boards/${board.id}`;
     await page.goto(`${baseUrl}/boards/${board.id}`);
-    await page.getByRole("button", { name: "New ticket" }).click();
+    await page.getByRole("button", { name: "Create ticket" }).click();
     await page.locator("#ticket-title").fill("New ticket with a draft");
     const search = page.locator("#ticket-tag-search");
     await search.fill("New board tag");

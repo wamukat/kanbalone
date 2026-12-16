@@ -333,7 +333,7 @@ test("ticket writing fits the form until it is resized independently of the deta
     expect((await size()).height).toBeCloseTo(resized.height, 0);
 
     await page.goto(`${baseUrl}/boards/${board.id}`);
-    await page.getByRole("button", { name: "New ticket" }).click();
+    await page.getByRole("button", { name: "Create ticket" }).click();
     await expect(page.locator("#ticket-title")).toBeFocused();
     await expect(page.locator("#editor-downstream")).toBeHidden();
     expect((await size()).height).toBeCloseTo(resized.height, 0);

@@ -46,7 +46,7 @@ for (const locale of ['ja','en']) {
     try {
       const {board}=await createBoard(page.request,baseUrl,{name:'Desktop workflow',laneNames:['Todo']});
       await page.goto(`${baseUrl}/boards/${board.id}`);
-      await page.getByRole('button',{name:locale==='ja'?'新しいチケット':'New ticket',exact:true}).click();
+      await page.getByRole('button',{name:locale==='ja'?'チケットを作成':'Create ticket',exact:true}).click();
       if(!before) {
         await expect(page.locator('#editor-dialog')).toHaveAccessibleName(new RegExp(locale==='ja'?'新しいチケット':'New ticket'));
         const label=await page.locator('#ticket-lane').locator('..').locator('span').boundingBox();

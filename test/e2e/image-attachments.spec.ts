@@ -62,7 +62,7 @@ test("ticket creation and full edit persist PNGs at the original selection", asy
   try {
     const { board } = await createBoard(page.request, baseUrl, { name: "Image board", laneNames: ["Todo"] });
     await page.goto(`${baseUrl}/boards/${board.id}`);
-    await page.getByRole("button", { name: "New ticket" }).click();
+    await page.getByRole("button", { name: "Create ticket" }).click();
     const input = page.locator("#ticket-body");
     await page.locator("#ticket-title").fill("Image draft");
     await input.fill("Before replace after");
@@ -280,7 +280,7 @@ test("rejected files preserve the selection, report errors and allow a retry", a
     const { board } = await createBoard(page.request, baseUrl, { name: "Image recovery", laneNames: ["Todo"] });
     await createTag(page.request, baseUrl, board.id, { name: "UI" });
     await page.goto(`${baseUrl}/boards/${board.id}`);
-    await page.getByRole("button", { name: "New ticket" }).click();
+    await page.getByRole("button", { name: "Create ticket" }).click();
     const input = page.locator("#ticket-body");
     await input.fill("Keep selected text");
     const attachments = input.locator("..").locator("+ .image-attachment-feedback");
@@ -375,7 +375,7 @@ test("text pasted over a pending selection survives image completion during comp
   try {
     const { board } = await createBoard(page.request, baseUrl, { name: "Image range", laneNames: ["Todo"] });
     await page.goto(`${baseUrl}/boards/${board.id}`);
-    await page.getByRole("button", { name: "New ticket" }).click();
+    await page.getByRole("button", { name: "Create ticket" }).click();
     const input = page.locator("#ticket-body");
     await input.fill("cow");
     await transfer(input, "drop", [{ name: "pending.png" }], 0, 3);

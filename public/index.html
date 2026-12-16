@@ -237,7 +237,7 @@
           </section>
           <div id="kanban-filter-empty" class="completion-hint" hidden>
             <span role="status" data-i18n="No tickets match the current filters.">No tickets match the current filters.</span>
-            <button type="button" class="ghost" data-i18n="Clear all">Clear all</button>
+            <div data-kanban-recovery></div>
           </div>
         </div>
         <section id="list-board" class="list-board" hidden></section>
@@ -526,7 +526,7 @@
               <span data-i18n="Archive">Archive</span>
             </button>
             <button id="move-ticket-button" type="button" class="ghost action-with-icon" hidden>
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#chevron-right"></use></svg>
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#arrow-right"></use></svg>
               <span data-i18n="Move to another board">Move to another board</span>
             </button>
             <span id="editor-relation-changes" class="muted editor-relation-changes" role="status" hidden></span>

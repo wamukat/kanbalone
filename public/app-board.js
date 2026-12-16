@@ -9,6 +9,7 @@ import { createSidebarTagsModule } from "./app-sidebar-tags.js";
 import { createGroupBoardModule } from "./app-group-board.js";
 import { createFlowBoard } from "./app-flow-board.js";
 import { icon } from "./icons.js";
+import { renderFilterRecovery } from "./app-board-actions.js";
 
 export function createBoardModule(ctx) {
   const { state, elements } = ctx;
@@ -39,15 +40,14 @@ export function createBoardModule(ctx) {
   const groupModule = createGroupBoardModule({ ...ctx, beforeGroupRender: keyboard.beforeRender, afterGroupRender: keyboard.afterRender });
   const flow = createFlowBoard(ctx);
   const kanbanEmpty = document.querySelector("#kanban-filter-empty");
-  kanbanEmpty.querySelector("button").onclick = () => document.querySelector("#reset-filters-button").click();
+  const recovery = kanbanEmpty.querySelector("[data-kanban-recovery]");
+  let currentRecovery = "";
+  recovery.addEventListener("click", event => {
+    if (event.target.closest("[data-empty-clear-search]")) void ctx.clearBoardSearch();
+    if (event.target.closest("[data-empty-reset-filters]")) elements.resetFiltersButton.click();
+  });
 
-  function renderEmptyState({ iconName, title, body, actionLabel = "", actionAttr = "", actionIcon = "plus", secondaryAction }) {
-    const action = actionLabel && actionAttr
-      ? `<button type="button" class="empty-state-action action-with-icon" ${actionAttr}>${icon(actionIcon)}<span>${actionLabel}</span></button>`
-      : "";
-    const actions = secondaryAction
-      ? `<div class="empty-state-actions">${secondaryAction}${action}</div>`
-      : action;
+  function renderEmptyState({ iconName, title, body, actions = "" }) {
     return `
       <div class="empty-state">
         <span class="empty-state-icon">${icon(iconName)}</span>
@@ -62,6 +62,17 @@ export function createBoardModule(ctx) {
     keyboard.beforeRender();
     const detail = state.boardDetail;
     kanbanEmpty.hidden = state.viewMode !== "kanban" || !detail || detail.tickets.length > 0 || !ctx.hasActiveTicketFilters();
+    if (!kanbanEmpty.hidden) {
+      const hasSearchTerm = !!state.filters.q;
+      const actions = renderFilterRecovery({
+        hasSearchTerm,
+        searchOnly: hasSearchTerm && !ctx.hasActiveTicketFilters({ ignoreSearch: true }),
+      });
+      if (currentRecovery !== actions) {
+        recovery.innerHTML = actions;
+        currentRecovery = actions;
+      }
+    }
     if (!detail || state.viewMode !== "group") groupModule.leaveGroupNameEdit();
     if (!detail) {
       elements.boardTitle.textContent = tr("No board selected");

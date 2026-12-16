@@ -161,6 +161,18 @@ Use borders for structure. Use shadows only for genuinely elevated elements.
 
 ### Buttons And Actions
 
+Use the same symbol for the same action across views. Describe differences in scope through the label or surrounding context.
+
+| Action | Symbol | Use and exceptions |
+| --- | --- | --- |
+| Create ticket | `file-plus-2` | Kanban, List and Group. Keep the accessible name on icon-only lane buttons. Emphasize creation in an empty list. |
+| Add existing tickets | `list-plus` | Assign existing tickets to a Group. Use `plus` for generic additions. |
+| Move | `arrow-right` | Edit and bulk actions. Name the destination scope when limited to other boards. |
+| Clear search term only | `x` | Search input and empty results. Preserve other filters. |
+| Clear all | `rotate-ccw` | Toolbar and empty results. Reset the search term and filters together. |
+
+Use `public/app-board-actions.js` for shared rendering. List and Group creation buttons share `.ticket-toolbar-action` and `.ticket-create-action`. Adjust spacing to fit while retaining both the symbol and label.
+
 - Primary: Create and Save actions. Background `--accent`, foreground `--on-accent`.
 - Secondary: Standard actions. Background `--surface-1`, border `--border-soft`.
 - Danger: Delete uses `--danger` as foreground. Final Delete in confirmation dialogs uses `--danger` as background and `--on-accent` as foreground.
