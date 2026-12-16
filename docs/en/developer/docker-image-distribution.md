@@ -140,14 +140,9 @@ Acceptance criteria:
 
 ### User Documentation
 
-`README.md` should document:
-
-- Build and run with Docker Compose.
-- Build and run with plain Docker.
-- How to change the host port.
-- Where data is stored.
-- How to back up and restore the SQLite database with image attachments.
-- That Kanbalone has no authentication and should not be exposed to untrusted networks.
+- Keep the local-only Docker command, authentication warning and storage location in the README.
+- Explain Compose startup, host port changes and volume naming in the [user guide](../user-guide.md#docker-compose).
+- Document backup and recovery of the database and attachments in the [migration guide](../migration-guide.md#database-and-image-backup).
 
 Acceptance criteria:
 

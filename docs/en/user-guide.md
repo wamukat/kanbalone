@@ -30,6 +30,23 @@ Open [Kanbalone](http://127.0.0.1:3000) in your browser. The `kanbalone-data` vo
 
 - [Finish your first ticket](./first-ticket.md) — Create a board and move a card
 
+On Windows, use the named volume shown above with Docker Desktop or Rancher Desktop running on WSL2. The `ghcr.io/wamukat/kanbalone:latest` tag selects the latest stable release.
+
+<a id="docker-compose"></a>
+## Run with Docker Compose
+
+In the repository root, check `image` in `docker-compose.image.yml` and set the tag to the version you want. The file may specify a different version from the example above.
+
+**Keeping existing data?** [Make a backup](./migration-guide.md#database-and-image-backup) and check the volume before starting. Compose prefixes volume names with the project name by default, so it won’t automatically reuse the `kanbalone-data` volume from the `docker run` example.
+
+This command uses [port 3457 on your computer](http://127.0.0.1:3457). Keep the `127.0.0.1:` prefix when changing the port.
+
+```bash
+KANBAN_PORT=127.0.0.1:3457 docker compose -f docker-compose.image.yml up
+```
+
+If you use a reverse proxy, check the [public origin setting](./ai-api-guide.md#browser-origin-policy) before starting.
+
 ## Work with AI or scripts
 
 [API guide](./ai-api-guide.md) · [API examples](./api-examples.md) · [Data model](./concepts.md)

@@ -138,14 +138,9 @@ Compose file は以下を満たします。
 
 ### ユーザードキュメント
 
-`README.md` には以下を記載します。
-
-- Docker Compose での build / run。
-- Plain Docker での build / run。
-- Host port の変更方法。
-- Data storage location。
-- SQLite DBと添付画像のバックアップ・復元方法。
-- Kanbalone には認証がなく、信頼できない network に直接公開しないこと。
+- READMEには、このPCだけで起動するDockerコマンド、認証機能がないこと、保存先を記載します。
+- [ユーザーガイド](../user-guide.md#docker-compose)でComposeの起動方法、ポート変更、ボリュームの違いを説明します。
+- [移行ガイド](../migration-guide.md#database-and-image-backup)でDBと添付画像を一緒にバックアップ・復元する手順を説明します。
 
 ### リリース公開
 
