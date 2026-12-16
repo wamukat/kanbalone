@@ -17,6 +17,7 @@ For an unassigned ticket, choose **Add to Group** in its details. For long lists
 Click the Group name to rename it, or **Add description** to write a Markdown description. Save the description with Ctrl/Cmd+Enter; Enter alone inserts a new line. You can also open a Group from its link in ticket details.
 
 - **Sort Groups**: use the calendar or text icon to sort by creation date or name. Press again to reverse the order.
+- **Remove from Group**: select the folder with a minus sign at the end of the row. Check which parents and children will leave the Group, then confirm. The tickets are kept. To move them to another Group, remove them here and add them there.
 
 ## Progress and membership
 

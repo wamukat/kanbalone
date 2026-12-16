@@ -18,6 +18,8 @@ Drag the card to Doing when you contact the venue. Once the booking is confirmed
 
 [Watch the walkthrough](../assets/user-guide/en-demo.webp) from board creation to completion.
 
+Select a board in the sidebar and switch views beside its name. Select **ⓘ** for help and press **Esc** to close it. Press **?** to see keyboard shortcuts.
+
 Keep the booking reference in the ticket body. See [Work on a ticket](./tickets.md) for editing and [Board and display settings](./settings.md) for custom completion lanes.
 
 [Back to the user guide](./user-guide.md)

@@ -44,6 +44,8 @@ The comparison stays fixed while the ticket is open. If another update arrives, 
 
 ## Edit A Ticket
 
+To change just the text, choose **Edit body only** in the body section.
+
 Select **Edit ticket** at the top right of ticket details. Change the body, lane, priority, tags, parent-child relationships, or blockers. Click **Save** or press **Ctrl+Enter** (**⌘+Enter** on Mac).
 
 If you have unsaved changes, confirm before closing. Choose **Cancel** to keep editing or **Discard changes** to discard them.
