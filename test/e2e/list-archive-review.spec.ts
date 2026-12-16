@@ -33,6 +33,10 @@ test("bulk archive reports success and reviews only the original targets still a
     await expect(dialog.getByText("Tickets no longer archived on the original board: 1")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(review).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(dialog.locator("#ux-dismiss-button")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(review).toBeFocused();
     await review.click();
     await dialog.getByRole("link").click();
     await expect(page.locator("#editor-dialog")).toBeVisible();

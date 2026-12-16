@@ -74,6 +74,8 @@ export function createUxModule(ctx) {
     onSubmit = null;
     if (elements.uxDialog.open) {
       elements.uxDialog.close();
+      // Move the toast out of the closed dialog before callers restore focus.
+      ctx.syncDialogScrollLock?.();
     }
     resolver(value);
   }
