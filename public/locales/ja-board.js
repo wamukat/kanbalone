@@ -337,5 +337,15 @@ export default {
   "Delete {count} selected ticket?": "選択した {count} 件のチケットを削除しますか？",
   "Delete {count} selected tickets?": "選択した {count} 件のチケットを削除しますか？",
   "{count} selected ticket": "選択したチケット {count} 件",
-  "{count} selected tickets": "選択したチケット {count} 件"
+  "{count} selected tickets": "選択したチケット {count} 件",
+  "{count} ticket archived": "{count} 件をアーカイブしました",
+  "{count} tickets archived": "{count} 件をアーカイブしました",
+  "Reload to refresh the list.": "一覧を更新するには再読み込みしてください。",
+  "Tickets restored. Reload to refresh the list.": "復元しました。一覧を更新するには再読み込みしてください。",
+  "Review tickets": "対象を確認",
+  "Review archived tickets": "アーカイブしたチケット",
+  "Could not load the archived tickets. Close this window and try again.": "アーカイブしたチケットを読み込めませんでした。この画面を閉じて、もう一度お試しください。",
+  "Tickets no longer archived on the original board: {count}": "元のボードにアーカイブされていないチケットが {count} 件あります。",
+  "Open a ticket to review it or restore it.": "チケットを開くと内容を確認したり、復元したりできます。",
+  "These tickets are no longer archived on the original board.": "対象のチケットは元のボードにアーカイブされていません。"
 };

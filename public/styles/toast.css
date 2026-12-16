@@ -18,7 +18,8 @@
   background: color-mix(in srgb, var(--danger) 96%, transparent);
 }
 
-.toast a {
+.toast a,
+.toast .toast-action {
   display: block;
   width: fit-content;
   margin-top: var(--space-2);
@@ -27,7 +28,7 @@
   pointer-events: auto;
 }
 
-.toast:has(a) { padding-inline-end: 3rem; }
+.toast:has(a, .toast-action) { padding-inline-end: 3rem; }
 .toast[data-filter-context] a {
   display: -webkit-box;
   max-width: 100%;
@@ -36,12 +37,36 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
-.toast button {
+.toast button:not(.toast-action) {
   position: absolute;
   inset: var(--space-2) var(--space-2) auto auto;
   color: inherit;
   background: transparent;
   pointer-events: auto;
+}
+
+.toast .toast-action {
+  background: transparent;
+  border-color: currentColor;
+}
+
+.toast .toast-action[aria-disabled="true"] {
+  opacity: 0.75;
+  cursor: wait;
+}
+
+.archive-review-list a {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.archive-review-list a:hover {
+  color: var(--accent-hover);
+}
+
+.archive-review-list a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .archive-recovery-region {

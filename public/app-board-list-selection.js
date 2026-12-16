@@ -42,16 +42,75 @@ export function createListSelectionModule(ctx) {
     if (ticketIds.length === 0) {
       return;
     }
+    let updated;
     try {
       const path = `/api/boards/${boardId}/tickets/bulk-archive`;
       const request = { method: "POST", body: { ticketIds, isArchived } };
-      const updated = isArchived ? await ctx.sendJson(path, request)
+      updated = isArchived ? await ctx.sendJson(path, request)
         : await requestTicketRestore(ctx, path, { ...request, isCurrent: () => isCurrentSelection(snapshot) });
-      if (!updated) return;
-      await refreshAfterSelection(snapshot);
     } catch (error) {
       ctx.showToast(error.message, "error");
+      return;
     }
+    if (!updated) return;
+    let refreshed = true;
+    try {
+      await refreshAfterSelection(snapshot);
+    } catch {
+      refreshed = false;
+    }
+    if (isArchived) {
+      const count = updated.tickets.length;
+      const summary = tr(count === 1 ? "{count} ticket archived" : "{count} tickets archived", { count });
+      const archivedIds = new Set(updated.tickets.map(ticket => ticket.id));
+      const message = refreshed ? summary : `${summary}. ${tr("Reload to refresh the list.")}`;
+      ctx.showToast(message, refreshed ? "info" : "error", {
+        label: tr("Review tickets"),
+        run: isCurrent => reviewArchivedTickets(boardId, archivedIds, isCurrent),
+      });
+    } else if (!refreshed) {
+      ctx.showToast(tr("Tickets restored. Reload to refresh the list."), "error");
+    }
+  }
+
+  async function reviewArchivedTickets(boardId, archivedIds, isCurrent) {
+    const pathname = window.location.pathname;
+    const canOpen = () => isCurrent() && pathname === window.location.pathname && !document.querySelector("dialog[open]");
+    if (!canOpen()) return false;
+    const title = tr("Review archived tickets");
+    // The action only reads from the board used for the archive request.
+    // Restoration remains an explicit action on the current ticket.
+    let tickets;
+    try {
+      ({ tickets } = await ctx.api(`/api/boards/${boardId}/tickets?archived=true`));
+    } catch {
+      if (!canOpen()) return false;
+      await ctx.openConfirmDialog({ title, message: tr("Could not load the archived tickets. Close this window and try again.") });
+      return canOpen();
+    }
+    if (!canOpen()) return false;
+    const matches = tickets.filter(ticket => archivedIds.has(ticket.id));
+    const missing = archivedIds.size - matches.length;
+    const details = missing ? [tr("Tickets no longer archived on the original board: {count}", { count: missing })] : [];
+    const fields = matches.length ? `<ul class="ux-confirm-detail-list archive-review-list">${matches.map(ticket => (
+      `<li><a href="/tickets/${ticket.id}">${ctx.escapeHtml(`${ticket.shortRef} ${ticket.title}`)}</a></li>`
+    )).join("")}</ul>` : "";
+    const closed = ctx.openConfirmDialog({
+      title, message: matches.length ? tr("Open a ticket to review it or restore it.") : tr("These tickets are no longer archived on the original board."),
+      help: matches.length ? details : [], fields,
+    });
+    let openingTicket = false;
+    ctx.elements.uxFields.querySelectorAll(".archive-review-list a").forEach((link, index) => {
+      link.addEventListener("click", event => {
+        if (state.activeBoardId !== boardId || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        openingTicket = true;
+        ctx.finishUxDialog(null);
+        void ctx.openEditor(matches[index].id, "view").catch(error => ctx.showToast(error.message, "error"));
+      });
+    });
+    await closed;
+    return !openingTicket && canOpen();
   }
 
   async function moveSelectedListTickets() {
