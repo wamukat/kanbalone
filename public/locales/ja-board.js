@@ -1,4 +1,8 @@
 export default {
+  "The destination changed. Close this dialog and select the destination again.": "移動先が変更されました。画面を閉じて、移動先を選び直してください。",
+  "Move result unknown": "移動結果を確認できませんでした",
+  "Reload and check the selected tickets on both boards before trying again.": "再読み込みして、移動元と移動先で対象のチケットを確認してから再試行してください。",
+  "Tickets moved. Reload to refresh the list.": "移動は完了しました。再読み込みして一覧を更新してください。",
   "Select multiple tickets and move them together": "複数のチケットを選択して一括移動できます",
   "Updated": "更新",
   "The board changed. Close this dialog and review it again.": "ボードが変更されました。この画面を閉じて内容を確認してください。",
