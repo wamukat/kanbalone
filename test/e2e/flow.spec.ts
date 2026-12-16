@@ -37,8 +37,11 @@ test("Flow gives independent titles more room and reserves space for dependency 
     await page.goto(`${baseUrl}/boards/${board.id}/flow`);
     const title = page.locator(`#flow-open-ticket-${first.id}`);
     const width = () => title.evaluate(element => element.getBoundingClientRect().width);
-    await expect.poll(width).toBeGreaterThan(250);
-    const independentWidth = await width();
+    let independentWidth = 0;
+    await expect.poll(async () => {
+      independentWidth = await width();
+      return independentWidth;
+    }).toBeGreaterThan(250);
     await updateTicket(page.request, baseUrl, second.id, { blockerIds: [first.id] });
     await expect(page.locator(`.flow-wires [data-flow-from="${first.id}"][data-flow-to="${second.id}"]`)).toHaveCount(1);
     await expect.poll(async () => {
