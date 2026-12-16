@@ -37,7 +37,8 @@ test("Task Markdown, filters, counts, attribution and independent completion per
     await expect(search).toBeHidden();
     await expect(onlyOpen).toBeHidden();
     await expect(query).toBeHidden();
-    await expect(add).toHaveText("");
+    await expect(add).toHaveText("Add Task");
+    await expect(add.locator("use")).toHaveAttribute("href", "/icons.svg#plus");
     await add.click();
     const body = taskBody(page);
     await expect(body).toBeFocused();
