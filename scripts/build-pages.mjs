@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { marked } from "marked";
@@ -12,10 +12,32 @@ const SITE_BASE_URL = `${SITE_ORIGIN}${BASE_PATH}`;
 
 const packageJson = JSON.parse(await readFile(path.join(ROOT, "package.json"), "utf8"));
 
+const topics = [
+  ["first-ticket", "最初のチケットを完了する", "Finish your first ticket", "ボードを作り、カードを動かす", "Create a board and move a card"],
+  ["tickets", "チケットを編集する", "Work on a ticket", "本文・Task・コメント・変更履歴", "Notes, Tasks, comments and change history"],
+  ["organize", "探す・まとめて移動する", "Find and move tickets", "検索・タグ・リスト・一括操作・復元", "Search, tags, List, bulk actions and restore"],
+  ["planning", "グループとフロー", "Groups and Flow", "目的別の進捗と作業の順序", "Track progress and follow dependencies"],
+  ["inbox", "インボックスで回答する", "Respond in an inbox", "複数ボードの確認依頼と定型アクション", "Review requests across boards and set up actions"],
+  ["remote", "外部Issueと連携する", "Connect external issues", "GitHub・GitLab・Redmine、PR・MR", "GitHub, GitLab, Redmine and PR or MR links"],
+  ["records", "実装記録を残す", "Record code changes", "パッチの添付とGitからの投稿", "Attach a patch or post from Git"],
+  ["settings", "ボードと表示の設定", "Board and display settings", "レーン・完了条件・言語・外観", "Lanes, completion, language and appearance"],
+];
+
 const pages = [
+  ...topics.flatMap(([slug, ja, en, jaSummary, enSummary]) => ["ja", "en"].map(lang => ({
+    lang,
+    title: (lang === "ja" ? ja : en) + " · Kanbalone",
+    description: lang === "ja" ? jaSummary : enSummary,
+    source: `docs/${lang}/${slug}.md`,
+    output: `${lang}/user-guide/${slug}/index.html`,
+    path: `/${lang}/user-guide/${slug}/`,
+    section: "user-guide",
+    switchLabel: lang === "ja" ? "English" : "日本語",
+    switchHref: `${BASE_PATH}/${lang === "ja" ? "en" : "ja"}/user-guide/${slug}/`,
+  }))),
   {
     lang: "ja",
-    title: "Kanbalone 完了状態の移行ガイド",
+    title: "Kanbalone 更新・バックアップ・復元ガイド",
     description: "既存DBのバックアップ、自動移行、照合、ロールバックとAI向け手順。",
     source: "docs/ja/migration-guide.md",
     output: "ja/migration/index.html",
@@ -26,7 +48,7 @@ const pages = [
   },
   {
     lang: "en",
-    title: "Kanbalone Completion Migration Guide",
+    title: "Kanbalone Upgrades, Backups and Recovery",
     description: "Backup, automatic migration, reconciliation, rollback and AI execution instructions.",
     source: "docs/en/migration-guide.md",
     output: "en/migration/index.html",
@@ -126,7 +148,8 @@ const pages = [
 ];
 
 function rewriteAssetLinks(markdown) {
-  return markdown.replaceAll("../assets/", `${BASE_PATH}/assets/`);
+  return markdown.replaceAll("../assets/", `${BASE_PATH}/assets/`)
+    .replaceAll("](../openapi.yaml)", `](${BASE_PATH}/openapi.yaml)`);
 }
 
 function escapeHtml(value) {
@@ -141,7 +164,18 @@ function navLink(href, label, active) {
   return `<a${active ? ' class="active"' : ""} href="${href}">${label}</a>`;
 }
 
-function renderPage({ lang, title, description, body, switchLabel, switchHref, path: pagePath, section }) {
+function guideMenu(lang, pagePath) {
+  const home = `/${lang}/user-guide/`;
+  const items = [
+    [home, lang === "ja" ? "ガイドの目次" : "Guide overview"],
+    ...topics.map(([slug, ja, en]) => [home + slug + "/", lang === "ja" ? ja : en]),
+  ];
+  return items.map(([href, label]) =>
+    `<a href="${BASE_PATH}${href}"${href === pagePath ? ' aria-current="page"' : ""}>${escapeHtml(label)}</a>`
+  ).join("\n");
+}
+
+function renderPage({ lang, contents, title, description, body, switchLabel, switchHref, path: pagePath, section }) {
   const pageUrl = `${SITE_BASE_URL}${pagePath}`;
   const imageUrl = `${SITE_BASE_URL}/assets/app-icon-512.png`;
   return `<!doctype html>
@@ -172,7 +206,7 @@ function renderPage({ lang, title, description, body, switchLabel, switchHref, p
   </head>
   <body>
     <header class="site-header">
-      <a class="brand" href="${BASE_PATH}/">
+      <a class="brand" href="${BASE_PATH}/${lang}/user-guide/">
         <img src="${BASE_PATH}/assets/app-icon.svg" alt="" width="40" height="40" />
         <span>Kanbalone</span>
       </a>
@@ -184,12 +218,14 @@ function renderPage({ lang, title, description, body, switchLabel, switchHref, p
         <a href="https://github.com/wamukat/kanbalone">GitHub</a>
       </nav>
     </header>
-    <main class="content">
-      <div class="guide-hero">
-        <img src="${BASE_PATH}/assets/app-icon.svg" alt="" width="96" height="96" />
-      </div>
-      ${body}
-    </main>
+    <div class="layout">
+      <nav class="chapters" aria-label="${lang === "ja" ? "目次" : "Contents"}">
+        ${section === "user-guide" && pagePath !== `/${lang}/user-guide/` ? guideMenu(lang, pagePath) : contents}
+      </nav>
+      <main class="content">
+        ${body}
+      </main>
+    </div>
     <footer class="site-footer">
       <a href="https://github.com/wamukat/kanbalone">Kanbalone (v${packageJson.version})</a>
     </footer>
@@ -230,7 +266,7 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.8rem max(1rem, calc((100vw - 980px) / 2));
+  padding: 0.8rem max(1rem, calc((100vw - 1160px) / 2));
   border-bottom: 1px solid rgba(104, 99, 85, 0.18);
   background: rgba(243, 242, 234, 0.94);
   backdrop-filter: blur(8px);
@@ -274,30 +310,57 @@ a {
   color: var(--accent);
 }
 
-.content {
-  max-width: 980px;
+.layout {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 3.5rem;
+  max-width: calc(1160px + 2rem);
   margin: 0 auto;
-  padding: 2rem 1rem 3rem;
+  padding: 2.5rem 1rem 4rem;
 }
 
-.guide-hero {
-  display: flex;
-  justify-content: center;
-  margin: 0.4rem 0 1.2rem;
+.chapters {
+  position: sticky;
+  top: 6.5rem;
+  align-self: start;
+  max-height: calc(100vh - 8rem);
+  overflow: auto;
+  border-left: 1px solid var(--line);
+  font-size: .93rem;
 }
 
-.guide-hero img {
-  width: 6rem;
-  height: 6rem;
-  border: none;
-  border-radius: 8px;
-  box-shadow: none;
+.chapters a {
+  display: block;
+  padding: .55rem .85rem;
+  line-height: 1.5;
+  text-decoration: none;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
-.content h1 {
-  margin: 0 0 1rem;
-  text-align: center;
-  font-size: 2rem;
+.chapters a:hover, .chapters [aria-current] {
+  color: var(--accent);
+  background: #e0ebe4;
+}
+
+.chapters [aria-current] {
+  box-shadow: inset 3px 0 var(--accent);
+  font-weight: 700;
+}
+
+.content { overflow-wrap: anywhere; }
+.content [id] { scroll-margin-top: 6rem; }
+.content a { text-underline-offset: .2em; }
+.content li + li { margin-top: .5rem; }
+.content table { display: block; overflow-x: auto; border-collapse: collapse; }
+.content td, .content th { border: 1px solid var(--line); padding: .5rem; text-align: left; }
+.content h1 { margin: 0 0 1.2rem; font-size: clamp(1.6rem, 3vw, 2.15rem); line-height: 1.35; }
+
+@media (max-width: 850px) {
+  .site-header { position: static; flex-wrap: wrap; }
+  .site-header nav { justify-content: flex-start; }
+  .layout { display: flex; flex-direction: column-reverse; gap: 1.5rem; padding-top: 1.5rem; }
+  .chapters { position: static; max-height: none; width: 100%; }
 }
 
 .content h2 {
@@ -349,27 +412,14 @@ a {
 `;
 
 function buildApiIntro(page) {
-  const openApiHref = `${BASE_PATH}/openapi.yaml`;
-  const examplesHref = `${BASE_PATH}/${page.lang}/api-examples/`;
-  const conceptHref = `${BASE_PATH}/${page.lang}/concepts/`;
-  if (page.lang === "ja") {
-    return [
-      "このページは、Kanbalone の JSON API をブラウザで参照できるようにした公開解説です。",
-      "",
-      `- [OpenAPI YAML](${openApiHref})`,
-      `- [API 例](${examplesHref})`,
-      `- [データモデルと概念](${conceptHref})`,
-      "",
-    ].join("\n");
-  }
-  return [
-    "This page is the public browser-readable guide for the Kanbalone JSON API.",
-    "",
-    `- [OpenAPI YAML](${openApiHref})`,
-    `- [API examples](${examplesHref})`,
-    `- [Data model and concepts](${conceptHref})`,
-    "",
-  ].join("\n");
+  const ja = page.lang === "ja";
+  const links = [
+    ["api", ja ? "APIガイド" : "API guide"],
+    ["api-examples", ja ? "APIの使用例" : "API examples"],
+    ["concepts", ja ? "データモデルと概念" : "Data model and concepts"],
+  ].filter(([slug]) => page.path !== `/${page.lang}/${slug}/`)
+    .map(([slug, label]) => `[${label}](${BASE_PATH}/${page.lang}/${slug}/)`);
+  return [...links, `[OpenAPI YAML](${BASE_PATH}/openapi.yaml)`].join(" · ");
 }
 
 async function readPageMarkdown(page) {
@@ -378,16 +428,31 @@ async function readPageMarkdown(page) {
     const linked = pages.find((entry) => path.resolve(ROOT, entry.source) === target);
     return linked ? `](${BASE_PATH}${linked.path}${anchor})` : match;
   });
-  if (page.section === "migration") return `[${page.lang === "ja" ? "AIに渡せるMarkdown版" : "Markdown version for AI"}](${BASE_PATH}/${page.lang}/migration-guide.md)\n\n${markdown}`;
-  return page.section === "api" ? `${buildApiIntro(page)}${markdown}` : markdown;
+  if (page.section === "user-guide") return markdown;
+  const intro = page.section === "migration"
+    ? `[${page.lang === "ja" ? "AIに渡せるMarkdown版" : "Markdown version for AI"}](${BASE_PATH}/${page.lang}/migration-guide.md)`
+    : buildApiIntro(page);
+  return markdown.replace(/^# .+/, heading => `${heading}\n\n${intro}`);
 }
 
 async function writePage(page) {
   const markdown = await readPageMarkdown(page);
-  const body = marked.parse(markdown);
+  // Preserve explicit anchors, including the ones linked from older guides.
+  const ids = new Set(Array.from(markdown.matchAll(/<a id="([^"]+)"/g), match => match[1]));
+  const headings = [];
+  const body = marked.parse(markdown).replace(/<h([23])>(.*?)<\/h\1>/g, (_, level, html) => {
+    const label = html.replace(/<[^>]*>/g, "");
+    const slug = label.toLowerCase().replace(/&[^;]+;|[^\p{L}\p{N}_ -]/gu, "").replaceAll(" ", "-") || "section";
+    let id = slug;
+    for (let n = 1; ids.has(id); n++) id = slug + "-" + n;
+    ids.add(id);
+    if (level === "2") headings.push(`<a href="#${id}">${label}</a>`);
+    return `<h${level} id="${id}">${html}</h${level}>`;
+  });
+  const contents = headings.join("\n");
   const outputPath = path.join(OUT_DIR, page.output);
   await mkdir(path.dirname(outputPath), { recursive: true });
-  await writeFile(outputPath, renderPage({ ...page, body }), "utf8");
+  await writeFile(outputPath, renderPage({ ...page, body, contents }), "utf8");
 }
 
 await rm(OUT_DIR, { recursive: true, force: true });
@@ -436,3 +501,24 @@ await writeFile(
 `,
   "utf8",
 );
+
+// Check the actual output, including language switches and subpath deployments.
+const documents = new Map();
+for (const page of [...pages, { path: "/", output: "index.html" }]) {
+  const html = await readFile(path.join(OUT_DIR, page.output), "utf8");
+  documents.set(BASE_PATH + page.path, html);
+}
+for (const [source, html] of documents) {
+  for (const [, href] of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
+    const url = new URL(href, SITE_ORIGIN + source);
+    if (url.origin !== SITE_ORIGIN) continue;
+    const target = documents.get(url.pathname);
+    if (target !== undefined) {
+      if (!url.hash || target.includes(`id="${decodeURIComponent(url.hash.slice(1))}"`)) continue;
+    } else if (url.pathname.startsWith(BASE_PATH + "/") && !url.pathname.endsWith("/")) {
+      await access(path.join(OUT_DIR, url.pathname.slice(BASE_PATH.length)));
+      continue;
+    }
+    throw new Error(`Broken guide link in ${source}: ${href}`);
+  }
+}

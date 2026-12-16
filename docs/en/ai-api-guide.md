@@ -2,7 +2,7 @@
 
 Kanbalone v1.0.0 removed deprecated completion API fields and endpoints. For a released instance, use the documentation and skill from its release tag. See the [migration table](./migration-guide.md#deprecated-api-removal).
 
-Before upgrading an existing database, read the [completion-state migration guide](./migration-guide.md) for backup, automatic migration, reconciliation, rollback and the AI execution contract.
+Before upgrading an existing database, read the [upgrade guide](./migration-guide.md) for backup, automatic migration, reconciliation, rollback and the AI execution contract.
 
 This API is a local, single-user Kanbalone API. The base URL is usually `http://127.0.0.1:3000`.
 
@@ -350,7 +350,7 @@ Use `PUT /api/tickets/:ticketId/external-references/:kind` with `resourceType: "
 
 ## Implementation Records
 
-Save a posted patch alongside an optional new local comment. Open the [user guide](./user-guide.md#implementation-records) for the Git alias and browser workflows.
+Save a posted patch alongside an optional new local comment. Open the [user guide](./records.md) for the Git alias and browser workflows.
 
 `POST /api/tickets/:ticketId/implementation-records` accepts JSON or URL-encoded form data. Supply `patch` as one UTF-8 unified diff or one Git format-patch message. The patch limit is 1 MiB, and the encoded request body limit is 8 MiB. Empty or combined merge patches are unsupported. Git binary payloads are kept in the original patch and the browser preview only flags their presence.
 

@@ -1,64 +1,40 @@
 # Kanbalone
 
-[English](README.md)
+[English](README.md) · [ユーザーガイド](https://wamukat.github.io/kanbalone/ja/user-guide/) · [API](https://wamukat.github.io/kanbalone/ja/api/) · [更新と移行](https://wamukat.github.io/kanbalone/ja/migration/)
 
-<p align="center">
-  <img src="public/app-icon.svg" alt="Kanbalone アプリアイコン" width="120" height="120" />
-</p>
+Kanbaloneは、ひとりで、またはAIと開発するときに使うローカルの作業ボードです。調査メモや実装方針をチケットに残すと、人は画面から、AIはAPIから同じ作業を続けられます。
 
-Kanbaloneは、AIと開発する個人のためのローカル作業スペースです。
+自分のタスクから始められます。GitHub・GitLab・Redmineと連携すると、元のIssueと手元のメモを分けて管理し、選んだコメントだけを送り返せます。
 
-外部の依頼を手元の作業に落とし込み、調べたこと、実装方針、進捗を同じ場所に残します。人は画面から、AIはAPIから、その続きを進められます。
-
-GitHub Issues・GitLab・Redmineの原文を参照しながら、自分の実装メモを育て、共有したいコメントだけを外へ返せます。外部Issueを使わず、自分の作業から始めることもできます。
-
-[誰の、何を楽にするのか](docs/ja/product-positioning.md)
-
-![Remote issue を Kanbalone のローカル execution workspace に取り込む概念図](docs/assets/remote-issue-workspace.svg)
-
-![Remote tracked ticket detail with Local Body in Kanbalone](docs/assets/user-guide/16-remote-ticket-detail-local.png)
-
-![Remote comment push states in Kanbalone](docs/assets/user-guide/18-remote-comment-push.png)
-
-![Kanbalone kanban screenshot](docs/assets/kanbalone-kanban.png)
-
-![チケット作成、タグ、ドラッグアンドドロップ、検索、フィルタ、コメント、リスト表示を操作する Kanbalone デモ](docs/assets/kanbalone-demo.webp)
-
-## Kanbaloneで楽になること
-
-- **説明し直す負担を減らす。** 人とAIが使う作業の経緯を、同じチケットに残せます。
-- **手元で自由に深める。** 共有された依頼と自分の実装メモを分け、必要な報告を選んで返せます。
-- **今、見るべき仕事をつかむ。** 作業段階や目的ごとの残件を見渡し、確認した仕事を完了へ進められます。
-
-## Groupで作業をまとめる
-
-v0.11.0から、同じ目的のチケットをGroupにまとめられます。[ユーザーガイド](docs/ja/user-guide.md#13-グループで作業をまとめる)と[Group移行手順](docs/ja/migration-guide.md#group-migration)を参照してください。
-
+![開発者向け勉強会の準備を4つのレーンで管理するカンバン](docs/assets/user-guide/ja-kanban.png)
 
 ## Quick Start
 
-公開済み Docker Image で起動します。
+Kanbaloneに認証機能はありません。下の例ではこのPCからだけ接続できます。 [更新前にDBと添付画像をバックアップする](docs/ja/migration-guide.md#database-and-image-backup)
 
 ```bash
 docker run --rm \
-  -p 3000:3000 \
+  -p 127.0.0.1:3000:3000 \
   -v kanbalone-data:/app/data \
   ghcr.io/wamukat/kanbalone:v1.12.1
 ```
 
-ブラウザで開きます。
+ブラウザで [Kanbaloneを開く](http://127.0.0.1:3000)。データは `kanbalone-data` に残ります。 [最初のチケットを完了する](https://wamukat.github.io/kanbalone/ja/user-guide/first-ticket/)
 
-```text
-http://127.0.0.1:3000
-```
+安定版の最新版を使うには `ghcr.io/wamukat/kanbalone:latest` を指定してください。
 
-ユーザーガイド:
+## 使い方を選ぶ
 
-```text
-https://wamukat.github.io/kanbalone/
-```
+- [チケットを編集する](docs/ja/tickets.md) — 本文・Task・コメント・変更履歴
+- [探す・まとめて移動する](docs/ja/organize.md) — 検索・タグ・リスト・一括操作・復元
+- [グループとフロー](docs/ja/planning.md) — 目的別の進捗と作業の順序
+- [インボックスで回答する](docs/ja/inbox.md) — 複数ボードの確認依頼と定型アクション
+- [外部Issueと連携する](docs/ja/remote.md) — GitHub・GitLab・Redmine、PR・MR
+- [実装記録を残す](docs/ja/records.md) — パッチの添付とGitからの投稿
+- [Kanbaloneが役立つ場面](docs/ja/product-positioning.md)
 
-最新の安定版を使う場合は `ghcr.io/wamukat/kanbalone:latest` を指定してください。リリース候補を試す場合は、候補版のバージョンタグを指定します。
+<details>
+<summary>Docker Compose・データ保存先・プロキシ設定</summary>
 
 ## Docker Compose
 
@@ -88,6 +64,10 @@ Windows では、Docker Desktop または Rancher Desktop with WSL2 を使い、
 
 ブラウザからのAPI変更要求は同一Originに限定します。リバースプロキシで外部のscheme・host・portが変わる場合は、サーバ環境（Composeでは起動前の環境変数）に`KANBALONE_PUBLIC_ORIGIN=https://kanbalone.example`を設定してください。末尾の`/`を付けない正確なOriginを指定します。[ブラウザ要求の方針](docs/ja/ai-api-guide.md#ブラウザoriginの方針)を参照してください。OriginヘッダーのないCLI要求は引き続き利用できます。認証機能ではないため、信頼できないネットワークへ直接公開しないでください。
 
+</details>
+
+<details>
+<summary>ローカル開発と連携テスト</summary>
 
 ## Local Development
 
@@ -113,6 +93,8 @@ Kanbalone は remote provider credential が 1 つ以上設定されている場
 
 詳細は [Remote provider sandbox](docs/ja/developer/remote-provider-sandbox.md) を参照してください。
 
+</details>
+
 ## Codex Skill
 
 利用者向けには、APIでKanbanを操作する `kanbalone-api` スキルを配布しています。
@@ -137,14 +119,10 @@ skill はホスト側で実行され、`http://127.0.0.1:3000` などの Kanbalo
 
 ## Documentation
 
-公開ユーザーガイド:
-
-- <https://wamukat.github.io/kanbalone/>
-
 利用者・API クライアント向け:
 
 - [ユーザーガイド](docs/ja/user-guide.md)
-- [完了状態の移行ガイド（ユーザー・AI向け）](docs/ja/migration-guide.md)
+- [更新・移行ガイド（ユーザー・AI向け）](docs/ja/migration-guide.md)
 - [データモデルと概念](docs/ja/concepts.md)
 - [AI API ガイド](docs/ja/ai-api-guide.md)
 - [API 例](docs/ja/api-examples.md)
