@@ -293,7 +293,7 @@ An empty selection includes all lanes, tags, or priorities for that filter. Use 
 
 Check tickets to reveal bulk actions. When filters exclude a selected ticket, the selection drops that ticket and shows a notice. Switching to Kanban or Group clears the List selection. The family icon selects the matching tickets in that family.
 
-- **Move**: move the selected tickets. Choose a completion lane to mark them all resolved.
+- **Move** moves the selected tickets. Choose a completion lane to mark them all resolved. When switching boards, select a destination lane explicitly. If the move is rejected, review the retained destination and retry. If the connection drops and the result is unknown, reload and check where the tickets are before trying again.
 - **Archive**: hide them from the list.
 - **Restore**: remove their archived status.
 

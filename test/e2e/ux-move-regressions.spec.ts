@@ -81,6 +81,11 @@ test("bulk move with one current lane requires an explicit different board", asy
     await expect(page.locator("#ux-submit-button")).toBeDisabled();
     await expect(page.locator("[data-bulk-move-lane-select]")).toContainText("No other lanes");
     await page.locator("[data-bulk-move-board-select]").selectOption(String(other.board.id));
+    const lane = page.locator("[data-bulk-move-lane-select]");
+    await expect(lane).toBeEnabled();
+    await expect(lane).toHaveValue("");
+    await expect(page.locator("#ux-submit-button")).toBeDisabled();
+    await lane.selectOption(String(other.lanes[0].id));
     await expect(page.locator("#ux-submit-button")).toBeEnabled();
     await expect(page.locator("#ux-message")).toContainText("Group membership");
     await page.locator("#ux-cancel-button").click();
@@ -234,6 +239,114 @@ test("ticket move ignores a stale lane response and guards a committed move when
     await close();
   }
 });
+
+for (const scenario of ["retry", "renamed lane", "missing board", "changed selection", "lost response", "refresh failed"] as const) {
+  test(`bulk move protects the destination after a failure: ${scenario}`, async ({ page }) => {
+    const { baseUrl, close } = await startTestApp(page);
+    const release = deferred();
+    try {
+      const source = await createBoard(page.request, baseUrl, { name: "Source", laneNames: ["Todo", "Doing"] });
+      const target = await createBoard(page.request, baseUrl, { name: "Target", laneNames: ["Todo", "Review"] });
+      const ids: number[] = [];
+      for (const title of ["First", "Second", "Leave here"]) {
+        const ticket = await createTicket(page.request, baseUrl, source.board.id, { title, laneId: source.lanes[0].id });
+        ids.push(ticket.id);
+      }
+      const savedLanes = () => Promise.all(ids.map(async id =>
+        (await (await page.request.get(`${baseUrl}/api/tickets/${id}`)).json()).laneId));
+      const from = source.lanes[0].id;
+      const to = target.lanes[1].id;
+      await page.goto(`${baseUrl}/boards/${source.board.id}/list`);
+      for (const id of ids.slice(0, 2)) await page.locator(`[data-list-ticket-id="${id}"]`).check();
+      await page.locator("#list-bulk-move").click();
+      const board = page.locator("[data-bulk-move-board-select]");
+      const lane = page.locator("[data-bulk-move-lane-select]");
+      const submit = page.locator("#ux-submit-button");
+      await board.selectOption(String(target.board.id));
+      await expect(lane).toBeEnabled();
+      await expect(lane).toHaveValue("");
+      await expect(submit).toBeDisabled();
+      await lane.selectOption(String(to));
+      const writes: unknown[] = [];
+      const started = deferred();
+      await page.route(`${baseUrl}/api/boards/${source.board.id}/tickets/bulk-move`, async route => {
+        writes.push(route.request().postDataJSON());
+        if (writes.length > 1) return route.continue();
+        started.resolve();
+        await release.promise;
+        if (scenario === "lost response" || scenario === "refresh failed") {
+          if (scenario === "refresh failed") {
+            await page.route(`${baseUrl}/api/boards/${source.board.id}`, read =>
+              read.fulfill({ status: 500, json: { error: "Refresh unavailable" } }));
+            return route.continue();
+          }
+          expect((await route.fetch()).ok()).toBeTruthy();
+          return route.abort("failed");
+        }
+        await route.fulfill({ status: 409, json: { error: "Move rejected" } });
+      });
+      await submit.click();
+      await started.promise;
+      await expect(board).toBeDisabled();
+      await expect(lane).toBeDisabled();
+      await expect(submit).toBeDisabled();
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#ux-dialog")).toBeVisible();
+      release.resolve();
+      if (scenario === "refresh failed") {
+        await expect(page.locator("#ux-dialog")).toBeHidden();
+        await expect(page.locator("#toast")).toContainText("Tickets moved. Reload to refresh the list.");
+        expect(writes).toHaveLength(1);
+        expect(await savedLanes()).toEqual([to, to, from]);
+        return;
+      }
+      if (scenario === "lost response") {
+        await expect(page.locator("#ux-title")).toHaveText("Move result unknown");
+        await expect(page.locator("#ux-message")).toContainText("Destination: Target / Review");
+        await expect(page.locator("#ux-message li")).toHaveText([/1 First$/, /2 Second$/]);
+        await expect(submit).toBeHidden();
+        await page.locator("#ux-dismiss-button").click();
+        expect(writes).toHaveLength(1);
+        expect(await savedLanes()).toEqual([to, to, from]);
+        return;
+      }
+      await expect(page.locator("#ux-error")).toHaveText("Move rejected");
+      await expect(board).toHaveValue(String(target.board.id));
+      await expect(lane).toHaveValue(String(to));
+      await expect(lane).toBeFocused();
+      await expect(submit).toBeEnabled();
+      expect(await savedLanes()).toEqual([from, from, from]);
+      if (scenario === "renamed lane" || scenario === "missing board") {
+        if (scenario === "missing board") {
+          await page.route(`${baseUrl}/api/boards/${target.board.id}`, route => route.fulfill({ status: 404, json: { error: "Missing" } }));
+        } else {
+          expect((await page.request.patch(`${baseUrl}/api/lanes/${to}`, { data: { name: "Different" } })).ok()).toBeTruthy();
+        }
+        await submit.click();
+        await expect(page.locator("#ux-message")).toContainText("The destination changed");
+        await expect(submit).toBeHidden();
+        expect(writes).toHaveLength(1);
+        expect(await savedLanes()).toEqual([from, from, from]);
+      } else if (scenario === "changed selection") {
+        const other = source.lanes[1].id;
+        expect((await page.request.patch(`${baseUrl}/api/tickets/${ids[0]}`, { data: { laneId: other } })).ok()).toBeTruthy();
+        await submit.click();
+        await expect(page.locator("#ux-dialog")).toBeHidden();
+        expect(writes).toHaveLength(1);
+        expect(await savedLanes()).toEqual([other, from, from]);
+      } else {
+        await submit.click();
+        await expect(page.locator("#ux-dialog")).toBeHidden();
+        expect(writes).toHaveLength(2);
+        expect(writes[0]).toMatchObject({ ticketIds: ids.slice(0, 2), boardId: target.board.id, laneId: to });
+        expect(writes[1]).toEqual(writes[0]);
+        await page.reload();
+        await expect(page.locator("[data-list-ticket-id]")).toHaveCount(1);
+        expect(await savedLanes()).toEqual([to, to, from]);
+      }
+    } finally { release.resolve(); await close(); }
+  });
+}
 
 test("bulk destination loading cannot overwrite a newer board selection", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);

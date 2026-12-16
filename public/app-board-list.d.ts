@@ -54,6 +54,9 @@ type ListBoardState = {
 type ListBoardElements = {
   listBoard: HTMLElement;
   uxFields: HTMLElement;
+  uxError: HTMLElement;
+  uxMessage: HTMLElement;
+  uxSubmitButton: HTMLButtonElement;
 };
 
 type ListBoardContext = {

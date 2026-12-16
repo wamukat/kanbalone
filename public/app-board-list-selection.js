@@ -128,36 +128,39 @@ export function createListSelectionModule(ctx) {
     const selectedIds = new Set(ticketIds);
     const selectedTickets = matchedTickets().filter((ticket) => selectedIds.has(ticket.id));
     const selectedLaneIds = [...new Set(selectedTickets.map((ticket) => ticket.laneId))];
-    const sourceLaneName = selectedLaneIds.length === 1
-      ? state.boardDetail?.lanes?.find((lane) => lane.id === selectedLaneIds[0])?.name
-      : undefined;
-    const initialBoardId = targetBoards.find((board) => board.id === state.activeBoardId)?.id ?? targetBoards[0].id;
-    const initialBoard = initialBoardId === state.activeBoardId
-      ? state.boardDetail
-      : await ctx.api(`/api/boards/${initialBoardId}`);
+    const sourceLanes = new Map(selectedTickets.map(ticket => [ticket.id, ticket.laneId]));
     if (!confirmSelection(snapshot)) return;
-    const initialTargetLanes = getMoveTargetLanes(initialBoard.lanes, initialBoardId, selectedLaneIds);
-    const initialLaneId = getDefaultTargetLaneId(initialTargetLanes, sourceLaneName);
+    const initialTargetLanes = getMoveTargetLanes(state.boardDetail.lanes, sourceBoardId, selectedLaneIds);
+    let moved = false;
+    let retry = false;
     const dialogPromise = ctx.openFormDialog({
       title: tr(ticketIds.length === 1 ? "Move {count} ticket" : "Move {count} tickets", { count: ticketIds.length }),
       message: tr("Move selected tickets to another lane or board."),
-      fields: renderMoveFields(targetBoards, initialBoardId, initialBoard.lanes, initialLaneId, selectedLaneIds),
+      fields: renderMoveFields(targetBoards, sourceBoardId),
       submitLabel: tr("Move"),
+      onSubmit: submitMove,
     });
     const boardSelect = ctx.elements.uxFields.querySelector("[data-bulk-move-board-select]");
     const laneSelect = ctx.elements.uxFields.querySelector("[data-bulk-move-lane-select]");
     let requestId = 0;
     let dialogOpen = true;
+    let offeredLanes = [];
     const updateDestination = (boardId, lanes) => {
-      laneSelect.innerHTML = renderLaneOptions(lanes, getDefaultTargetLaneId(lanes, sourceLaneName));
+      offeredLanes = lanes;
+      laneSelect.innerHTML = renderLaneOptions(lanes, boardId === sourceBoardId ? lanes[0]?.id : null);
       laneSelect.disabled = lanes.length === 0;
-      ctx.elements.uxSubmitButton.disabled = lanes.length === 0;
+      ctx.elements.uxSubmitButton.disabled = !laneSelect.value;
       ctx.elements.uxMessage.textContent = boardId === sourceBoardId
         ? tr("Move selected tickets to another lane or board.")
         : tr("Matching tag names will be kept. Group membership and parent, child, and blocker links outside the destination board will be cleared.");
     };
-    updateDestination(initialBoardId, initialTargetLanes);
-    boardSelect?.addEventListener("change", async () => {
+    updateDestination(sourceBoardId, initialTargetLanes);
+    laneSelect.addEventListener("change", () => {
+      ctx.elements.uxError.hidden = true;
+      ctx.elements.uxSubmitButton.disabled = !laneSelect.value;
+    });
+    boardSelect.addEventListener("change", async () => {
+      ctx.elements.uxError.hidden = true;
       const currentRequest = ++requestId;
       const boardId = Number(boardSelect.value);
       laneSelect.disabled = true;
@@ -174,29 +177,73 @@ export function createListSelectionModule(ctx) {
       }
     });
 
-    const confirmed = await dialogPromise;
-    dialogOpen = false;
-    ctx.elements.uxSubmitButton.disabled = false;
-    if (!confirmed) {
-      return;
+    async function submitMove() {
+      if (!confirmSelection(snapshot)) return;
+      const boardId = Number(boardSelect.value);
+      const laneId = Number(laneSelect.value);
+      if (!boardId || !laneId || laneSelect.disabled) throw new Error(tr("Choose a destination board and lane"));
+      boardSelect.disabled = laneSelect.disabled = true;
+      try {
+        // A rejected request may have left an outdated selection or destination.
+        if (retry) await ctx.refreshBoardDetail();
+        const destinationChanged = { title: tr("Move failed"), message: tr("The destination changed. Close this dialog and select the destination again.") };
+        let target = state.boardDetail;
+        if (boardId !== sourceBoardId) {
+          try {
+            target = await ctx.api(`/api/boards/${boardId}`);
+          } catch (error) {
+            if (error.status === 404) return destinationChanged;
+            throw error;
+          }
+        }
+        if (!confirmSelection(snapshot)) return;
+        if (matchedTickets().some(ticket => selectedIds.has(ticket.id)
+          && (ticket.isArchived || sourceLanes.get(ticket.id) !== ticket.laneId))) {
+          ctx.showToast(tr("Selection or filters changed. Select the tickets again."), "error");
+          return;
+        }
+        const board = targetBoards.find(item => item.id === boardId);
+        const offered = offeredLanes.find(item => item.id === laneId);
+        const lane = target.lanes.find(item => item.id === laneId);
+        if (!board || target.board.id !== boardId || target.board.name !== board.name
+          || !offered || !lane || lane.name !== offered.name || lane.isCompletionLane !== offered.isCompletionLane) {
+          return destinationChanged;
+        }
+        try {
+          await ctx.sendJson(`/api/boards/${sourceBoardId}/tickets/bulk-move`, {
+            method: "POST",
+            body: { ticketIds, boardId, laneId },
+          });
+          moved = true;
+        } catch (error) {
+          if ([400, 404, 409].includes(error.status)) {
+            retry = true;
+            throw error;
+          }
+          // The transaction may already have committed. Never offer a blind retry.
+          await refreshAfterSelection(snapshot).catch(() => {});
+          return {
+            title: tr("Move result unknown"),
+            message: tr("Reload and check where these tickets are before trying again."),
+            detailsLabel: tr("Destination: {board} / {lane}", { board: board.name, lane: lane.name }),
+            details: selectedTickets.map(ticket => `${ticket.shortRef} ${ticket.title}`),
+          };
+        }
+      } catch (error) {
+        boardSelect.disabled = laneSelect.disabled = false;
+        laneSelect.focus({ preventScroll: true });
+        throw error;
+      }
     }
-    if (!confirmSelection(snapshot)) return;
 
-    const boardId = Number(boardSelect?.value);
-    const laneId = Number(laneSelect?.value);
-    if (!Number.isInteger(boardId) || boardId <= 0 || !Number.isInteger(laneId) || laneId <= 0 || laneSelect.disabled) {
-      ctx.showToast(tr("Choose a destination board and lane"), "error");
-      return;
-    }
+    await dialogPromise;
+    dialogOpen = false;
+    if (!moved) return;
     try {
-      await ctx.sendJson(`/api/boards/${sourceBoardId}/tickets/bulk-move`, {
-        method: "POST",
-        body: { ticketIds, boardId, laneId },
-      });
       await refreshAfterSelection(snapshot);
       ctx.showToast(tr(ticketIds.length === 1 ? "{count} ticket moved" : "{count} tickets moved", { count: ticketIds.length }));
-    } catch (error) {
-      ctx.showToast(error.message, "error");
+    } catch {
+      ctx.showToast(tr("Tickets moved. Reload to refresh the list."), "error");
     }
   }
 
@@ -274,7 +321,7 @@ export function createListSelectionModule(ctx) {
     ctx.renderBoardDetail();
   }
 
-  function renderMoveFields(targetBoards, selectedBoardId, lanes, selectedLaneId, selectedLaneIds) {
+  function renderMoveFields(targetBoards, selectedBoardId) {
     return `
       <label class="editor-field">
         <span class="editor-field-label">${tr("Board")}</span>
@@ -284,22 +331,17 @@ export function createListSelectionModule(ctx) {
       </label>
       <label class="editor-field">
         <span class="editor-field-label">${tr("Lane")}</span>
-        <select data-bulk-move-lane-select>
-          ${renderLaneOptions(getMoveTargetLanes(lanes, selectedBoardId, selectedLaneIds), selectedLaneId)}
-        </select>
+        <select data-bulk-move-lane-select required></select>
       </label>
     `;
   }
 
   function renderLaneOptions(lanes, selectedLaneId) {
     if (lanes.length === 0) return `<option value="">${tr("No other lanes — choose another board")}</option>`;
-    return lanes
+    const placeholder = selectedLaneId === null ? `<option value="">${tr("Choose a lane")}</option>` : "";
+    return placeholder + lanes
       .map((lane) => `<option value="${lane.id}" ${lane.id === selectedLaneId ? "selected" : ""}>${ctx.escapeHtml(lane.name)}</option>`)
       .join("");
-  }
-
-  function getDefaultTargetLaneId(lanes, sourceLaneName) {
-    return lanes.find((lane) => lane.name === sourceLaneName)?.id ?? lanes[0]?.id ?? null;
   }
 
   function getMoveTargetLanes(lanes, boardId, selectedLaneIds) {
