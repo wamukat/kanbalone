@@ -19,18 +19,37 @@ export function createToastModule(state, elements) {
       clearTimeout(state.toastTimer);
     }
     if (action) {
-      const link = document.createElement("a");
+      const link = action.run ? document.createElement("button") : document.createElement("a");
       const close = document.createElement("button");
-      link.href = action.href;
       link.textContent = action.label;
-      link.addEventListener("click", event => {
-        if (!action.open || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        dismiss();
-        void action.open().then(handled => {
-          if (!handled) window.location.assign(action.href);
+      if (link instanceof HTMLButtonElement) {
+        link.type = "button";
+        link.className = "toast-action";
+        link.onclick = async () => {
+          if (link.getAttribute("aria-disabled") === "true") return;
+          const hadFocus = document.activeElement === link;
+          link.setAttribute("aria-disabled", "true");
+          let restoreFocus;
+          try {
+            restoreFocus = await action.run(() => currentToast === dismiss);
+          } finally {
+            link.removeAttribute("aria-disabled");
+            if (hadFocus && restoreFocus && currentToast === dismiss) {
+              link.focus({ preventScroll: true });
+            }
+          }
+        };
+      } else {
+        link.href = action.href;
+        link.addEventListener("click", event => {
+          if (!action.open || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          dismiss();
+          void action.open().then(handled => {
+            if (!handled) window.location.assign(action.href);
+          });
         });
-      });
+      }
       close.type = "button";
       close.textContent = "×";
       close.setAttribute("aria-label", t("Dismiss"));
@@ -38,6 +57,12 @@ export function createToastModule(state, elements) {
         dismiss();
         document.querySelector("#search-input")?.focus({ preventScroll: true });
       };
+      if (action.run) {
+        const status = document.createElement("span");
+        status.setAttribute("role", "status");
+        status.textContent = elements.toast.textContent;
+        elements.toast.replaceChildren(status);
+      }
       elements.toast.append(" ", link, close);
     } else {
       state.toastTimer = window.setTimeout(dismiss, 2800);

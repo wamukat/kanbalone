@@ -89,15 +89,16 @@ export function createListBoardModule(ctx, options) {
       elements.listBoard.className = "list-board empty";
       const filtering = hasActiveTicketFilters();
       const noMatches = filtering && totalCount > 0;
+      const searchOnly = state.filters.q && !hasActiveTicketFilters({ ignoreSearch: true });
       elements.listBoard.innerHTML = renderListActions([], [], false, resultCount, null, noMatches ? firstLaneId : null) + (noMatches
         ? renderEmptyState({
           iconName: "search",
           title: tr("No matching tickets"),
           body: describeTicketFilters(state.filters, detail.lanes, detail.tags),
-          actionLabel: tr("Clear search and filters"),
-          actionAttr: "data-empty-reset-filters",
+          actionLabel: searchOnly ? tr("Clear search") : tr("Clear search and filters"),
+          actionAttr: searchOnly ? "data-empty-clear-search" : "data-empty-reset-filters",
           actionIcon: "rotate-ccw",
-          secondaryAction: state.filters.q
+          secondaryAction: state.filters.q && !searchOnly
             ? `<button type="button" class="ghost empty-state-action" data-empty-clear-search>${tr("Clear search term only")}</button>`
             : "",
         })

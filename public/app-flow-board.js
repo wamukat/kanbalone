@@ -7,7 +7,7 @@ const nodeSelector = "[data-flow-node]";
 const titleSelector = id => `#flow-open-ticket-${id}`;
 const maxTaskReads = 4;
 
-export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: esc, refreshBoardDetail, showToast }) {
+export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: esc, refreshBoardDetail, hasActiveTicketFilters, showToast }) {
   const host = elements.flowBoard;
   let detail = null;
   let boardId = null;
@@ -237,11 +237,15 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
       firstColumn = Math.min(firstColumn, column);
       lastColumn = Math.max(lastColumn, column);
     }
+    const columns = lastColumn - firstColumn + 1;
+    const showsTasks = current.visible.some(ticket => ticket.taskCount > 0 && expandedTasks.has(ticket.id));
+    const singleColumn = columns === 1 && !current.edges.length && !showsTasks;
     disconnectGraph();
     host.innerHTML = `
       <div class="flow-toolbar">
         <label class="flow-check"><input type="checkbox" id="flow-unfinished" ${onlyOpen ? "checked" : ""}> ${tr("Show unfinished only")}</label>
         <button type="button" class="icon-button ghost" data-flow-action="refresh" aria-label="${tr("Refresh flow")}" title="${tr("Refresh flow")}">${icon("rotate-ccw")}</button>
+        ${hasActiveTicketFilters() ? `<span class="flow-filter-scope muted">${tr("Board search and filters do not apply in Flow.")}</span>` : ""}
       </div>
       ${readyStatus || message ? `<div class="flow-summary" aria-live="polite">
         ${readyStatus ? `<span>${readyStatus}</span>` : ""}
@@ -251,9 +255,9 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
       </div>` : ""}
       ${renderPlan(next)}
       ${current.visible.length ? `
-        <div class="flow-legend muted"><span>${tr("Dependency")}</span><span>${tr("Child completion")}</span>${current.visible.some(ticket => ticket.taskCount > 0 && expandedTasks.has(ticket.id)) ? '<span>Task</span>' : ""}</div>
+        <div class="flow-legend muted"><span>${tr("Dependency")}</span><span>${tr("Child completion")}</span>${showsTasks ? '<span>Task</span>' : ""}</div>
         <div class="flow-scroll" role="region" aria-label="${tr("Ticket dependency diagram")}" tabindex="0">
-          <div class="flow-graph" style="--flow-columns:${lastColumn - firstColumn + 1}">
+          <div class="flow-graph${singleColumn ? " flow-graph-wide-titles" : ""}" style="--flow-columns:${columns}">
             <svg class="flow-wires" aria-hidden="true">
               <defs>
                 <marker id="flow-blocker-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8z"/></marker>

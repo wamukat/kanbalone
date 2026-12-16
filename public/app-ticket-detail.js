@@ -402,7 +402,7 @@ export function createTicketDetailModule(ctx) {
       elements.ticketViewBody.innerHTML = renderers.renderBodyDiff(ticket.remote.bodyMarkdown, ticket.bodyMarkdown);
       return;
     }
-    const editBody = t(ticket?.remote ? "Edit local body" : "Edit body");
+    const editBody = t(ticket?.remote ? "Edit local body" : "Edit body only");
     elements.ticketViewBody.innerHTML = `
       <div class="ticket-detail-body-content">${ticket?.bodyHtml || `<p class="muted">${t("No description")}</p>`}</div>
       <button type="button" class="ghost action-with-icon ticket-detail-inline-edit-button" data-detail-edit="body">

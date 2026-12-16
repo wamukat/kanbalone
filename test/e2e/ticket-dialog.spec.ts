@@ -71,9 +71,11 @@ test("detail labels distinguish edit targets and the close button guards a body 
     const origin = page.locator(`.list-ticket-link[data-open-ticket-id="${ticket.id}"]`);
     await origin.press("Enter");
     const edit = page.getByRole("button", { name: "Edit ticket", exact: true });
-    const editBody = page.getByRole("button", { name: "Edit body", exact: true });
+    const editBody = page.getByRole("button", { name: "Edit body only", exact: true });
     const dismiss = page.getByRole("button", { name: "Close ticket", exact: true });
     await expect(edit.locator("span")).toBeVisible();
+    await expect(page.locator("#ticket-task-add")).toHaveText("Add Task");
+    await expect(page.locator("#comment-compose-toggle")).toHaveText("Add Comment");
     await edit.press("Enter");
     await expect(page.locator("#ticket-title")).toBeFocused();
     await expect(dismiss).toBeHidden();

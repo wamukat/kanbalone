@@ -32,6 +32,10 @@
   gap: var(--space-2);
 }
 
+.flow-filter-scope {
+  font-size: var(--font-size-meta);
+}
+
 .flow-summary {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-control);
@@ -140,6 +144,15 @@
   position: relative;
   width: max-content;
   padding: var(--space-3) 32px 32px;
+}
+
+.flow-graph-wide-titles {
+  width: min(100%, 34rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.flow-graph-wide-titles .flow-ticket-group {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .flow-wires {

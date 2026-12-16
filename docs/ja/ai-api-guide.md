@@ -96,7 +96,7 @@ Codex は Kanbalone container の外側で動くため、skill はホスト側�
 ### 2. Blocker は「このチケットが依存している相手」
 
 - `ticket.blockerIds = [6]` は「このチケットは `#6` に blocked される」を意味します。
-- チケット一覧の `unresolvedBlockerCount` は、ボード上の対象票に対する、ボード上の未完了ブロッカー数です。片方を退避すると作用は休止します。進捗対象外レーンの未完了票はブロッカーとして引き続き作用します。
+- チケット一覧の `unresolvedBlockerCount` は、ボード上の対象票に対する、ボード上の未完了ブロッカー数です。片方をアーカイブすると作用は休止します。進捗対象外レーンの未完了票はブロッカーとして引き続き作用します。
 - 自分自身は blocker にできません。
 - 相互 blocker は禁止です。
   - `#1` が `#2` に blocked されているなら、`#2` を `#1` に blocked させることはできません。
@@ -249,17 +249,17 @@ JSON本文は文書で定義した型で送信してください。数値・真�
 
 一括操作には元ボードに属する重複のない `ticketIds` を1件以上指定し、応答は入力順で返ります。すでに指定状態のチケットはそのままです。応答が失われたときは現在の保存状態を取得してから再試行を判断してください。
 
-退避するとチケットID・内容・退避時の完了状態が保持されます。元レーンを削除すると `laneId` は `null` になります。`archiveOrigin` は元のボードで記録された履歴です。現在の復元先や関連はトップレベルのレーン・Group・関連IDを使います。
+アーカイブするとチケットID・内容・アーカイブ時の完了状態が保持されます。元レーンを削除すると `laneId` は `null` になります。`archiveOrigin` は元のボードで記録された履歴です。現在の復元先や関連はトップレベルのレーン・Group・関連IDを使います。
 
-チケットのサマリーとList用参照の `parentTicketId` は現役の親を示します。チケット詳細とボードexportは休止中の親IDを保存値として返します。休止中の関連の維持と解除はできます。退避中のチケットへ新しい関連を追加する場合は、そのチケットを復元してください。
+チケットのサマリーとList用参照の `parentTicketId` は現役の親を示します。チケット詳細とボードexportは休止中の親IDを保存値として返します。休止中の関連の維持と解除はできます。アーカイブ済みのチケットへ新しい関連を追加する場合は、そのチケットを復元してください。
 
-ボード上のチケットの `parent` 検索は現役の親子を対象とします。退避を明示した検索では、退避中の子を保存上の親IDで検索できます。そのサマリーの現役の親は引き続き `null` です。
+ボード上のチケットの `parent` 検索は現役の親子を対象とします。アーカイブを明示した検索では、アーカイブ済みの子を保存上の親IDで検索できます。そのサマリーの現役の親は引き続き `null` です。
 
 復元にはその時点のレーン属性が適用されます。完了レーンに戻る完了票は、日時不明を含めて元の完了日時を保持します。未完了へ戻ると日時が消え、復元で完了となる場合は復元時刻を記録します。
 
 409 `RESTORE_DESTINATION_REQUIRED` では `details.lanes` から新しい復元先を選び、`restore.destinations: [{ticketId, laneId}]` を指定します。`RESTORE_CONFIRMATION_REQUIRED` または `STALE_RESTORE_CONTEXT` では `details.tickets`、`conflicts`、`reblocked` を確認し、`details.expectedToken` を `restore.expectedToken` に指定します。影響する関連の解除に同意した場合だけ `restore.detachConflicts` を指定します。一括復元が拒否された場合は選択した全チケットが変わりません。
 
-レーン・Groupを削除するときは、確認した退避件数をクエリ `expectedArchivedTicketCount` に指定できます。件数が変わると409になり削除せず、削除に成功した場合も退避チケットを保持します。
+レーン・Groupを削除するときは、確認したアーカイブ件数をクエリ `expectedArchivedTicketCount` に指定できます。件数が変わると409になり削除せず、削除に成功した場合もアーカイブチケットを保持します。
 
 ### レーン内でチケットを並べ替えたい
 
@@ -374,7 +374,7 @@ curl --fail-with-body http://127.0.0.1:3000/api/tickets/123/implementation-recor
 
 ## Group: 単一所属と親子関係の一括保存
 
-Groupは1つのボードに属し、チケットの所属は最大1つです。ボード上の親子チケットは同じGroupに所属します。片方を退避するとこの制約は休止します。重ね合わせる分類にはタグを使います。
+Groupは1つのボードに属し、チケットの所属は最大1つです。ボード上の親子チケットは同じGroupに所属します。片方をアーカイブするとこの制約は休止します。重ね合わせる分類にはタグを使います。
 
 `groupId`はチケット作成時の入力です。既存チケットのPATCHとchange-previewでは、`null`を含め指定自体を400 `GROUP_MEMBERSHIP_API_REQUIRED`で拒否し、他の項目も保存しません。既存チケットの所属変更は所属変更用のPATCHを使います。親子変更のGroup競合を解消するときは`groupResolution`を使います。
 
@@ -395,7 +395,7 @@ Groupは1つのボードに属し、チケットの所属は最大1つです。�
 
 所属の追加・解除・別Groupへの移動は、所属変更用のPATCH 1回で指定できます。変更するチケットIDと移動先のGroup IDを指定し、解除には `groupId:null` を使います。`PUT` は同じ部分更新を行う互換エイリアスです。所属が変わらない再送は履歴を増やさず、ボード更新時刻と通常の通知は更新します。
 
-Groupは実所属が空か、進捗対象レーンに未完了でボード上のチケットがあるとactiveです。進捗には `progressTicketCount`、`progressResolvedTicketCount`、`progressOpenTicketCount`、`progressExcludedTicketCount` を使います。既存の保存上の件数も応答に含まれます。`status=all` はinactiveを含む指定です。チケットの退避状態の絞り込みは各取得リクエストで指定します。
+Groupは実所属が空か、進捗対象レーンに未完了でボード上のチケットがあるとactiveです。進捗には `progressTicketCount`、`progressResolvedTicketCount`、`progressOpenTicketCount`、`progressExcludedTicketCount` を使います。既存の保存上の件数も応答に含まれます。`status=all` はinactiveを含む指定です。チケットのアーカイブ状態の絞り込みは各取得リクエストで指定します。
 
 **所属変更。** `{ticketIds:[...],groupId:7}` を所属変更用のPATCHに送ります。ボード上の子を選ぶと、つながっている現役の親・兄弟にも変更が及ぶ場合があります。選択外の所属が変わる場合は `409 GROUP_CONFIRMATION_REQUIRED` と対象一覧、`details.expectedToken` が返ります。対象を確認して同じ本文にtokenを加えます。事前のpreviewも使えます。古いtokenでは全件の所属を保ち、`409 STALE_GROUP_CONTEXT` を返します。
 

@@ -267,12 +267,12 @@
 .group-ticket-table {
   /* Allow a short lane name beside the two reserved status slots. */
   --group-lane-width: 8rem;
-  --group-ticket-columns: minmax(0, 1fr) var(--group-lane-width) 62px 34px;
+  --group-ticket-columns: minmax(0, 1fr) 62px var(--group-lane-width) 34px;
   min-width: 0;
   margin-top: var(--space-2);
 }
 :lang(en) .group-ticket-table {
-  --group-ticket-columns: minmax(0, 1fr) var(--group-lane-width) 88px 34px;
+  --group-ticket-columns: minmax(0, 1fr) 88px var(--group-lane-width) 34px;
 }
 .group-ticket-table .group-list-header,
 .group-ticket-table .group-ticket-row {
@@ -724,7 +724,7 @@
     gap: var(--space-1) var(--space-2);
   }
   .group-ticket-table .group-ticket-title-cell { grid-area: 1 / 1 / span 2; }
-  .group-ticket-table .group-ticket-meta { grid-area: 1 / 2; align-self: end; }
-  .group-ticket-table .group-ticket-priority { grid-area: 2 / 2; align-self: start; }
+  .group-ticket-table .group-ticket-priority { grid-area: 1 / 2; align-self: end; }
+  .group-ticket-table .group-ticket-meta { grid-area: 2 / 2; align-self: start; }
   .group-ticket-table .group-row-actions { grid-area: 1 / 3 / span 2; }
 }

@@ -5,6 +5,7 @@ export default {
   "Refreshing flow…": "フローを更新中…",
   "The board changed during loading. Refresh the flow to try again.": "読み込み中にボードが変更されました。フローを更新してください。",
   "Show unfinished only": "未完了のみ表示する",
+  "Board search and filters do not apply in Flow.": "フローではボードの検索・絞り込みを適用しません。",
   "Next ready ticket: {ref}": "次の着手候補 {ref}",
   "No ticket ready": "着手可能なチケットはありません",
   "No ticket ready. Check the waiting reasons in the diagram.": "着手可能なチケットはありません。図で待機理由を確認できます。",

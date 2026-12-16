@@ -62,17 +62,22 @@ type ListBoardContext = {
   confirmAndRun(options: unknown): Promise<unknown> | unknown;
   elements: ListBoardElements;
   escapeHtml(value: string): string;
+  finishUxDialog(value: null): void;
+  openConfirmDialog(options: { title: string; message: string; help?: string[]; fields?: string }): Promise<unknown>;
   openFormDialog(options: unknown): Promise<unknown>;
-  openEditor(ticketId: number | null, mode: "view" | "edit", laneId?: number): void;
+  openEditor(ticketId: number | null, mode: "view" | "edit", laneId?: number): Promise<unknown>;
   refreshBoardDetail(): Promise<unknown>;
   renderBoardDetail(): void;
   sendJson(path: string, options?: unknown): Promise<unknown>;
-  showToast(message: string, tone?: string): void;
+  showToast(message: string, tone?: string, action?: {
+    label: string;
+    run(isCurrent: () => boolean): Promise<boolean>;
+  }): void;
   state: ListBoardState;
 };
 
 type ListBoardOptions = {
-  hasActiveTicketFilters(): boolean;
+  hasActiveTicketFilters(options?: { ignoreSearch?: boolean }): boolean;
   renderEmptyState(options: {
     iconName: string;
     title: string;

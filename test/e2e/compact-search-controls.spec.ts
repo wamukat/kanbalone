@@ -1,6 +1,42 @@
 import { expect, test } from "@playwright/test";
 import { createBoard, createTag, createTicket, selectBoardFilter, startTestApp } from "./helpers.js";
 
+test("List explains bulk selection and offers a single search recovery without other filters", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Planning", laneNames: ["Todo"] });
+    const group = await (await page.request.post(`${baseUrl}/api/boards/${board.id}/groups`, { data: { name: "Launch" } })).json();
+    await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Book a room", groupId: group.id });
+    await page.goto(`${baseUrl}/boards/${board.id}`);
+    const list = page.getByRole("button", { name: "List", exact: true });
+    const tip = page.getByRole("tooltip").filter({ hasText: "Select multiple tickets" });
+    await list.hover();
+    await expect(tip).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(tip).toBeHidden();
+    await page.mouse.move(0, 0);
+    await page.locator('[data-view-mode="kanban"]').focus();
+    await page.keyboard.press("Tab");
+    await expect(list).toBeFocused();
+    await expect(tip).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(tip).toBeHidden();
+    for (const view of ["list", "group"]) {
+      if (view === "group") await page.locator('[data-view-mode="group"]').click();
+      const host = page.locator(`#${view}-board`);
+      const search = page.locator("#search-input");
+      await expect(host.getByText("Book a room", { exact: true })).toBeVisible();
+      await search.fill("No match");
+      const actions = host.locator(".empty-state, .group-empty").getByRole("button");
+      await expect(actions).toHaveCount(1);
+      await expect(actions).toHaveAccessibleName("Clear search");
+      await actions.click();
+      await expect(search).toBeFocused();
+      await expect(host.getByText("Book a room", { exact: true })).toBeVisible();
+    }
+  } finally { await close(); }
+});
+
 test("priority selections keep the desktop toolbar stable and empty-result recovery preserves other conditions", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const { baseUrl, close } = await startTestApp(page);

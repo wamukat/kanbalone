@@ -208,8 +208,8 @@ export function createFiltersModule(ctx, options) {
     return `/api/boards/${state.activeBoardId}/tickets${query ? `?${query}` : ""}`;
   }
 
-  function hasActiveTicketFilters() {
-    return state.filters.q !== ""
+  function hasActiveTicketFilters({ ignoreSearch = false } = {}) {
+    return (!ignoreSearch && state.filters.q !== "")
       || (state.viewMode !== "kanban" && (state.filters.laneIds.length > 0 || state.filters.openOnly === true))
       || state.filters.includeArchived
       || state.filters.priority.length > 0

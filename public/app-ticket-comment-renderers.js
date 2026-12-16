@@ -1,4 +1,4 @@
-import { t, getLocale } from "./app-i18n.js";
+import { t, getLocale, translateError } from "./app-i18n.js";
 import { icon } from "./icons.js";
 
 export function createTicketCommentRenderers(ctx, options) {
@@ -139,11 +139,11 @@ export function humanizeRemoteSyncError(message) {
   if (/403/i.test(message) && /Resource not accessible by personal access token/i.test(message)) {
     return t("GitHub token does not have permission to post comments to this repository or issue.");
   }
-  if (/401/i.test(message) || /Bad credentials/i.test(message)) {
+  if (/401/i.test(message) || /Bad credentials/i.test(message) || message === "Remote provider authentication failed. Check the configured token.") {
     return t("Remote provider authentication failed. Check the configured token.");
   }
   if (/404/i.test(message) && /GitHub request failed/i.test(message)) {
     return t("The remote issue or repository could not be found with the current token.");
   }
-  return message;
+  return translateError(message);
 }

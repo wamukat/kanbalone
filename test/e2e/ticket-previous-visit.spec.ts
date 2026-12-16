@@ -405,6 +405,9 @@ test("bulk totals count stable items, and an external update preserves a draft a
     await expect(tasks).toHaveText(["Added 6", "Edited 1", "Status only 1"]);
     await expect(page.locator(".visit-status-changed [data-task-done]")).toHaveCount(2);
     await expect(page.locator("#comments-section .visit-summary span")).toHaveText(["Added 20", "Edited 1"]);
+    const compose = await page.locator("#comment-compose-toggle").boundingBox();
+    const summary = await page.locator("#comments-section .visit-summary").boundingBox();
+    expect(summary!.x).toBeGreaterThan(compose!.x + compose!.width);
     await page.locator("#ticket-task-open-only").click();
     await expect(page.locator(".ticket-task-item")).toHaveCount(6);
     await expect(tasks).toHaveText(["Added 6", "Edited 1", "Status only 1"]);

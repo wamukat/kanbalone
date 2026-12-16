@@ -231,6 +231,8 @@ After archiving one ticket from its details, a notification shows its number and
 
 To restore later, turn on **Include archived tickets**, open the ticket, and choose **Archived** → **Restore ticket**. Undo and bulk restore use the same checks. If the original lane was deleted, choose a lane on the original board. A deleted Group leaves the restored ticket unassigned. Review any completion or blocking changes before applying them. If a paused relationship conflicts with current work, you can cancel or remove the listed relationship while restoring.
 
+After archiving selected tickets in List, use **Review tickets** in the notification to see which of those tickets are still archived on the original board. Open a ticket there to review its current state or restore it.
+
 Kanban, List, and Group show open and resolved tickets by default. In List or Group, choose a completion lane to focus on finished work or turn on **Open only** to show unfinished work. Turn on **Include archived tickets** to show archived tickets in any of the three views.
 
 On upgrade, your archive setting is kept and any old Kanban or List completion selection is cleared.

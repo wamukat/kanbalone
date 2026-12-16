@@ -30,6 +30,7 @@ for (const language of ["en", "ja"]) test(`remote retry requires review and canc
     await page.locator(`[data-push-comment-id="${comment.id}"]`).click();
     const review = page.getByRole("button", { name: language === "ja" ? "確認して再送" : "Review before retry", exact: true });
     await expect(review).toBeVisible();
+    await expect(page.locator("#toast")).toContainText(language === "ja" ? "再送前に外部の投稿状況" : "Remote comment push failed");
     expect(effects).toBe(1);
     await review.click();
     const warning = page.locator(".comment-item [role=alert]");
