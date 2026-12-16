@@ -76,8 +76,10 @@ test("failed bulk archive keeps the selection and a failed review can be retried
     await dialog.locator("#ux-dismiss-button").click();
     await review.click();
     await expect(dialog.getByRole("link")).toHaveAttribute("href", `/tickets/${ticket.id}`);
+    await expect(page.locator("#toast .toast-action")).toBeHidden();
     await dialog.getByRole("link").click();
     await expect(page.locator("#editor-dialog")).toBeVisible();
+    await expect(page.locator("#toast .toast-action")).toBeHidden();
     await page.keyboard.press("Escape");
     await expect(page.locator("#editor-dialog")).toBeHidden();
     await expect(review).toBeVisible();

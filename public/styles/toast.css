@@ -29,6 +29,8 @@
 }
 
 .toast:has(a, .toast-action) { padding-inline-end: 3rem; }
+/* Review opens a separate dialog. Resume the action after the current one closes. */
+dialog .toast:has(.toast-action) { display: none; }
 .toast[data-filter-context] a {
   display: -webkit-box;
   max-width: 100%;

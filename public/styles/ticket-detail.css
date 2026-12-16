@@ -1082,11 +1082,17 @@ button.visit-marker:is(:hover, :focus-visible, [aria-expanded="true"]) {
 }
 .visit-total-added { color: var(--success); }
 .visit-total-removed { color: var(--danger); }
+.comments-section:has(> .comment-compose-toggle):has(> .visit-summary) {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+.comments-section > :not(.visit-summary, .comment-compose-toggle) {
+  grid-column: 1 / -1;
+}
 .comments-section > .visit-summary {
-  grid-area: 1 / 1;
+  grid-area: 1 / 2;
   align-self: center;
   justify-self: start;
-  margin-inline-start: 44px;
+  overflow-wrap: anywhere;
 }
 
 .comments-section:has(> .visit-summary) > .comment-compose-toggle { grid-area: 1 / 1; }
