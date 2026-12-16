@@ -124,7 +124,7 @@ skill はホスト側で実行され、`http://127.0.0.1:3000` などの Kanbalo
 - [ユーザーガイド](docs/ja/user-guide.md)
 - [更新・移行ガイド（ユーザー・AI向け）](docs/ja/migration-guide.md)
 - [データモデルと概念](docs/ja/concepts.md)
-- [AI API ガイド](docs/ja/ai-api-guide.md)
+- [APIガイド](docs/ja/ai-api-guide.md)
 - [API 例](docs/ja/api-examples.md)
 - [OpenAPI](docs/openapi.yaml)
 

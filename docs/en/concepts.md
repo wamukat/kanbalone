@@ -52,5 +52,5 @@ Tickets imported from GitHub, GitLab or Redmine keep the original request separa
 ## API References
 
 - [OpenAPI](../openapi.yaml)
-- [AI API guide](ai-api-guide.md)
+- [API guide](ai-api-guide.md)
 - [API examples](api-examples.md)

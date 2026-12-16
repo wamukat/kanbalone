@@ -216,7 +216,7 @@ MVP では comment 種別は導入しません。
 - `pushed`
 - `push_failed`
 
-`pushing` は remote への重複投稿を避けるための中間状態です。初期案の「一定時間後の再 push による復旧」は廃止し、異常終了などで残った場合も未確定として再送を拒否します。外部の状態を確認し、盲目的に再送しないでください。現在は照合復旧APIを提供していません。`push_failed` の確認付き再送を含む現行契約は [AI APIガイド](../ai-api-guide.md) を参照してください。
+`pushing` は外部への重複投稿を避けるための中間状態です。送信が終了しても未確定の場合は、自動再送を止めて外部のコメントを照合します。`push_failed` の確認付き再送との違いは[外部コメントの二重投稿を防ぐ](../api-examples.md#remote-comments)を参照してください。
 
 `sync` は `GET /api/tickets/:ticketId/comments` だけでなく、`GET /api/tickets/:ticketId` の埋め込み comments にも同じ形で返す前提にします。
 

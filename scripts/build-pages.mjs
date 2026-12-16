@@ -82,7 +82,7 @@ const pages = [
   {
     lang: "ja",
     title: "Kanbalone API ガイド",
-    description: "Kanbalone のローカル JSON API、チケット操作、検索、SSE、OpenAPI 仕様を説明します。",
+    description: "curlでボードを確認し、チケットを作成して完了するまでの手順と、更新が競合した場合の対処を紹介します。",
     source: "docs/ja/ai-api-guide.md",
     output: "ja/api/index.html",
     path: "/ja/api/",
@@ -115,7 +115,7 @@ const pages = [
   {
     lang: "en",
     title: "Kanbalone API Guide",
-    description: "Learn the Kanbalone local JSON API for ticket operations, search, SSE, and OpenAPI usage.",
+    description: "Use curl to inspect a board, create and complete a ticket, and handle conflicting updates.",
     source: "docs/en/ai-api-guide.md",
     output: "en/api/index.html",
     path: "/en/api/",

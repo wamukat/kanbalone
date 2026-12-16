@@ -2,6 +2,8 @@
 
 The examples use `http://127.0.0.1:3000`. Each write is a separate example. Check your board first and substitute its actual IDs and names.
 
+[First API calls](./ai-api-guide.md) · [Write conditions](#write-conditions) · [Remote comments](#remote-comments) · [Implementation records](#implementation-records) · [Groups](#groups) · [Codex Skill](#install-skill)
+
 ## Find the completion lane first
 
 ```bash
@@ -46,6 +48,8 @@ curl -fsS -X POST "$TASKS" -H 'content-type: application/json' \
   --data '{"bodyMarkdown":"Verify: run the **restore** rehearsal.","updater":"Reviewer"}'
 curl -fsS --get "$TASKS" --data-urlencode 'q=Verify:' --data-urlencode 'done=false'
 ```
+
+Each successful POST creates a Task with a new number. After a lost response, check the Task list before deciding whether to create another. Matching Markdown alone is insufficient to identify the original request.
 
 Set completion with one PATCH. The response includes the current revision. Use the revision you reviewed when editing the body or deleting the Task.
 
@@ -92,6 +96,18 @@ For automation that modifies tickets, verify current targets when a decision dep
 `GET /api/boards/3/relation-candidates?limit=200` includes active and archived tickets in ascending ID order. Each ticket contains `id`, `title`, `parentTicketId`, `priority`, `blockerIds`, and `isResolved`.
 
 Supply `limit=1..200` on every request. The order is always `id_asc`, which you may supply explicitly. Follow `page.nextCursor` until it is null, using the same board and endpoint. Each page includes `X-Kanbalone-Ticket-Revision` and `page.total`, the full board ticket count at the time of that read.
+
+<a id="write-conditions"></a>
+## Preconditions for writes
+
+Read the data you intend to edit and send its quoted `ETag` as `If-Match` with the write. Ticket, Task, Group, Custom View and comment lists expose the same write validator in each item's `etag`. Ticket tags cover editable fields, relation IDs, board and archive generation. Comments, Tasks and activity can change independently.
+
+| Condition | Operations |
+| --- | --- |
+| Required | Ticket archive/restore and full child-set replacement, Task body edit and delete, Group edit and delete, Custom View replace and delete, completion and progress-excluded lane selections |
+| Optional for compatibility | Other ticket PATCH, transition and delete, completion-only Task PATCH, comment PATCH and delete |
+
+Stale conditions return 412 and missing required conditions return 428. `If-Match: *` cannot verify a version. Send any required confirmation tokens for Group or parent changes separately.
 
 ## Health Check
 
@@ -170,6 +186,7 @@ curl -s -X PATCH http://127.0.0.1:3000/api/tickets/6 \
   }'
 ```
 
+<a id="bulk-transition"></a>
 <a id="bulk-mark-resolved"></a>
 <a id="bulk-transition-by-lane-name"></a>
 ## Move several tickets by lane name
@@ -241,6 +258,29 @@ Fetch and review the comment again before deleting it, then set `COMMENT_ETAG` t
 curl -s -X DELETE http://127.0.0.1:3000/api/comments/12 -H "If-Match: $COMMENT_ETAG"
 ```
 
+<a id="remote-issues"></a>
+## Import an external issue
+
+1. Check `remoteProviders` in `GET /api/meta`. For connection problems, check [integration settings](./remote.md) and `/api/remote-diagnostics`.
+2. Check the issue and possible duplicates with `POST /api/boards/:boardId/remote-import/preview`. Import the same issue with `POST /api/boards/:boardId/remote-import`.
+3. Setting `postBacklinkComment: true` also posts to the external issue. The ticket is saved first. If the response is lost, check both the board and the issue before retrying.
+
+Use `POST /api/tickets/:ticketId/remote-refresh` to refresh the external title and body. The local `bodyMarkdown` is stored separately. [External issues and local work](./concepts.md#remote-issue-workspace)
+
+<a id="remote-comments"></a>
+## Avoid duplicate remote comments
+
+If the outcome of `POST /api/comments/:commentId/push-remote` is unclear, check the local comment and the destination issue. **Never resend a comment that already appears there.**
+
+| State | Action |
+| --- | --- |
+| `push_failed` | Reconciliation is unavailable. Only after verifying the post is absent, retry the same destination with `{"retryToken":"…"}` using the latest `details.retryToken` from 409 `REMOTE_COMMENT_OUTCOME_UNKNOWN`. Recheck if the body or destination changes. |
+| `pushing` | A 409 `REMOTE_COMMENT_PUSH_UNRESOLVED` blocks retries. Once sending has stopped, if the ticket is still linked and you found the remote comment, reconcile it below. |
+
+1. Send `{"remoteCommentId":"501"}` to `POST /api/comments/:commentId/reconcile-remote` for a read-only preview.
+2. Verify the destination, ID, creation time and exact Markdown match. Check the original link first if the recorded destination has changed.
+3. Send the same ID and the returned `confirmationToken` to the same endpoint. A response with `status: "applied"` confirms the link without another external post. On conflict or a lost response, re-read the comment.
+
 ## Archive Ticket
 
 Read the ticket and capture its response `ETag` first.
@@ -265,6 +305,7 @@ Archiving preserves `isResolved`. To restore, read the ticket again and send `{"
 
 Choose a destination if the original lane was deleted. Review the effects before confirming a restore that changes completion or reactivates blockers. Follow the [restoration contract](./migration-guide.md#upgrade-v1-10) for the 409 response details and `restore` fields; do not automatically detach conflicting relationships.
 
+<a id="filter-tickets"></a>
 ## Filter Ticket Summaries
 
 ```bash
@@ -429,6 +470,32 @@ curl -s -X PUT http://127.0.0.1:3000/api/tickets/101/external-references/pr-main
     "url":"https://github.com/example/project/pull/123"
   }'
 ```
+
+### Add and safely unlink MR/PR URLs
+
+For additive URL linking use `POST /api/tickets/:ticketId/change-request-links` with `{ "url": "https://github.com/owner/repo/pull/42" }`. The server generates a kind, rejects normalized duplicates with 409, and makes no external request. To unlink, send `DELETE /api/tickets/:ticketId/change-request-links/:referenceId` with `{ "expectedRevision": 0 }`, using the reference revision from your latest GET. Changed, deleted or re-added references return 409; the external MR/PR is unchanged. Legacy kind-based PUT/DELETE remain compatible; every PUT increments revision, including identical replacements.
+
+## Implementation Records
+
+Save a posted patch alongside an optional new local comment. Open the [user guide](./records.md) for the Git alias and browser workflows.
+
+`POST /api/tickets/:ticketId/implementation-records` accepts JSON or URL-encoded form data. Supply `patch` as one UTF-8 unified diff or one Git format-patch message. The patch limit is 1 MiB, and the encoded request body limit is 8 MiB. Empty or combined merge patches are unsupported. Git binary payloads are kept in the original patch and the browser preview only flags their presence.
+
+For a manually generated Git message with commit prose, use Git's default inline format-patch output with its separator and diffstat. If you used `--no-stat` and the message has prose before the file changes, regenerate the patch with the diffstat or submit the standalone unified diff.
+
+Use optional `repository`, `commitOid`, `baseOid`, `summary` and `commentMarkdown` fields. Git object IDs use their full 40 or 64 hex digits. A format-patch envelope supplies its commit ID when omitted. A supplied conflicting ID is rejected. A simple subject can populate the summary. Without a known repository or base, omit the corresponding field. A comment must be nonblank and at most 64 KiB. The server saves the comment and record together and treats Git metadata as supplied information.
+
+```sh
+curl --fail-with-body http://127.0.0.1:3000/api/tickets/123/implementation-records \
+  -H 'Idempotency-Key: implementation-example-1' \
+  --data-urlencode 'patch@record.patch' \
+  --data-urlencode 'repository=my-project' \
+  --data-urlencode 'commentMarkdown@report.md'
+```
+
+Use a new `Idempotency-Key` for each intended posting. If the response is lost, retry with the original key and identical record and comment content. A new record returns 201. A successful replay returns 200 with the existing record and its current linked comment, preserving the original creator. A changed request or deleted record with a previously used key returns 409. Both successful responses include `{record, comment}` and a `Location` header. The comment is null when absent or removed.
+
+Use `GET /api/tickets/:ticketId/implementation-records` for record metadata, `GET /api/implementation-records/:recordId` for an individual record and its ETag, and `GET /api/implementation-records/:recordId/patch` for the original text. Delete a record with `DELETE /api/implementation-records/:recordId` and that exact ETag in `If-Match`. Read and review the latest result before retrying a 412. Comments and records have separate deletion operations. The explicit remote comment send does not include the patch.
 
 <a id="replace-the-completion-lane-selection"></a>
 
@@ -623,6 +690,34 @@ Old definitions and create/query requests without these fields default to all la
 
 Content activity advances for an actual body change or comment post/content edit, not title, tag, lane or priority changes or comment deletion. It is independent of excerpt visibility and of which comment is displayed as the latest. Historical body-edit times are unknown; migration uses recorded creation/comment times rather than the upgrade time or general ticket update time. Full DB backup restores the history; board JSON import creates new tickets/comments and starts their activity at import time.
 
-### Add and safely unlink MR/PR URLs
+<a id="install-skill"></a>
+## Codex Skill
 
-For additive URL linking use `POST /api/tickets/:ticketId/change-request-links` with `{ "url": "https://github.com/owner/repo/pull/42" }`. The server generates a kind, rejects normalized duplicates with 409, and makes no external request. To unlink, send `DELETE /api/tickets/:ticketId/change-request-links/:referenceId` with `{ "expectedRevision": 0 }`, using the reference revision from your latest GET. Changed, deleted or re-added references return 409; the external MR/PR is unchanged. Legacy kind-based PUT/DELETE remain compatible; every PUT increments revision, including identical replacements.
+Kanbalone ships with a Codex skill for API-only kanban operations at `skills/kanbalone-api`.
+
+Install it from a repository checkout:
+
+```bash
+mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
+cp -R skills/kanbalone-api "${CODEX_HOME:-$HOME/.codex}/skills/"
+```
+
+If you use only the Docker image, run this on the computer running Codex. It uses `jq` to read the running Kanbalone version and fetch the matching release. Adjust `BASE` for your installation.
+
+```bash
+(
+  set -eo pipefail
+  BASE=http://127.0.0.1:3000
+  version=$(curl -fsS "$BASE/api/meta" | jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?$"))')
+  tmpdir=$(mktemp -d)
+  trap 'rm -rf "$tmpdir"' EXIT
+  curl -fsSL "https://github.com/wamukat/kanbalone/archive/refs/tags/v$version.tar.gz" \
+    | tar -xz -C "$tmpdir" "kanbalone-$version/skills/kanbalone-api"
+  mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
+  cp -R "$tmpdir/kanbalone-$version/skills/kanbalone-api" "${CODEX_HOME:-$HOME/.codex}/skills/"
+)
+```
+
+The skill is installed on the host because Codex runs outside the Kanbalone container. It then talks to the running Kanbalone API over HTTP.
+
+The bundled API helper accepts repeatable `--header 'Name: Value'` options alongside a JSON argument, piped JSON, or a Markdown `--body-file`. Names are case-insensitive, and the last value replaces earlier values and any helper default for that name. The defaults are `Accept: application/json` and, when there is a body, `Content-Type: application/json`. Custom headers are sent only on the initial request. See the [Group deletion example](./api-examples.md#edit-or-delete-a-group) for `If-Match`.
