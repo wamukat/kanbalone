@@ -120,3 +120,12 @@ See the [detailed migration procedure for users and AI agents](../migration-guid
 - When an action changes name, location or result, follow it from both READMEs and the indexes in `docs/{ja,en}/user-guide.md`. Check instructions and images in both languages. Add new topics to both indexes and to `topics` in `scripts/build-pages.mjs`.
 - Capture localized images in `docs/assets/user-guide/` using synthetic data. The current examples use v1.12.1, Chromium, 1600×900, light mode and a fictional developer meetup. The demo shows board naming, default lanes, ticket creation, Todo, Doing and Done. Verify saved results before capturing them.
 - Run `KANBALONE_PAGES_BASE_PATH=/kanbalone pnpm docs:build` to check deployment paths and fragments in `dist/pages`. Verify language switching and follow links from each README to the first ticket and backup instructions in a browser.
+
+## Developer and maintainer guides
+
+- [Remote provider sandbox](./remote-provider-sandbox.md)
+- [Docker image distribution](./docker-image-distribution.md)
+- [Release process](./release.md)
+- [Performance tooling](./performance.md)
+- [Dialog button policy](./dialog-button-policy.md)
+- [Design system](./design-system.md)
