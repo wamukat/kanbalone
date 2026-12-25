@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createBoard, createTicket, startTestApp, showCurrentTicket } from "./helpers.js";
 
-for (const destination of ["home", "kanban", "list", "group", "ticket", "missing-board", "missing-ticket"]) {
+for (const destination of ["home", "kanban", "list", "group", "group-link", "ticket", "missing-board", "missing-ticket"]) {
   test(`startup resolves ${destination} before fetching one board detail`, async ({ page }) => {
     const { baseUrl, close } = await startTestApp(page);
     try {
@@ -30,13 +30,14 @@ for (const destination of ["home", "kanban", "list", "group", "ticket", "missing
       });
       const route = destination === "home" ? "/" : destination === "ticket" ? `/tickets/${ticket.id}`
         : destination === "missing-board" ? "/boards/999999/list" : destination === "missing-ticket" ? "/tickets/999999"
+        : destination === "group-link" ? `/groups/${group.id}`
         : `/boards/${target.board.id}${destination === "kanban" ? "" : `/${destination}`}`;
       await page.goto(baseUrl + route);
       await expect(page.locator("#board-title")).toHaveText("Requested board");
       if (destination === "ticket") {
         await expect(page.locator("#editor-dialog")).toHaveJSProperty("open", true);
         await expect(page.locator("#ticket-title")).toHaveValue("Requested ticket");
-      } else if (destination === "group") await expect(page.locator(`[data-group-ticket="${ticket.id}"]`)).toBeVisible();
+      } else if (destination === "group" || destination === "group-link") await expect(page.locator(`[data-group-ticket="${ticket.id}"]`)).toBeVisible();
       else if (destination === "kanban") await expect(page.locator(`.ticket-card[data-ticket-id="${ticket.id}"]`)).toBeVisible();
       else await expect(page.locator(".list-row")).toContainText("Requested ticket");
       await page.waitForLoadState("networkidle");
@@ -82,7 +83,7 @@ test("opening a Group from a ticket starts one Group collection", async ({ page 
     await page.locator(`.list-ticket-link[data-open-ticket-id="${ticket.id}"]`).click();
     await showCurrentTicket(page);
     const link = page.locator(`[data-ticket-group="${group.id}"]`);
-    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute("href", `/groups/${group.id}`);
 
     const groupRequests: URL[] = [];
     page.on("request", request => {
@@ -91,7 +92,7 @@ test("opening a Group from a ticket starts one Group collection", async ({ page 
     });
     await link.click();
     await expect(page.locator(`[data-group-ticket="${ticket.id}"]`)).toBeVisible();
-    await expect(page).toHaveURL(`${baseUrl}/boards/${board.id}/group`);
+    await expect(page).toHaveURL(`${baseUrl}/groups/${group.id}`);
     // Loading the selected Group directly skips the former board-wide ticket collection.
     expect(groupRequests.map(url => [url.pathname.split("/").at(-1), url.searchParams.get("groupId")])).toEqual([
       ["groups", null],

@@ -53,7 +53,6 @@ export type GroupContext = {
     url: string,
     options: { method: string; body: unknown },
   ): Promise<unknown>;
-  closeEditor?(): void;
   openEditor(
     id: number | null,
     mode: string,
@@ -63,9 +62,8 @@ export type GroupContext = {
   beforeGroupRender?(): void;
   afterGroupRender?(): void;
   syncExternalUpdateScope?(): void;
-  saveBoardViewMode?(): void;
-  syncViewMode(): void;
   syncBoardUrl(): void;
+  clearUnavailableGroupUrl(selection: Exclude<GroupSelection, null>): void;
   showToast(message: string, tone?: "error"): void;
   refreshBoardDetail(options?: { awaitGroupLoad?: boolean }): Promise<void>;
   deferBoardUpdatesDuringCreationRefresh(boardId: number): (() => void) | undefined;

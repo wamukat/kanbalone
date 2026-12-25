@@ -220,7 +220,11 @@ function bindEvents() {
     // position. It does not leave that visit or reset its selected view.
     if (elements.editorDialog.open && state.editingTicketId && state.dialogTicket?.boardId === state.activeBoardId &&
         location.pathname.replace(/\/$/, "") === `/tickets/${state.editingTicketId}`) return;
-    if (!await confirmDiscardChanges() || !await customViews.mayLeave()) {
+    const path = location.pathname;
+    const generation = ++routeGeneration;
+    const canLeave = await confirmDiscardChanges() && await customViews.mayLeave();
+    if (generation !== routeGeneration || location.pathname !== path) return;
+    if (!canLeave) {
       if (state.editingTicketId) syncTicketUrl(state.editingTicketId, { replace: true });
       else syncBoardUrl(true);
       return;
@@ -633,17 +637,21 @@ const editorModule = createEditorModule({
   onTicketCreated: (boardId, ticket) => boardModule.onTicketCreated(boardId, ticket),
   deferBoardUpdatesDuringCreationRefresh,
   openGroup: async (groupId) => {
-    if (customViews.active) {
-      if (!await confirmDiscardChanges()) return;
-      const owner = state.activeBoardId;
-      // Group navigation owns the next URL. Closing the view ticket must not
-      // enqueue history.back() after the Group route has been selected.
-      state.skipDialogCloseSync = true;
-      elements.editorDialog.close();
-      customViews.leave();
-      restoreBoardFilters(owner);
+    const path = location.pathname;
+    const generation = ++routeGeneration;
+    const isCurrent = () => generation === routeGeneration && location.pathname === path;
+    if (customViews.active && !await confirmDiscardChanges()) return;
+    if (!isCurrent()) return;
+    let group;
+    try {
+      group = await api(`/api/groups/${groupId}`);
+    } catch (error) {
+      if (isCurrent()) throw error;
+      return;
     }
-    await boardModule.openGroup(groupId);
+    if (!isCurrent()) return;
+    customViews.leave();
+    await routerModule.showGroup(group, { writeUrl: true });
   },
   state,
   elements,
@@ -721,6 +729,8 @@ const {
 routerModule = createRouterModule(
   { state, elements, api },
   {
+    invalidateEditorOpening: editorModule.invalidateOpening,
+    linkedGroupSelection: () => boardModule.linkedGroupSelection(),
     openEditor,
     persistUiPreferences,
     refreshBoardDetail,
@@ -728,12 +738,14 @@ routerModule = createRouterModule(
     restoreBoardViewMode,
     saveBoardFilters,
     saveBoardViewMode,
+    setGroupRoute: (group) => boardModule.setGroupRoute(group),
     showToast,
   },
 );
 
 const boardModule = createBoardModule({
   buildTicketListUrl,
+  clearUnavailableGroupUrl: routerModule.clearUnavailableGroupUrl,
   clearBoardSearch,
   syncExternalUpdateScope: () => ticketUpdateHighlights.captureScope(),
   kanbanDidRender: (detail) => ticketUpdateHighlights.kanbanDidRender(detail),
