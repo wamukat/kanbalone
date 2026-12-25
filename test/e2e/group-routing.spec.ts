@@ -164,15 +164,15 @@ test("A completed Group creation does not interrupt Back while the destination i
     await navigationStarted.promise;
     await expect(submit).toBeDisabled();
     releaseCreation.resolve();
-    await expect(submit).toBeEnabled();
+    await expect(submit).not.toBeVisible();
     await expect(page).toHaveURL(firstUrl);
+    const { groups } = await (await page.request.get(groupEndpoint)).json();
+    expect(groups.map((group: { name: string }) => group.name)).toContain("New Group");
     releaseNavigation.resolve();
     await expect(page.locator(".group-name")).toHaveText(first.name);
     await page.goForward();
     await expect(page).toHaveURL(secondUrl);
     await expect(page.locator(".group-name")).toHaveText(second.name);
-    const { groups } = await (await page.request.get(groupEndpoint)).json();
-    expect(groups.map((group: { name: string }) => group.name)).toContain("New Group");
   } finally {
     releaseCreation.resolve();
     releaseNavigation.resolve();
@@ -191,9 +191,10 @@ for (const fromInbox of [false, true]) {
       const ticketUrl = `${baseUrl}/tickets/${ticket.id}`;
       const commentsUrl = `${baseUrl}/api/tickets/${ticket.id}/comments`;
       if (fromInbox) {
-        await page.request.post(commentsUrl, { data: { bodyMarkdown: "Ready for review" } });
+        expect((await page.request.post(commentsUrl, { data: { bodyMarkdown: "Ready for review" } })).ok()).toBe(true);
         const view = await page.request.post(`${baseUrl}/api/custom-views`, { data: {
-          name: "Review", scope: "all", boardIds: [], rules: [], completion: "open",
+          name: "Review", scope: "all", boardIds: [], completion: "open",
+          rules: [{ boardId: board.id, mode: "all", tagIds: [], laneMode: "all", laneIds: [] }],
           presentation: "inbox", sort: "latest_comment_asc", showBody: false, showLatestComment: false,
         } });
         expect(view.status()).toBe(201);

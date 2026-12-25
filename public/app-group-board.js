@@ -930,13 +930,17 @@ export function createGroupBoardModule(ctx) {
     if (descriptionInput instanceof HTMLTextAreaElement) descriptionInput.readOnly = true;
     try {
       if (kind === "create") {
+        const submittedName = String(data.get("name"));
         const group = /** @type {GroupView} */ (
           await ctx.sendJson(`/api/boards/${boardId}/groups`, {
             method: "POST",
-            body: { name: String(data.get("name")).trim() },
+            body: { name: submittedName.trim() },
           })
         );
-        if (!createRouteIsCurrent?.()) return;
+        if (!createRouteIsCurrent?.()) {
+          if (boardId === targetBoardId && createName === submittedName) creating = false;
+          return;
+        }
         // An SSE refresh must not supersede the read that restores title focus.
         releaseUpdates = ctx.deferBoardUpdatesDuringCreationRefresh(group.boardId);
         if (creating && targetBoardId === state.activeBoardId && state.viewMode === "group") {
