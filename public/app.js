@@ -488,6 +488,12 @@ let routeGeneration = 0;
 let boardBeforeView;
 let returningInHistory = false;
 
+function captureBoardNavigation() {
+  const path = location.pathname;
+  const generation = routeGeneration;
+  return () => generation === routeGeneration && location.pathname === path;
+}
+
 function beginBoardOverride() {
   boardModule.leaveGroupNameEdit();
   closeBoardFilterPickers();
@@ -637,11 +643,8 @@ const editorModule = createEditorModule({
   onTicketCreated: (boardId, ticket) => boardModule.onTicketCreated(boardId, ticket),
   deferBoardUpdatesDuringCreationRefresh,
   openGroup: async (groupId) => {
-    const path = location.pathname;
-    const generation = ++routeGeneration;
-    const isCurrent = () => generation === routeGeneration && location.pathname === path;
-    if (customViews.active && !await confirmDiscardChanges()) return;
-    if (!isCurrent()) return;
+    ++routeGeneration;
+    const isCurrent = captureBoardNavigation();
     let group;
     try {
       group = await api(`/api/groups/${groupId}`);
@@ -649,7 +652,11 @@ const editorModule = createEditorModule({
       if (isCurrent()) throw error;
       return;
     }
+    // The editor remains interactive during the Group lookup.
     if (!isCurrent()) return;
+    if (elements.editorDialog.open && !await confirmDiscardChanges()) return;
+    if (!isCurrent()) return;
+    if (!await customViews.mayLeave() || !isCurrent()) return;
     customViews.leave();
     await routerModule.showGroup(group, { writeUrl: true });
   },
@@ -745,6 +752,7 @@ routerModule = createRouterModule(
 
 const boardModule = createBoardModule({
   buildTicketListUrl,
+  captureBoardNavigation,
   clearUnavailableGroupUrl: routerModule.clearUnavailableGroupUrl,
   clearBoardSearch,
   syncExternalUpdateScope: () => ticketUpdateHighlights.captureScope(),

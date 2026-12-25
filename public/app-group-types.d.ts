@@ -47,6 +47,7 @@ export type GroupContext = {
   escapeHtml(value: string): string;
   api(url: string, options?: RequestInit): Promise<unknown>;
   buildTicketListUrl(groupSelection?: GroupSelection): string;
+  captureBoardNavigation(): () => boolean;
   hasActiveTicketFilters(options?: { ignoreSearch?: boolean }): boolean;
   clearBoardSearch(): Promise<void>;
   sendJson(

@@ -911,6 +911,7 @@ export function createGroupBoardModule(ctx) {
       kind = form.dataset.groupForm;
     const targetBoardId = boardId;
     const targetGroupId = addGroupId;
+    let createRouteIsCurrent = kind === "create" ? ctx.captureBoardNavigation() : null;
     const createHadFocus = kind === "create" && form.contains(document.activeElement);
     /** @type {number | null} */ let createdGroupId = null;
     let releaseUpdates;
@@ -935,6 +936,7 @@ export function createGroupBoardModule(ctx) {
             body: { name: String(data.get("name")).trim() },
           })
         );
+        if (!createRouteIsCurrent?.()) return;
         // An SSE refresh must not supersede the read that restores title focus.
         releaseUpdates = ctx.deferBoardUpdatesDuringCreationRefresh(group.boardId);
         if (creating && targetBoardId === state.activeBoardId && state.viewMode === "group") {
@@ -942,6 +944,7 @@ export function createGroupBoardModule(ctx) {
           createdGroupId = group.id;
           creating = false;
           ctx.syncBoardUrl();
+          createRouteIsCurrent = ctx.captureBoardNavigation();
         }
       } else if (kind === "description") {
         if (!await drafts.save()) return;
@@ -980,13 +983,13 @@ export function createGroupBoardModule(ctx) {
         ctx.showToast(tr("Tickets added. Some are hidden by the current filters."));
       }
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      if (!createRouteIsCurrent || createRouteIsCurrent()) error = e instanceof Error ? e.message : String(e);
     } finally {
       releaseUpdates?.();
       busy = false;
       render();
       if (membershipSaved) focusMembershipAction(targetBoardId, targetGroupId);
-      if (createHadFocus && createdGroupId !== null && targetBoardId === state.activeBoardId
+      if (createHadFocus && createRouteIsCurrent?.() && createdGroupId !== null && targetBoardId === state.activeBoardId
         && currentNameGroup()?.id === createdGroupId
         && (document.activeElement === document.body || form.contains(document.activeElement))) {
         focus('[data-group-action="rename-title"]');
