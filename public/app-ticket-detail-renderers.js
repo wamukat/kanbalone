@@ -25,7 +25,7 @@ export function createTicketDetailRenderers(ctx) {
     const group = ticket.group;
     const groupName = archivedGroup?.name === group?.name ? archivedGroupLabel : group?.name;
     const groupLink = group
-      ? `<a href="/boards/${ticket.boardId}/group" data-ticket-group="${group.id}">${ctx.escapeHtml(groupName)}</a>`
+      ? `<a href="/groups/${group.id}" data-ticket-group="${group.id}">${ctx.escapeHtml(groupName)}</a>`
       : "";
     const groupHistory = archivedGroupLabel && archivedGroup.name !== group?.name
       ? `<span class="muted">${ctx.escapeHtml(archivedGroupLabel)}</span>`

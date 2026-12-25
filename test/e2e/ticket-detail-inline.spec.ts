@@ -48,7 +48,7 @@ test("header context wraps and keeps Group navigation separate from dialog dragg
     await link.press("Enter");
     await page.locator("#ux-submit-button").click();
     await expect(page.locator("#editor-dialog")).not.toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/boards/${board.id}/group`));
+    await expect(page).toHaveURL(`${baseUrl}/groups/${group.id}`);
     const saved = await (await page.request.get(`${baseUrl}/api/tickets/${ticket.id}`)).json();
     expect(saved.bodyMarkdown).toBe("Original body");
     expect(saved.group.id).toBe(group.id);

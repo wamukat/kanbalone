@@ -12,11 +12,52 @@ export function createRouterModule(ctx, options) {
     if (kind === "tickets" && Number.isInteger(id) && id > 0) {
       return { kind: "ticket", id };
     }
+    if (kind === "groups") {
+      return { kind: "group", id: /^[1-9]\d*$/.test(rawId) && Number.isSafeInteger(id) && !rawView ? id : null };
+    }
     return { kind: "home" };
+  }
+
+  function dismissEditor() {
+    options.invalidateEditorOpening();
+    if (elements.editorDialog.open) {
+      state.skipDialogCloseSync = true;
+      elements.editorDialog.close();
+    }
+  }
+
+  async function showGroup(group, { writeUrl = false } = {}) {
+    dismissEditor();
+    options.saveBoardFilters();
+    options.saveBoardViewMode();
+    state.activeBoardId = group.boardId;
+    state.viewMode = "group";
+    options.restoreBoardFilters(group.boardId);
+    options.setGroupRoute(group);
+    options.saveBoardViewMode(group.boardId, "group");
+    if (writeUrl) syncBoardUrl();
+    await options.refreshBoardDetail({ awaitGroupLoad: true });
   }
 
   async function applyRouteFromLocation({ replace = false, isCurrent = () => true } = {}) {
     const route = readRouteFromLocation();
+
+    if (route.kind === "group") {
+      let group;
+      try {
+        if (route.id !== null) group = await api(`/api/groups/${route.id}`);
+      } catch (error) {
+        if (!isCurrent()) return;
+        if (error.status !== 404) throw error;
+      }
+      if (!isCurrent()) return;
+      if (group && state.boards.some((board) => board.id === group.boardId)) {
+        await showGroup(group);
+        return;
+      }
+      options.showToast(t("Group not found"), "error");
+      replace = true;
+    }
 
     if (route.kind === "ticket") {
       try {
@@ -50,13 +91,11 @@ export function createRouterModule(ctx, options) {
         state.viewMode = route.viewMode;
         options.saveBoardViewMode(route.id, route.viewMode);
         options.restoreBoardFilters(route.id);
+        options.setGroupRoute(route.viewMode === "group" && window.history.state?.ungrouped ? "ungrouped" : null);
         await options.refreshBoardDetail();
         if (!isCurrent()) return;
         options.persistUiPreferences();
-        if (elements.editorDialog.open) {
-          state.skipDialogCloseSync = true;
-          elements.editorDialog.close();
-        }
+        dismissEditor();
         if (replace) {
           syncBoardUrl(true);
         }
@@ -74,37 +113,46 @@ export function createRouterModule(ctx, options) {
           : state.boards[0].id;
       options.restoreBoardViewMode(state.activeBoardId);
       options.restoreBoardFilters(state.activeBoardId);
+      options.setGroupRoute(null);
       await options.refreshBoardDetail();
       if (!isCurrent()) return;
       options.persistUiPreferences();
-      if (elements.editorDialog.open) {
-        state.skipDialogCloseSync = true;
-        elements.editorDialog.close();
-      }
+      dismissEditor();
       syncBoardUrl(replace);
       return;
     }
 
     state.activeBoardId = null;
     state.viewMode = "kanban";
+    dismissEditor();
+    if (route.kind === "group") syncBoardUrl(true);
     options.persistUiPreferences();
     await options.refreshBoardDetail();
   }
 
-  function setUrl(pathname, { replace = false } = {}) {
-    if (window.location.pathname === pathname) {
+  function setUrl(pathname, { replace = false, ungrouped = false } = {}) {
+    if (window.location.pathname === pathname && Boolean(window.history.state?.ungrouped) === ungrouped) {
       return;
     }
     const method = replace ? "replaceState" : "pushState";
-    window.history[method](null, "", pathname);
+    window.history[method](ungrouped ? { ungrouped: true } : null, "", pathname);
   }
 
   function syncBoardUrl(replace = false) {
     options.saveBoardViewMode();
     const suffix = state.viewMode === "kanban" ? "" : `/${state.viewMode}`;
-    const pathname = state.activeBoardId ? `/boards/${state.activeBoardId}${suffix}` : "/";
-    setUrl(pathname, { replace });
+    const selection = options.linkedGroupSelection();
+    const pathname = typeof selection === "number" ? `/groups/${selection}`
+      : state.activeBoardId ? `/boards/${state.activeBoardId}${suffix}` : "/";
+    setUrl(pathname, { replace, ungrouped: selection === "ungrouped" });
     options.persistUiPreferences();
+  }
+
+  function clearUnavailableGroupUrl(selection) {
+    const current = selection === "ungrouped"
+      ? window.location.pathname === `/boards/${state.activeBoardId}/group` && window.history.state?.ungrouped
+      : window.location.pathname === `/groups/${selection}`;
+    if (current) syncBoardUrl(true);
   }
 
   function syncTicketUrl(ticketId, { replace = false } = {}) {
@@ -113,6 +161,8 @@ export function createRouterModule(ctx, options) {
 
   return {
     applyRouteFromLocation,
+    showGroup,
+    clearUnavailableGroupUrl,
     syncBoardUrl,
     syncTicketUrl,
   };

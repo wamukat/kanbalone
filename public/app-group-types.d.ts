@@ -47,13 +47,13 @@ export type GroupContext = {
   escapeHtml(value: string): string;
   api(url: string, options?: RequestInit): Promise<unknown>;
   buildTicketListUrl(groupSelection?: GroupSelection): string;
+  captureBoardNavigation(): () => boolean;
   hasActiveTicketFilters(options?: { ignoreSearch?: boolean }): boolean;
   clearBoardSearch(): Promise<void>;
   sendJson(
     url: string,
     options: { method: string; body: unknown },
   ): Promise<unknown>;
-  closeEditor?(): void;
   openEditor(
     id: number | null,
     mode: string,
@@ -63,9 +63,8 @@ export type GroupContext = {
   beforeGroupRender?(): void;
   afterGroupRender?(): void;
   syncExternalUpdateScope?(): void;
-  saveBoardViewMode?(): void;
-  syncViewMode(): void;
   syncBoardUrl(): void;
+  clearUnavailableGroupUrl(selection: Exclude<GroupSelection, null>): void;
   showToast(message: string, tone?: "error"): void;
   refreshBoardDetail(options?: { awaitGroupLoad?: boolean }): Promise<void>;
   deferBoardUpdatesDuringCreationRefresh(boardId: number): (() => void) | undefined;

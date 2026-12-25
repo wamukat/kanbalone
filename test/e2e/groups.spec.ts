@@ -97,6 +97,9 @@ test("Group creation keeps title focus and replays a board update received durin
     await expect.poll(() => reads).toBe(2);
     await expect(page.locator(".group-name")).toHaveText("Release");
     await expect(page.locator('[data-group-action="rename-title"]')).toBeFocused();
+    const { groups } = await (await page.request.get(`${baseUrl}/api/boards/${board.id}/groups`)).json();
+    expect(groups).toHaveLength(1);
+    await expect(page).toHaveURL(`${baseUrl}/groups/${groups[0].id}`);
   } finally { await close(); }
 });
 
@@ -392,11 +395,12 @@ test("delete confirmation keeps its original Group target across live deletion",
     const { board } = await createBoard(page.request, baseUrl, { name: "Delete race", laneNames: ["Todo"] });
     const a = await (await page.request.post(`${baseUrl}/api/boards/${board.id}/groups`, { data: { name: "Original" } })).json();
     const b = await (await page.request.post(`${baseUrl}/api/boards/${board.id}/groups`, { data: { name: "Other" } })).json();
-    await page.goto(`${baseUrl}/boards/${board.id}/group`);
+    await page.goto(`${baseUrl}/groups/${a.id}`);
     await expect(page.locator(".group-name")).toHaveText("Original");
     await page.getByRole("button", { name: "Delete empty Group", exact: true }).click();
     expect((await page.request.delete(`${baseUrl}/api/groups/${a.id}`, { headers: { "If-Match": `"${a.revision}"` } })).status()).toBe(204);
     await expect(page.locator(".group-name")).toHaveText("Other");
+    await expect(page).toHaveURL(`${baseUrl}/boards/${board.id}/group`);
     await page.locator("#ux-submit-button").click();
     await expect(page.locator("#toast")).toContainText("not found");
     expect((await page.request.get(`${baseUrl}/api/groups/${b.id}`)).status()).toBe(200);

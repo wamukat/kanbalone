@@ -220,7 +220,11 @@ function bindEvents() {
     // position. It does not leave that visit or reset its selected view.
     if (elements.editorDialog.open && state.editingTicketId && state.dialogTicket?.boardId === state.activeBoardId &&
         location.pathname.replace(/\/$/, "") === `/tickets/${state.editingTicketId}`) return;
-    if (!await confirmDiscardChanges() || !await customViews.mayLeave()) {
+    const path = location.pathname;
+    const generation = ++routeGeneration;
+    const canLeave = await confirmDiscardChanges() && await customViews.mayLeave();
+    if (generation !== routeGeneration || location.pathname !== path) return;
+    if (!canLeave) {
       if (state.editingTicketId) syncTicketUrl(state.editingTicketId, { replace: true });
       else syncBoardUrl(true);
       return;
@@ -484,6 +488,12 @@ let routeGeneration = 0;
 let boardBeforeView;
 let returningInHistory = false;
 
+function captureBoardNavigation() {
+  const path = location.pathname;
+  const generation = routeGeneration;
+  return () => generation === routeGeneration && location.pathname === path;
+}
+
 function beginBoardOverride() {
   boardModule.leaveGroupNameEdit();
   closeBoardFilterPickers();
@@ -633,17 +643,22 @@ const editorModule = createEditorModule({
   onTicketCreated: (boardId, ticket) => boardModule.onTicketCreated(boardId, ticket),
   deferBoardUpdatesDuringCreationRefresh,
   openGroup: async (groupId) => {
-    if (customViews.active) {
-      if (!await confirmDiscardChanges()) return;
-      const owner = state.activeBoardId;
-      // Group navigation owns the next URL. Closing the view ticket must not
-      // enqueue history.back() after the Group route has been selected.
-      state.skipDialogCloseSync = true;
-      elements.editorDialog.close();
-      customViews.leave();
-      restoreBoardFilters(owner);
+    ++routeGeneration;
+    const isCurrent = captureBoardNavigation();
+    let group;
+    try {
+      group = await api(`/api/groups/${groupId}`);
+    } catch (error) {
+      if (isCurrent()) throw error;
+      return;
     }
-    await boardModule.openGroup(groupId);
+    // The editor remains interactive during the Group lookup.
+    if (!isCurrent()) return;
+    if (elements.editorDialog.open && !await confirmDiscardChanges()) return;
+    if (!isCurrent()) return;
+    if (!await customViews.mayLeave() || !isCurrent()) return;
+    customViews.leave();
+    await routerModule.showGroup(group, { writeUrl: true });
   },
   state,
   elements,
@@ -721,6 +736,8 @@ const {
 routerModule = createRouterModule(
   { state, elements, api },
   {
+    invalidateEditorOpening: editorModule.invalidateOpening,
+    linkedGroupSelection: () => boardModule.linkedGroupSelection(),
     openEditor,
     persistUiPreferences,
     refreshBoardDetail,
@@ -728,12 +745,15 @@ routerModule = createRouterModule(
     restoreBoardViewMode,
     saveBoardFilters,
     saveBoardViewMode,
+    setGroupRoute: (group) => boardModule.setGroupRoute(group),
     showToast,
   },
 );
 
 const boardModule = createBoardModule({
   buildTicketListUrl,
+  captureBoardNavigation,
+  clearUnavailableGroupUrl: routerModule.clearUnavailableGroupUrl,
   clearBoardSearch,
   syncExternalUpdateScope: () => ticketUpdateHighlights.captureScope(),
   kanbanDidRender: (detail) => ticketUpdateHighlights.kanbanDidRender(detail),

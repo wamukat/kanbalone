@@ -515,13 +515,14 @@ export function createTicketDetailModule(ctx) {
     if (!(target instanceof Element) || state.dialogMode !== "view") {
       return;
     }
+    const groupLink = target.closest("[data-ticket-group]");
+    if (groupLink && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
     if (target.closest("[data-ticket-add-to-group]")) { await addToGroup(); return; }
     if (hasUnsavedBody() && target.closest("[data-ticket-group], [data-ticket-body-tab], [data-refresh-remote-ticket], [data-detail-edit], [data-detail-state-action]")) {
       event.preventDefault();
       if (!await ctx.confirmDiscardChanges()) return;
       resetInlineEdit();
     }
-    const groupLink = target.closest("[data-ticket-group]");
     if (groupLink) { event.preventDefault(); ctx.openGroup?.(Number(groupLink.getAttribute("data-ticket-group"))).catch(error => ctx.showToast(error.message, "error")); return; }
     if (target.closest('#link-change-request-button')) { await changeRequestLinks.add(); return; }
     const unlink = target.closest('[data-unlink-change-request]');

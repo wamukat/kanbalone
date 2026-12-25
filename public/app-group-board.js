@@ -49,6 +49,7 @@ export function createGroupBoardModule(ctx) {
   /** @type {number | null} */ let boardId = null;
   /** @type {GroupSummary[]} */ let groups = [];
   /** @type {GroupSelection} */ let selectedId = null;
+  /** @type {GroupSelection} */ let linkedSelection = null;
   /** @type {GroupSelection} */ let loadedSelection = null;
   /** @type {GroupView | null} */ let selected = null;
   /** @type {GroupTicket[]} */ let tickets = [];
@@ -235,6 +236,7 @@ export function createGroupBoardModule(ctx) {
     boardId = nextBoardId;
     groups = [];
     selectedId = null;
+    linkedSelection = null;
     loadedSelection = null;
     loadedFilterUrl = "";
     ticketLoadError = "";
@@ -303,8 +305,7 @@ export function createGroupBoardModule(ctx) {
         : nextGroups.some((group) => group.id === nextSelectedId);
       if (
         !selectionExists &&
-        !drafts.view.descriptionEditing &&
-        !adding
+        (linkedSelection !== null || (!drafts.view.descriptionEditing && !adding))
       )
         nextSelectedId = firstGroupId ?? (nextUngroupedCount ? "ungrouped" : null);
       /** @type {GroupTicket[]} */ let nextTickets = [];
@@ -361,6 +362,11 @@ export function createGroupBoardModule(ctx) {
       groups = nextSelected ? nextGroups.map(group => group.id === nextSelected.id ? nextSelected : group) : nextGroups;
       ungroupedTicketCount = nextUngroupedCount;
       selectedId = loadedSelection = nextSelectedId;
+      if (linkedSelection !== null && linkedSelection !== nextSelectedId) {
+        const unavailable = linkedSelection;
+        linkedSelection = null;
+        ctx.clearUnavailableGroupUrl(unavailable);
+      }
       selected = nextSelected;
       drafts.restore(nextSelectedId);
       receiveTickets(nextTickets);
@@ -394,22 +400,23 @@ export function createGroupBoardModule(ctx) {
     return isCurrentTicketScope() && selectedId === (ticket.groupId ?? "ungrouped")
       && ctx.hasActiveTicketFilters() && !matchingIds.has(ticket.id);
   }
-  /** @param {number} id */
-  async function openGroup(id) {
-    const group = /** @type {GroupView} */ (await ctx.api(`/api/groups/${id}`));
-    ctx.closeEditor?.();
-    state.activeBoardId = group.boardId;
-    if (selectedId !== group.id) leaveGroupNameEdit();
-    if (boardId !== group.boardId) reset(group.boardId);
-    selectedId = group.id;
-    all = !group.isActive || all;
+  /** @param {GroupSelection} id */
+  function selectGroup(id) {
+    if (selectedId !== id) leaveGroupNameEdit();
+    selectedId = linkedSelection = id;
     adding = false;
     drafts.hide();
-    state.viewMode = "group";
-    ctx.saveBoardViewMode?.();
-    ctx.syncViewMode();
-    ctx.syncBoardUrl();
-    await ctx.refreshBoardDetail({ awaitGroupLoad: true });
+    expanded = false;
+  }
+
+  /** @param {Pick<GroupView, "id" | "isActive"> | "ungrouped" | null} group */
+  function setGroupRoute(group) {
+    ++generation;
+    groupLoadAbort?.abort();
+    if (boardId !== state.activeBoardId) reset(state.activeBoardId);
+    selectGroup(group === "ungrouped" ? group : group?.id ?? null);
+    all = group !== null && group !== "ungrouped" && (!group.isActive || all);
+    creating = false;
   }
   /** @param {number} id @param {GroupTicket[]} [source] */
   const related = (id, source = tickets) => relatedTickets(id, source);
@@ -722,11 +729,8 @@ export function createGroupBoardModule(ctx) {
       return;
     }
     if (button.dataset.selectGroup) {
-      leaveGroupNameEdit();
-      selectedId = button.dataset.selectGroup === "ungrouped" ? "ungrouped" : Number(button.dataset.selectGroup);
-      adding = false;
-      drafts.hide();
-      expanded = false;
+      selectGroup(button.dataset.selectGroup === "ungrouped" ? "ungrouped" : Number(button.dataset.selectGroup));
+      ctx.syncBoardUrl();
       await load();
       return;
     }
@@ -760,8 +764,10 @@ export function createGroupBoardModule(ctx) {
     switch (button.dataset.groupAction) {
       case "active":
         all = false;
-        if (selectedId !== "ungrouped" && !groups.find((g) => g.id === selectedId)?.isActive)
-          selectedId = null;
+        if (selectedId !== "ungrouped" && !groups.find((g) => g.id === selectedId)?.isActive) {
+          selectGroup(null);
+          ctx.syncBoardUrl();
+        }
         await load();
         return;
       case "all":
@@ -871,8 +877,13 @@ export function createGroupBoardModule(ctx) {
                 headers: { "If-Match": `"${deleting.revision}"` },
               });
               drafts.forget(deleting.id);
-              selectedId = null;
-              await load();
+              if (deleting.boardId === state.activeBoardId && state.viewMode === "group") {
+                if (selectedId === deleting.id) {
+                  selectedId = null;
+                  drafts.hide();
+                }
+                await load();
+              }
             },
           });
           return;
@@ -900,6 +911,7 @@ export function createGroupBoardModule(ctx) {
       kind = form.dataset.groupForm;
     const targetBoardId = boardId;
     const targetGroupId = addGroupId;
+    let createRouteIsCurrent = kind === "create" ? ctx.captureBoardNavigation() : null;
     const createHadFocus = kind === "create" && form.contains(document.activeElement);
     /** @type {number | null} */ let createdGroupId = null;
     let releaseUpdates;
@@ -918,17 +930,26 @@ export function createGroupBoardModule(ctx) {
     if (descriptionInput instanceof HTMLTextAreaElement) descriptionInput.readOnly = true;
     try {
       if (kind === "create") {
+        const submittedName = String(data.get("name"));
         const group = /** @type {GroupView} */ (
           await ctx.sendJson(`/api/boards/${boardId}/groups`, {
             method: "POST",
-            body: { name: String(data.get("name")).trim() },
+            body: { name: submittedName.trim() },
           })
         );
+        if (!createRouteIsCurrent?.()) {
+          if (boardId === targetBoardId && createName === submittedName) creating = false;
+          return;
+        }
         // An SSE refresh must not supersede the read that restores title focus.
         releaseUpdates = ctx.deferBoardUpdatesDuringCreationRefresh(group.boardId);
-        selectedId = group.id;
-        createdGroupId = group.id;
-        creating = false;
+        if (creating && targetBoardId === state.activeBoardId && state.viewMode === "group") {
+          selectGroup(group.id);
+          createdGroupId = group.id;
+          creating = false;
+          ctx.syncBoardUrl();
+          createRouteIsCurrent = ctx.captureBoardNavigation();
+        }
       } else if (kind === "description") {
         if (!await drafts.save()) return;
       } else if (kind === "members") {
@@ -966,13 +987,13 @@ export function createGroupBoardModule(ctx) {
         ctx.showToast(tr("Tickets added. Some are hidden by the current filters."));
       }
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      if (!createRouteIsCurrent || createRouteIsCurrent()) error = e instanceof Error ? e.message : String(e);
     } finally {
       releaseUpdates?.();
       busy = false;
       render();
       if (membershipSaved) focusMembershipAction(targetBoardId, targetGroupId);
-      if (createHadFocus && createdGroupId !== null && targetBoardId === state.activeBoardId
+      if (createHadFocus && createRouteIsCurrent?.() && createdGroupId !== null && targetBoardId === state.activeBoardId
         && currentNameGroup()?.id === createdGroupId
         && (document.activeElement === document.body || form.contains(document.activeElement))) {
         focus('[data-group-action="rename-title"]');
@@ -1043,6 +1064,7 @@ export function createGroupBoardModule(ctx) {
   });
   /** @param {number} id */
   const isActiveGroup = (id) => state.viewMode === "group" && boardId === state.activeBoardId && selectedId === id;
-  return { renderGroupBoard, openGroup, isActiveGroup, captureTicketAnchor, restoreTicketAnchor, leaveGroupNameEdit, isFilteredOutTicket,
+  return { renderGroupBoard, setGroupRoute, isActiveGroup, captureTicketAnchor, restoreTicketAnchor, leaveGroupNameEdit, isFilteredOutTicket,
+    linkedGroupSelection: () => state.viewMode === "group" && boardId === state.activeBoardId ? linkedSelection : null,
     renderedScope: () => renderedViewScope, selectedGroupScope: () => selectedId, captureEditorTicketFocus, focusEditorTicket };
 }
