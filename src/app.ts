@@ -23,6 +23,7 @@ import {
   sanitizeStringArray,
   setErrorHandler,
 } from "./route-helpers.js";
+import { registerActivityRoutes } from "./routes/activity.js";
 import { registerGroupRoutes } from "./routes/groups.js";
 import { registerImplementationRecordRoutes } from "./routes/implementation-records.js";
 import { registerAttachmentRoutes } from "./routes/attachments.js";
@@ -165,6 +166,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     serializeTicketSummaries,
   });
 
+  registerActivityRoutes(app, db.sqlite);
   registerWebRoutes(app, db.sqlite);
 
   setErrorHandler(app);

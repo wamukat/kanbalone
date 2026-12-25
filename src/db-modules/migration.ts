@@ -326,6 +326,16 @@ export function migrate(sqlite: Database.Database): void {
       sqlite.exec(`ALTER TABLE ${table} ADD COLUMN updater TEXT`);
     }
   }
+  sqlite.exec(`
+    CREATE INDEX IF NOT EXISTS activity_logs_created_id_idx
+    ON activity_logs(created_at, id);
+
+    CREATE INDEX IF NOT EXISTS activity_logs_board_created_id_idx
+    ON activity_logs(board_id, created_at, id);
+
+    CREATE INDEX IF NOT EXISTS activity_logs_updater_created_id_idx
+    ON activity_logs(updater, created_at, id) WHERE updater IS NOT NULL;
+  `);
   migrateLaneCompletion(sqlite);
   migrateCompletionTime(sqlite);
   migrateTicketArchiveVersion(sqlite);

@@ -16,6 +16,17 @@ curl -fsS http://127.0.0.1:3000/api/tickets/42/activity
 
 コメントの削除や外部Issueの再取得など、本文なしで実行できる操作は、任意で `updater` だけを含むJSONを送れます。既存のパラメーターとヘッダーは引き続き使用します。一括操作で生成される履歴には同じ更新者が記録されます。コメントの `updater` は投稿時の値です。編集時の更新者はチケットの履歴に記録されます。更新者が未記録の過去データでは `null` が返ります。対象操作は [OpenAPI](https://github.com/wamukat/kanbalone/blob/main/docs/openapi.yaml) を参照してください。
 
+## 複数のチケットのアクティビティを取得する
+
+```bash
+curl -fsSG http://127.0.0.1:3000/api/activity \
+  --data-urlencode 'boardId=3' \
+  --data-urlencode 'updater=レビュー担当' \
+  --data-urlencode 'limit=50'
+```
+
+ボードや操作者で絞り込む必要がなければ、対応するパラメーターを省略します。チケットが移動した後も、履歴に記録されたボードで絞り込めます。操作者は記録された名前と完全に一致させます。レスポンスには履歴が新しい順に並び、選べる操作者と、続きがある場合は `nextCursor` が含まれます。続きを取得するときは、同じ絞り込み条件でその値を `cursor` に渡します。省略された本文を読むには、`subjectTicketId` と履歴の `id` を指定して1件分を取得します。
+
 ## 操作履歴を取得する
 
 ```bash

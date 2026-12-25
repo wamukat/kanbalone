@@ -16,6 +16,17 @@ curl -fsS http://127.0.0.1:3000/api/tickets/42/activity
 
 For a history-writing operation that can run without a body, such as deleting a comment or refreshing a remote issue, send an optional JSON object containing just `updater`. Existing parameters and headers still apply. For bulk changes, each resulting activity entry records the same updater. A comment's `updater` records its creation value. The ticket activity records the updater of each edit separately. Historical records without an updater return `null`. See [OpenAPI](https://github.com/wamukat/kanbalone/blob/main/docs/openapi.yaml) for the supported operations.
 
+## Read activity across tickets
+
+```bash
+curl -fsSG http://127.0.0.1:3000/api/activity \
+  --data-urlencode 'boardId=3' \
+  --data-urlencode 'updater=Reviewer' \
+  --data-urlencode 'limit=50'
+```
+
+Omit either filter to include every board or updater. The board is the one recorded on the entry, even if the ticket later moves. The updater filter matches the recorded name exactly. The response includes compact activity entries ordered newest first, the available updater names, and a `nextCursor` for older entries. Pass that cursor as `cursor` with the same filters. A null cursor means you reached the end. For an entry with deferred text, use the single-entry endpoint with its `subjectTicketId` and activity `id`.
+
 ## Read ticket activity
 
 ```bash
