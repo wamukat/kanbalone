@@ -3,7 +3,7 @@ import { icon } from "./icons.js";
 import { renderPriorityBadge } from "./app-priority.js";
 import { renderRemoteProviderBadge, renderRemoteRefLink, isChangeRequest } from "./app-remote-provider.js";
 import { renderTag } from "./app-tags.js";
-import { historyMessage, renderHistoryDetails } from "./app-ticket-history.js";
+import { activityMessage, renderHistoryDetails } from "./app-ticket-history.js";
 
 const REMOTE_STALE_THRESHOLD_MS = 24 * 60 * 60 * 1000;
 const MAX_BODY_DIFF_CELLS = 40000;
@@ -171,34 +171,12 @@ export function createTicketDetailRenderers(ctx) {
               <time datetime="${ctx.escapeHtml(item.entry.createdAt)}">${new Date(item.entry.createdAt).toLocaleString(getLocale())}</time>
               <bdi class="record-updater">${ctx.escapeHtml(item.entry.updater ?? t("Unrecorded"))}</bdi>
             </div>
-            <div class="activity-message">${ctx.escapeHtml(historyMessage(item.entry, formatActivityMessage(item.entry)))}</div>
+            <div class="activity-message">${ctx.escapeHtml(activityMessage(item.entry))}</div>
             ${renderHistoryDetails(item.entry, currentComments, ctx.escapeHtml)}
           </article>
         `;
       })
       .join("");
-  }
-
-  function formatActivityMessage(entry) {
-    if (typeof entry.details?.taskNumber === "number") {
-      const number = entry.details.taskNumber;
-      if (entry.action === "task_created") return t("Added Task #{number}", { number });
-      if (entry.action === "task_deleted") return t("Deleted Task #{number}", { number });
-      if (entry.action === "task_updated") {
-        if (typeof entry.details.done === "boolean" && typeof entry.details.previousDone === "boolean"
-            && entry.details.done !== entry.details.previousDone) {
-          if (entry.details.bodyChanged === true) {
-            return t(entry.details.done ? "Completed Task #{number} and updated its text" : "Reopened Task #{number} and updated its text", { number });
-          }
-          return t(entry.details.done ? "Completed Task #{number}" : "Reopened Task #{number}", { number });
-        }
-        return t("Updated Task #{number}", { number });
-      }
-    }
-    if (entry.action === "ticket_moved_board" && typeof entry.details?.toBoardName === "string" && typeof entry.details?.toLaneName === "string") {
-      return t("Moved to {board} / {lane}", { board: entry.details.toBoardName, lane: entry.details.toLaneName });
-    }
-    return t(entry.message);
   }
 
   function renderRemoteBody(bodyHtml) {

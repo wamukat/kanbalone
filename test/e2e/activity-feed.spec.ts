@@ -1,0 +1,150 @@
+import { expect, test } from "@playwright/test";
+import { createBoard, createTicket, showCurrentTicket, startTestApp } from "./helpers.js";
+
+test("Activity opens from both entries and keeps filters, loaded rows and position when reviewing a ticket", async ({ page }) => {
+  const { app, baseUrl, close } = await startTestApp(page);
+  try {
+    const source = await createBoard(page.request, baseUrl, { name: "Delivery", laneNames: ["Todo", "Review"] });
+    const target = await createBoard(page.request, baseUrl, { name: "Planning", laneNames: ["Ready"] });
+    const ticket = await createTicket(page.request, baseUrl, source.board.id, {
+      laneId: source.lanes[0].id, title: "Review the release", updater: "Codex",
+    });
+    const archived = await createTicket(page.request, baseUrl, target.board.id, {
+      laneId: target.lanes[0].id, title: "Removed ticket", updater: "Claude",
+    });
+    const deleteResult = await app.inject({
+      method: "DELETE", url: `/api/tickets/${archived.id}`, payload: { updater: "Claude" },
+    });
+    expect(deleteResult.statusCode).toBe(204);
+    for (let i = 0; i < 50; i++) {
+      const result = await app.inject({
+        method: "POST", url: `/api/tickets/${ticket.id}/comments`, payload: { bodyMarkdown: `Completed step ${i}`, updater: "Codex" },
+      });
+      expect(result.statusCode).toBe(201);
+    }
+    const moved = await app.inject({
+      method: "POST", url: `/api/tickets/${ticket.id}/move`,
+      payload: { boardId: target.board.id, laneId: target.lanes[0].id, updater: "Codex" },
+    });
+    expect(moved.statusCode).toBe(200);
+    const groupResult = await app.inject({
+      method: "POST", url: `/api/boards/${target.board.id}/groups`, payload: { name: "Release planning" },
+    });
+    expect(groupResult.statusCode).toBe(201);
+    const groupId = groupResult.json().id;
+    const membership = { ticketIds: [ticket.id], groupId };
+    const membershipUrl = `/api/boards/${target.board.id}/group-memberships`;
+    const preview = await app.inject({ method: "POST", url: membershipUrl + "/preview", payload: membership });
+    expect(preview.statusCode).toBe(200);
+    const saved = await app.inject({
+      method: "PATCH", url: membershipUrl, payload: { ...membership, expectedToken: preview.json().expectedToken },
+    });
+    expect(saved.statusCode).toBe(200);
+
+    const originalBoard = `${baseUrl}/boards/${source.board.id}`;
+    const scoped = `${baseUrl}/activity?boardId=${source.board.id}`;
+    const filtered = scoped + "&updater=Codex";
+    const feed = page.getByRole("region", { name: "Activity" });
+    const boardSelect = feed.getByLabel("Board");
+    const operatorSelect = feed.getByLabel("Operator");
+    const rows = feed.locator("[data-activity-entry]");
+    const modal = page.locator("#editor-dialog");
+
+    await page.goto(originalBoard);
+    await page.locator("#board-activity-link").click();
+    await expect(page).toHaveURL(scoped);
+    await expect(feed.getByRole("columnheader")).toHaveText(["Time", "Operator", "Action taken", "Ticket"]);
+    await expect(boardSelect).toHaveValue(String(source.board.id));
+
+    await page.locator("#activity-nav-link").click();
+    await expect(page).toHaveURL(`${baseUrl}/activity`);
+    await operatorSelect.selectOption("Claude");
+    await expect(rows).toHaveCount(2);
+    await expect(feed.getByRole("columnheader", { name: "Board", exact: true })).toBeVisible();
+    await expect(rows.first()).toContainText(target.board.name);
+    await expect(rows.first()).toContainText("Removed ticket");
+    await expect(rows.getByRole("link")).toHaveCount(0);
+
+    await boardSelect.selectOption(String(source.board.id));
+    await expect(feed.getByRole("status")).toHaveText("No activity matches these filters.");
+    await operatorSelect.selectOption("Codex");
+    await expect(page).toHaveURL(filtered);
+    await page.reload();
+    await expect(operatorSelect).toHaveValue("Codex");
+    await expect(rows).toHaveCount(50);
+    await feed.getByRole("button", { name: "Load earlier activity" }).click();
+    await expect(rows).toHaveCount(51);
+    const oldest = rows.last().getByRole("link");
+    await expect(oldest).toBeFocused();
+    const scroll = await feed.evaluate(el => el.scrollTop);
+    expect(scroll).toBeGreaterThan(0);
+    await oldest.press("Enter");
+    await showCurrentTicket(page);
+    await expect(page.locator("#editor-header-title")).toHaveText(ticket.title);
+    await expect(page).toHaveURL(`${baseUrl}/tickets/${ticket.id}`);
+
+    await page.locator("#comment-compose-toggle").click();
+    const draft = page.locator("#comment-body");
+    await draft.fill("Keep my draft");
+    await page.goBack();
+    await expect(page.locator("#ux-title")).toHaveText("Discard changes?");
+    await page.locator("#ux-cancel-button").click();
+    await expect(page).toHaveURL(`${baseUrl}/tickets/${ticket.id}`);
+    await expect(draft).toHaveValue("Keep my draft");
+    await page.getByRole("button", { name: "Back to activity", exact: true }).click();
+    await page.locator("#ux-submit-button").click();
+    await expect(modal).toBeHidden();
+    await expect(page).toHaveURL(filtered);
+    await expect(rows).toHaveCount(51);
+    await expect(oldest).toBeFocused();
+    expect(await feed.evaluate(el => el.scrollTop)).toBe(scroll);
+    const comments = await app.inject(`/api/tickets/${ticket.id}/comments`);
+    expect(comments.json().comments).toHaveLength(50);
+
+    await page.goForward();
+    await showCurrentTicket(page);
+    await modal.locator(`[data-ticket-group="${groupId}"]`).click();
+    await expect(page).toHaveURL(`${baseUrl}/groups/${groupId}`);
+    await expect(page.locator("#board-title")).toHaveText(target.board.name);
+    await expect(page).toHaveTitle("Planning — Kanbalone");
+    await expect(page.locator(`[data-group-ticket="${ticket.id}"]`)).toBeVisible();
+  } finally {
+    await close();
+  }
+});
+
+test("An older activity response cannot replace the selected board filter", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  let releaseResponse!: () => void;
+  const release = new Promise<void>(resolve => { releaseResponse = resolve; });
+  try {
+    const source = await createBoard(page.request, baseUrl, { name: "First", laneNames: ["Todo"] });
+    const target = await createBoard(page.request, baseUrl, { name: "Second", laneNames: ["Todo"] });
+    await createTicket(page.request, baseUrl, source.board.id, { laneId: source.lanes[0].id, title: "Earlier response" });
+    await createTicket(page.request, baseUrl, target.board.id, { laneId: target.lanes[0].id, title: "Current response" });
+    let startResponse!: () => void;
+    const started = new Promise<void>(resolve => { startResponse = resolve; });
+    await page.route(url => url.pathname === "/api/activity" && url.searchParams.get("boardId") === String(source.board.id), async route => {
+      const response = await route.fetch();
+      startResponse();
+      await release;
+      await route.fulfill({ response });
+    });
+
+    await page.goto(`${baseUrl}/activity`);
+    const feed = page.getByRole("region", { name: "Activity" });
+    const board = feed.getByLabel("Board");
+    const rows = feed.locator("[data-activity-entry]");
+    await expect(rows).toHaveCount(2);
+    await board.selectOption(String(source.board.id));
+    await started;
+    await board.selectOption(String(target.board.id));
+    await expect(rows).toHaveText([/Current response/]);
+    releaseResponse();
+    await expect(rows).toHaveText([/Current response/]);
+    await expect(page).toHaveURL(`${baseUrl}/activity?boardId=${target.board.id}`);
+  } finally {
+    releaseResponse();
+    await close();
+  }
+});

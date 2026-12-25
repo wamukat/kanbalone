@@ -36,6 +36,46 @@ export function historyMessage(entry, fallback) {
   return labels[fields[0]] ? t(labels[fields[0]]) : fallback;
 }
 
+export function activityMessage(entry) {
+  return historyMessage(entry, formatActivityMessage(entry));
+}
+
+function formatActivityMessage(entry) {
+  if (typeof entry.details?.taskNumber === "number") {
+    const number = entry.details.taskNumber;
+    if (entry.action === "task_created") return t("Added Task #{number}", { number });
+    if (entry.action === "task_deleted") return t("Deleted Task #{number}", { number });
+    if (entry.action === "task_updated") {
+      if (typeof entry.details.done === "boolean" && typeof entry.details.previousDone === "boolean"
+          && entry.details.done !== entry.details.previousDone) {
+        if (entry.details.bodyChanged === true) {
+          return t(entry.details.done ? "Completed Task #{number} and updated its text" : "Reopened Task #{number} and updated its text", { number });
+        }
+        return t(entry.details.done ? "Completed Task #{number}" : "Reopened Task #{number}", { number });
+      }
+      return t("Updated Task #{number}", { number });
+    }
+  }
+  if (entry.action === "ticket_moved_board" && typeof entry.details?.toBoardName === "string" && typeof entry.details?.toLaneName === "string") {
+    return t("Moved to {board} / {lane}", { board: entry.details.toBoardName, lane: entry.details.toLaneName });
+  }
+  return t(entry.message);
+}
+
+export function activityLaneChange(entry) {
+  const details = entry.details ?? {};
+  const changes = details.changes;
+  if (details.changeVersion === 1) {
+    const lane = changes?.lane;
+    if (lane && Object.keys(changes).length === 1 && isReference(lane.before) && isReference(lane.after)) {
+      return [lane.before.label, lane.after.label];
+    }
+  } else if (entry.action === "ticket_transitioned" && isText(details.fromLaneName) && isText(details.toLaneName)) {
+    return [details.fromLaneName, details.toLaneName];
+  }
+  return null;
+}
+
 export function renderHistoryDetails(entry, currentComments, escape) {
   const details = entry.details ?? {};
   const action = entry.action;

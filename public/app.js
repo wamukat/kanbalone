@@ -8,6 +8,7 @@ import { api, createSendJson } from "./app-api.js";
 import { createBoardEventsModule } from "./app-board-events.js";
 import { createTicketUpdateHighlights } from "./app-ticket-update-highlights.js";
 import { createBoardModule } from "./app-board.js";
+import { createActivity, isActivityPath, isPlainLinkClick } from "./app-activity.js";
 import { createCustomViews } from "./app-custom-views.js";
 import { createDialogModule, isDialogBackdrop } from "./app-dialogs.js";
 import { getAppElements } from "./app-elements.js";
@@ -116,11 +117,16 @@ function bindEvents() {
   });
   elements.sidebarToggleButton.addEventListener("click", toggleSidebar);
   elements.sidebarReopenButton.addEventListener("click", toggleSidebar);
+  for (const link of [document.querySelector("#activity-nav-link"), document.querySelector("#board-activity-link")]) {
+    link.addEventListener("click", event => {
+      if (!isPlainLinkClick(event)) return;
+      event.preventDefault();
+      void navigateToActivity(link.pathname + link.search, { focus: true });
+    });
+  }
   elements.newBoardButton.addEventListener("click", async () => {
-    if (customViews.active) {
-      if (!await customViews.mayLeave()) return;
-      await returnToBoard();
-    }
+    if (customViews.active && !await customViews.mayLeave()) return;
+    if (customViews.active || activity.active) await returnToBoard();
     createBoard();
   });
   elements.newSidebarTagButton.addEventListener("click", createTag);
@@ -220,12 +226,13 @@ function bindEvents() {
     // position. It does not leave that visit or reset its selected view.
     if (elements.editorDialog.open && state.editingTicketId && state.dialogTicket?.boardId === state.activeBoardId &&
         location.pathname.replace(/\/$/, "") === `/tickets/${state.editingTicketId}`) return;
-    const path = location.pathname;
+    const path = location.pathname + location.search;
     const generation = ++routeGeneration;
     const canLeave = await confirmDiscardChanges() && await customViews.mayLeave();
-    if (generation !== routeGeneration || location.pathname !== path) return;
+    if (generation !== routeGeneration || location.pathname + location.search !== path) return;
     if (!canLeave) {
-      if (state.editingTicketId) syncTicketUrl(state.editingTicketId, { replace: true });
+      if (state.editingTicketId && activity.active && path === activity.path) history.forward();
+      else if (state.editingTicketId) syncTicketUrl(state.editingTicketId, { replace: true });
       else syncBoardUrl(true);
       return;
     }
@@ -294,6 +301,7 @@ async function selectBoard(boardId) {
     if (!await customViews.mayLeave()) return;
     customViews.leave();
   }
+  activity.leave();
   ++routeGeneration;
   saveBoardFilters();
   saveBoardViewMode();
@@ -359,12 +367,13 @@ function collapseCompletionTickets(laneId, count = 5) {
 
 async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLanes = false } = {}) {
   ticketUpdateHighlights.captureScope();
-  if (customViews.active) {
+  if (customViews.active || activity.active) {
     const owner = state.activeBoardId;
     if (elements.editorDialog.open && owner) {
-      const marker = customViews.origin;
+      const marker = customViews.active ? customViews.origin : activity.path;
       const board = await api(`/api/boards/${owner}`);
-      if (customViews.active && customViews.origin === marker && owner === state.activeBoardId && elements.editorDialog.open) {
+      const sameView = customViews.active ? customViews.origin === marker : activity.path === marker;
+      if (sameView && owner === state.activeBoardId && elements.editorDialog.open) {
         state.boardDetail = { ...board, tickets: [] };
       }
     }
@@ -495,6 +504,7 @@ function captureBoardNavigation() {
 }
 
 function beginBoardOverride() {
+  activity.leave();
   boardModule.leaveGroupNameEdit();
   closeBoardFilterPickers();
   editorModule.invalidateOpening();
@@ -523,6 +533,7 @@ function endBoardOverride() {
 
 async function returnToBoard() {
   customViews.leave();
+  activity.leave();
   await refreshBoards();
   syncBoardUrl(true);
   document.querySelector('.board-button[aria-current="page"], #new-board-button')?.focus();
@@ -534,6 +545,33 @@ async function applyRouteFromLocation(options) {
   const path = location.pathname;
   const viewRoute = /^\/inbox\/(new|[1-9]\d*)\/?$/.exec(path);
   const ticketRoute = /^\/tickets\/([1-9]\d*)\/?$/.exec(path);
+  const historyActivity = ticketRoute && history.state?.activityFrom;
+  const activityRoute = isActivityPath(path) ? path + location.search
+    : typeof historyActivity === "string" && isActivityPath(historyActivity) ? historyActivity : "";
+  if (activityRoute) {
+    const href = path + location.search;
+    const rowId = history.state?.activityRow;
+    closeEditorForActivity();
+    customViews.leave();
+    const entering = !activity.active;
+    const entered = activity.enter(activityRoute);
+    const isCurrent = captureBoardNavigation();
+    await entered;
+    if (!isCurrent() || location.pathname + location.search !== href) return;
+    if (ticketRoute) {
+      activity.restoreOrigin(rowId);
+      await openActivityTicket(Number(ticketRoute[1]), { fromHistory: true });
+    } else if (entering) {
+      activity.focusHeading();
+    } else {
+      activity.focusReturn();
+    }
+    return;
+  }
+  if (activity.active) {
+    closeEditorForActivity();
+    activity.leave();
+  }
   const historyView = ticketRoute && history.state?.customViewId;
   if (viewRoute || historyView) {
     const viewId = viewRoute ? (viewRoute[1] === "new" ? null : Number(viewRoute[1])) : Number(historyView);
@@ -554,7 +592,68 @@ async function applyRouteFromLocation(options) {
   return routerModule.applyRouteFromLocation({ ...options, isCurrent: () => generation === routeGeneration && location.pathname === path });
 }
 
+function closeEditorForActivity() {
+  editorModule.invalidateOpening();
+  if (elements.editorDialog.open) {
+    state.skipDialogCloseSync = true;
+    elements.editorDialog.close();
+  }
+}
+
+async function navigateToActivity(path, { focus = false } = {}) {
+  ++routeGeneration;
+  const isCurrent = captureBoardNavigation();
+  if (!await confirmDiscardChanges() || !await customViews.mayLeave() || !isCurrent()) return;
+  closeBoardFilterPickers();
+  closeEditorForActivity();
+  customViews.leave();
+  const sameUrl = location.pathname + location.search === path;
+  if (!sameUrl) history.pushState(null, "", path);
+  returningInHistory = false;
+  const entered = activity.enter(path, { refresh: focus && sameUrl });
+  const enteredCurrent = captureBoardNavigation();
+  await entered;
+  if (focus && enteredCurrent()) activity.focusHeading();
+}
+
+async function openActivityTicket(ticketId, { fromHistory = false } = {}) {
+  if (!activity.active) return;
+  const feed = activity.path;
+  const href = location.pathname + location.search;
+  ++routeGeneration;
+  const ownsNavigation = captureBoardNavigation();
+  const isCurrent = () => ownsNavigation() && activity.path === feed && location.pathname + location.search === href;
+  const previous = { activeBoardId: state.activeBoardId, boardDetail: state.boardDetail };
+  try {
+    const ticket = await api(`/api/tickets/${ticketId}`);
+    if (!isCurrent()) return;
+    const board = await api(`/api/boards/${ticket.boardId}`);
+    if (!isCurrent()) return;
+    state.activeBoardId = ticket.boardId;
+    state.boardDetail = { ...board, tickets: [] };
+    await openEditor(ticketId, "view", null, null, isCurrent);
+  } catch (error) {
+    if (!isCurrent()) return;
+    Object.assign(state, previous);
+    if (error.status === 404) activity.markUnavailable(ticketId);
+    if (fromHistory) history.replaceState(null, "", feed);
+    activity.focusReturn();
+    showToast(error.message, "error");
+  }
+}
+
 function syncBoardUrl(replace = false) {
+  if (activity.active) {
+    if (!location.pathname.startsWith("/tickets/") || returningInHistory) return;
+    if (!replace && history.state?.returnToActivity) {
+      returningInHistory = true;
+      history.back();
+    } else {
+      history.replaceState(null, "", activity.path);
+      activity.focusReturn();
+    }
+    return;
+  }
   if (customViews.active) {
     if (!replace && !returningInHistory && history.state?.returnToCustomView && location.pathname.startsWith("/tickets/")) {
       returningInHistory = true;
@@ -566,6 +665,18 @@ function syncBoardUrl(replace = false) {
 }
 
 function syncTicketUrl(ticketId, options) {
+  if (activity.active) {
+    const path = `/tickets/${ticketId}`;
+    if (location.pathname === path && history.state?.activityFrom === activity.path) return;
+    const linked = history.state?.activityFrom === activity.path && location.pathname.startsWith("/tickets/");
+    const replace = options?.replace || linked;
+    history[replace ? "replaceState" : "pushState"]({
+      activityFrom: activity.path,
+      activityRow: activity.rowId,
+      returnToActivity: linked ? history.state.returnToActivity : !replace,
+    }, "", path);
+    return;
+  }
   if (customViews.active) {
     const linked = location.pathname.startsWith("/tickets/") && history.state?.customViewId === customViews.id;
     return customViews.setPath(`/tickets/${ticketId}`, options?.replace || linked, {
@@ -620,15 +731,15 @@ const {
     refreshTicketTasks: () => editorModule.refreshTicketTasks(),
     checkTicketVisitUpdate: () => editorModule.checkTicketVisitUpdate(),
     flowNeedsRefresh: () => {
-      if (state.viewMode === "flow" && !customViews.active) boardModule.flowLoading(state.activeBoardId);
+      if (state.viewMode === "flow" && !customViews.active && !activity.active) boardModule.flowLoading(state.activeBoardId);
     },
-    isFlowActive: () => state.viewMode === "flow" && !customViews.active,
+    isFlowActive: () => state.viewMode === "flow" && !customViews.active && !activity.active,
   },
 );
 
 const ticketUpdateHighlights = createTicketUpdateHighlights({
   state, elements, api,
-  scopeKey: () => state.activeBoardId && !customViews.active
+  scopeKey: () => state.activeBoardId && !customViews.active && !activity.active
     ? JSON.stringify([state.activeBoardId, state.viewMode, buildTicketListUrl(),
       state.viewMode === "group" ? boardModule.selectedGroupScope() : null])
     : null,
@@ -637,9 +748,9 @@ const ticketUpdateHighlights = createTicketUpdateHighlights({
 const editorModule = createEditorModule({
   focusRecoveredTicket: (id) => customViews.active ? elements.searchInput.focus() : boardModule.focusRecoveredTicket(id),
   isActiveGroup: (groupId) => boardModule.isActiveGroup(groupId),
-  isCustomView: () => customViews.active,
-  captureEditorOrigin: () => customViews.active ? customViews.origin : boardModule.captureEditorOrigin(),
-  restoreEditorOrigin: (version) => customViews.active ? Boolean(version?.viewId) : boardModule.restoreEditorOrigin(version),
+  isCustomView: () => customViews.active || activity.active,
+  captureEditorOrigin: () => activity.active ? null : customViews.active ? customViews.origin : boardModule.captureEditorOrigin(),
+  restoreEditorOrigin: (version) => activity.active || (customViews.active ? Boolean(version?.viewId) : boardModule.restoreEditorOrigin(version)),
   onTicketCreated: (boardId, ticket) => boardModule.onTicketCreated(boardId, ticket),
   deferBoardUpdatesDuringCreationRefresh,
   openGroup: async (groupId) => {
@@ -658,6 +769,7 @@ const editorModule = createEditorModule({
     if (!isCurrent()) return;
     if (!await customViews.mayLeave() || !isCurrent()) return;
     customViews.leave();
+    activity.leave();
     await routerModule.showGroup(group, { writeUrl: true });
   },
   state,
@@ -669,7 +781,8 @@ const editorModule = createEditorModule({
   openConfirmDialog,
   prepareEditorDialogPosition,
   refreshBoardDetail,
-  flushPendingBoardRefreshAfterDialogClose: () => customViews.active ? customViews.returned() : flushPendingBoardRefreshAfterDialogClose(),
+  flushPendingBoardRefreshAfterDialogClose: () => activity.active ? undefined
+    : customViews.active ? customViews.returned() : flushPendingBoardRefreshAfterDialogClose(),
   sendJson,
   showToast,
   syncBoardUrl,
@@ -809,6 +922,16 @@ const customViews = createCustomViews({
   api, sendJson, escapeHtml, elements, state, showToast, confirmAndRun,
   beginBoardOverride, endBoardOverride, returnToBoard, requestCloseEditor, confirmDiscardChanges,
   openEditor: (ticketId, isCurrent) => openEditor(ticketId, "view", null, null, isCurrent),
+});
+
+const activity = createActivity({
+  api, escapeHtml, state,
+  begin: beginBoardOverride,
+  end: endBoardOverride,
+  navigate: navigateToActivity,
+  openTicket: openActivityTicket,
+  requestCloseEditor,
+  editorOpen: () => elements.editorDialog.open,
 });
 
 main().catch((error) => {
