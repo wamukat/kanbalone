@@ -1,6 +1,12 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { createBoard, createCompletionLane, createTicket, showCurrentTicket, startTestApp } from "./helpers.js";
 
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>(done => { resolve = done; });
+  return { promise, resolve };
+}
+
 async function createGroup(request: APIRequestContext, baseUrl: string, boardId: number, name: string) {
   const response = await request.post(`${baseUrl}/api/boards/${boardId}/groups`, { data: { name } });
   expect(response.status()).toBe(201);
@@ -98,8 +104,8 @@ test("A slow Group route does not override a newer browser navigation", async ({
     await expect(page.locator(".group-name")).toHaveText(second.name);
 
     const apiUrl = `${baseUrl}/api/groups/${first.id}`;
-    const pending = Promise.withResolvers<void>();
-    const released = Promise.withResolvers<void>();
+    const pending = deferred();
+    const released = deferred();
     await page.route(apiUrl, async route => {
       pending.resolve();
       await released.promise;
@@ -125,8 +131,8 @@ test("A slow Group route does not override a newer browser navigation", async ({
 
 test("A completed Group creation does not interrupt Back while the destination is loading", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
-  const releaseCreation = Promise.withResolvers<void>();
-  const releaseNavigation = Promise.withResolvers<void>();
+  const releaseCreation = deferred();
+  const releaseNavigation = deferred();
   try {
     const { board } = await createBoard(page.request, baseUrl, { name: "Delivery board", laneNames: ["Todo"] });
     const first = await createGroup(page.request, baseUrl, board.id, "First Group");
@@ -140,7 +146,7 @@ test("A completed Group creation does not interrupt Back while the destination i
     await page.getByRole("button", { name: "Add Group", exact: true }).click();
     await page.getByLabel("Group name", { exact: true }).fill("New Group");
 
-    const creationSaved = Promise.withResolvers<void>();
+    const creationSaved = deferred();
     await page.route(groupEndpoint, async route => {
       if (route.request().method() !== "POST") {
         await route.continue();
@@ -151,7 +157,7 @@ test("A completed Group creation does not interrupt Back while the destination i
       await releaseCreation.promise;
       await route.fulfill({ response });
     });
-    const navigationStarted = Promise.withResolvers<void>();
+    const navigationStarted = deferred();
     await page.route(`${baseUrl}/api/groups/${first.id}`, async route => {
       navigationStarted.resolve();
       await releaseNavigation.promise;
@@ -183,7 +189,7 @@ test("A completed Group creation does not interrupt Back while the destination i
 for (const fromInbox of [false, true]) {
   test(`Group navigation checks drafts written during the lookup ${fromInbox ? "from Inbox" : "from a ticket"}`, async ({ page }) => {
     const { baseUrl, close } = await startTestApp(page);
-    const releaseLookup = Promise.withResolvers<void>();
+    const releaseLookup = deferred();
     try {
       const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Delivery board", laneNames: ["Todo"] });
       const group = await createGroup(page.request, baseUrl, board.id, "First Group");
@@ -204,7 +210,7 @@ for (const fromInbox of [false, true]) {
         await page.goto(ticketUrl);
       }
       await showCurrentTicket(page);
-      const lookupStarted = Promise.withResolvers<void>();
+      const lookupStarted = deferred();
       await page.route(`${baseUrl}/api/groups/${group.id}`, async route => {
         lookupStarted.resolve();
         await releaseLookup.promise;
