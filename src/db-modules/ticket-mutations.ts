@@ -44,6 +44,7 @@ import {
 export {
   bulkArchiveTickets,
   bulkMoveTickets,
+  bulkSetTicketPriority,
   bulkTransitionTickets,
 } from "./ticket-bulk-mutations.js";
 export {
@@ -85,6 +86,12 @@ export type MoveTicketInput = {
 export type BulkMoveTicketsInput = MoveTicketInput & {
   sourceBoardId: Id;
   ticketIds: Id[];
+};
+
+export type BulkSetTicketPriorityInput = {
+  boardId: Id;
+  tickets: Array<{ id: Id; expectedPriority: number }>;
+  priority: number;
 };
 
 export type PositionTicketInput = {

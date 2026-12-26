@@ -85,6 +85,16 @@ curl -s -X POST http://127.0.0.1:3000/api/boards/3/tickets/bulk-transition \
   }'
 ```
 
+## Change the priority of several tickets
+
+Read the current priorities, then send each ticket ID with its observed priority. A `409 STALE_BULK_PRIORITY` means at least one selected ticket has moved, been deleted, or changed priority. Review the current selection before retrying. Successful responses include `tickets` and `changedTicketIds`.
+
+```bash
+curl -sS -X POST http://127.0.0.1:3000/api/boards/3/tickets/bulk-priority \
+  -H 'content-type: application/json' \
+  --data '{"tickets":[{"id":4,"expectedPriority":1},{"id":5,"expectedPriority":2}],"priority":3}'
+```
+
 ## Archive Ticket
 
 Read the ticket and capture its response `ETag` first.

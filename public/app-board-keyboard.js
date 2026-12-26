@@ -283,7 +283,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
   }
 
   async function moveFromOrigin(element) {
-    if (laneMoveOpening || !state.boardNavigationReady || state.boardNavigationLoading || listModule.isMovePending()) return;
+    if (laneMoveOpening || !state.boardNavigationReady || state.boardNavigationLoading || listModule.isWritePending()) return;
     laneMoveOpening = true;
     const target = { ...context(), id: identity(element) };
     try {

@@ -57,6 +57,7 @@ import {
 } from "./db-modules/ticket-tag-reasons.js";
 import {
   bulkMoveTickets as bulkMoveTicketRecords,
+  bulkSetTicketPriority as bulkSetTicketPriorityRecords,
   bulkArchiveTickets as bulkArchiveTicketRecords,
   bulkTransitionTickets as bulkTransitionTicketRecords,
   createTicket as createTicketRecord,
@@ -66,6 +67,7 @@ import {
   transitionTicket as transitionTicketRecord,
   updateTicket as updateTicketRecord,
   type BulkMoveTicketsInput,
+  type BulkSetTicketPriorityInput,
   type BulkArchiveTicketsInput,
   type BulkTransitionTicketsInput,
   type CreateTicketInput,
@@ -396,6 +398,10 @@ export class KanbanDb {
 
   bulkMoveTickets(input: BulkMoveTicketsInput, affected?: TicketMutationTarget[]): TicketSummaryView[] {
     return bulkMoveTicketRecords(this.sqlite, input, this.now.bind(this), affected);
+  }
+
+  bulkSetTicketPriority(input: BulkSetTicketPriorityInput) {
+    return bulkSetTicketPriorityRecords(this.sqlite, input, this.now.bind(this));
   }
 
   reorderLaneTickets(laneId: Id, ticketIds: Id[]) {

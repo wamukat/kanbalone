@@ -9,6 +9,7 @@ export default {
   "Enter an updater of 1 to 80 valid Unicode characters, with at least one non-whitespace character and no control characters.": "更新者は1〜80文字で入力してください。空白のみの値や制御文字は使えません。",
   "ticket list changed; restart pagination": "一覧が更新されました。もう一度操作してください。",
   "Resource changed; reload and review before retrying": "内容が更新されました。再読み込みして内容を確認してからやり直してください。",
+  "Selected tickets or priorities changed. Review the list before trying again.": "選択したチケットまたは優先度が変更されました。一覧を確認してからやり直してください。",
   "Invalid ticket page response": "一覧を取得できませんでした。もう一度操作してください。",
   "Repeated ticket page cursor": "一覧を取得できませんでした。もう一度操作してください。",
   "Board not found": "ボードが見つかりません。", "Ticket not found": "チケットが見つかりません。",

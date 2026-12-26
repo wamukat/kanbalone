@@ -1790,6 +1790,61 @@ paths:
           $ref: "#/components/responses/Error"
         "500": { $ref: "#/components/responses/Error" }
 
+  /api/boards/{boardId}/tickets/bulk-priority:
+    post:
+      summary: Set the priority of selected tickets
+      description: Applies the new priority atomically. Every ticket must still belong to the board and match its expectedPriority. Any mismatch returns 409 and leaves all tickets unchanged. Tickets already at the requested priority do not get new activity or timestamps.
+      operationId: bulkSetTicketPriority
+      parameters:
+        - $ref: '#/components/parameters/BoardId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              unevaluatedProperties: false
+              type: object
+              required: [tickets, priority]
+              properties:
+                tickets:
+                  type: array
+                  minItems: 1
+                  description: Targets with unique ticket IDs and their last observed priorities
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [id, expectedPriority]
+                    properties:
+                      id: { type: integer, minimum: 1 }
+                      expectedPriority: { type: integer, enum: [1, 2, 3, 4] }
+                priority:
+                  type: integer
+                  enum: [1, 2, 3, 4]
+                  description: Priority from 1 (low) to 4 (urgent)
+                updater:
+                  $ref: '#/components/schemas/OperationUpdater'
+      responses:
+        '200':
+          description: Ticket summaries and IDs of changed tickets in request order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tickets, changedTicketIds]
+                properties:
+                  tickets:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TicketSummary'
+                  changedTicketIds:
+                    type: array
+                    items: { type: integer, minimum: 1 }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/OriginForbidden' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '500': { $ref: '#/components/responses/Error' }
+
   /api/lanes/{laneId}/tickets/reorder:
     post:
       summary: Reorder a subset of non-archived tickets within one lane

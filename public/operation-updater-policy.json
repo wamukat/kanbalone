@@ -14,6 +14,7 @@
     "/api/boards/:boardId/tickets/bulk-transition": ["POST"],
     "/api/boards/:boardId/tickets/bulk-archive": ["POST"],
     "/api/boards/:boardId/tickets/bulk-move": ["POST"],
+    "/api/boards/:boardId/tickets/bulk-priority": ["POST"],
     "/api/boards/:boardId/groups": ["POST"],
     "/api/groups/:groupId": ["PATCH", "DELETE"],
     "/api/boards/:boardId/group-memberships": ["PATCH", "PUT"],

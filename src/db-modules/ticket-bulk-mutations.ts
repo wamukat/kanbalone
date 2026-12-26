@@ -1,6 +1,6 @@
 import { clearGroupForBoardMove } from "./groups.js";
 import type Database from "better-sqlite3";
-import { OperationError } from "./operation-error.js";
+import { missingResource, OperationError } from "./operation-error.js";
 import { laneCompletion } from "./lane-completion.js";
 import { archiveWriteConflict, changeTicketArchive } from "./ticket-archive.js";
 
@@ -23,9 +23,39 @@ import {
 import type {
   BulkArchiveTicketsInput,
   BulkMoveTicketsInput,
+  BulkSetTicketPriorityInput,
   BulkTransitionTicketsInput,
 } from "./ticket-mutations.js";
 import type { LaneRow, TicketMutationTarget, TicketSummaryView } from "../types.js";
+
+export function bulkSetTicketPriority(sqlite: Database.Database, input: BulkSetTicketPriorityInput, now: Now) {
+  const { boardId, priority } = input;
+  const expected = new Map(input.tickets.map(ticket => [ticket.id, ticket.expectedPriority]));
+  const ids = [...expected.keys()];
+  if (ids.length === 0 || ids.length !== input.tickets.length) {
+    throw new OperationError("Provide a nonempty selection with unique ticket IDs", 400);
+  }
+  return sqlite.transaction(() => {
+    if (!sqlite.prepare("SELECT 1 FROM boards WHERE id = ?").get(boardId)) throw missingResource("Board");
+    const rows = getTicketRowsForBoard(sqlite, boardId, ids);
+    if (rows.length !== ids.length || rows.some(row => row.priority !== expected.get(row.id))) {
+      throw new OperationError("Selected tickets or priorities changed. Review the list before trying again.", 409, "STALE_BULK_PRIORITY");
+    }
+    const byId = new Map(rows.map(row => [row.id, row]));
+    const changedTicketIds = ids.filter(id => byId.get(id)!.priority !== priority);
+    if (changedTicketIds.length) {
+      const updatedAt = now();
+      const update = sqlite.prepare("UPDATE tickets SET priority = ?, updated_at = ? WHERE id = ?");
+      for (const id of changedTicketIds) {
+        update.run(priority, updatedAt, id);
+        const changes = { priority: { before: byId.get(id)!.priority, after: priority } };
+        addTicketActivity(sqlite, now, boardId, id, "ticket_updated", "Ticket updated", historyDetails(changes));
+      }
+      touchBoard(sqlite, boardId, updatedAt);
+    }
+    return { tickets: listTicketSummariesByIds(sqlite, boardId, ids), changedTicketIds };
+  }).immediate();
+}
 
 export function bulkMoveTickets(
   sqlite: Database.Database,

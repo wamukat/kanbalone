@@ -67,6 +67,63 @@ function update(boardId: number, affectedTicketIds?: number[], origin?: string) 
   };
 }
 
+test("bulk priority updates are atomic and publish only committed changes", { timeout: 20000 }, async t => {
+  const { app, db, watch, write } = fixture(t);
+  const { board, lanes: [lane] } = db.createBoard({ name: "Priorities" });
+  const other = db.createBoard({ name: "Other" });
+  const create = (title: string, priority: number, isArchived = false) => db.createTicket({
+    boardId: board.id, laneId: lane.id, title, priority, isArchived,
+  });
+  const first = create("First", 2);
+  const second = create("Second", 1, true);
+  const unchanged = create("Already high", 3);
+  const outside = db.createTicket({ boardId: other.board.id, laneId: other.lanes[0].id, title: "Outside" });
+  const url = `/api/boards/${board.id}/tickets/bulk-priority`;
+  const target = ({ id, priority }: { id: number; priority: number }) => ({ id, expectedPriority: priority });
+  const tickets = [second, unchanged, first].map(target);
+  const readActivity = async (id: number) => (await write("GET", `/api/tickets/${id}/activity`, 200)).json().activity;
+  const historyBefore = await readActivity(first.id);
+  const address = await app.listen({ host: "127.0.0.1", port: 0 });
+  const events = await watch(address, board.id);
+
+  await write("POST", url, 400, { tickets: [], priority: 3 });
+  await write("POST", url, 400, { tickets, priority: 5 });
+  await write("POST", url, 400, { tickets: [target(first), { id: first.id, expectedPriority: 3 }], priority: 3 });
+  await write("POST", `/api/boards/${other.board.id + 99}/tickets/bulk-priority`, 404, { tickets, priority: 3 });
+  const stale = await write("POST", url, 409, { tickets: [target(first), { id: second.id, expectedPriority: 4 }], priority: 3 });
+  assert.equal(stale.json().code, "STALE_BULK_PRIORITY");
+  await write("POST", url, 409, { tickets: [target(first), target(outside)], priority: 3 });
+  assert.equal(db.getTicket(first.id)?.priority, 2);
+  assert.deepEqual(await readActivity(first.id), historyBefore);
+
+  db.sqlite.exec(`CREATE TRIGGER fail_priority_history BEFORE INSERT ON activity_logs
+    WHEN NEW.action = 'ticket_updated' AND NEW.ticket_id = ${first.id}
+    BEGIN SELECT RAISE(ABORT, 'fixture write failed'); END`);
+  await write("POST", url, 500, { tickets, priority: 3 });
+  assert.equal(db.getTicket(first.id)?.priority, 2);
+  assert.equal(db.getTicket(second.id)?.priority, 1);
+  assert.deepEqual(await readActivity(first.id), historyBefore);
+  db.sqlite.exec("DROP TRIGGER fail_priority_history");
+
+  const saved = await write("POST", url, 200, { tickets, priority: 3, updater: "Bulk triage" }, firstOrigin);
+  assert.deepEqual(saved.json().changedTicketIds, [second.id, first.id]);
+  assert.deepEqual(saved.json().tickets.map(({ id, priority }: { id: number; priority: number }) => [id, priority]), [
+    [second.id, 3], [unchanged.id, 3], [first.id, 3],
+  ]);
+  assert.equal(db.getTicket(second.id)?.isArchived, true);
+  assert.equal(db.getTicket(unchanged.id)?.updatedAt, unchanged.updatedAt);
+  for (const ticket of [second, first]) {
+    const [entry] = await readActivity(ticket.id);
+    assert.equal(entry.action, "ticket_updated");
+    assert.equal(entry.updater, "Bulk triage");
+    assert.deepEqual(entry.details.changes, { priority: { before: ticket.priority, after: 3 } });
+  }
+  assert.deepEqual((await write("POST", url, 200, { tickets: saved.json().tickets.map(target), priority: 3 })).json().changedTicketIds, []);
+  assert.equal((await readActivity(first.id)).length, historyBefore.length + 1);
+  await write("DELETE", `/api/boards/${board.id}`, 204);
+  assert.deepEqual(await events(), [update(board.id, [first.id, second.id], firstOrigin), { event: "board_deleted", boardId: board.id }]);
+});
+
 test("board stream reports committed relationship changes and omits preview, conflict, and rollback", { timeout: 20000 }, async t => {
   const { app, db, watch, write } = fixture(t);
   const { board, lanes: [lane] } = db.createBoard({ name: "Relationships", laneNames: ["Todo"] });

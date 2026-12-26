@@ -48,9 +48,9 @@ export function getListTickets(tickets, sort = null) {
 export function createListBoardModule(ctx, options) {
   const { state, elements } = ctx;
   const { hasActiveTicketFilters, renderEmptyState, renderTicketStatusIcons } = options;
-  const listSelection = createListSelectionModule(ctx, onMovePendingChange);
+  const listSelection = createListSelectionModule(ctx, onWritePendingChange);
   const contextMenu = createListContextMenu({ listSelection, ctx, restoreFocus: restoreContextFocus });
-  const moveOrigins = new Map();
+  const writeOrigins = new Map();
   let listModel = null;
   let listSort = null;
   let listWindow = null;
@@ -253,7 +253,7 @@ export function createListBoardModule(ctx, options) {
   }
 
   function handleListBoardClick(event) {
-    if (listSelection.isMovePending()) return;
+    if (listSelection.isWritePending()) return;
     const menuTrigger = event.target.closest("[data-list-context-trigger]");
     if (menuTrigger) {
       openContextMenu(event, true);
@@ -339,7 +339,7 @@ export function createListBoardModule(ctx, options) {
   }
 
   function handleListBoardChange(event) {
-    if (listSelection.isMovePending()) return;
+    if (listSelection.isWritePending()) return;
     const ticketCheckbox = event.target.closest("[data-list-ticket-id]");
     if (ticketCheckbox && elements.listBoard.contains(ticketCheckbox)) {
       listSelection.handleListTicketSelection(ticketCheckbox);
@@ -363,24 +363,24 @@ export function createListBoardModule(ctx, options) {
     else if (!focusTicket(origin.ticketId, { scroll: false })) elements.searchInput.focus({ preventScroll: true });
   }
 
-  function onMovePendingChange(owner, pending) {
-    if (pending) {
+  function onWritePendingChange(owner, message) {
+    if (message) {
       const focused = document.activeElement;
       const row = focused?.closest("[data-list-row-ticket-id]");
       if (row && elements.listBoard.contains(row)) {
-        moveOrigins.set(owner, {
+        writeOrigins.set(owner, {
           boardId: owner,
           ticketId: Number(row.dataset.listRowTicketId),
           useTrigger: focused.matches("[data-list-context-trigger]"),
         });
       }
-      ctx.syncMovePending();
-      ctx.showToast(tr("Moving tickets…"));
+      ctx.syncWritePending();
+      ctx.showToast(message);
       return;
     }
-    ctx.syncMovePending();
-    const origin = moveOrigins.get(owner);
-    moveOrigins.delete(owner);
+    ctx.syncWritePending();
+    const origin = writeOrigins.get(owner);
+    writeOrigins.delete(owner);
     if (origin && state.activeBoardId === owner && state.viewMode === "list"
       && document.activeElement === document.body && !document.querySelector("dialog[open]")) {
       const trigger = origin.useTrigger && revealTicket(origin.ticketId)?.querySelector("[data-list-context-trigger]");
@@ -414,7 +414,7 @@ export function createListBoardModule(ctx, options) {
   }
 
   function handleListBoardKeydown(event) {
-    if (listSelection.isMovePending()) return;
+    if (listSelection.isWritePending()) return;
     if (!event.defaultPrevented && !event.isComposing && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey
       && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))
       && event.target.matches(".list-ticket-link, [data-list-ticket-id], [data-list-context-trigger]")) {
@@ -430,7 +430,7 @@ export function createListBoardModule(ctx, options) {
 
   return {
     closeContextMenu: () => contextMenu.close(true),
-    isMovePending: listSelection.isMovePending,
+    isWritePending: listSelection.isWritePending,
     getOrderedTicketIds,
     focusTicket,
     revealTicket,

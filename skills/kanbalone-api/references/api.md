@@ -146,6 +146,7 @@ Read/update/delete:
 | `POST /api/tickets/:ticketId/move` | Destination `boardId`, `laneId` | Ticket. A missing destination board returns 404. |
 | `POST /api/boards/:boardId/tickets/bulk-transition` | `ticketIds`, destination `laneName` | `{tickets}` summaries. |
 | `POST /api/boards/:boardId/tickets/bulk-move` | `ticketIds`, destination `boardId`, `laneId` | `{tickets}` summaries. A missing destination board returns 400. |
+| `POST /api/boards/:boardId/tickets/bulk-priority` | `tickets` with unique `{id, expectedPriority}` entries, new `priority` | `{tickets, changedTicketIds}` in request order. Any stale target or priority returns 409 without writes. |
 | `POST /api/boards/:boardId/tickets/bulk-archive` | `ticketIds`, `isArchived` | `{tickets}` summaries. This operation has no per-ticket archive guard. |
 | `POST /api/lanes/:laneId/tickets/reorder` | `ticketIds` prefix or `[]` | `{tickets}` summaries of all unarchived lane tickets. |
 
