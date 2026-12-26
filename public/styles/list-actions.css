@@ -76,6 +76,10 @@
 
 .list-row:hover .list-context-trigger,
 .list-row:focus-within .list-context-trigger,
+.group-ticket-row:hover .list-context-trigger,
+.group-ticket-row:focus-within .list-context-trigger,
+.ticket-card:hover .list-context-trigger,
+.ticket-card:focus-within .list-context-trigger,
 .list-context-trigger[aria-expanded="true"] {
   opacity: 1;
 }

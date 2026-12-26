@@ -38,6 +38,8 @@ export default {
   "Matching Groups: {count}": "候補 {count}件",
   "No matching Groups": "一致するグループがありません",
   "Add these tickets to “{name}”?": "表示中のチケットを「{name}」に追加しますか？",
+  "Add {count} tickets to “{name}”?": "{count} 件を「{name}」に追加しますか？",
+  "{selected} selected · {related} additional parent/child tickets": "選択した {selected} 件と関連する親子チケット {related} 件",
   "Ticket relationships or Group membership changed. Cancel and review again.": "親子関係またはグループ所属が変わりました。キャンセルして確認し直してください。",
   "Link saved, but the view could not refresh. Reload to continue.": "紐づけの変更は保存されましたが、表示を更新できませんでした。再読み込みしてください。",
 

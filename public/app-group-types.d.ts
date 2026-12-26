@@ -61,6 +61,7 @@ export type GroupContext = {
     group?: { id: number; name: string },
   ): Promise<void>;
   beforeGroupRender?(): void;
+  closeTicketContextMenu?(): void;
   afterGroupRender?(): void;
   syncExternalUpdateScope?(): void;
   syncBoardUrl(): void;
@@ -105,6 +106,7 @@ export type GroupViewState = GroupSearchState & {
   showArchived: boolean;
   openOnly?: boolean;
   matchingIds?: ReadonlySet<number>;
+  actionSelection?: readonly number[];
   boardIdDigits?: number;
   referenceCount?: number;
   hasFilters?: boolean;

@@ -19,7 +19,7 @@ export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
     close();
     const { snapshot, tickets, lanes, canMoveToAnotherBoard } = context;
     const root = document.createElement("div");
-    const heading = tickets.length === 1 ? tickets[0].shortRef : tr("{count} selected", { count: tickets.length });
+    const heading = tickets.length === 1 ? (tickets[0].shortRef ?? `#${tickets[0].id}`) : tr("{count} selected", { count: tickets.length });
     const menu = panel(heading);
     const title = document.createElement("div");
     title.className = "list-context-heading";
@@ -36,7 +36,9 @@ export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
     function run(action) {
       close(true);
       if (!listSelection.confirmSelection(snapshot)) return;
-      Promise.resolve(action()).catch(error => ctx.showToast(error.message, "error"));
+      Promise.resolve(action()).catch(error => ctx.showToast(error.message, "error")).finally(() => {
+        if (!active && document.activeElement === document.body && !document.querySelector("dialog[open]")) restoreFocus(origin, trigger);
+      });
     }
 
     if (tickets.length === 1) {
@@ -91,6 +93,9 @@ export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
       button.disabled = current;
       if (current) button.setAttribute("aria-label", `${label} (${tr("Current")})`);
       priorityMenu.append(button);
+    }
+    if (context.canAddToGroup) {
+      menu.append(item(tr("Add to Group…"), () => run(() => listSelection.addSelectionToGroup(context))));
     }
 
     const archived = tickets.filter(ticket => ticket.isArchived).length;

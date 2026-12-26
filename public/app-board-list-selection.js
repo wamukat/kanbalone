@@ -1,9 +1,16 @@
 import { t as tr } from "./app-i18n.js";
 import { requestTicketRestore } from "./app-ticket-restore.js";
-export function createListSelectionModule(ctx, onWritePendingChange) {
+import { chooseTicketGroup } from "./app-ticket-group-membership.js";
+
+export function canAddTicketsToGroup(tickets) {
+  return tickets.length > 0 && tickets.every(ticket => !ticket.isArchived && ticket.groupId == null);
+}
+
+export function createListSelectionModule(ctx, onWritePendingChange, group) {
   const { state } = ctx;
   let rangeAnchor = null;
   const pendingWriteBoards = new Set();
+  let choosingGroup = false;
 
   function isWritePending() {
     return pendingWriteBoards.has(state.activeBoardId);
@@ -13,7 +20,7 @@ export function createListSelectionModule(ctx, onWritePendingChange) {
     pendingWriteBoards.add(boardId);
     try {
       onWritePendingChange(boardId, message);
-      await write();
+      return await write();
     } finally {
       pendingWriteBoards.delete(boardId);
       onWritePendingChange(boardId);
@@ -21,22 +28,44 @@ export function createListSelectionModule(ctx, onWritePendingChange) {
   }
 
   function matchedTickets() {
-    return state.viewMode === "list" && state.boardNavigationReady && state.boardDetail?.board.id === state.activeBoardId
-      ? state.boardDetail.tickets : [];
+    if (!state.boardNavigationReady || state.boardDetail?.board.id !== state.activeBoardId) return [];
+    if (state.viewMode === "group") return group().actionTickets();
+    return ["list", "kanban"].includes(state.viewMode) ? state.boardDetail.tickets : [];
   }
 
-  function selectionSnapshot() {
+  function selectedIds() {
+    if (state.viewMode === "group") return group().actionSelection();
+    return state.selectedListTicketIds;
+  }
+
+  function setSelection(ids) {
+    if (state.viewMode === "group") group().setActionSelection(ids);
+    else state.selectedListTicketIds = ids;
+  }
+
+  function renderSelection() {
+    if (state.viewMode === "group") group().renderActionSelection();
+    else ctx.renderBoardDetail();
+  }
+
+  function selectionScope() {
+    return state.viewMode === "group" ? group().selectedGroupScope() : null;
+  }
+
+  function selectionSnapshot(singleTicketId) {
     const matches = new Set(matchedTickets().map(ticket => ticket.id));
-    const selection = state.selectedListTicketIds;
+    const selection = singleTicketId === undefined ? selectedIds() : null;
     return {
-      boardId: state.activeBoardId, selection, filters: JSON.stringify(state.filters),
-      ticketIds: selection.filter(id => matches.has(id)),
+      boardId: state.activeBoardId, viewMode: state.viewMode, scope: selectionScope(),
+      selection, filters: JSON.stringify(state.filters),
+      ticketIds: (selection ?? [singleTicketId]).filter(id => matches.has(id)),
     };
   }
 
   function isCurrentSelection(snapshot) {
-    return state.activeBoardId === snapshot.boardId && state.viewMode === "list"
-      && state.selectedListTicketIds === snapshot.selection && JSON.stringify(state.filters) === snapshot.filters;
+    return state.activeBoardId === snapshot.boardId && state.viewMode === snapshot.viewMode
+      && selectionScope() === snapshot.scope && (snapshot.selection === null || selectedIds() === snapshot.selection)
+      && JSON.stringify(state.filters) === snapshot.filters;
   }
 
   function confirmSelection(snapshot) {
@@ -47,8 +76,8 @@ export function createListSelectionModule(ctx, onWritePendingChange) {
   }
 
   async function refreshAfterSelection(snapshot) {
-    if (isCurrentSelection(snapshot)) state.selectedListTicketIds = [];
-    if (state.activeBoardId === snapshot.boardId) await ctx.refreshBoardDetail();
+    if (snapshot.selection !== null && isCurrentSelection(snapshot)) setSelection([]);
+    if (state.activeBoardId === snapshot.boardId) await ctx.refreshBoardDetail({ awaitGroupLoad: true });
   }
 
   async function updateSelectedListArchive(isArchived, snapshot = selectionSnapshot()) {
@@ -60,6 +89,12 @@ export function createListSelectionModule(ctx, onWritePendingChange) {
     if (ticketIds.length === 0) {
       return;
     }
+    const message = isArchived ? tr("Archiving tickets…") : tr("Restoring tickets…");
+    await runPendingWrite(boardId, message, () => commitArchive(isArchived, snapshot, ticketIds));
+  }
+
+  async function commitArchive(isArchived, snapshot, ticketIds) {
+    const { boardId } = snapshot;
     let updated;
     try {
       const path = `/api/boards/${boardId}/tickets/bulk-archive`;
@@ -342,21 +377,77 @@ export function createListSelectionModule(ctx, onWritePendingChange) {
 
   function contextForTicket(ticketId) {
     if (isWritePending() || !matchedTickets().some(ticket => ticket.id === ticketId)) return null;
-    if (!state.selectedListTicketIds.includes(ticketId)) updateTicketSelectionForContext(ticketId);
-    const snapshot = selectionSnapshot();
+    if (state.viewMode === "kanban") return contextForSingleTicket(ticketId);
+    if (!selectedIds().includes(ticketId)) {
+      setSelection([ticketId]);
+      rememberRangeAnchor(ticketId);
+      renderSelection();
+    }
+    return actionContext(selectionSnapshot());
+  }
+
+  function contextForSingleTicket(ticketId) {
+    if (isWritePending()) return null;
+    const snapshot = selectionSnapshot(ticketId);
+    return snapshot.ticketIds.length ? actionContext(snapshot) : null;
+  }
+
+  function actionContext(snapshot = selectionSnapshot()) {
     const ids = new Set(snapshot.ticketIds);
     const tickets = matchedTickets().filter(ticket => ids.has(ticket.id));
     return {
-      snapshot, tickets,
+      snapshot, tickets, canAddToGroup: canAddTicketsToGroup(tickets),
       lanes: state.boardDetail.lanes,
       canMoveToAnotherBoard: state.boards.some(board => board.id !== snapshot.boardId),
     };
   }
 
-  function updateTicketSelectionForContext(ticketId) {
-    state.selectedListTicketIds = [ticketId];
-    rememberRangeAnchor(ticketId);
-    ctx.renderBoardDetail();
+  async function addSelectionToGroup({ snapshot, canAddToGroup } = actionContext()) {
+    if (choosingGroup || isWritePending() || document.querySelector("dialog[open]") || !canAddToGroup
+      || !confirmSelection(snapshot)) return;
+    if (snapshot.ticketIds.length > 100) {
+      ctx.showToast(tr("Select up to 100 tickets to add to a Group at once."), "error");
+      return;
+    }
+    choosingGroup = true;
+    let stored = false;
+    const { boardId, ticketIds } = snapshot;
+    const canAdd = () => {
+      if (!isCurrentSelection(snapshot)) return false;
+      const current = actionContext(snapshot);
+      return current.canAddToGroup && current.tickets.length === ticketIds.length;
+    };
+    try {
+      await chooseTicketGroup(ctx, {
+        boardId, ticketIds, canAdd, showImpact: true,
+        async save(path, body) {
+          return runPendingWrite(boardId, tr("Adding tickets to Group…"), async () => {
+            if (snapshot.viewMode === "group") group().retainUngrouped();
+            try {
+              await ctx.sendJson(path, { method: "PATCH", body });
+              stored = true;
+            } catch (error) {
+              if (error.status >= 400 && error.status < 500) throw error;
+              // A failed response does not establish whether the selection was saved.
+              if (state.activeBoardId === boardId) await ctx.refreshBoardDetail({ awaitGroupLoad: true }).catch(() => {});
+              return {
+                title: tr("Group addition result unknown"),
+                message: tr("Reload and check Group membership before trying again."),
+              };
+            }
+            try {
+              await refreshAfterSelection(snapshot);
+              ctx.showToast(tr("Tickets added to Group"));
+            } catch {
+              ctx.showToast(tr("Group membership saved. Reload to refresh the list."), "error");
+            }
+          });
+        },
+      });
+    } finally {
+      choosingGroup = false;
+    }
+    return stored;
   }
 
   async function deleteSelectedListTickets() {
@@ -389,29 +480,29 @@ export function createListSelectionModule(ctx, onWritePendingChange) {
   function handleListTicketSelection(target) {
     const ticketId = Number(target.dataset.listTicketId);
     if (!matchedTickets().some(ticket => ticket.id === ticketId)) {
-      target.checked = state.selectedListTicketIds.includes(ticketId);
+      target.checked = selectedIds().includes(ticketId);
       return;
     }
     updateTicketSelection(ticketId, target.checked);
   }
 
   function updateTicketSelection(ticketId, checked) {
-    state.selectedListTicketIds = checked
-      ? [...new Set([...state.selectedListTicketIds, ticketId])]
-      : state.selectedListTicketIds.filter(id => id !== ticketId);
+    setSelection(checked
+      ? [...new Set([...selectedIds(), ticketId])]
+      : selectedIds().filter(id => id !== ticketId));
     rememberRangeAnchor(ticketId);
-    ctx.renderBoardDetail();
+    renderSelection();
   }
 
   function rememberRangeAnchor(ticketId) {
-    rangeAnchor = { ticketId, boardId: state.activeBoardId, selection: state.selectedListTicketIds, filters: JSON.stringify(state.filters) };
+    rangeAnchor = { ...selectionSnapshot(), ticketId };
   }
 
   function selectWithModifiers(ticketId, orderedIds, { range, additive }) {
     const matches = new Set(matchedTickets().map(ticket => ticket.id));
     if (!matches.has(ticketId)) return;
     if (!range) {
-      updateTicketSelection(ticketId, !state.selectedListTicketIds.includes(ticketId));
+      updateTicketSelection(ticketId, !selectedIds().includes(ticketId));
       return;
     }
     const activeIds = orderedIds.filter(id => matches.has(id));
@@ -420,9 +511,9 @@ export function createListSelectionModule(ctx, onWritePendingChange) {
     const previous = rangeAnchor && isCurrentSelection(rangeAnchor) ? activeIds.indexOf(rangeAnchor.ticketId) : -1;
     const start = previous < 0 ? end : previous;
     const rangeIds = activeIds.slice(Math.min(start, end), Math.max(start, end) + 1);
-    state.selectedListTicketIds = additive ? [...new Set([...state.selectedListTicketIds, ...rangeIds])] : rangeIds;
+    setSelection(additive ? [...new Set([...selectedIds(), ...rangeIds])] : rangeIds);
     rememberRangeAnchor(activeIds[start]);
-    ctx.renderBoardDetail();
+    renderSelection();
   }
 
   function handleListSelectAll(target, visibleTicketIds) {
@@ -491,11 +582,15 @@ export function createListSelectionModule(ctx, onWritePendingChange) {
 
   return {
     clearSelection() {
-      state.selectedListTicketIds = [];
-      ctx.renderBoardDetail();
+      setSelection([]);
+      renderSelection();
     },
+    actionContext,
+    addSelectionToGroup,
+    selectedIds,
     confirmSelection,
     contextForTicket,
+    contextForSingleTicket,
     deleteSelectedListTickets,
     handleListFamilySelection,
     handleListSelectAll,

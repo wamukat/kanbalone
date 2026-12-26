@@ -8,6 +8,9 @@
 /** Identify the action within a row, including newly shared List links. */
 /** @param {Element | null} active */
 export function groupTicketFocusSelector(active) {
+  if (active?.hasAttribute("data-list-ticket-id")) return "[data-list-ticket-id]";
+  if (active?.hasAttribute("data-list-context-trigger")) return "[data-list-context-trigger]";
+  if (active?.hasAttribute("data-context-ticket-id")) return "[data-context-ticket-id]";
   if (active?.hasAttribute("data-open-ticket-id")) return `[data-open-ticket-id="${Number(active.getAttribute("data-open-ticket-id"))}"]`;
   return active?.hasAttribute("data-group-remove") ? "[data-group-remove]" : "[data-group-ticket]";
 }
@@ -193,8 +196,7 @@ export function createGroupTicketWindow(root, section, initial) {
     return entry;
   }
 
-  function activeRow() {
-    const active = document.activeElement;
+  function activeRow(active = document.activeElement) {
     const row = active?.closest("[data-group-window-id]");
     return row instanceof HTMLElement && canvas.contains(row) ? row : null;
   }
@@ -277,7 +279,7 @@ export function createGroupTicketWindow(root, section, initial) {
     const current = activeRow();
     let start;
     if (current) {
-      const actions = [...current.querySelectorAll("button:not(:disabled)")];
+      const actions = [...current.querySelectorAll("button:not(:disabled):not([tabindex='-1'])")];
       const within = actions.indexOf(active) + step;
       if (within >= 0 && within < actions.length) return;
       const index = indices.get(Number(current.dataset.groupWindowId));
@@ -332,9 +334,8 @@ export function createGroupTicketWindow(root, section, initial) {
     return entry?.node ?? null;
   }
 
-  function captureFocus() {
-    const active = document.activeElement;
-    const current = activeRow();
+  function captureFocus(active = document.activeElement) {
+    const current = activeRow(active);
     if (!current) return null;
     const id = Number(current.dataset.groupWindowId);
     const index = indices.get(id);
@@ -350,7 +351,7 @@ export function createGroupTicketWindow(root, section, initial) {
       preparedId = origin.id;
       paint();
       const node = revealTarget ? reveal(origin.id) : mounted.get(origin.id)?.node;
-      const action = node?.querySelector(`${preferred}:not(:disabled)`) ?? node?.querySelector("button:not(:disabled)");
+      const action = node?.querySelector(`${preferred}:not(:disabled)`) ?? node?.querySelector("[data-group-ticket]:not(:disabled)");
       if (action instanceof HTMLElement && !(action instanceof HTMLButtonElement && action.disabled)) {
         action.focus({ preventScroll: true });
         return true;
@@ -358,7 +359,7 @@ export function createGroupTicketWindow(root, section, initial) {
     }
     const fallback = findGroupFocusNeighbor(origin, indices, canFocus);
     if (fallback < 0) return false;
-    const button = reveal(model.rows[fallback].ticket.id)?.querySelector("button:not(:disabled)");
+    const button = reveal(model.rows[fallback].ticket.id)?.querySelector("[data-group-ticket]:not(:disabled)");
     if (!(button instanceof HTMLElement)) return false;
     button.focus({ preventScroll: true });
     return true;

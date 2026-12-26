@@ -16,7 +16,7 @@ export function createBoardModule(ctx) {
   const { state, elements } = ctx;
   const listModule = createListBoardModule(
     { ...ctx, renderBoardDetail, syncWritePending },
-    { hasActiveTicketFilters: ctx.hasActiveTicketFilters, renderEmptyState, renderTicketStatusIcons },
+    { hasActiveTicketFilters: ctx.hasActiveTicketFilters, renderEmptyState, renderTicketStatusIcons, group: () => groupModule },
   );
   const keyboard = createBoardKeyboardModule(ctx, listModule, {
     onKanbanKeyboardScroll: (list) => kanbanModule.stopKeyboardScrollRestore(list),
@@ -38,7 +38,8 @@ export function createBoardModule(ctx) {
     cancelLaneCreate: kanbanModule.cancelLaneCreate,
   });
   const sidebarTagsModule = createSidebarTagsModule(ctx);
-  const groupModule = createGroupBoardModule({ ...ctx, beforeGroupRender: keyboard.beforeRender, afterGroupRender: keyboard.afterRender });
+  const groupModule = createGroupBoardModule({ ...ctx, closeTicketContextMenu: listModule.closeContextMenu,
+    beforeGroupRender: keyboard.beforeRender, afterGroupRender: keyboard.afterRender });
   const flow = createFlowBoard(ctx);
   const kanbanEmpty = document.querySelector("#kanban-filter-empty");
   const recovery = kanbanEmpty.querySelector("[data-kanban-recovery]");
@@ -90,7 +91,10 @@ export function createBoardModule(ctx) {
         currentRecovery = actions;
       }
     }
-    if (!detail || state.viewMode !== "group") groupModule.leaveGroupNameEdit();
+    if (!detail || state.viewMode !== "group") {
+      groupModule.leaveGroupNameEdit();
+      groupModule.resetActionSelection();
+    }
     if (!detail) {
       elements.boardTitle.textContent = tr("No board selected");
       elements.boardTitle.removeAttribute("title");
@@ -150,6 +154,12 @@ export function createBoardModule(ctx) {
   elements.listBoard.addEventListener("keydown", listModule.handleListBoardKeydown);
   elements.listBoard.addEventListener("change", listModule.handleListBoardChange);
   elements.listBoard.addEventListener("scroll", listModule.handleListBoardScroll, true);
+  for (const host of [elements.groupBoard, elements.laneBoard]) {
+    host.addEventListener("contextmenu", listModule.handleListBoardContextMenu);
+    host.addEventListener("keydown", listModule.handleListBoardKeydown);
+    host.addEventListener("click", listModule.handleAuxTicketClick, true);
+  }
+  elements.groupBoard.addEventListener("change", listModule.handleListBoardChange);
 
   return {
     flowLoading: flow.start,

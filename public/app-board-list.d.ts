@@ -81,6 +81,7 @@ type ListBoardContext = {
 };
 
 type ListBoardOptions = {
+  group(): ReturnType<typeof import("./app-group-board.js").createGroupBoardModule>;
   hasActiveTicketFilters(options?: { ignoreSearch?: boolean }): boolean;
   renderEmptyState(options: {
     iconName: string;
@@ -120,6 +121,7 @@ export function createListBoardModule(ctx: ListBoardContext, options: ListBoardO
   restoreAnchor(anchor: ListAnchor): void;
   handleListBoardChange(event: Event): void;
   handleListBoardClick(event: Event): void;
+  handleAuxTicketClick(event: Event): void;
   handleListBoardContextMenu(event: MouseEvent): void;
   handleListBoardKeydown(event: KeyboardEvent): void;
   handleListBoardScroll(event: Event): void;

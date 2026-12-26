@@ -26,6 +26,9 @@ function renderSelectedActions(tickets, selectedTicketIds, hasMoveTarget) {
   const archivedCount = selectedTickets.filter(ticket => ticket.isArchived).length;
   const openCount = selectedTickets.length - archivedCount;
   const buttons = [actionIcon("list-clear-selection", "", tr("Clear selection"), "x")];
+  if (selectedTickets.every(ticket => ticket.groupId == null && !ticket.isArchived)) {
+    buttons.push(actionIcon("list-bulk-add-group", "data-context-add-group", tr("Add to Group…"), "list-plus"));
+  }
   if (hasMoveTarget && !archivedCount) {
     buttons.push(`<button type="button" id="list-bulk-move" class="list-action-button ghost filter-text-action"
       data-bulk-move-board="true" aria-keyshortcuts="Shift+m" title="${tr("Move")} (Shift+M → Enter)">

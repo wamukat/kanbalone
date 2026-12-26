@@ -292,6 +292,15 @@
   padding: 0;
 }
 .group-ticket-table .group-ticket-title { padding: 0; min-height: 0; }
+.group-ticket-table .group-ticket-row .group-ticket-title-cell {
+  grid-template-columns: 46px 16px minmax(0, 1fr);
+}
+.group-ticket-row.is-selected {
+  --list-selection-tint: color-mix(in srgb, var(--accent) 9%, transparent);
+  background-image: linear-gradient(var(--list-selection-tint), var(--list-selection-tint));
+  box-shadow: inset 3px 0 var(--accent);
+}
+.group-ticket-selection { align-self: start; }
 .group-ticket-table .group-row-actions { display: flex; justify-content: center; }
 .group-ticket-table .group-remove-button { grid-area: auto; }
 

@@ -5,4 +5,5 @@ export function renderGroupOptions(state: GroupSearchState, escapeHtml: (value: 
 export function renderGroupView(view: GroupViewState, options: GroupViewOptions): string;
 export function renderGroupViewSections(view: GroupViewState, options: GroupViewOptions, includeTickets?: boolean | "auto"): {
   list: string; header: string; columns: string; tickets: string | null; footer: string; ticketWindow: GroupTicketWindowModel | null;
+  actionOrder: number[];
 };
