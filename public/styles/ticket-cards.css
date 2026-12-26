@@ -79,6 +79,10 @@
   justify-content: flex-start;
 }
 
+.ticket-head .list-context-trigger {
+  flex: 0 0 var(--control-height-compact);
+}
+
 .ticket-id {
   flex: 0 0 auto;
   padding-top: 0.12rem;

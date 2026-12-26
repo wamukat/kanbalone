@@ -47,8 +47,8 @@ export function getListTickets(tickets, sort = null) {
 
 export function createListBoardModule(ctx, options) {
   const { state, elements } = ctx;
-  const { hasActiveTicketFilters, renderEmptyState, renderTicketStatusIcons } = options;
-  const listSelection = createListSelectionModule(ctx, onWritePendingChange);
+  const { hasActiveTicketFilters, renderEmptyState, renderTicketStatusIcons, group } = options;
+  const listSelection = createListSelectionModule(ctx, onWritePendingChange, group);
   const contextMenu = createListContextMenu({ listSelection, ctx, restoreFocus: restoreContextFocus });
   const writeOrigins = new Map();
   let listModel = null;
@@ -231,14 +231,28 @@ export function createListBoardModule(ctx, options) {
     return listWindow?.reveal(ticketId, scroll) ?? null;
   }
 
+  function activeSurface() {
+    if (state.viewMode === "list") return { host: elements.listBoard, row: "[data-list-row-ticket-id]:not([data-reference-parent])", id: "listRowTicketId", title: ".list-ticket-link" };
+    if (state.viewMode === "group") return { host: elements.groupBoard, row: "[data-group-row-id]:not(.group-ticket-context)", id: "groupRowId", title: "[data-group-ticket]" };
+    if (state.viewMode === "kanban") return { host: elements.laneBoard, row: ".ticket-card[data-ticket-id]", id: "ticketId", title: ".ticket-link" };
+    return null;
+  }
+
   function selectableRow(target) {
-    const row = target.closest("[data-list-row-ticket-id]:not([data-reference-parent])");
-    if (!row || !elements.listBoard.contains(row) || state.viewMode !== "list" || !state.boardNavigationReady
-      || state.boardDetail?.board.id !== state.activeBoardId) return null;
-    return row;
+    const surface = activeSurface();
+    if (!surface || !state.boardNavigationReady || state.boardDetail?.board.id !== state.activeBoardId) return null;
+    const row = target.closest(surface.row);
+    return row && surface.host.contains(row) ? row : null;
+  }
+
+  function rowById(id) {
+    const surface = activeSurface();
+    return state.viewMode === "list" ? revealTicket(id)
+      : [...(surface?.host.querySelectorAll(surface.row) ?? [])].find(row => Number(row.dataset[surface.id]) === id);
   }
 
   function handleModifiedSelection(event) {
+    if (state.viewMode === "kanban") return false;
     const mac = /Mac/.test(navigator.platform);
     const additive = mac ? event.metaKey : event.ctrlKey;
     if (event.altKey || (mac ? event.ctrlKey : event.metaKey) || (!additive && !event.shiftKey)) return false;
@@ -246,9 +260,10 @@ export function createListBoardModule(ctx, options) {
     const control = event.target.closest("a, button, input, select, textarea, [contenteditable]");
     if (!row || (control && !control.matches(".list-ticket-link, [data-list-ticket-id]"))) return false;
     event.preventDefault();
-    const id = Number(row.dataset.listRowTicketId);
-    listSelection.selectWithModifiers(id, getOrderedTicketIds(), { range: event.shiftKey, additive });
-    if (!control) revealTicket(id)?.querySelector("[data-list-ticket-id]")?.focus({ preventScroll: true });
+    const id = Number(row.dataset[activeSurface().id]);
+    const ordered = state.viewMode === "group" ? group().actionOrder() : getOrderedTicketIds();
+    listSelection.selectWithModifiers(id, ordered, { range: event.shiftKey, additive });
+    if (!control) rowById(id)?.querySelector("[data-list-ticket-id]")?.focus({ preventScroll: true });
     return true;
   }
 
@@ -310,9 +325,12 @@ export function createListBoardModule(ctx, options) {
     const wasFocused = document.activeElement === action;
     try {
       if (action.id === "list-clear-selection") listSelection.clearSelection();
+      else if (action.hasAttribute("data-context-add-group")) await listSelection.addSelectionToGroup();
       else if (action.dataset.bulkDelete) await listSelection.deleteSelectedListTickets();
       else if (action.dataset.bulkMoveBoard) await listSelection.moveSelectedListTickets();
       else if (action.dataset.bulkArchive) await listSelection.updateSelectedListArchive(action.dataset.bulkArchive === "true");
+    } catch (error) {
+      ctx.showToast(error.message, "error");
     } finally {
       // A dialog may have outlived the action button that opened it.
       const active = document.activeElement;
@@ -341,7 +359,7 @@ export function createListBoardModule(ctx, options) {
   function handleListBoardChange(event) {
     if (listSelection.isWritePending()) return;
     const ticketCheckbox = event.target.closest("[data-list-ticket-id]");
-    if (ticketCheckbox && elements.listBoard.contains(ticketCheckbox)) {
+    if (ticketCheckbox && activeSurface()?.host.contains(ticketCheckbox)) {
       listSelection.handleListTicketSelection(ticketCheckbox);
       return;
     }
@@ -358,22 +376,28 @@ export function createListBoardModule(ctx, options) {
   }
 
   function restoreContextFocus(origin, trigger) {
-    if (state.viewMode !== "list" || state.activeBoardId !== origin.boardId) return;
+    if (state.viewMode !== origin.viewMode || state.activeBoardId !== origin.boardId
+      || (origin.viewMode === "group" && origin.scope !== group().selectedGroupScope())) return;
     if (origin.useTrigger && trigger?.isConnected) trigger.focus({ preventScroll: true });
-    else if (!focusTicket(origin.ticketId, { scroll: false })) elements.searchInput.focus({ preventScroll: true });
+    else {
+      const title = rowById(origin.ticketId)?.querySelector(activeSurface().title);
+      if (title) title.focus({ preventScroll: true });
+      else if (!(origin.groupFocus && group().focusEditorTicket(origin.groupFocus))) elements.searchInput.focus({ preventScroll: true });
+    }
+  }
+
+  function captureOrigin(ticketId, useTrigger) {
+    return { boardId: state.activeBoardId, viewMode: state.viewMode, ticketId, useTrigger,
+      scope: state.viewMode === "group" ? group().selectedGroupScope() : null,
+      groupFocus: state.viewMode === "group"
+        ? group().captureEditorTicketFocus(rowById(ticketId)?.querySelector("[data-group-ticket]") ?? null) : null };
   }
 
   function onWritePendingChange(owner, message) {
     if (message) {
       const focused = document.activeElement;
-      const row = focused?.closest("[data-list-row-ticket-id]");
-      if (row && elements.listBoard.contains(row)) {
-        writeOrigins.set(owner, {
-          boardId: owner,
-          ticketId: Number(row.dataset.listRowTicketId),
-          useTrigger: focused.matches("[data-list-context-trigger]"),
-        });
-      }
+      const row = focused && selectableRow(focused);
+      if (row) writeOrigins.set(owner, captureOrigin(Number(row.dataset[activeSurface().id]), focused.matches("[data-list-context-trigger]")));
       ctx.syncWritePending();
       ctx.showToast(message);
       return;
@@ -381,9 +405,9 @@ export function createListBoardModule(ctx, options) {
     ctx.syncWritePending();
     const origin = writeOrigins.get(owner);
     writeOrigins.delete(owner);
-    if (origin && state.activeBoardId === owner && state.viewMode === "list"
+    if (origin && state.activeBoardId === owner && state.viewMode === origin.viewMode
       && document.activeElement === document.body && !document.querySelector("dialog[open]")) {
-      const trigger = origin.useTrigger && revealTicket(origin.ticketId)?.querySelector("[data-list-context-trigger]");
+      const trigger = origin.useTrigger && rowById(origin.ticketId)?.querySelector("[data-list-context-trigger]");
       restoreContextFocus(origin, trigger);
     }
   }
@@ -392,7 +416,7 @@ export function createListBoardModule(ctx, options) {
     if (document.querySelector("dialog[open]")) return;
     const row = selectableRow(event.target);
     if (!row) return;
-    const ticketId = Number(row.dataset.listRowTicketId);
+    const ticketId = Number(row.dataset[activeSurface().id]);
     const oldTrigger = row.querySelector("[data-list-context-trigger]");
     const useTrigger = Boolean(event.target.closest("[data-list-context-trigger]"));
     const point = (useTrigger ? oldTrigger : row).getBoundingClientRect();
@@ -402,8 +426,27 @@ export function createListBoardModule(ctx, options) {
     const context = listSelection.contextForTicket(ticketId);
     if (!context) return;
     event.preventDefault();
-    const trigger = revealTicket(ticketId)?.querySelector("[data-list-context-trigger]");
-    contextMenu.open(context, { x, y, origin: { boardId: state.activeBoardId, ticketId, useTrigger }, trigger });
+    const trigger = rowById(ticketId)?.querySelector("[data-list-context-trigger]");
+    contextMenu.open(context, { x, y, origin: captureOrigin(ticketId, useTrigger), trigger });
+  }
+
+  function handleAuxTicketClick(event) {
+    const target = event.target.closest("[data-list-context-trigger], [data-context-clear-selection], [data-context-add-group]");
+    if (!target && !handleModifiedSelection(event)) return;
+    event.stopPropagation();
+    if (listSelection.isWritePending() || !target) return;
+    if (target.matches("[data-context-clear-selection]")) listSelection.clearSelection();
+    else if (target.matches("[data-context-add-group]")) {
+      const id = Number(target.dataset.contextTicketId);
+      const context = id ? listSelection.contextForSingleTicket(id) : listSelection.actionContext();
+      if (context) {
+        const origin = captureOrigin(id || context.snapshot.ticketIds[0], false);
+        void listSelection.addSelectionToGroup(context).catch(error => ctx.showToast(error.message, "error"))
+          .finally(() => {
+            if (document.activeElement === document.body && !document.querySelector("dialog[open]")) restoreContextFocus(origin);
+          });
+      }
+    } else openContextMenu(event, true);
   }
 
   function handleListBoardContextMenu(event) {
@@ -415,15 +458,19 @@ export function createListBoardModule(ctx, options) {
 
   function handleListBoardKeydown(event) {
     if (listSelection.isWritePending()) return;
+    if (state.viewMode === "group" && event.key === " " && !event.defaultPrevented && !event.repeat
+      && !event.isComposing && event.target.matches("[data-group-ticket]")) {
+      if (handleModifiedSelection(event)) return;
+    }
     if (!event.defaultPrevented && !event.isComposing && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey
       && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))
-      && event.target.matches(".list-ticket-link, [data-list-ticket-id], [data-list-context-trigger]")) {
+      && event.target.matches(".list-ticket-link, .ticket-link, [data-list-ticket-id], [data-list-context-trigger]")) {
       openContextMenu(event, true);
       return;
     }
     if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.repeat
       || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
-      || state.viewMode !== "list" || !state.selectedListTicketIds.length || document.querySelector("dialog[open]")) return;
+      || state.viewMode === "kanban" || !listSelection.selectedIds().length || document.querySelector("dialog[open]")) return;
     event.preventDefault();
     listSelection.clearSelection();
   }
@@ -438,6 +485,7 @@ export function createListBoardModule(ctx, options) {
     restoreAnchor: (anchor) => listWindow?.restore(anchor),
     handleListBoardChange,
     handleListBoardClick,
+    handleAuxTicketClick,
     handleListBoardContextMenu,
     handleListBoardKeydown,
     handleListBoardScroll,

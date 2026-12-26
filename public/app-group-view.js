@@ -74,6 +74,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     showArchived,
     openOnly = false,
     matchingIds,
+    actionSelection = [],
     boardIdDigits = 1,
     referenceCount = 0,
     hasFilters = false,
@@ -96,6 +97,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     query,
   } = view;
   const showUngrouped = selectedId === "ungrouped";
+  const actionIds = new Set(actionSelection);
   const firstGroup = groups.length === 0 && filterStatus === "ready";
   const ungroupedCount = ungroupedTicketCount === 1 ? tr("1 ticket") : tr("{count} tickets", { count: ungroupedTicketCount });
   /** @type {ReturnType<typeof indexTicketHierarchy<GroupTicket>> | null} */
@@ -147,15 +149,20 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
       escapeHtml: esc, digits: boardIdDigits, view: "group", context, renderIcon: rowIcon,
       tasks: renderTicketTaskCount(t, esc),
       metadata,
+      controls: context ? '<span aria-hidden="true"></span>' : `<div class="list-checkbox-cell group-ticket-selection">
+        <input type="checkbox" tabindex="-1" data-list-ticket-id="${t.id}" aria-label="${esc(tr("Select ticket #{id} {title}", { id: t.id, title: t.title }))}" ${actionIds.has(t.id) ? "checked" : ""}>
+        <button type="button" tabindex="-1" class="list-context-trigger" data-list-context-trigger aria-haspopup="menu" aria-expanded="false" aria-label="${esc(tr("Actions for ticket #{id}", { id: t.id }))}">${icon("ellipsis")}</button>
+      </div>`,
       parentOutside: t.parentTicketId !== null && !hierarchy().byId.has(t.parentTicketId),
       hiddenChildren: children.filter(child => !matchesFilters(child)).length,
     });
-    return `<div data-group-row-id="${t.id}" role="row" class="ticket-table-row group-ticket-row ${context ? "group-ticket-context" : ""} ${t.isResolved ? "group-ticket-resolved" : ""} ${t.isArchived ? "group-ticket-archived" : ""}">
+    return `<div data-group-row-id="${t.id}" role="row" class="ticket-table-row group-ticket-row ${context ? "group-ticket-context" : ""} ${actionIds.has(t.id) ? "is-selected" : ""} ${t.isResolved ? "group-ticket-resolved" : ""} ${t.isArchived ? "group-ticket-archived" : ""}">
     ${title}
     <div role="cell" class="group-ticket-priority">${fields?.priority ?? ""}</div>
     <div role="cell" class="group-ticket-meta">${fields ? `<span>${fields.laneName}${excluded ? ` <small class="muted" data-progress-excluded>${esc(tr("Excluded from progress"))}</small>` : ""}</span>${status ? `<span class="ticket-status-icons group-ticket-status">${status}</span>` : ""}` : ""}</div>
     <div role="cell" class="group-row-actions">
-    ${canRemove ? `<button class="ghost icon-button group-remove-button group-text-action" data-group-remove="${t.id}" title="${count === 1 ? tr("Remove 1 ticket from Group") : removeLabel}" aria-label="${removeLabel}" ${busy ? "disabled" : ""}>${rowIcon("folder-minus")}</button>` : ""}
+    ${canRemove ? `<button class="ghost icon-button group-remove-button group-text-action" data-group-remove="${t.id}" title="${count === 1 ? tr("Remove 1 ticket from Group") : removeLabel}" aria-label="${removeLabel}" ${busy ? "disabled" : ""}>${rowIcon("folder-minus")}</button>`
+      : showUngrouped && !context && !t.isArchived ? `<button type="button" tabindex="-1" class="ghost icon-button group-text-action" data-context-add-group data-context-ticket-id="${t.id}" title="${tr("Add to Group…")}" aria-label="${tr("Add to Group…")}">${icon("list-plus")}</button>` : ""}
     </div>
   </div>`;
   }
@@ -252,7 +259,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
 
   function groupList() {
     const visible = groups.filter((g) => all || g.isActive);
-    const ungroupedChoice = ungroupedTicketCount
+    const ungroupedChoice = ungroupedTicketCount || showUngrouped
       ? `<button type="button" class="ghost group-choice ${showUngrouped ? "selected" : ""}" data-select-group="ungrouped" aria-current="${showUngrouped}"><span class="group-choice-name">${tr("No Group")}</span>${showUngrouped ? "" : `<small>${ungroupedCount}</small>`}</button>`
       : "";
     const choices = visible.map(groupChoice).join("") + ungroupedChoice;
@@ -332,7 +339,12 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
   const addTickets = selected
     ? `<button type="button" class="ghost ticket-toolbar-action" data-group-action="add">${icon("list-plus")}<span>${esc(tr("Add existing tickets"))}</span></button>`
     : "";
-  const toolbar = `<div class="ticket-results-toolbar group-ticket-toolbar">${resultStatus}${scope}${addTickets}${createTicket}</div>`;
+  const selectedActions = filterStatus === "ready" && actionIds.size ? `<div class="list-selected-actions">
+    <span class="list-selection-count">${tr("{count} selected", { count: actionIds.size })}</span>
+    <button type="button" class="list-action-button icon-button" data-context-clear-selection aria-label="${tr("Clear selection")}" title="${tr("Clear selection")}">${icon("x")}</button>
+    ${showUngrouped && tickets.every(ticket => !actionIds.has(ticket.id) || !ticket.isArchived) ? `<button type="button" class="list-action-button icon-button" data-context-add-group aria-label="${tr("Add to Group…")}" title="${tr("Add to Group…")}">${icon("list-plus")}</button>` : ""}
+  </div>` : "";
+  const toolbar = `<div class="ticket-results-toolbar group-ticket-toolbar">${resultStatus}${selectedActions}${scope}${addTickets}${createTicket}</div>`;
   const header = selected ? [
     groupHeading(selected),
     description(),
@@ -358,6 +370,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
   }
   const allArchived = tickets.length > 0 && !showArchived && tickets.every(ticket => ticket.isArchived);
   function emptyTicketMessage() {
+    if (showUngrouped && !tickets.length) return tr("No unassigned tickets.");
     if (!tickets.length) return tr("Add or create tickets to get started.");
     if (allArchived) return tr("All tickets are archived.");
     if (matchingIds) return tr("No matching tickets");
@@ -381,5 +394,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     ticketLoadError ? `<p class="group-error" data-group-load-error role="alert">${esc(ticketLoadError)}</p>` : "",
   ].join("");
   const columns = selected || showUngrouped ? `<div class="list-header group-list-header" role="row">${["ID / Title", "Priority", "Lane / Status"].map(label => `<div role="columnheader">${tr(label)}</div>`).join("")}<div role="columnheader"><span class="visually-hidden">${tr("Remove from Group")}</span></div></div>` : "";
-  return { list: groupList(), header, columns, tickets: rows, footer, ticketWindow };
+  const actionOrder = families?.flatMap(({ parent, children, context }) =>
+    [...(context ? [] : [parent.id]), ...children.map(child => child.id)]) ?? [];
+  return { list: groupList(), header, columns, tickets: rows, footer, ticketWindow, actionOrder };
 }

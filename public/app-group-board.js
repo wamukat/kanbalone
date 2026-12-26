@@ -54,8 +54,11 @@ export function createGroupBoardModule(ctx) {
   /** @type {GroupView | null} */ let selected = null;
   /** @type {GroupTicket[]} */ let tickets = [];
   let ungroupedTicketCount = 0;
+  let retainEmptyUngrouped = false;
   let all = false, sort = "createdAt:asc";
   /** @type {Set<number>} */ let matchingIds = new Set();
+  /** @type {number[]} */ let actionSelection = [];
+  /** @type {number[]} */ let actionOrder = [];
   let matchKey = "";
   let loadedFilterUrl = "";
   let ticketLoadError = "";
@@ -242,9 +245,12 @@ export function createGroupBoardModule(ctx) {
     ticketLoadError = "";
     ticketLoadPending = false;
     matchingIds = new Set();
+    actionSelection = [];
+    actionOrder = [];
     matchKey = "";
     selected = null;
     ungroupedTicketCount = 0;
+    retainEmptyUngrouped = false;
     receiveTickets([]);
     all = false;
     creating = false;
@@ -301,7 +307,7 @@ export function createGroupBoardModule(ctx) {
       const firstGroupId = nextGroups.find((group) => all || group.isActive)?.id ?? null;
       let nextSelectedId = selectedId;
       const selectionExists = nextSelectedId === "ungrouped"
-        ? nextUngroupedCount > 0
+        ? nextUngroupedCount > 0 || retainEmptyUngrouped
         : nextGroups.some((group) => group.id === nextSelectedId);
       if (
         !selectionExists &&
@@ -315,7 +321,7 @@ export function createGroupBoardModule(ctx) {
         result = await loadTickets("ungrouped");
         if (!isCurrent()) return;
         nextUngroupedCount = result.scope.tickets.filter(ticket => !ticket.isArchived).length;
-        if (!nextUngroupedCount) nextSelectedId = firstGroupId;
+        if (!nextUngroupedCount && !retainEmptyUngrouped) nextSelectedId = firstGroupId;
       }
       if (typeof nextSelectedId === "number") {
         // Group detail has no ticket revision. Read it between the two
@@ -352,6 +358,8 @@ export function createGroupBoardModule(ctx) {
       }
       const nextMatches = new Set(result?.matchingIds ?? []);
       matchingIds = new Set(nextTickets.filter(ticket => nextMatches.has(ticket.id)).map(ticket => ticket.id));
+      const retained = actionSelection.filter(id => matchingIds.has(id));
+      if (retained.length !== actionSelection.length) actionSelection = retained;
       matchKey = JSON.stringify([...matchingIds]);
       const scopeIds = new Set(nextTickets.map(ticket => ticket.id));
       referenceCount = new Set(nextTickets.filter(ticket => matchingIds.has(ticket.id) && ticket.parentTicketId !== null
@@ -402,7 +410,11 @@ export function createGroupBoardModule(ctx) {
   }
   /** @param {GroupSelection} id */
   function selectGroup(id) {
-    if (selectedId !== id) leaveGroupNameEdit();
+    if (selectedId !== id) {
+      leaveGroupNameEdit();
+      actionSelection = [];
+      retainEmptyUngrouped = false;
+    }
     selectedId = linkedSelection = id;
     adding = false;
     drafts.hide();
@@ -432,8 +444,8 @@ export function createGroupBoardModule(ctx) {
 
   /** @param {Element | null} active */
   function captureTicketFocus(active) {
-    if (ticketWindow) return ticketWindow.captureFocus();
-    if (!sections || !(active instanceof HTMLButtonElement) || !sections.tickets.contains(active)) return null;
+    if (ticketWindow) return ticketWindow.captureFocus(active);
+    if (!sections || !(active instanceof HTMLElement) || !sections.tickets.contains(active)) return null;
     const row = active.closest("[data-group-row-id]");
     if (!row) return null;
     const id = Number(row.getAttribute("data-group-row-id"));
@@ -448,15 +460,15 @@ export function createGroupBoardModule(ctx) {
     const attribute = origin.remove ? "data-group-remove" : "data-group-ticket";
     const section = sections.tickets;
     const originalRow = section.querySelector(`[data-group-row-id="${origin.id}"]`);
-    const existing = origin.selector ? originalRow?.querySelector(`${origin.selector}:not(:disabled)`) ?? originalRow?.querySelector("button:not(:disabled)") : section.querySelector(`[${attribute}="${origin.id}"]:not(:disabled)`);
+    const existing = origin.selector ? originalRow?.querySelector(`${origin.selector}:not(:disabled)`) ?? originalRow?.querySelector("[data-group-ticket]:not(:disabled)") : section.querySelector(`[${attribute}="${origin.id}"]:not(:disabled)`);
     if (existing instanceof HTMLElement) {
       existing.focus({ preventScroll: true });
       return true;
     }
     const rows = Array.from(section.querySelectorAll("[data-group-row-id]"));
     const indices = new Map(rows.map((row, index) => [Number(row.getAttribute("data-group-row-id")), index]));
-    const index = findGroupFocusNeighbor(origin, indices, i => !!rows[i].querySelector("button:not(:disabled)"));
-    const candidate = rows[index]?.querySelector("button:not(:disabled)");
+    const index = findGroupFocusNeighbor(origin, indices, i => !!rows[i].querySelector("[data-group-ticket]:not(:disabled)"));
+    const candidate = rows[index]?.querySelector("[data-group-ticket]:not(:disabled)");
     if (!(candidate instanceof HTMLElement)) return false;
     candidate.focus();
     return true;
@@ -464,8 +476,8 @@ export function createGroupBoardModule(ctx) {
 
   // The scroll anchor can be many rows above the selected title. Keep its
   // logical row index separately for restoration when the title is filtered.
-  function captureEditorTicketFocus() {
-    return captureTicketFocus(document.activeElement);
+  function captureEditorTicketFocus(active = document.activeElement) {
+    return captureTicketFocus(active);
   }
   /** @param {import("./app-group-types.js").GroupTicketFocus | null} origin */
   function focusEditorTicket(origin) {
@@ -478,6 +490,7 @@ export function createGroupBoardModule(ctx) {
   }
 
   function render() {
+    ctx.closeTicketContextMenu?.();
     ctx.beforeGroupRender?.();
     // Live board events must not interrupt a draft or move the caret while typing.
     const active = document.activeElement;
@@ -490,7 +503,7 @@ export function createGroupBoardModule(ctx) {
         : null;
     const focusedForm = focused?.closest("form")?.dataset.groupForm;
     const action = focused?.dataset.groupAction;
-    const focusedRemovedUngrouped = !ungroupedTicketCount && focused && (
+    const focusedRemovedUngrouped = !ungroupedTicketCount && loadedSelection !== "ungrouped" && focused && (
       focused.dataset.selectGroup === "ungrouped" ||
       (!!host.querySelector('[data-select-group="ungrouped"][aria-current="true"]') &&
         focused.closest(".group-content-panel"))
@@ -557,7 +570,7 @@ export function createGroupBoardModule(ctx) {
     // Populated rows keep showing the accepted matches during a refresh.
     const emptyStateStatus = matchingIds.size === 0 ? filterStatus : null;
     const ticketKey = JSON.stringify([
-      boardId, loadedSelection, ticketRevision, matchKey, loadedFilterUrl, emptyStateStatus, boardIdDigits, getLocale(), !!groups.length,
+      boardId, loadedSelection, ticketRevision, matchKey, loadedFilterUrl, emptyStateStatus, boardIdDigits, getLocale(), !!groups.length, actionSelection,
       lanes.map((lane) => [lane.id, lane.name, lane.isProgressExcludedLane]),
     ]);
     const updateTickets = ticketKey !== renderedTicketKey;
@@ -575,6 +588,7 @@ export function createGroupBoardModule(ctx) {
         showArchived: !!state.filters.includeArchived,
         openOnly: !!state.filters.openOnly,
         matchingIds,
+        actionSelection,
         boardIdDigits,
         referenceCount,
         hasFilters: ctx.hasActiveTicketFilters(),
@@ -606,7 +620,7 @@ export function createGroupBoardModule(ctx) {
     }
     const handoffFocus = updateTickets && sameView
       ? captureTicketFocus(active) : null;
-    const anchor = updateTickets && sameView && (ticketWindow || html.ticketWindow)
+    const anchor = updateTickets && sameView
       ? ticketWindow?.capture() ?? captureGroupTicketAnchor(host, sections.tickets)
       : null;
     for (const name of ["list", "header", "columns", "footer"]) {
@@ -617,6 +631,7 @@ export function createGroupBoardModule(ctx) {
     }
     mountSelectedNameEdit(sections.header);
     if (updateTickets) {
+      actionOrder = html.actionOrder;
       const hadWindow = !!ticketWindow;
       if (html.ticketWindow) {
         if (ticketWindow && sameView) {
@@ -1066,5 +1081,15 @@ export function createGroupBoardModule(ctx) {
   const isActiveGroup = (id) => state.viewMode === "group" && boardId === state.activeBoardId && selectedId === id;
   return { renderGroupBoard, setGroupRoute, isActiveGroup, captureTicketAnchor, restoreTicketAnchor, leaveGroupNameEdit, isFilteredOutTicket,
     linkedGroupSelection: () => state.viewMode === "group" && boardId === state.activeBoardId ? linkedSelection : null,
-    renderedScope: () => renderedViewScope, selectedGroupScope: () => selectedId, captureEditorTicketFocus, focusEditorTicket };
+    renderedScope: () => renderedViewScope, selectedGroupScope: () => selectedId, captureEditorTicketFocus, focusEditorTicket,
+    actionTickets: () => !ticketLoadPending && !ticketLoadError && isCurrentTicketScope()
+      ? tickets.filter(ticket => matchingIds.has(ticket.id))
+        .map(ticket => ({ ...ticket, groupId: typeof selectedId === "number" ? selectedId : null })) : [],
+    actionOrder: () => actionOrder,
+    actionSelection: () => actionSelection,
+    setActionSelection: (/** @type {number[]} */ ids) => { actionSelection = ids; },
+    renderActionSelection: render,
+    retainUngrouped: () => { if (selectedId === "ungrouped") retainEmptyUngrouped = true; },
+    resetActionSelection: () => { if (actionSelection.length) actionSelection = []; },
+  };
 }

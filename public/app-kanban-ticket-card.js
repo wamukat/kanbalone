@@ -16,6 +16,7 @@ export function createKanbanTicketCard(ctx, ticket, renderIcon = ticketInlineIco
     <div class="ticket-head">
       <button type="button" class="ticket-link">${ctx.escapeHtml(ticket.title)}</button>
       <span class="ticket-status-icons">${renderTicketStatusIcons(ticket, { renderIcon })}</span>
+      <button type="button" tabindex="-1" class="list-context-trigger" data-list-context-trigger aria-haspopup="menu" aria-expanded="false" aria-label="${ctx.escapeHtml(tr("Actions for ticket #{id}", { id: ticket.id }))}">${renderIcon("ellipsis")}</button>
     </div>
     ${ticket.remote ? renderRemoteRefBadge(ticket.remote, ctx.escapeHtml, "ticket-remote-card-ref") : ""}
     ${(ticket.externalReferences ?? []).map((reference) => renderRemoteRefBadge(reference, ctx.escapeHtml, "ticket-external-card-ref")).join("")}

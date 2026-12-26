@@ -58,6 +58,7 @@ Check tickets to reveal bulk actions. When filters exclude a selected ticket, th
 - **Shift+click** selects a range from the last selected row in the current sort order, including rows outside the viewport. **Ctrl+click** (**⌘+click** on Mac) toggles a row. Hold both modifiers to add a range. Press **Esc** in the list to clear the selection.
 - Right-click a selected row to act on the entire selection. Right-click an unselected row to select and act on that ticket. The row's **⋯** button and **Shift+F10** on its title or checkbox open the same menu. **Change lane** moves the displayed selection to a lane on the current board. For another board, use **Move to another board…** to choose the board and lane.
 - Use **Change priority** to set the selected tickets to **Low**, **Medium**, **High**, or **Urgent** in one operation. If another update changed a selected ticket's priority, review the list before trying again.
+- **Add to Group…** opens a searchable picker when all selected tickets are unassigned and unarchived. Review the tickets that will be added before confirming. [Organize work with Groups](./planning.md#organize-work-with-groups)
 
 - **Move** moves the selected tickets. Choose a completion lane to mark them all resolved. When switching boards, select a destination lane explicitly. If the move is rejected, review the retained destination and retry. If the connection drops and the result is unknown, reload and check where the tickets are before trying again.
 - **Archive**: hide them from the list.
