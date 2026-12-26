@@ -279,3 +279,163 @@ test("An older activity response cannot replace the selected board filter", asyn
     await close();
   }
 });
+
+test("Activity previews recorded comments and keeps independent disclosures when loading more and returning from a ticket", async ({ page }) => {
+  const { app, baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Delivery", laneNames: ["Review"] });
+    const group = await app.inject({
+      method: "POST", url: `/api/boards/${board.id}/groups`, payload: { name: "Review" },
+    });
+    const groupId = group.json().id;
+    const earlier = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id, title: "Prepare the release", updater: "Codex", groupId,
+    });
+    const ticket = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id, title: "Review the release", updater: "Codex",
+    });
+    const url = `/api/tickets/${ticket.id}/comments`;
+    const original = '<img src=x onerror="alert(1)">\n\n' + "Check the proposed release before publishing.\n".repeat(50) + "Original ending.";
+    const medium = "Inspect the notes and confirm the links. ".repeat(3).trim();
+    const short = "Looks good.";
+    async function add(bodyMarkdown: string) {
+      const response = await app.inject({
+        method: "POST", url, payload: { bodyMarkdown, updater: "Codex" },
+      });
+      expect(response.statusCode).toBe(201);
+      return response.json().id;
+    }
+    const longId = await add(original);
+    const mediumId = await add(medium);
+    const shortId = await add(short);
+    const edited = await app.inject({
+      method: "PATCH", url: `/api/comments/${longId}`, payload: { bodyMarkdown: "Edited later.", updater: "Reviewer" },
+    });
+    expect(edited.statusCode).toBe(200);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.route(url => url.pathname === "/api/activity", async route => {
+      const url = new URL(route.request().url());
+      url.searchParams.set("limit", "3");
+      await route.continue({ url: String(url) });
+    });
+    const activity = `${baseUrl}/activity?updater=Codex`;
+    await page.goto(activity);
+    const feed = page.getByRole("region", { name: "Activity" });
+    const comment = (id: number) => feed.locator("[data-activity-comment]").filter({
+      has: page.getByText(`Comment added #${id}`, { exact: true }),
+    });
+    const toggle = (id: number) => comment(id).locator("[data-activity-comment-toggle]");
+    const text = (id: number) => comment(id).locator("[data-activity-comment-text]");
+    await expect(feed.locator("[data-activity-entry]")).toHaveCount(1);
+    await expect(text(shortId)).toHaveText(short);
+    await expect(toggle(shortId)).toBeHidden();
+    await expect(toggle(longId)).toHaveText("Full text");
+    await expect(toggle(mediumId)).toBeVisible();
+    await expect(text(longId)).not.toContainText("Original ending.");
+    expect(await text(longId).evaluate(el => getComputedStyle(el).whiteSpace)).toBe("nowrap");
+
+    await text(longId).click();
+    await expect(toggle(longId)).toBeFocused();
+    await expect(toggle(longId)).toHaveAttribute("aria-expanded", "true");
+    await expect.poll(() => text(longId).textContent()).toBe(original);
+    await expect(text(longId).locator("img")).toHaveCount(0);
+    expect(await text(longId).evaluate(el => getComputedStyle(el).whiteSpace)).toBe("pre-wrap");
+    await toggle(mediumId).press("Space");
+    await expect(toggle(mediumId)).toHaveAttribute("aria-expanded", "true");
+    await expect(text(mediumId)).toHaveText(medium);
+    await expect(toggle(longId)).toHaveAttribute("aria-expanded", "true");
+
+    await feed.getByRole("button", { name: "Load earlier activity" }).click();
+    await expect(feed.locator("[data-activity-operation]")).toHaveCount(6);
+    await expect(toggle(longId)).toHaveAttribute("aria-expanded", "true");
+    await expect(toggle(mediumId)).toHaveAttribute("aria-expanded", "true");
+
+    const link = feed.locator(`[data-activity-ticket="${earlier.id}"]`).first();
+    await link.click();
+    await showCurrentTicket(page);
+    await page.locator(`[data-ticket-group="${groupId}"]`).click();
+    await expect(page).toHaveURL(`${baseUrl}/groups/${groupId}`);
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route(`**/api/tickets/${ticket.id}/activity/*`, async route => {
+      await held;
+      await route.continue();
+    });
+    try {
+      await page.goBack();
+      await showCurrentTicket(page);
+      await expect(page.locator("[data-activity-comment-text]").filter({ hasText: "Loading recorded text..." })).toHaveCount(2);
+      await page.getByRole("button", { name: "Back to activity", exact: true }).click();
+      await expect(page).toHaveURL(activity);
+      await expect(link).toBeFocused();
+      await expect(link).toBeInViewport();
+    } finally {
+      release();
+    }
+    await expect.poll(() => text(longId).textContent()).toBe(original);
+    await expect(link).toBeFocused();
+    await expect(link).toBeInViewport();
+    await expect(toggle(mediumId)).toHaveAttribute("aria-expanded", "true");
+    await toggle(longId).press("Enter");
+    await expect(toggle(longId)).toHaveAttribute("aria-expanded", "false");
+    await expect(text(longId)).not.toContainText("Original ending.");
+    await expect(toggle(mediumId)).toHaveAttribute("aria-expanded", "true");
+  } finally {
+    await close();
+  }
+});
+
+test("Activity loads retained text for deleted tickets and discards preview responses after a filter change", async ({ page }) => {
+  const { app, baseUrl, close } = await startTestApp(page);
+  let releaseResponse!: () => void;
+  const released = new Promise<void>(resolve => { releaseResponse = resolve; });
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Delivery", laneNames: ["Review"] });
+    const ticket = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id, title: "Removed ticket", updater: "Codex",
+    });
+    const original = "Past review notes. ".repeat(15) + "\nRetained ending.";
+    expect((await app.inject({
+      method: "POST", url: `/api/tickets/${ticket.id}/comments`, payload: { bodyMarkdown: original, updater: "Codex" },
+    })).statusCode).toBe(201);
+    expect((await app.inject({
+      method: "DELETE", url: `/api/tickets/${ticket.id}`, payload: { updater: "Codex" },
+    })).statusCode).toBe(204);
+    let startResponse!: () => void;
+    const started = new Promise<void>(resolve => { startResponse = resolve; });
+    const detailRequest = (url: URL) => new RegExp(`^/api/tickets/${ticket.id}/activity/\\d+$`).test(url.pathname);
+    await page.route(detailRequest, async route => {
+      const response = await route.fetch();
+      startResponse();
+      await released;
+      await route.fulfill({ response });
+    }, { times: 1 });
+
+    await page.goto(`${baseUrl}/activity?boardId=${board.id}`);
+    const feed = page.getByRole("region", { name: "Activity" });
+    const toggle = feed.locator("[data-activity-comment-toggle]");
+    const text = feed.locator("[data-activity-comment-text]");
+    await expect(feed.getByRole("link")).toHaveCount(0);
+    await expect(feed.getByText("Removed ticket", { exact: true })).toBeVisible();
+    await toggle.click();
+    await started;
+    await expect(text).toHaveText("Loading recorded text...");
+    await feed.getByLabel("Board").selectOption("");
+    await expect(page).toHaveURL(`${baseUrl}/activity`);
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    releaseResponse();
+    await expect(text).not.toContainText("Retained ending.");
+
+    await page.route(detailRequest, route => route.fulfill({ status: 503 }), { times: 1 });
+    await toggle.click();
+    await expect(text).toHaveText("Could not load recorded text. Close and reopen to retry.");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect.poll(() => text.textContent()).toBe(original);
+  } finally {
+    releaseResponse();
+    await close();
+  }
+});
