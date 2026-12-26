@@ -1,6 +1,7 @@
 import { t as tr } from "./app-i18n.js";
 import { icon } from "./icons.js";
 import { getPriorityLevel } from "./app-priority.js";
+import { saveTicketMarkdown } from "./app-ticket-export.js";
 
 export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
   let active;
@@ -61,6 +62,7 @@ export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
             await closed;
           }
         })),
+        item(tr("Save as Markdown"), () => run(() => saveTicketMarkdown(ctx, snapshot))),
       );
     }
 
@@ -96,6 +98,11 @@ export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
     }
     if (context.canAddToGroup) {
       menu.append(item(tr("Add to Group…"), () => run(() => listSelection.addSelectionToGroup(context))));
+    }
+
+    if (snapshot.viewMode === "list" && tickets.length > 1) {
+      menu.append(item(tr("Save {count} tickets as ZIP", { count: tickets.length }),
+        () => run(() => saveTicketMarkdown(ctx, snapshot))));
     }
 
     const archived = tickets.filter(ticket => ticket.isArchived).length;

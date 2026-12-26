@@ -30,6 +30,18 @@ Click a ticket to read its body, related tickets, Tasks and comments. The left m
 
 ![Ticket body, Tasks and comments](../assets/user-guide/en-detail.png)
 
+## Save a ticket for handoff
+
+Right-click one ticket in List, Group or Kanban and choose **Save as Markdown**. The file includes the source board and ticket number, title, description, lane, priority, tags, Group, Tasks with completion states, comments and related ticket references.
+
+If the ticket includes locally attached images in its description, Tasks or comments, the download is a ZIP with the Markdown file and an `images` folder. Without local attachments a single ticket downloads as a Markdown file.
+
+To save multiple tickets in List, select the rows and right-click one of them. Choose **Save 2 tickets as ZIP** (the number reflects your selection). You get one ZIP containing one Markdown file per ticket, even when there are no images.
+
+Extract the entire ZIP to preserve image links. Shared images appear only once. Images hosted elsewhere remain links. A ZIP can hold up to 64 MiB of content and images.
+
+To hand off work across instances, give the file to the receiving Codex and ask it to create a ticket on the destination board before starting. Treat the exported ticket number and relationships as references to the source instance.
+
 ## Review changes since your last visit
 
 For lists with at least eight items or eight changes, counts appear near the section heading. A Task with both a text and a completion change counts once under **Edited**. An outlined checkbox indicates a status change. Select the deletion marker beside the heading to review removed items.
