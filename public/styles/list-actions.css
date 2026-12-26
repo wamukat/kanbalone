@@ -55,3 +55,75 @@
 @container (max-width: 760px) {
   #list-wide-titles { display: none; }
 }
+
+.list-checkbox-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.list-context-trigger {
+  display: grid;
+  place-items: center;
+  flex: 1 0 auto;
+  height: var(--control-height-compact);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0;
+}
+
+.list-row:hover .list-context-trigger,
+.list-row:focus-within .list-context-trigger,
+.list-context-trigger[aria-expanded="true"] {
+  opacity: 1;
+}
+
+.list-context-menu {
+  position: fixed;
+  z-index: 40;
+  box-sizing: border-box;
+  min-width: min(12rem, calc(100vw - 8px));
+  max-width: min(22rem, calc(100vw - 8px));
+  max-height: calc(100vh - 8px);
+  overflow: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  background: var(--panel);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+}
+
+.list-context-heading {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--line);
+  color: var(--text-muted);
+  font-size: var(--font-size-label);
+}
+
+.list-context-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--control-height-compact);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.list-context-menu button:enabled:hover,
+.list-context-menu button:focus-visible {
+  background: var(--accent-soft);
+}
+
+.list-context-menu button:disabled {
+  color: var(--text-muted);
+}

@@ -6,6 +6,7 @@ import { renderListActions, listMatchCount } from "./app-board-list-actions.js";
 import { renderListRow } from "./app-board-list-row.js";
 import { createListRowWindow } from "./app-board-list-window.js";
 import { createListSelectionModule } from "./app-board-list-selection.js";
+import { createListContextMenu } from "./app-board-list-context-menu.js";
 import { indexTicketHierarchy } from "./app-ticket-hierarchy.js";
 import { icon } from "./icons.js";
 import { renderCreateTicketButton, renderFilterRecovery } from "./app-board-actions.js";
@@ -47,7 +48,9 @@ export function getListTickets(tickets, sort = null) {
 export function createListBoardModule(ctx, options) {
   const { state, elements } = ctx;
   const { hasActiveTicketFilters, renderEmptyState, renderTicketStatusIcons } = options;
-  const listSelection = createListSelectionModule(ctx);
+  const listSelection = createListSelectionModule(ctx, onMovePendingChange);
+  const contextMenu = createListContextMenu({ listSelection, ctx, restoreFocus: restoreContextFocus });
+  const moveOrigins = new Map();
   let listModel = null;
   let listSort = null;
   let listWindow = null;
@@ -228,7 +231,35 @@ export function createListBoardModule(ctx, options) {
     return listWindow?.reveal(ticketId, scroll) ?? null;
   }
 
+  function selectableRow(target) {
+    const row = target.closest("[data-list-row-ticket-id]:not([data-reference-parent])");
+    if (!row || !elements.listBoard.contains(row) || state.viewMode !== "list" || !state.boardNavigationReady
+      || state.boardDetail?.board.id !== state.activeBoardId) return null;
+    return row;
+  }
+
+  function handleModifiedSelection(event) {
+    const mac = /Mac/.test(navigator.platform);
+    const additive = mac ? event.metaKey : event.ctrlKey;
+    if (event.altKey || (mac ? event.ctrlKey : event.metaKey) || (!additive && !event.shiftKey)) return false;
+    const row = selectableRow(event.target);
+    const control = event.target.closest("a, button, input, select, textarea, [contenteditable]");
+    if (!row || (control && !control.matches(".list-ticket-link, [data-list-ticket-id]"))) return false;
+    event.preventDefault();
+    const id = Number(row.dataset.listRowTicketId);
+    listSelection.selectWithModifiers(id, getOrderedTicketIds(), { range: event.shiftKey, additive });
+    if (!control) revealTicket(id)?.querySelector("[data-list-ticket-id]")?.focus({ preventScroll: true });
+    return true;
+  }
+
   function handleListBoardClick(event) {
+    if (listSelection.isMovePending()) return;
+    const menuTrigger = event.target.closest("[data-list-context-trigger]");
+    if (menuTrigger) {
+      openContextMenu(event, true);
+      return;
+    }
+    if (handleModifiedSelection(event)) return;
     if (event.target.closest("#list-wide-titles")) {
       wideTitles = !wideTitles;
       ctx.renderBoardDetail();
@@ -308,6 +339,7 @@ export function createListBoardModule(ctx, options) {
   }
 
   function handleListBoardChange(event) {
+    if (listSelection.isMovePending()) return;
     const ticketCheckbox = event.target.closest("[data-list-ticket-id]");
     if (ticketCheckbox && elements.listBoard.contains(ticketCheckbox)) {
       listSelection.handleListTicketSelection(ticketCheckbox);
@@ -325,7 +357,80 @@ export function createListBoardModule(ctx, options) {
     }
   }
 
+  function restoreContextFocus(origin, trigger) {
+    if (state.viewMode !== "list" || state.activeBoardId !== origin.boardId) return;
+    if (origin.useTrigger && trigger?.isConnected) trigger.focus({ preventScroll: true });
+    else if (!focusTicket(origin.ticketId, { scroll: false })) elements.searchInput.focus({ preventScroll: true });
+  }
+
+  function onMovePendingChange(owner, pending) {
+    if (pending) {
+      const focused = document.activeElement;
+      const row = focused?.closest("[data-list-row-ticket-id]");
+      if (row && elements.listBoard.contains(row)) {
+        moveOrigins.set(owner, {
+          boardId: owner,
+          ticketId: Number(row.dataset.listRowTicketId),
+          useTrigger: focused.matches("[data-list-context-trigger]"),
+        });
+      }
+      ctx.syncMovePending();
+      ctx.showToast(tr("Moving tickets…"));
+      return;
+    }
+    ctx.syncMovePending();
+    const origin = moveOrigins.get(owner);
+    moveOrigins.delete(owner);
+    if (origin && state.activeBoardId === owner && state.viewMode === "list"
+      && document.activeElement === document.body && !document.querySelector("dialog[open]")) {
+      const trigger = origin.useTrigger && revealTicket(origin.ticketId)?.querySelector("[data-list-context-trigger]");
+      restoreContextFocus(origin, trigger);
+    }
+  }
+
+  function openContextMenu(event, anchored = false) {
+    if (document.querySelector("dialog[open]")) return;
+    const row = selectableRow(event.target);
+    if (!row) return;
+    const ticketId = Number(row.dataset.listRowTicketId);
+    const oldTrigger = row.querySelector("[data-list-context-trigger]");
+    const useTrigger = Boolean(event.target.closest("[data-list-context-trigger]"));
+    const point = (useTrigger ? oldTrigger : row).getBoundingClientRect();
+    // Capture first, as replacing the selection repaints the list rows.
+    const x = anchored ? point.left : event.clientX;
+    const y = anchored ? point.bottom : event.clientY;
+    const context = listSelection.contextForTicket(ticketId);
+    if (!context) return;
+    event.preventDefault();
+    const trigger = revealTicket(ticketId)?.querySelector("[data-list-context-trigger]");
+    contextMenu.open(context, { x, y, origin: { boardId: state.activeBoardId, ticketId, useTrigger }, trigger });
+  }
+
+  function handleListBoardContextMenu(event) {
+    const selection = window.getSelection();
+    if (event.shiftKey || event.target.closest("a, textarea, select, [contenteditable], input:not([type=checkbox])")
+      || (selection && !selection.isCollapsed && selection.containsNode(event.target, true))) return;
+    openContextMenu(event);
+  }
+
+  function handleListBoardKeydown(event) {
+    if (listSelection.isMovePending()) return;
+    if (!event.defaultPrevented && !event.isComposing && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey
+      && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))
+      && event.target.matches(".list-ticket-link, [data-list-ticket-id], [data-list-context-trigger]")) {
+      openContextMenu(event, true);
+      return;
+    }
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.repeat
+      || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+      || state.viewMode !== "list" || !state.selectedListTicketIds.length || document.querySelector("dialog[open]")) return;
+    event.preventDefault();
+    listSelection.clearSelection();
+  }
+
   return {
+    closeContextMenu: () => contextMenu.close(true),
+    isMovePending: listSelection.isMovePending,
     getOrderedTicketIds,
     focusTicket,
     revealTicket,
@@ -333,6 +438,8 @@ export function createListBoardModule(ctx, options) {
     restoreAnchor: (anchor) => listWindow?.restore(anchor),
     handleListBoardChange,
     handleListBoardClick,
+    handleListBoardContextMenu,
+    handleListBoardKeydown,
     handleListBoardScroll,
     paintVisibleListRows,
     renderListBoard,

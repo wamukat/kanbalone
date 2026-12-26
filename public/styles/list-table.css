@@ -1,12 +1,12 @@
 .list-grid {
   --list-row-min-height: 52px;
   --list-columns:
-    20px minmax(0, 2.8fr) minmax(85px, 0.8fr) minmax(120px, 1.1fr)
+    46px minmax(0, 2.8fr) minmax(85px, 0.8fr) minmax(120px, 1.1fr)
     80px 88px 48px;
 }
 
 .list-grid.list-wide-titles {
-  --list-columns: 20px minmax(0, 1fr) 85px 120px 80px 88px 48px;
+  --list-columns: 46px minmax(0, 1fr) 85px 120px 80px 88px 48px;
 }
 
 .list-grid .list-header,
