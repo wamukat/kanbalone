@@ -78,7 +78,7 @@ Open **Activity** in the sidebar to see ticket operations across all boards, new
 
 Operations by the same operator on the same ticket are listed together when they fall within 60 seconds of the newest operation in that row.
 
-Comment and Task additions show a one-line preview. Choose **Full text** to read the text recorded when the comment or Task was added. If an older Task entry only has an excerpt, **Show excerpt** expands the available text when it does not fit on one line.
+Ticket creation, comment additions and Task additions show a one-line preview when text was recorded. Choose **Full text** to read the original text. Older ticket creation entries can have no preview. If an older Task entry only has an excerpt, **Show excerpt** expands the available text when it does not fit on one line.
 
 Combine **Board** and **Operator** to narrow the list. To see what an AI assistant did while you were away, choose the name it used for its updates. The operator name comes from the recorded operation and does not verify identity.
 

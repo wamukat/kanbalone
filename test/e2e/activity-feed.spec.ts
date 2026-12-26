@@ -386,12 +386,19 @@ test("Activity previews recorded comments and keeps independent disclosures when
   }
 });
 
-test("Activity opens Task and comment text separately and identifies older Task excerpts", async ({ page }) => {
+test("Activity opens original ticket, Task and comment text independently and handles older records", async ({ page }) => {
   const { app, baseUrl, dbFile, close } = await startTestApp(page);
   try {
     const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Delivery", laneNames: ["Review"] });
+    const initialBody = "**Context**\n\n<img src=x>\nOriginal ticket ending.";
     const ticket = await createTicket(page.request, baseUrl, board.id, {
-      laneId: lanes[0].id, title: "Review the release", updater: "Codex",
+      laneId: lanes[0].id, title: "Review the release", bodyMarkdown: initialBody, updater: "Codex",
+    });
+    const blankTicket = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id, title: "Blank ticket", bodyMarkdown: " \n ", updater: "Codex",
+    });
+    const oldTicket = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id, title: "Older ticket", bodyMarkdown: "Current text on an older ticket.", updater: "Codex",
     });
     const api = `/api/tickets/${ticket.id}`;
     const taskBody = "Read the notes\n\n<img src=x>\nCheck the links.";
@@ -420,6 +427,9 @@ test("Activity opens Task and comment text separately and identifies older Task 
     expect((await app.inject({
       method: "DELETE", url: api + "/tasks/" + task, payload: { expectedRevision: 2, updater: "Reviewer" },
     })).statusCode).toBe(204);
+    expect((await app.inject({
+      method: "PATCH", url: api, payload: { bodyMarkdown: "Revised ticket body.", updater: "Reviewer" },
+    })).statusCode).toBe(200);
 
     const sqlite = new Database(dbFile);
     try {
@@ -428,6 +438,10 @@ test("Activity opens Task and comment text separately and identifies older Task 
         WHERE subject_ticket_id = ? AND action = 'task_created' AND json_extract(details_json, '$.taskNumber') = ?
       `).run(ticket.id, legacy);
       expect(result.changes).toBe(1);
+      expect(sqlite.prepare(`
+        UPDATE activity_logs SET details_json = json_remove(details_json, '$.bodyMarkdown', '$.bodyExcerpt', '$.bodyExcerptShortened')
+        WHERE subject_ticket_id = ? AND action = 'ticket_created'
+      `).run(oldTicket.id).changes).toBe(1);
     } finally {
       sqlite.close();
     }
@@ -445,10 +459,17 @@ test("Activity opens Task and comment text separately and identifies older Task 
     const legacyPreview = taskPreview(legacy);
     const added = taskPreview(task);
     const commentPreview = feed.locator("[data-activity-comment]");
+    const creationPreview = feed.locator("[data-activity-creation]");
     const text = (preview: ReturnType<typeof taskPreview>) => preview.locator("[data-activity-text-body]");
     const toggle = (preview: ReturnType<typeof taskPreview>) => preview.locator("[data-activity-text-toggle]");
-    await expect(feed.locator("[data-activity-entry]")).toHaveCount(1);
-    await expect(feed.locator("[data-activity-text-preview]")).toHaveCount(4);
+    const row = (ticketId: number) => feed.locator(`[data-activity-entry]:has([data-activity-ticket="${ticketId}"])`);
+    await expect(feed.locator("[data-activity-entry]")).toHaveCount(3);
+    await expect(row(ticket.id).locator("[data-activity-text-preview]")).toHaveCount(5);
+    for (const id of [blankTicket.id, oldTicket.id]) {
+      await expect(row(id)).toContainText("Ticket created");
+      await expect(row(id).locator("[data-activity-text-preview]")).toHaveCount(0);
+    }
+    await expect(text(creationPreview)).toHaveText("**Context** <img src=x> Original ticket ending.");
     await expect(text(taskPreview(short))).toHaveText("Reviewed.");
     await expect(toggle(taskPreview(short))).toBeHidden();
     await expect(toggle(legacyPreview)).toHaveText("Show excerpt");
@@ -462,7 +483,10 @@ test("Activity opens Task and comment text separately and identifies older Task 
     await expect(text(added).locator("img")).toHaveCount(0);
     await text(commentPreview).click();
     await expect.poll(() => text(commentPreview).textContent()).toBe(commentBody);
-    expect(detailRequests).toHaveLength(2);
+    await toggle(creationPreview).press("Enter");
+    await expect.poll(() => text(creationPreview).textContent()).toBe(initialBody);
+    await expect(text(creationPreview).locator("img")).toHaveCount(0);
+    expect(detailRequests).toHaveLength(3);
     await expect(toggle(added)).toHaveAttribute("aria-expanded", "true");
     await expect(toggle(legacyPreview)).toHaveAttribute("aria-expanded", "true");
 
@@ -475,10 +499,16 @@ test("Activity opens Task and comment text separately and identifies older Task 
     });
     await item.getByText("Show recorded task text", { exact: true }).click();
     await expect.poll(() => item.locator("pre").textContent()).toBe(taskBody);
+    const created = page.locator("#ticket-activity .activity-item").filter({
+      has: page.getByText("Ticket created", { exact: true }),
+    });
+    await created.getByText("Show recorded ticket body", { exact: true }).click();
+    await expect.poll(() => created.locator("pre").textContent()).toBe(initialBody);
     await page.getByRole("button", { name: "Back to activity", exact: true }).click();
     await expect(link).toBeFocused();
     await expect(toggle(commentPreview)).toHaveAttribute("aria-expanded", "true");
     await expect(toggle(added)).toHaveAttribute("aria-expanded", "true");
+    await expect(toggle(creationPreview)).toHaveAttribute("aria-expanded", "true");
   } finally {
     await close();
   }

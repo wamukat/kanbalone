@@ -24,6 +24,7 @@ import { getTicketRemoteLink } from "./remote-tracking.js";
 import { saveArchiveOrigin } from "./archive-origin.js";
 import { archiveWriteConflict, changeTicketArchive, type RestoreOptions } from "./ticket-archive.js";
 import { recordTicketContentActivity } from "./ticket-content-activity.js";
+import { recordedActivityBody } from "./activity-log.js";
 import {
   historyDetails,
   readTicketHistory,
@@ -143,6 +144,7 @@ export function createTicket(
   affected?: TicketMutationTarget[],
 ): TicketView {
   const createdAt = now();
+  const bodyMarkdown = input.bodyMarkdown ?? "";
   const tx = sqlite.transaction(() => {
     const groupPlan = planTicketGroupChange(sqlite, null, input, true);
     validateTicketTagSelection(sqlite, input.boardId, input.tagIds);
@@ -163,7 +165,7 @@ export function createTicket(
         input.laneId,
         validateParentTicket(sqlite, null, input.parentTicketId, input.boardId),
         input.title,
-        input.bodyMarkdown ?? "",
+        bodyMarkdown,
         Number(laneCompletion(sqlite, input.laneId, input.isResolved, input.boardId)),
         input.isArchived ? 1 : 0,
         sanitizePriority(input.priority),
@@ -182,7 +184,7 @@ export function createTicket(
     const after = readTicketHistory(sqlite, [ticketId, ...knownPeers], { tags: true, relations: true });
     const empty = { boardId: input.boardId, values: { lane: null, tags: [], parent: null, blockers: [], related: [] } };
     addTicketActivity(sqlite, now, input.boardId, ticketId, "ticket_created", "Ticket created", {
-      title: input.title, ...historyDetails(ticketChanges(empty, after.get(ticketId))),
+      title: input.title, ...historyDetails(ticketChanges(empty, after.get(ticketId))), ...recordedActivityBody(bodyMarkdown),
     });
     const peers = recordTicketPeerHistory(sqlite, peerBefore, after, new Set(), createdAt);
     touchBoard(sqlite, input.boardId, now());
