@@ -177,10 +177,13 @@ test("prose uses docs checks while examples, shared changes and unknown scope us
 test("focused PR checks verify a matching commit without satisfying the full gate", t => {
   const { root, cli, status, calls } = fixture(t);
   assert.equal(cli(root, ["pr", "--test", "test/missing.test.ts"]).status, 2);
-  assert.equal(cli(root, ["pr", "--test", "test/labels.test.ts"]).status, 0);
+  assert.equal(cli(root, ["pr", "--test", "test/../test/labels.test.ts"]).status, 2);
+  write(root, "test/nested/labels.test.ts", "// Nested test");
+  commit(root);
+  assert.equal(cli(root, ["pr", "--test", "test/nested/labels.test.ts"]).status, 0);
   assert.deepEqual(calls().map(call => call.args), [
     ["lint"], ["exec", "tsc", "--noEmit"], ["check:public"],
-    ["exec", "node", "--import", "tsx", "--test", "test/labels.test.ts"],
+    ["exec", "node", "--import", "tsx", "--test", "test/nested/labels.test.ts"],
   ]);
   assert.equal(status(root, "commit").exit, 0);
   assert.equal(status(root, "full").exit, 1);

@@ -20,7 +20,6 @@ import tempfile
 RECEIPT = "kanbalone-verification.json"
 FULL_CHECK = ["pnpm", "check"]
 PATCH_HEADER = re.compile(r"\*\*\* (Add File|Update File|Delete File|Move to): (.+)")
-TEST = re.compile(r"test/[\w-]+\.test\.ts", re.ASCII)
 CODE_MARKUP = re.compile(
     rb"`|^[ \t]*~{3}|^(?: {4}|\t)[ \t]*\S|<(?:pre|code|script)\b",
     re.MULTILINE | re.IGNORECASE,
@@ -266,10 +265,16 @@ def simple_markdown(root, path):
     return not (CODE_MARKUP.search(old) or CODE_MARKUP.search(new))
 
 
+def is_test(root, name):
+    path = Path(name)
+    return (name.startswith("test/") and name.endswith(".test.ts") and ".." not in path.parts
+            and (root / path).is_file())
+
+
 def pr_plan(root, tests):
     commands = [["pnpm", "lint"], ["pnpm", "exec", "tsc", "--noEmit"], ["pnpm", "check:public"]]
     if tests:
-        if not all(TEST.fullmatch(t) and (root / t).is_file() for t in tests):
+        if not all(is_test(root, t) for t in tests):
             raise ValueError("Specify existing test/*.test.ts files with --test")
         commands.append(["pnpm", "exec", "node", "--import", "tsx", "--test", *tests])
     return "pr", commands
@@ -289,7 +294,7 @@ def plan(root, receipt, tests, action):
     paths.update(os.fsdecode(entry[3:]) for entry in dirty.stdout.split(b"\0") if entry)
     if not tests and all(simple_markdown(root, path) for path in paths):
         return "docs", [["git", "diff", "--check", "HEAD"], ["pnpm", "docs:build"]]
-    if paths.issubset(tests) and all(TEST.fullmatch(t) and (root / t).is_file() for t in tests):
+    if paths.issubset(tests) and all(is_test(root, t) for t in tests):
         return "unit", [["pnpm", "exec", "node", "--import", "tsx", "--test", *tests]]
     return pr_plan(root, tests)
 
