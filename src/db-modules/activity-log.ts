@@ -66,11 +66,24 @@ type ActivityQuery = {
   cursor?: ActivityPosition;
   limit: number;
   includeHtml?: boolean;
+  afterId?: number;
+  throughId?: number;
 };
 
-export function listActivityFeed(sqlite: Database.Database, { boardId, updater, kind, cursor, limit, includeHtml }: ActivityQuery) {
+export function listActivityFeed(sqlite: Database.Database, { boardId, updater, kind, cursor, limit, includeHtml, afterId, throughId }: ActivityQuery) {
+  // AUTOINCREMENT provides a stable insert watermark even after a board and
+  // its activity are deleted. Bound the reads so a write after this point can
+  // only appear in a subsequent update request.
+  const latestId = sqlite.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'activity_logs'").pluck().get() as number | undefined;
+  const activityThrough = Math.min(throughId ?? Infinity, latestId ?? 0);
   const predicates: string[] = [];
   const args: Array<string | number> = [];
+  predicates.push("id <= ?");
+  args.push(activityThrough);
+  if (afterId !== undefined) {
+    predicates.push("id > ?");
+    args.push(afterId);
+  }
   if (boardId !== undefined) {
     predicates.push("board_id = ?");
     args.push(boardId);
@@ -90,7 +103,7 @@ export function listActivityFeed(sqlite: Database.Database, { boardId, updater, 
     WITH selected AS (
       SELECT * FROM activity_logs
       ${where}
-      ORDER BY created_at DESC, id DESC
+      ORDER BY ${afterId === undefined ? "created_at DESC, id DESC" : "id ASC"}
       LIMIT ?
     ), page AS (
       SELECT selected.*, ${compactActivityDetails} AS compact_details FROM selected
@@ -125,7 +138,7 @@ export function listActivityFeed(sqlite: Database.Database, { boardId, updater, 
     FROM page
     JOIN boards b ON b.id = page.board_id
     LEFT JOIN tickets t ON t.id = page.ticket_id
-    ORDER BY page.created_at DESC, page.id DESC
+    ORDER BY ${afterId === undefined ? "page.created_at DESC, page.id DESC" : "page.id ASC"}
   `).all(...args, limit + 1, includeHtml ? 1 : 0) as Array<ActivityLogRow & { board_name: string; ticket_title: unknown; excerpt_markdown: unknown }>;
 
   const activity = rows.slice(0, limit).map(row => {
@@ -141,6 +154,8 @@ export function listActivityFeed(sqlite: Database.Database, { boardId, updater, 
     SELECT DISTINCT updater FROM activity_logs WHERE updater IS NOT NULL ORDER BY updater
   `).pluck().all() as string[];
   const last = activity.at(-1);
-  const next = last && rows.length > limit ? { createdAt: last.createdAt, id: last.id } : null;
-  return { activity, updaters, next };
+  const hasMore = last && rows.length > limit;
+  const next = hasMore && afterId === undefined ? { createdAt: last.createdAt, id: last.id } : null;
+  const nextAfterId = hasMore && afterId !== undefined ? last.id : null;
+  return { activity, updaters, next, nextAfterId, activityThrough };
 }

@@ -60,6 +60,8 @@ export default {
   "No earlier activity.": "これより前のアクティビティはありません。",
   "Could not load activity.": "アクティビティを読み込めませんでした。",
   "No activity matches these filters.": "この条件に一致するアクティビティはありません。",
+  "1 new activity": "新しいアクティビティが1件あります",
+  "{count} new activities": "新しいアクティビティが{count}件あります",
   "Add blockers by ID or title": "番号・タイトルでブロッカーを追加",
   "Add children by ID or title": "番号・タイトルで子チケットを追加",
   "Add related tickets by ID or title": "番号・タイトルで関連チケットを追加",

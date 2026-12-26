@@ -1,5 +1,6 @@
 import { getLocale, t } from "./app-i18n.js";
 import { createActivityText } from "./app-activity-text.js";
+import { createActivityLive } from "./app-activity-live.js";
 import { activityMessage, renderActivityChanges } from "./app-ticket-history.js";
 import { icon } from "./icons.js";
 
@@ -29,6 +30,10 @@ const timeFormat = new Intl.DateTimeFormat(locale, {
 const dayKey = date => date.toDateString();
 const groupWindowMs = 60_000;
 const activityKinds = new Map([["group", "Group"], ["task", "Task"], ["ticket", "Ticket"], ["comment", "Comment"]]);
+
+function newestFirst(a, b) {
+  return a.createdAt > b.createdAt ? -1 : a.createdAt < b.createdAt ? 1 : b.id - a.id;
+}
 
 function groupEntries(entries) {
   const byTicket = new Map();
@@ -77,6 +82,8 @@ export function createActivity(ctx) {
   const kindSelect = panel.querySelector("#activity-kind");
   const count = panel.querySelector("#activity-count");
   const rows = panel.querySelector("#activity-rows");
+  const newButton = panel.querySelector("#activity-new");
+  const newStatus = panel.querySelector("#activity-new-status");
   const status = panel.querySelector("#activity-status");
   const more = panel.querySelector("#activity-more");
   const nav = document.querySelector("#activity-nav-link");
@@ -87,6 +94,10 @@ export function createActivity(ctx) {
   let updater = "";
   let kind = "";
   let entries = [];
+  const pending = new Map();
+  const unavailable = new Set();
+  let historyThrough = null;
+  let historyTail = null;
   const rowByOperation = new Map();
   let updaters = [];
   let nextCursor = null;
@@ -94,6 +105,64 @@ export function createActivity(ctx) {
   let failed = false;
   let endReached = false;
   let origin = null;
+  const live = createActivityLive({ api, params: activityParams, receive: receiveActivity });
+
+  function activityParams() {
+    const params = new URLSearchParams({ limit: "50", includeHtml: "true", snapshot: "true" });
+    if (boardId) params.set("boardId", boardId);
+    if (updater) params.set("updater", updater);
+    if (kind) params.set("kind", kind);
+    return params;
+  }
+
+  function updateNewStatus() {
+    const label = pending.size === 1 ? t("1 new activity") :
+      pending.size ? t("{count} new activities", { count: pending.size }) : "";
+    newButton.textContent = label;
+    newButton.hidden = !label;
+    if (newStatus.textContent !== label) newStatus.textContent = label;
+  }
+
+  function applyPending({ jump = false } = {}) {
+    if (!pending.size) return;
+    // The latest returned entry carries the current title and availability,
+    // including retained records for a deleted ticket.
+    const ticketInfo = new Map();
+    for (const entry of pending.values()) ticketInfo.set(entry.subjectTicketId, entry);
+    entries = [...pending.values(), ...entries].map(entry => {
+      const current = ticketInfo.get(entry.subjectTicketId);
+      if (unavailable.has(entry.subjectTicketId)) return { ...entry, ticketId: null };
+      return current ? { ...entry, ticketId: current.ticketId, ticketTitle: current.ticketTitle } : entry;
+    }).sort(newestFirst);
+    pending.clear();
+    updateNewStatus();
+    renderFilters();
+    renderRows();
+    updateStatus();
+    if (jump) {
+      panel.scrollTop = 0;
+      heading.focus({ preventScroll: true });
+    }
+  }
+
+  function readingActivity() {
+    if (controller || origin || ctx.editorOpen() || panel.scrollTop > 1 || rows.contains(document.activeElement)) return true;
+    const { top, bottom } = panel.getBoundingClientRect();
+    return [...rows.querySelectorAll("[data-activity-text-preview][data-expanded=true]")].some(node => {
+      const rect = node.getBoundingClientRect();
+      return rect.bottom > top && rect.top < bottom;
+    });
+  }
+
+  function receiveActivity(activity, operators) {
+    if (!activity.length) return;
+    updaters = operators;
+    const alreadyQueued = pending.size > 0;
+    const known = new Set(entries.map(entry => entry.id));
+    for (const entry of activity) if (!known.has(entry.id)) pending.set(entry.id, entry);
+    if (!alreadyQueued && !readingActivity()) applyPending();
+    else updateNewStatus();
+  }
 
   function renderFilters() {
     const boards = state.boards.map(board => [board.id, board.name]);
@@ -203,11 +272,9 @@ export function createActivity(ctx) {
 
   async function loadPage({ restoring = false } = {}) {
     if (controller || !path) return;
-    const params = new URLSearchParams({ limit: "50", includeHtml: "true" });
-    if (boardId) params.set("boardId", boardId);
-    if (updater) params.set("updater", updater);
-    if (kind) params.set("kind", kind);
+    const params = activityParams();
     if (nextCursor) params.set("cursor", nextCursor);
+    if (historyThrough !== null) params.set("throughId", historyThrough);
     const request = new AbortController();
     let footerFocus = false;
     controller = request;
@@ -217,7 +284,12 @@ export function createActivity(ctx) {
       const result = await api(`/api/activity?${params}`, { signal: request.signal });
       if (controller !== request) return;
       const adding = entries.length > 0;
-      entries = entries.concat(result.activity);
+      if (historyThrough === null) {
+        historyThrough = result.activityThrough;
+        live.seed(historyThrough);
+      }
+      entries = entries.concat(result.activity).sort(newestFirst);
+      historyTail = result.activity.at(-1) ?? historyTail;
       nextCursor = result.nextCursor;
       endReached = adding && !nextCursor;
       updaters = result.updaters;
@@ -247,6 +319,13 @@ export function createActivity(ctx) {
     if (path === nextPath && !refresh) return;
     if (!path) ctx.begin();
     path = nextPath;
+    live.reset();
+    live.connect();
+    unavailable.clear();
+    pending.clear();
+    updateNewStatus();
+    historyThrough = null;
+    historyTail = null;
     activityText.reset();
     origin = null;
     const params = new URL(nextPath, location.origin).searchParams;
@@ -274,6 +353,9 @@ export function createActivity(ctx) {
   function leave() {
     if (!path) return;
     path = "";
+    live.reset();
+    pending.clear();
+    updateNewStatus();
     controller?.abort();
     controller = null;
     origin = null;
@@ -310,7 +392,7 @@ export function createActivity(ctx) {
     // New events can push the original row beyond the last loaded page.
     // Stop at its ordering key even if the row has since been removed.
     function needsPage() {
-      const last = entries.at(-1);
+      const last = historyTail;
       return entries.length < position?.loaded || (last && position?.createdAt &&
         (last.createdAt > position.createdAt || (last.createdAt === position.createdAt && last.id > rowId)));
     }
@@ -328,6 +410,7 @@ export function createActivity(ctx) {
   }
 
   function markUnavailable(ticketId) {
+    unavailable.add(ticketId);
     entries = entries.map(entry => entry.ticketId === ticketId ? { ...entry, ticketId: null } : entry);
     renderRows();
   }
@@ -349,6 +432,7 @@ export function createActivity(ctx) {
     void ctx.openTicket(ticketId);
   });
   more.addEventListener("click", () => { void loadPage(); });
+  newButton.addEventListener("click", () => applyPending({ jump: true }));
   back.addEventListener("mousedown", event => event.preventDefault());
   back.addEventListener("click", () => { void ctx.requestCloseEditor(); });
 

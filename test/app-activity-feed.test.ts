@@ -12,7 +12,64 @@ type ActivityPage = {
   activity: Array<ActivityLogView & { boardName: string; ticketTitle: string | null }>;
   updaters: string[];
   nextCursor: string | null;
+  nextAfterId?: number | null;
+  activityThrough?: number;
 };
+
+test("activity snapshots and bounded update ranges include backdated operations without paging them twice", async t => {
+  const dbFile = createDbFile();
+  const app = buildApp({ dbFile, remoteAdapters: {}, remoteCredentialProviders: [], remoteCredentialScopes: [] });
+  t.after(async () => {
+    await app.close();
+    fs.rmSync(path.dirname(dbFile), { recursive: true, force: true });
+  });
+  const { board, lanes } = (await app.inject({
+    method: "POST", url: "/api/boards", payload: { name: "Updates", laneNames: ["Review"] },
+  })).json<BoardDetailView>();
+  const { id } = (await app.inject({
+    method: "POST", url: `/api/boards/${board.id}/tickets`, payload: { laneId: lanes[0].id, title: "Updates" },
+  })).json<TicketView>();
+  const commentsUrl = `/api/tickets/${id}/comments`;
+  async function addComment(bodyMarkdown: string, updater = "Codex") {
+    assert.equal((await app.inject({ method: "POST", url: commentsUrl, payload: { bodyMarkdown, updater } })).statusCode, 201);
+  }
+  async function read(query: string) {
+    const response = await app.inject(`/api/activity?boardId=${board.id}&${query}`);
+    assert.equal(response.statusCode, 200, response.body);
+    return response.json<ActivityPage>();
+  }
+  await addComment("Initial");
+  assert.deepEqual(Object.keys(await read("limit=1")).sort(), ["activity", "nextCursor", "updaters"]);
+  const initial = await read("limit=1&snapshot=true");
+  assert.ok(initial.nextCursor);
+  assert.equal(initial.activityThrough, initial.activity[0].id);
+  await addComment("Backdated");
+  const db = new Database(dbFile);
+  try {
+    db.prepare("UPDATE activity_logs SET created_at = ? WHERE id > ?").run("2000-01-01T00:00:00.000Z", initial.activityThrough);
+  } finally {
+    db.close();
+  }
+  await addComment("Skipped operator", "Updater B");
+  await addComment("Second matching");
+  const delta = await read(`kind=comment&updater=Codex&limit=1&afterId=${initial.activityThrough}`);
+  assert.deepEqual(delta.activity.map(entry => [entry.createdAt, entry.details.bodyExcerpt]), [["2000-01-01T00:00:00.000Z", "Backdated"]]);
+  assert.equal(delta.nextAfterId, delta.activity[0].id);
+  assert.equal(delta.nextCursor, null);
+
+  await addComment("After the delta snapshot");
+  const next = await read(`kind=comment&updater=Codex&afterId=${delta.nextAfterId}&throughId=${delta.activityThrough}`);
+  assert.deepEqual(next.activity.map(entry => entry.details.bodyExcerpt), ["Second matching"]);
+  assert.equal(next.nextAfterId, null);
+  assert.equal(next.activityThrough, delta.activityThrough);
+  const following = await read(`afterId=${next.activityThrough}`);
+  assert.deepEqual(following.activity.map(entry => entry.details.bodyExcerpt), ["After the delta snapshot"]);
+  const older = await read(`cursor=${initial.nextCursor}&throughId=${initial.activityThrough}`);
+  assert.deepEqual(older.activity.map(entry => entry.action), ["ticket_created"]);
+  assert.equal(older.nextCursor, null);
+  assert.equal((await app.inject(`/api/activity?afterId=0&cursor=${initial.nextCursor}`)).statusCode, 400);
+  assert.equal((await app.inject("/api/activity?afterId=5&throughId=4")).statusCode, 400);
+});
 
 test("activity HTML is opt-in, bounded in the feed and derived from the stored Markdown", async t => {
   const dbFile = createDbFile();

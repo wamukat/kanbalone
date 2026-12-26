@@ -71,6 +71,22 @@
   font-size: var(--font-size-label);
 }
 
+.activity-feed-new {
+  position: sticky;
+  inset-block-start: var(--space-2);
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  block-size: 0;
+  pointer-events: none;
+}
+
+#activity-new {
+  align-self: flex-start;
+  pointer-events: auto;
+  box-shadow: var(--shadow-card);
+}
+
 .activity-feed-filters select {
   max-width: 14rem;
   min-width: min(10.5rem, 45vw);
