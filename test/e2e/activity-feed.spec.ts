@@ -198,10 +198,13 @@ test("Activity stacks every operation in the latest 60 seconds for each ticket a
       await more.click();
       await expect(operations(latest.id)).toHaveCount(3);
       expect(await operationIds(latest.id)).toEqual([latest.id, second.id, boundary.id]);
-      await expect(operations(latest.id)).toHaveText(["Ticket updated", "Comment added", "Comment added"]);
+      await expect(operations(latest.id)).toHaveText([
+        "Ticket updated (Planning)", "Comment added (Delivery)", "Comment added (Delivery)",
+      ]);
       await expect(row(latest.id).getByRole("cell").last().locator("bdi")).toHaveText(["Planning", "Delivery"]);
       await expect(rows).toHaveCount(3);
-      await expect(more).toBeFocused();
+      await expect(operations(latest.id).nth(1)).toBeFocused();
+      await expect(operations(latest.id).nth(1)).toBeInViewport();
       await more.click();
       await expect(rows).toHaveCount(5);
       await expect(rows.last()).toContainText("Unrecorded");
@@ -210,7 +213,8 @@ test("Activity stacks every operation in the latest 60 seconds for each ticket a
       await expect(operations(outside.id)).toHaveCount(2);
       expect(await operationIds(outside.id)).toEqual([outside.id, oldest.id]);
       await expect(more).toBeHidden();
-      await expect(feed.getByRole("status")).toBeFocused();
+      await expect(operations(outside.id).last()).toBeFocused();
+      await expect(operations(outside.id).last()).toBeInViewport();
 
       // The user returns via browser history after a new operation takes over
       // the group's leading ID. Focus still follows the original operation.

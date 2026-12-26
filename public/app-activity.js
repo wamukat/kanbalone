@@ -100,15 +100,15 @@ export function createActivity(ctx) {
     setOptions(updaterSelect, [["", t("All operators")], ...operators.map(name => [name, name])], updater);
   }
 
-  function renderOperation(entry) {
+  function renderOperation(entry, showBoard) {
     const laneChange = activityLaneChange(entry);
     const glyph = operationIcon(entry.action, laneChange);
     const description = laneChange
       ? `<span>${esc(laneChange[0])}</span>${icon("arrow-right")}<span class="visually-hidden"> → </span><span>${esc(laneChange[1])}</span>`
       : esc(activityMessage(entry));
-    return `<li class="activity-feed-action" data-activity-operation="${entry.id}">
+    return `<li class="activity-feed-action" data-activity-operation="${entry.id}" tabindex="-1">
       <span class="activity-glyph" data-glyph="${glyph}">${icon(glyph)}</span>
-      <span class="activity-feed-description">${description}</span>
+      <span class="activity-feed-description">${description}${showBoard ? ` <bdi class="muted">(${esc(entry.boardName)})</bdi>` : ""}</span>
     </li>`;
   }
 
@@ -118,10 +118,11 @@ export function createActivity(ctx) {
     // A ticket can move between boards inside one group. Preserve board names
     // as recorded by each operation, in the order they first appear in the row.
     const boardNames = [...new Set(operations.map(operation => operation.boardName))];
+    const mixedBoards = !boardId && boardNames.length > 1;
     return `<tr data-activity-entry="${entry.id}">
       <td><time datetime="${esc(entry.createdAt)}">${Number.isNaN(+date) ? "—" : timeFormat.format(date)}</time></td>
       <td><bdi class="record-updater">${esc(entry.updater ?? t("Unrecorded"))}</bdi></td>
-      <td><ul class="activity-feed-actions" role="list">${operations.map(renderOperation).join("")}</ul></td>
+      <td><ul class="activity-feed-actions" role="list">${operations.map(op => renderOperation(op, mixedBoards)).join("")}</ul></td>
       <td>${entry.ticketId ? `<a class="activity-ticket-link" href="/tickets/${entry.ticketId}" data-activity-ticket="${entry.ticketId}">${ticket}</a>` : `<span class="muted">${ticket}</span>`}</td>
       ${boardId ? "" : `<td>${boardNames.map(name => `<div><bdi>${esc(name)}</bdi></div>`).join("")}</td>`}
     </tr>`;
@@ -199,7 +200,8 @@ export function createActivity(ctx) {
       renderRows();
       if (!restoring && adding && (document.activeElement === document.body || document.activeElement === more) && !ctx.editorOpen()) {
         const firstNewRow = result.activity.find(entry => rowByOperation.get(entry.id) === entry.id && entry.ticketId);
-        const first = operationLink(firstNewRow?.id);
+        const first = operationLink(firstNewRow?.id) ??
+          rows.querySelector(`[data-activity-operation="${result.activity[0]?.id}"]`);
         if (first) {
           first.focus({ preventScroll: true });
           first.scrollIntoView({ block: "nearest" });
@@ -211,7 +213,7 @@ export function createActivity(ctx) {
       if (controller === request) {
         controller = null;
         updateStatus();
-        if (footerFocus) (nextCursor ? more : status).focus({ preventScroll: true });
+        if (footerFocus) (nextCursor ? more : status).focus();
       }
     }
   }
