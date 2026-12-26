@@ -1,4 +1,4 @@
-# Kanbalone
+# <img src="public/app-icon.svg" alt="" width="64" height="64" align="absmiddle"> Kanbalone
 
 [日本語](README.ja.md) · [User guide](https://wamukat.github.io/kanbalone/en/user-guide/) · [API guide](https://wamukat.github.io/kanbalone/en/api/) · [Upgrades](https://wamukat.github.io/kanbalone/en/migration/)
 
