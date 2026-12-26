@@ -8,7 +8,7 @@ import { mapActivityLog } from "./mappers.js";
 export const compactActivityDetails = `
   CASE WHEN json_valid(details_json) THEN
     CASE WHEN (json_extract(details_json, '$.changeVersion') = 1 AND json_type(details_json, '$.changes.bodyMarkdown') = 'object')
-      OR (action IN ('comment_added', 'comment_imported', 'comment_updated', 'comment_deleted', 'task_updated', 'task_deleted')
+      OR (action IN ('comment_added', 'comment_imported', 'comment_updated', 'comment_deleted', 'task_created', 'task_updated', 'task_deleted')
           AND 'text' IN (json_type(details_json, '$.bodyMarkdown'), json_type(details_json, '$.oldBodyMarkdown'),
             json_type(details_json, '$.newBodyMarkdown'), json_type(details_json, '$.deletedBodyMarkdown')))
     THEN json_set(

@@ -164,16 +164,16 @@
   list-style: none;
 }
 
-.activity-feed-action:has(> .activity-feed-comment) {
+.activity-feed-action:has(> .activity-feed-text-preview) {
   align-items: flex-start;
 }
 
-.activity-feed-comment {
+.activity-feed-text-preview {
   flex: 1;
   min-width: 0;
 }
 
-.activity-feed-comment-heading {
+.activity-feed-text-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -182,7 +182,7 @@
   min-height: 27px;
 }
 
-.activity-feed-comment-toggle {
+.activity-feed-text-toggle {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -193,17 +193,17 @@
   font-size: var(--font-size-label);
 }
 
-.activity-feed-comment-toggle .icon {
+.activity-feed-text-toggle .icon {
   width: var(--icon-size-small);
   height: var(--icon-size-small);
   transform: rotate(90deg);
 }
 
-.activity-feed-comment-toggle[aria-expanded="true"] .icon {
+.activity-feed-text-toggle[aria-expanded="true"] .icon {
   transform: rotate(-90deg);
 }
 
-.activity-feed-comment-text {
+.activity-feed-text-body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -211,11 +211,11 @@
   font-size: var(--font-size-meta);
 }
 
-.activity-feed-comment[data-expanded="false"]:has(.activity-feed-comment-toggle:not([hidden])) .activity-feed-comment-text {
+.activity-feed-text-preview[data-expanded="false"]:has(.activity-feed-text-toggle:not([hidden])) .activity-feed-text-body {
   cursor: pointer;
 }
 
-.activity-feed-comment[data-expanded="true"] .activity-feed-comment-text {
+.activity-feed-text-preview[data-expanded="true"] .activity-feed-text-body {
   margin-block-start: var(--space-1);
   padding-inline-start: var(--space-2);
   border-inline-start: 2px solid var(--accent);

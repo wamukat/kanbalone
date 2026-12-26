@@ -37,6 +37,8 @@ curl -s http://127.0.0.1:3000/api/tickets/6/activity
 
 一覧から大きい本文を省くには `GET /api/tickets/6/activity?compact=true` を使います。`details.bodyDetailsDeferred` がtrueなら、返された履歴IDを指定した `GET /api/tickets/6/activity/:activityId` で全文を取得できます。
 
+新しい `task_created` の履歴では、作成時のTask本文が個別取得の `details.bodyMarkdown` に入ります。コンパクトな一覧には `details.bodyExcerpt` が残り、個別取得で全文を読める場合は `details.bodyDetailsDeferred` がtrueになります。抜粋が短縮されていたり、複数行が1行に整形されていたりする場合は `details.bodyExcerptShortened` がtrueです。古い作成履歴には抜粋だけが残っているものがあります。
+
 ## チケットの表示時点を比較する
 
 `GET /api/tickets/6/change-snapshot` は、比較対象の値と確定済みの履歴境界 `activityThrough` を同じ SQLite 読み取りトランザクションから返します。前回取得した値を保存し、同じ `series` の `state` を比較します。同じ系列では `revision` と `activityThrough` の組で取得状態を順序付けられます。`?metadataOnly=true` では更新の照合に必要な系列とチケットの指紋だけが返ります。

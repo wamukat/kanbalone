@@ -386,6 +386,104 @@ test("Activity previews recorded comments and keeps independent disclosures when
   }
 });
 
+test("Activity opens Task and comment text separately and identifies older Task excerpts", async ({ page }) => {
+  const { app, baseUrl, dbFile, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Delivery", laneNames: ["Review"] });
+    const ticket = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id, title: "Review the release", updater: "Codex",
+    });
+    const api = `/api/tickets/${ticket.id}`;
+    const taskBody = "Read the notes\n\n<img src=x>\nCheck the links.";
+    const commentBody = "Review comments\n\n" + "Do this before release. ".repeat(9) + "\nComment ending.";
+    const legacyBody = "Earlier Task text. ".repeat(12).trim();
+    async function addTask(bodyMarkdown: string) {
+      const response = await app.inject({
+        method: "POST", url: api + "/tasks", payload: { bodyMarkdown, updater: "Codex" },
+      });
+      expect(response.statusCode).toBe(201);
+      return response.json().number;
+    }
+    const legacy = await addTask(legacyBody);
+    const task = await addTask(taskBody);
+    const short = await addTask("Reviewed.");
+    const comment = await app.inject({
+      method: "POST", url: api + "/comments", payload: { bodyMarkdown: commentBody, updater: "Codex" },
+    });
+    expect(comment.statusCode).toBe(201);
+    for (const number of [legacy, task]) {
+      expect((await app.inject({
+        method: "PATCH", url: api + "/tasks/" + number,
+        payload: { bodyMarkdown: "Edited later.", expectedRevision: 1, updater: "Reviewer" },
+      })).statusCode).toBe(200);
+    }
+    expect((await app.inject({
+      method: "DELETE", url: api + "/tasks/" + task, payload: { expectedRevision: 2, updater: "Reviewer" },
+    })).statusCode).toBe(204);
+
+    const sqlite = new Database(dbFile);
+    try {
+      const result = sqlite.prepare(`
+        UPDATE activity_logs SET details_json = json_remove(details_json, '$.bodyMarkdown', '$.bodyExcerptShortened')
+        WHERE subject_ticket_id = ? AND action = 'task_created' AND json_extract(details_json, '$.taskNumber') = ?
+      `).run(ticket.id, legacy);
+      expect(result.changes).toBe(1);
+    } finally {
+      sqlite.close();
+    }
+
+    const detailRequests: string[] = [];
+    page.on("request", request => {
+      const path = new URL(request.url()).pathname;
+      if (path.startsWith(api + "/activity/")) detailRequests.push(path);
+    });
+    await page.goto(`${baseUrl}/activity?updater=Codex`);
+    const feed = page.getByRole("region", { name: "Activity" });
+    const taskPreview = (number: number) => feed.locator("[data-activity-task]").filter({
+      has: page.getByText(`Added Task #${number}`, { exact: true }),
+    });
+    const legacyPreview = taskPreview(legacy);
+    const added = taskPreview(task);
+    const commentPreview = feed.locator("[data-activity-comment]");
+    const text = (preview: ReturnType<typeof taskPreview>) => preview.locator("[data-activity-text-body]");
+    const toggle = (preview: ReturnType<typeof taskPreview>) => preview.locator("[data-activity-text-toggle]");
+    await expect(feed.locator("[data-activity-entry]")).toHaveCount(1);
+    await expect(feed.locator("[data-activity-text-preview]")).toHaveCount(4);
+    await expect(text(taskPreview(short))).toHaveText("Reviewed.");
+    await expect(toggle(taskPreview(short))).toBeHidden();
+    await expect(toggle(legacyPreview)).toHaveText("Show excerpt");
+    await toggle(legacyPreview).click();
+    await expect(text(legacyPreview)).toHaveText([...legacyBody].slice(0, 159).join("") + "…");
+    expect(detailRequests).toEqual([]);
+
+    await expect(toggle(added)).toHaveText("Full text");
+    await toggle(added).press("Enter");
+    await expect.poll(() => text(added).textContent()).toBe(taskBody);
+    await expect(text(added).locator("img")).toHaveCount(0);
+    await text(commentPreview).click();
+    await expect.poll(() => text(commentPreview).textContent()).toBe(commentBody);
+    expect(detailRequests).toHaveLength(2);
+    await expect(toggle(added)).toHaveAttribute("aria-expanded", "true");
+    await expect(toggle(legacyPreview)).toHaveAttribute("aria-expanded", "true");
+
+    const link = feed.locator(`[data-activity-ticket="${ticket.id}"]`);
+    await link.click();
+    await showCurrentTicket(page);
+    await page.getByRole("tab", { name: "All history" }).click();
+    const item = page.locator("#ticket-activity .activity-item").filter({
+      has: page.getByText(`Added Task #${task}`, { exact: true }),
+    });
+    await item.getByText("Show recorded task text", { exact: true }).click();
+    await expect.poll(() => item.locator("pre").textContent()).toBe(taskBody);
+    await page.getByRole("button", { name: "Back to activity", exact: true }).click();
+    await expect(link).toBeFocused();
+    await expect(toggle(commentPreview)).toHaveAttribute("aria-expanded", "true");
+    await expect(toggle(added)).toHaveAttribute("aria-expanded", "true");
+  } finally {
+    await close();
+  }
+});
+
 test("Activity loads retained text for deleted tickets and discards preview responses after a filter change", async ({ page }) => {
   const { app, baseUrl, close } = await startTestApp(page);
   let releaseResponse!: () => void;

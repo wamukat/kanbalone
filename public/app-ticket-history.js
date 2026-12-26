@@ -121,7 +121,8 @@ export function renderHistoryDetails(entry, currentComments, escape) {
   const recordedBody = readRecordedText(entry);
   if (deferred || recordedBody) {
     const label = action === "comment_deleted" || action === "task_deleted" ? t("Show deleted text") :
-      action === "comment_added" || action === "comment_imported" ? t("Show recorded comment text") : t("Show text change");
+      action === "comment_added" || action === "comment_imported" ? t("Show recorded comment text") :
+      action === "task_created" ? t("Show recorded task text") : t("Show text change");
     const id = isId(entry.id) ? entry.id : "";
     content.push(`<details class="activity-text-details"${deferred && id ? ` data-activity-detail-id="${id}"` : ""}>
       <summary>${label}</summary>
@@ -182,7 +183,9 @@ export function readRecordedText(entry) {
     return { before: details.oldBodyMarkdown, after: details.newBodyMarkdown };
   }
   if (isText(details.deletedBodyMarkdown)) return { deleted: details.deletedBodyMarkdown };
-  if (commentActions[entry.action] && isText(details.bodyMarkdown)) return { recorded: details.bodyMarkdown };
+  if ((commentActions[entry.action] || entry.action === "task_created") && isText(details.bodyMarkdown)) {
+    return { recorded: details.bodyMarkdown };
+  }
   return null;
 }
 

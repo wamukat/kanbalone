@@ -140,9 +140,10 @@ test("Task mutations serialize allocation and allow only one edit of the same re
 });
 
 test("Task history preserves changes and deletion beyond its display excerpt", async t => {
-  const { request, taskUrl, taskHistory } = await fixture(t);
+  const dbFile = fileFixture(t);
+  const { request, ticketUrl, taskUrl, taskHistory } = await fixture(t, dbFile);
   const prefix = "長".repeat(160);
-  const before = prefix + " previous end";
+  const before = prefix + "\n\nPrevious end";
   const after = prefix + " new end";
   await request("POST", taskUrl, 201, { bodyMarkdown: before });
   await request("PATCH", taskUrl + "/1", 200, { expectedRevision: 1, bodyMarkdown: after });
@@ -156,6 +157,36 @@ test("Task history preserves changes and deletion beyond its display excerpt", a
   assert.equal(Object.hasOwn(completed.details, "newBodyMarkdown"), false);
   assert.equal(deleted.details.deletedBodyMarkdown, after);
   assert.equal(deleted.updater, "Actor at deletion");
+  assert.equal(created.details.bodyMarkdown, before);
+
+  await request("POST", taskUrl, 201, { bodyMarkdown: "Legacy excerpt" });
+  const [legacy] = await taskHistory();
+  const sqlite = new Database(dbFile);
+  try {
+    sqlite.prepare(`
+      UPDATE activity_logs SET details_json = json_remove(details_json, '$.bodyMarkdown', '$.bodyExcerptShortened')
+      WHERE id = ?
+    `).run(legacy.id);
+  } finally {
+    sqlite.close();
+  }
+  for (const url of ["/api/activity", ticketUrl + "/activity?compact=true"]) {
+    const { activity } = await request("GET", url, 200) as { activity: ActivityLogView[] };
+    const compact = activity.find(entry => entry.id === created.id);
+    assert.deepEqual(compact?.details, {
+      taskNumber: 1, bodyExcerpt: "長".repeat(159) + "…", done: false,
+      bodyDetailsDeferred: true, bodyExcerptShortened: true,
+    });
+    assert.deepEqual(activity.find(entry => entry.id === legacy.id)?.details, {
+      taskNumber: 2, bodyExcerpt: "Legacy excerpt", done: false,
+    });
+    assert.equal(JSON.stringify(activity).includes("Previous end"), false);
+    assert.equal(JSON.stringify(activity).includes("new end"), false);
+  }
+  await request("DELETE", ticketUrl, 204);
+  const retained = await request("GET", ticketUrl + "/activity/" + created.id, 200);
+  assert.equal(retained.ticketId, null);
+  assert.equal(retained.details.bodyMarkdown, before);
 });
 
 test("Task mutations leave ticket cursors usable and emit SSE only when a write commits", { timeout: 10000 }, async t => {
