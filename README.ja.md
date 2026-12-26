@@ -1,4 +1,4 @@
-# <img src="public/app-icon.svg" alt="" width="64" height="64" align="absmiddle"> Kanbalone
+# <img src="public/app-icon.svg" alt="アプリアイコン" width="64" height="64" align="absmiddle" hspace="6">Kanbalone
 
 [English](README.md) · [ユーザーガイド](https://wamukat.github.io/kanbalone/ja/user-guide/) · [APIガイド](https://wamukat.github.io/kanbalone/ja/api/) · [更新と移行](https://wamukat.github.io/kanbalone/ja/migration/)
 
