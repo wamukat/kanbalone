@@ -22,10 +22,11 @@ For a history-writing operation that can run without a body, such as deleting a 
 curl -fsSG http://127.0.0.1:3000/api/activity \
   --data-urlencode 'boardId=3' \
   --data-urlencode 'updater=Reviewer' \
+  --data-urlencode 'kind=comment' \
   --data-urlencode 'limit=50'
 ```
 
-Omit either filter to include every board or updater. The board is the one recorded on the entry, even if the ticket later moves. The updater filter matches the recorded name exactly. The response includes compact activity entries ordered newest first, the available updater names, and a `nextCursor` for older entries. Pass that cursor as `cursor` with the same filters. A null cursor means you reached the end. For an entry with deferred text, use the single-entry endpoint with its `subjectTicketId` and activity `id`.
+Each filter is optional. The board is the one recorded on the entry, even if the ticket later moves. The updater filter matches the recorded name exactly. The `kind` filter accepts `group` for Group membership changes, `task` for Task operations, `comment` for comment operations, and `ticket` for other ticket operations. The response includes compact activity entries ordered newest first, the available updater names, and a `nextCursor` for older entries. Pass that cursor as `cursor` with the same filters. A null cursor means you reached the end. For an entry with deferred text, use the single-entry endpoint with its `subjectTicketId` and activity `id`.
 
 ## Read ticket activity
 

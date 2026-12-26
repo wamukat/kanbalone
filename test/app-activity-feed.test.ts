@@ -113,10 +113,86 @@ test("activity uses an exclusive timestamp and ID cursor across ties and newer i
   assert.equal(continued.nextCursor, null);
   assert.equal((await app.inject("/api/activity")).json<ActivityPage>().activity[0].ticketTitle, "Newest");
 
-  for (const query of ["limit=0", "limit=101", "boardId=9007199254740992", "updater=%20", "updater=%00",
+  for (const query of ["limit=0", "limit=101", "boardId=9007199254740992", "updater=%20", "updater=%00", "kind=unknown",
     "cursor=invalid", "cursor=%2F", "unknown=true"]) {
     assert.equal((await app.inject("/api/activity?" + query)).statusCode, 400, query);
   }
+});
+
+test("activity filters operation types before paging and includes only bounded inline Task changes", async t => {
+  const dbFile = createDbFile();
+  const app = buildApp({ dbFile, remoteAdapters: {}, remoteCredentialProviders: [], remoteCredentialScopes: [] });
+  t.after(async () => {
+    await app.close();
+    fs.rmSync(path.dirname(dbFile), { recursive: true, force: true });
+  });
+  const { board, lanes } = (await app.inject({
+    method: "POST", url: "/api/boards", payload: { name: "Operation types", laneNames: ["Todo"] },
+  })).json<BoardDetailView>();
+  const ticket = (await app.inject({
+    method: "POST", url: `/api/boards/${board.id}/tickets`, payload: { laneId: lanes[0].id, title: "Changes", updater: "Codex" },
+  })).json<TicketView>();
+  const url = `/api/tickets/${ticket.id}`;
+  const initial = "初回の確認";
+  const revised = "実機で確認";
+  const long = "確認する項目 ".repeat(400);
+  const task = await app.inject({ method: "POST", url: url + "/tasks", payload: { bodyMarkdown: initial, updater: "Codex" } });
+  assert.equal(task.statusCode, 201);
+  const taskUrl = url + "/tasks/" + task.json().number;
+  const comment = await app.inject({
+    method: "POST", url: url + "/comments", payload: { bodyMarkdown: "Comment between Task operations", updater: "Codex" },
+  });
+  assert.equal(comment.statusCode, 201);
+  for (const [expectedRevision, bodyMarkdown] of [[1, revised], [2, long]] as const) {
+    const saved = await app.inject({ method: "PATCH", url: taskUrl, payload: { expectedRevision, bodyMarkdown, updater: "Codex" } });
+    assert.equal(saved.statusCode, 200);
+  }
+  const group = await app.inject({ method: "POST", url: `/api/boards/${board.id}/groups`, payload: { name: "Release" } });
+  assert.equal(group.statusCode, 201);
+  const membership = { ticketIds: [ticket.id], groupId: group.json().id, updater: "Codex" };
+  const membershipUrl = `/api/boards/${board.id}/group-memberships`;
+  const plan = await app.inject({ method: "POST", url: membershipUrl + "/preview", payload: {
+    ticketIds: membership.ticketIds, groupId: membership.groupId,
+  } });
+  assert.equal(plan.statusCode, 200);
+  assert.equal((await app.inject({
+    method: "PATCH", url: membershipUrl, payload: { ...membership, expectedToken: plan.json().expectedToken },
+  })).statusCode, 200);
+
+  async function read(filters: string) {
+    const page = await app.inject(`/api/activity?boardId=${board.id}&updater=Codex&${filters}`);
+    assert.equal(page.statusCode, 200);
+    return page.json<ActivityPage>();
+  }
+  const page = await read("kind=task&limit=1");
+  const [longUpdate] = page.activity;
+  assert.equal(longUpdate.action, "task_updated");
+  assert.equal(longUpdate.details.bodyDetailsDeferred, true);
+  assert.equal(longUpdate.details.taskTextChange, undefined);
+  assert.equal(JSON.stringify(longUpdate).includes(long), false);
+  const full = await app.inject(url + "/activity/" + longUpdate.id);
+  assert.equal(full.json<ActivityLogView>().details.newBodyMarkdown, long);
+  assert.ok(page.nextCursor);
+  const older = await read("kind=task&limit=2&cursor=" + page.nextCursor);
+  assert.deepEqual(older.activity.map(row => row.action), ["task_updated", "task_created"]);
+  assert.equal(older.nextCursor, null);
+  assert.deepEqual(older.activity[0].details.taskTextChange, { before: initial, after: revised });
+  assert.equal(older.activity[0].details.oldBodyMarkdown, undefined);
+  assert.equal(older.activity[0].details.newBodyMarkdown, undefined);
+  for (const [kind, action] of [["group", "ticket_group_changed"], ["ticket", "ticket_created"], ["comment", "comment_added"]]) {
+    assert.deepEqual((await read("kind=" + kind)).activity.map(row => row.action), [action]);
+  }
+  // Simulate a remote delivery failure without contacting a provider.
+  const sqlite = new Database(dbFile);
+  try {
+    sqlite.prepare(`INSERT INTO activity_logs (board_id, ticket_id, subject_ticket_id, updater, action, message, created_at)
+      VALUES (?, ?, ?, 'Codex', 'remote_comment_push_failed', 'Remote comment push failed', ?)`)
+      .run(board.id, ticket.id, ticket.id, new Date().toISOString());
+  } finally {
+    sqlite.close();
+  }
+  assert.deepEqual((await read("kind=comment")).activity.map(row => row.action), ["remote_comment_push_failed", "comment_added"]);
+  assert.deepEqual((await read("kind=ticket")).activity.map(row => row.action), ["ticket_created"]);
 });
 
 test("ticket creation retains the initial Markdown without returning it in compact feeds", async t => {

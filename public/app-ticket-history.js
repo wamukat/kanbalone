@@ -62,21 +62,7 @@ function formatActivityMessage(entry) {
   return t(entry.message);
 }
 
-export function activityLaneChange(entry) {
-  const details = entry.details ?? {};
-  const changes = details.changes;
-  if (details.changeVersion === 1) {
-    const lane = changes?.lane;
-    if (lane && Object.keys(changes).length === 1 && isReference(lane.before) && isReference(lane.after)) {
-      return [lane.before.label, lane.after.label];
-    }
-  } else if (entry.action === "ticket_transitioned" && isText(details.fromLaneName) && isText(details.toLaneName)) {
-    return [details.fromLaneName, details.toLaneName];
-  }
-  return null;
-}
-
-export function renderHistoryDetails(entry, currentComments, escape) {
+export function renderActivityChanges(entry, escape) {
   const details = entry.details ?? {};
   const action = entry.action;
   const content = [];
@@ -95,8 +81,17 @@ export function renderHistoryDetails(entry, currentComments, escape) {
     }
     content.push(valueChange(t("Lane"), legacyReference(details, "fromLane"), legacyReference(details, "toLane"), escape));
   } else if (["ticket_tag_reason_set", "ticket_tag_removed"].includes(action) && isId(details.tagId)) {
-    content.push(valueChange(t("Tags"), null, `#${details.tagId}`, escape));
-  } else if (["ticket_updated", "ticket_archived", "ticket_restored"].includes(action)) {
+    content.push(`<div class="activity-change-line"><span class="muted">${t("Tags")}</span><bdi>#${details.tagId}</bdi></div>`);
+  }
+
+  return content.join("");
+}
+
+export function renderHistoryDetails(entry, currentComments, escape) {
+  const details = entry.details ?? {};
+  const action = entry.action;
+  const content = [renderActivityChanges(entry, escape)];
+  if (details.changeVersion !== 1 && ["ticket_updated", "ticket_archived", "ticket_restored"].includes(action)) {
     content.push(`<div class="activity-change-line muted">${t("Change details not recorded")}</div>`);
   }
 
@@ -153,10 +148,10 @@ function legacyReference(details, prefix, emptyValue = t("Not recorded")) {
   return isId(id) ? `#${id} · ${t("Name not recorded")}` : t("Not recorded");
 }
 
-function valueChange(label, before, after, escape) {
+export function valueChange(label, before, after, escape) {
   return `<div class="activity-change-line"><span class="muted">${escape(label)}</span>
-    ${before !== null ? `<span><span class="visually-hidden">${t("Before")} </span>${escape(before)}</span><span class="muted" aria-hidden="true">→</span>` : ""}
-    <span><span class="visually-hidden">${t("After")} </span>${escape(after)}</span></div>`;
+    ${before !== null ? `<span class="activity-change-before"><span class="visually-hidden">${t("Before")} </span><bdi>${escape(before)}</bdi></span><span class="muted" aria-hidden="true">→</span>` : ""}
+    <span class="activity-change-after"><span class="visually-hidden">${t("After")} </span><bdi>${escape(after)}</bdi></span></div>`;
 }
 
 function renderChange(field, { before, after }, escape) {

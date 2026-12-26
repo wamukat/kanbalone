@@ -4,6 +4,7 @@ import type { ActivityLogRow } from "../types.js";
 import { mapActivityLog } from "./mappers.js";
 
 const excerptLimit = 160;
+const taskPreviewByteLimit = 160;
 
 export function activityBodyPreview(bodyMarkdown: string) {
   const text = [...bodyMarkdown.trim().replace(/\s+/gu, " ")];
@@ -48,14 +49,25 @@ export const compactActivityDetails = `
 
 export type ActivityPosition = { createdAt: string; id: number };
 
+export const activityKinds = ["group", "task", "ticket", "comment"] as const;
+export type ActivityKind = typeof activityKinds[number];
+const commentPredicate = "(action GLOB 'comment_*' OR action GLOB 'remote_comment_*')";
+const activityKindPredicates: Record<ActivityKind, string> = {
+  group: "action = 'ticket_group_changed'",
+  task: "action GLOB 'task_*'",
+  comment: commentPredicate,
+  ticket: `action <> 'ticket_group_changed' AND action NOT GLOB 'task_*' AND NOT ${commentPredicate}`,
+};
+
 type ActivityQuery = {
   boardId?: number;
   updater?: string;
+  kind?: ActivityKind;
   cursor?: ActivityPosition;
   limit: number;
 };
 
-export function listActivityFeed(sqlite: Database.Database, { boardId, updater, cursor, limit }: ActivityQuery) {
+export function listActivityFeed(sqlite: Database.Database, { boardId, updater, kind, cursor, limit }: ActivityQuery) {
   const predicates: string[] = [];
   const args: Array<string | number> = [];
   if (boardId !== undefined) {
@@ -66,6 +78,7 @@ export function listActivityFeed(sqlite: Database.Database, { boardId, updater, 
     predicates.push("updater = ?");
     args.push(updater);
   }
+  if (kind !== undefined) predicates.push(activityKindPredicates[kind]);
   if (cursor) {
     predicates.push("(created_at, id) < (?, ?)");
     args.push(cursor.createdAt, cursor.id);
@@ -73,14 +86,26 @@ export function listActivityFeed(sqlite: Database.Database, { boardId, updater, 
   const where = predicates.length ? "WHERE " + predicates.join(" AND ") : "";
   // Select the page before joining display names and stripping large bodies.
   const rows = sqlite.prepare(`
-    WITH page AS (
+    WITH selected AS (
       SELECT * FROM activity_logs
       ${where}
       ORDER BY created_at DESC, id DESC
       LIMIT ?
+    ), page AS (
+      SELECT selected.*, ${compactActivityDetails} AS compact_details FROM selected
     )
     SELECT page.id, page.board_id, page.ticket_id, page.subject_ticket_id, page.action,
-      page.message, page.created_at, page.updater, ${compactActivityDetails} AS details_json,
+      page.message, page.created_at, page.updater,
+      CASE WHEN page.action = 'task_updated' AND json_valid(page.details_json) THEN
+        CASE WHEN json_type(page.details_json, '$.oldBodyMarkdown') = 'text'
+          AND json_type(page.details_json, '$.newBodyMarkdown') = 'text'
+          AND length(CAST(json_extract(page.details_json, '$.oldBodyMarkdown') AS BLOB)) <= ${taskPreviewByteLimit}
+          AND length(CAST(json_extract(page.details_json, '$.newBodyMarkdown') AS BLOB)) <= ${taskPreviewByteLimit}
+        THEN json_set(page.compact_details, '$.taskTextChange',
+          json_object('before', json_extract(page.details_json, '$.oldBodyMarkdown'),
+            'after', json_extract(page.details_json, '$.newBodyMarkdown')))
+        ELSE page.compact_details END
+      ELSE page.compact_details END AS details_json,
       b.name AS board_name,
       coalesce(t.title, (
         SELECT CASE WHEN json_valid(removed.details_json) THEN json_extract(removed.details_json, '$.title') END

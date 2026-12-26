@@ -1,31 +1,47 @@
 import { t } from "./app-i18n.js";
 import { icon } from "./icons.js";
+import { readRecordedText, renderRecordedText, valueChange } from "./app-ticket-history.js";
 
 // Compact activity previews contain at most 160 characters.
 const excerptLimit = 160;
 
+const previewKinds = {
+  comment_added: "comment", comment_imported: "comment", comment_updated: "comment", comment_deleted: "comment",
+  task_created: "task", task_updated: "task", task_deleted: "task", ticket_created: "creation",
+};
+
 function textPreview(entry) {
-  const kind = entry.action === "comment_added" ? "comment" :
-    entry.action === "task_created" ? "task" : entry.action === "ticket_created" ? "creation" : null;
-  if (!kind) return null;
-  const recorded = entry.details?.bodyMarkdown;
-  const text = typeof recorded === "string" ? recorded : null;
-  const deferred = entry.details?.bodyDetailsDeferred === true;
-  if (kind === "creation" && !deferred && text === null) return null;
-  const source = text ?? entry.details?.bodyExcerpt;
-  if (typeof source !== "string" || !source.trim()) return null;
+  const details = entry.details ?? {};
+  const kind = previewKinds[entry.action] ?? "change";
+  const text = readRecordedText(entry);
+  const deferred = details.bodyDetailsDeferred === true;
+  const deleted = entry.action === "comment_deleted" || entry.action === "task_deleted";
+  const mode = deleted ? "deleted" :
+    entry.action === "comment_updated" || entry.action === "task_updated" || details.changes?.bodyMarkdown ? "change" : "recorded";
+  if ((kind === "creation" || kind === "change") && !deferred && !text) return null;
+  const recorded = text?.recorded ?? text?.deleted ?? text?.after ?? details.bodyExcerpt;
+  const source = typeof recorded === "string" ? recorded : "";
+  if (!deferred && !text && !source.trim()) return null;
   const chars = [...source];
-  const excerptOnly = kind === "task" && !deferred && text === null;
+  const excerptOnly = !deferred && !text;
   return {
     kind,
-    text: excerptOnly ? source : text,
-    excerptOnly,
+    text: excerptOnly ? { recorded: source } : text,
+    toggle: excerptOnly ? "Show excerpt" : mode === "change" ? "Show diff" : deleted ? "Show deleted text" : "Full text",
     excerpt: chars.slice(0, excerptLimit).join("").replace(/\s+/gu, " ").trim(),
-    expandable: deferred || text !== null || excerptOnly,
+    inline: kind === "task" && (mode !== "change" || excerptOnly),
+    structured: !excerptOnly && mode !== "recorded",
     // Only compact comment entries leave the exact limit ambiguous.
-    shortened: entry.details?.bodyExcerptShortened === true || /[\r\n]/.test(source) ||
-      chars.length > excerptLimit || (kind === "comment" && deferred && chars.length === excerptLimit),
+    shortened: (!excerptOnly && mode !== "recorded") || details.bodyExcerptShortened === true ||
+      /[\r\n]/.test(source) || chars.length > excerptLimit || (kind === "comment" && deferred && chars.length === excerptLimit),
   };
+}
+
+function inlineTaskChange(entry) {
+  const change = entry.action === "task_updated" ? entry.details?.taskTextChange : null;
+  const shortLine = value => typeof value === "string" && value.trim() && value === value.replace(/\s+/gu, " ").trim() &&
+    [...value].length <= 40;
+  return shortLine(change?.before) && shortLine(change?.after) && change.before !== change.after ? change : null;
 }
 
 export function createActivityText({ api, panel, rows, escapeHtml: esc }) {
@@ -36,13 +52,14 @@ export function createActivityText({ api, panel, rows, escapeHtml: esc }) {
   const previewBlock = id => rows.querySelector(`[data-activity-text-preview="${id}"]`);
 
   function toggleContent(open, preview) {
-    return `${t(open ? "Close" : preview.excerptOnly ? "Show excerpt" : "Full text")}${icon("chevron-right")}`;
+    return `${t(open ? "Close" : preview.toggle)}${icon("chevron-right")}`;
   }
 
   function displayedText(preview, state) {
-    if (!state?.open) return preview.excerpt;
-    if (state.failed) return t("Could not load recorded text. Close and reopen to retry.");
-    return state.text ?? t("Loading recorded text...");
+    if (!state?.open) return esc(preview.excerpt);
+    if (state.failed) return esc(t("Could not load recorded text. Close and reopen to retry."));
+    if (!state.text) return esc(t("Loading recorded text..."));
+    return preview.structured ? renderRecordedText(state.text, esc) : esc(state.text.recorded);
   }
 
   function render(entry, label) {
@@ -53,24 +70,23 @@ export function createActivityText({ api, panel, rows, escapeHtml: esc }) {
     const bodyId = `activity-text-body-${entry.id}`;
     const labelId = `activity-text-label-${entry.id}`;
     return `<div class="activity-feed-text-preview" data-activity-text-preview="${entry.id}" data-activity-${preview.kind}="${entry.id}" data-expanded="${open}"
-      data-expandable="${preview.expandable}" data-shortened="${preview.shortened}">
+      data-inline-text="${preview.inline}" data-structured="${preview.structured}" data-shortened="${preview.shortened}">
       <div class="activity-feed-text-heading">
         <span id="${labelId}" class="activity-feed-description">${label}</span>
         <button type="button" class="ghost activity-feed-text-toggle" data-activity-text-toggle data-activity-${preview.kind}-toggle
-          aria-expanded="${open}" aria-controls="${bodyId}" aria-describedby="${labelId}"${open || preview.shortened && preview.expandable ? "" : " hidden"}>
+          aria-expanded="${open}" aria-controls="${bodyId}" aria-describedby="${labelId}"${open || preview.shortened ? "" : " hidden"}>
           ${toggleContent(open, preview)}
         </button>
       </div>
-      <div id="${bodyId}" class="activity-feed-text-body" data-activity-text-body data-activity-${preview.kind}-text dir="auto">${esc(displayedText(preview, state))}</div>
+      <div id="${bodyId}" class="activity-feed-text-body" data-activity-text-body data-activity-${preview.kind}-text dir="auto">${displayedText(preview, state)}</div>
     </div>`;
   }
 
   function updateControl(block) {
     const button = block.querySelector(toggleSelector);
     const text = block.querySelector(textSelector);
-    const canExpand = block.dataset.expandable === "true";
-    button.hidden = !canExpand || (block.dataset.expanded !== "true" &&
-      block.dataset.shortened !== "true" && text.scrollWidth <= text.clientWidth);
+    button.hidden = block.dataset.expanded !== "true" &&
+      block.dataset.shortened !== "true" && text.scrollWidth <= text.clientWidth;
   }
 
   function measure() {
@@ -87,13 +103,13 @@ export function createActivityText({ api, panel, rows, escapeHtml: esc }) {
     const button = block.querySelector(toggleSelector);
     button.setAttribute("aria-expanded", String(state.open));
     button.innerHTML = toggleContent(state.open, state.preview);
-    block.querySelector(textSelector).textContent = displayedText(state.preview, state);
+    block.querySelector(textSelector).innerHTML = displayedText(state.preview, state);
     updateControl(block);
   }
 
   async function open(entry) {
     const preview = textPreview(entry);
-    if (!preview?.expandable) return;
+    if (!preview) return;
     let state = states.get(entry.id);
     if (!state) {
       state = { preview, open: false, text: preview.text, request: null, failed: false };
@@ -109,11 +125,12 @@ export function createActivityText({ api, panel, rows, escapeHtml: esc }) {
     try {
       const result = await api(`/api/tickets/${entry.subjectTicketId}/activity/${entry.id}`, { signal: request.signal });
       if (states.get(entry.id) !== state) return;
+      const text = readRecordedText(result);
       if (result.id !== entry.id || result.subjectTicketId !== entry.subjectTicketId || result.action !== entry.action ||
-          typeof result.details?.bodyMarkdown !== "string") {
+          !text || (!preview.structured && typeof text.recorded !== "string")) {
         throw new Error("Unexpected recorded activity text");
       }
-      state.text = result.details.bodyMarkdown;
+      state.text = text;
     } catch {
       if (states.get(entry.id) === state) state.failed = true;
     } finally {
@@ -168,6 +185,10 @@ export function createActivityText({ api, panel, rows, escapeHtml: esc }) {
 
   return {
     render, handleClick, measure, reset,
+    renderInlineChange(entry, label) {
+      const change = inlineTaskChange(entry);
+      return change ? valueChange(label, change.before, change.after, esc) : null;
+    },
     get focusedId() {
       return document.activeElement?.matches(toggleSelector)
         ? Number(document.activeElement.closest(previewSelector)?.dataset.activityTextPreview) : null;

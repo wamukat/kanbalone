@@ -78,9 +78,11 @@ Open **Activity** in the sidebar to see ticket operations across all boards, new
 
 Operations by the same operator on the same ticket are listed together when they fall within 60 seconds of the newest operation in that row.
 
-Ticket creation, comment additions and Task additions show a one-line preview when text was recorded. Choose **Full text** to read the original text. Older ticket creation entries can have no preview. If an older Task entry only has an excerpt, **Show excerpt** expands the available text when it does not fit on one line.
+Group membership, lane, priority, title and other recorded changes show the previous and new values. Tags and relationships show what was added or removed. A Task entry shows its number, the operation and the recorded text. Short Task edits show both versions directly in the row.
 
-Combine **Board** and **Operator** to narrow the list. To see what an AI assistant did while you were away, choose the name it used for its updates. The operator name comes from the recorded operation and does not verify identity.
+Choose **Show diff** to compare a recorded text edit, or **Show deleted text** to read text recorded at deletion. Ticket creation and comment additions show a one-line preview when text was recorded. Choose **Full text** to read the original text, or **Show excerpt** when an older Task entry only has an excerpt. Older activity may have missing details.
+
+Combine **Board**, **Operator** and **Action** to narrow the list. The count shows how many operations are currently loaded. To see what an AI assistant did while you were away, choose the name it used for its updates. The operator name comes from the recorded operation and does not verify identity.
 
 Open a ticket to inspect its details, then close it to return to the list. When a ticket moves between boards, earlier operations stay with the original board.
 
