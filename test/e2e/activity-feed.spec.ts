@@ -2,6 +2,108 @@ import { expect, test } from "@playwright/test";
 import Database from "better-sqlite3";
 import { createBoard, createTicket, showCurrentTicket, startTestApp } from "./helpers.js";
 
+test("Activity shows recorded Group, Task and text changes and keeps the action filter on return", async ({ page }) => {
+  const { app, baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "開発", laneNames: ["確認中"] });
+    const ticket = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id, title: "履歴を改善する", bodyMarkdown: "元の本文", priority: 2, updater: "Codex",
+    });
+    const ticketUrl = `/api/tickets/${ticket.id}`;
+    const groupsUrl = `/api/boards/${board.id}/groups`;
+    const membershipUrl = `/api/boards/${board.id}/group-memberships`;
+    const from = await app.inject({ method: "POST", url: groupsUrl, payload: { name: "リリース準備" } });
+    const to = await app.inject({ method: "POST", url: groupsUrl, payload: { name: "UI改善" } });
+    expect([from.statusCode, to.statusCode]).toEqual([201, 201]);
+    for (const groupId of [from.json().id, to.json().id, null]) {
+      const payload = { ticketIds: [ticket.id], groupId };
+      const preview = await app.inject({ method: "POST", url: membershipUrl + "/preview", payload });
+      expect(preview.statusCode).toBe(200);
+      const saved = await app.inject({
+        method: "PATCH", url: membershipUrl, payload: { ...payload, expectedToken: preview.json().expectedToken, updater: "Codex" },
+      });
+      expect(saved.statusCode).toBe(200);
+    }
+    expect((await app.inject({
+      method: "PATCH", url: `/api/groups/${from.json().id}`, payload: { name: "別のグループ名", expectedRevision: 1 },
+    })).statusCode).toBe(200);
+
+    const createdTask = await app.inject({
+      method: "POST", url: ticketUrl + "/tasks", payload: { bodyMarkdown: "動作確認", updater: "Codex" },
+    });
+    expect(createdTask.statusCode).toBe(201);
+    const taskUrl = ticketUrl + "/tasks/" + createdTask.json().number;
+    const operations = [{ done: true }, { done: false }, { bodyMarkdown: "<img src=x> 実機で動作確認" }];
+    for (const [idx, operation] of operations.entries()) {
+      const saved = await app.inject({
+        method: "PATCH", url: taskUrl, payload: { ...operation, expectedRevision: idx + 1, updater: "Codex" },
+      });
+      expect(saved.statusCode).toBe(200);
+    }
+    expect((await app.inject({ method: "DELETE", url: taskUrl, payload: { expectedRevision: 4, updater: "Codex" } })).statusCode).toBe(204);
+    const createdComment = await app.inject({
+      method: "POST", url: ticketUrl + "/comments", payload: { bodyMarkdown: "前のコメント", updater: "Codex" },
+    });
+    expect(createdComment.statusCode).toBe(201);
+    expect((await app.inject({
+      method: "PATCH", url: `/api/comments/${createdComment.json().id}`,
+      payload: { bodyMarkdown: "次のコメント\n第二行 <img src=x>", updater: "Codex" },
+    })).statusCode).toBe(200);
+    expect((await app.inject({
+      method: "PATCH", url: ticketUrl, payload: { bodyMarkdown: "変更した本文", priority: 3, updater: "Codex" },
+    })).statusCode).toBe(200);
+
+    const persisted = await app.inject(ticketUrl);
+    expect(persisted.json()).toMatchObject({ groupId: null, priority: 3, bodyMarkdown: "変更した本文" });
+    expect((await app.inject(ticketUrl + "/tasks")).json().tasks).toEqual([]);
+
+    await page.addInitScript(() => localStorage.setItem("kanbalone:language", "ja"));
+    await page.setViewportSize({ width: 1440, height: 960 });
+    const path = `${baseUrl}/activity?boardId=${board.id}&updater=Codex`;
+    await page.goto(path);
+    const feed = page.getByRole("region", { name: "アクティビティ" });
+    const items = feed.locator("[data-activity-operation]");
+    const count = feed.locator("#activity-count");
+    await expect(feed.getByRole("columnheader", { name: "変更内容" })).toBeVisible();
+    await expect(items.filter({ hasText: "未所属" })).toHaveCount(2);
+    await expect(items.filter({ hasText: "リリース準備" })).toHaveCount(2);
+    await expect(items.filter({ hasText: "別のグループ名" })).toHaveCount(0);
+    await expect(items.filter({ hasText: "タスク #1 を完了" })).toContainText("動作確認");
+    await expect(items.filter({ hasText: "タスク #1 を再開" })).toContainText("動作確認");
+    const inline = items.filter({ hasText: "タスク #1 を更新" });
+    await expect(inline.locator(".activity-change-before bdi")).toHaveText("動作確認");
+    await expect(inline.locator(".activity-change-after bdi")).toHaveText("<img src=x> 実機で動作確認");
+    await expect(inline.locator("img")).toHaveCount(0);
+    const deleted = items.filter({ hasText: "タスク #1 を削除" });
+    await deleted.getByRole("button", { name: "削除時の内容を見る" }).click();
+    await expect(deleted.locator("pre")).toHaveText("<img src=x> 実機で動作確認");
+    const body = items.filter({ hasText: "本文を更新" });
+    await expect(body).toContainText("優先度");
+    await body.getByRole("button", { name: "差分を表示" }).click();
+    await expect(body.locator("pre")).toHaveText(["元の本文", "変更した本文"]);
+
+    const action = feed.getByRole("combobox", { name: "操作", exact: true });
+    await action.selectOption("comment");
+    await expect(page).toHaveURL(path + "&kind=comment");
+    await expect(count).toHaveText("2 件の操作を表示");
+    await expect(items).toHaveCount(2);
+    const diff = items.filter({ hasText: `コメント #${createdComment.json().id} を編集` });
+    await diff.getByRole("button", { name: "差分を表示" }).click();
+    await expect(diff.locator("pre")).toHaveText(["前のコメント", "次のコメント 第二行 <img src=x>"]);
+    await expect(diff.locator("img")).toHaveCount(0);
+    const link = feed.locator(`[data-activity-ticket="${ticket.id}"]`);
+    await link.click();
+    await showCurrentTicket(page);
+    await page.getByRole("button", { name: "アクティビティに戻る", exact: true }).click();
+    await expect(page).toHaveURL(path + "&kind=comment");
+    await expect(action).toHaveValue("comment");
+    await expect(link).toBeFocused();
+    await expect(diff.getByRole("button", { name: "閉じる" })).toHaveAttribute("aria-expanded", "true");
+  } finally {
+    await close();
+  }
+});
+
 test("Activity opens from both entries and keeps filters, loaded rows and position when reviewing a ticket", async ({ page }) => {
   const { app, baseUrl, close, dbFile } = await startTestApp(page);
   try {
@@ -65,7 +167,7 @@ test("Activity opens from both entries and keeps filters, loaded rows and positi
     await page.goto(originalBoard);
     await page.locator("#board-activity-link").click();
     await expect(page).toHaveURL(scoped);
-    await expect(feed.getByRole("columnheader")).toHaveText(["Time", "Operator", "Action taken", "Ticket"]);
+    await expect(feed.getByRole("columnheader")).toHaveText(["Time", "Operator", "Change details", "Ticket"]);
     await expect(boardSelect).toHaveValue(String(source.board.id));
 
     await page.locator("#activity-nav-link").click();

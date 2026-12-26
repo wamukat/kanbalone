@@ -1,12 +1,13 @@
 import { getLocale, t } from "./app-i18n.js";
 import { createActivityText } from "./app-activity-text.js";
-import { activityLaneChange, activityMessage } from "./app-ticket-history.js";
+import { activityMessage, renderActivityChanges } from "./app-ticket-history.js";
 import { icon } from "./icons.js";
 
-export function activityPath(boardId, updater) {
+export function activityPath(boardId, updater, kind) {
   const params = new URLSearchParams();
   if (boardId) params.set("boardId", boardId);
   if (updater) params.set("updater", updater);
+  if (kind) params.set("kind", kind);
   return "/activity" + (params.size ? "?" + params : "");
 }
 
@@ -27,6 +28,7 @@ const timeFormat = new Intl.DateTimeFormat(locale, {
 });
 const dayKey = date => date.toDateString();
 const groupWindowMs = 60_000;
+const activityKinds = new Map([["group", "Group"], ["task", "Task"], ["ticket", "Ticket"], ["comment", "Comment"]]);
 
 function groupEntries(entries) {
   const byTicket = new Map();
@@ -52,14 +54,17 @@ function groupEntries(entries) {
   return groups;
 }
 
-function operationIcon(action, laneChange) {
-  if (laneChange || ["ticket_moved_board", "ticket_transitioned"].includes(action)) return "arrow-right";
-  if (action.startsWith("comment_")) return "message-square";
-  if (action.startsWith("task_")) return "list-checks";
+function operationIcon({ action, details }) {
+  if (action === "ticket_group_changed") return "folder-tree";
+  if (action.endsWith("_deleted")) return "trash-2";
   if (action === "ticket_created") return "plus";
   if (action === "ticket_archived") return "archive";
   if (action === "ticket_restored") return "rotate-ccw";
-  if (action === "ticket_deleted") return "trash-2";
+  if (["ticket_moved_board", "ticket_transitioned"].includes(action) || details?.changes?.lane) return "arrow-right";
+  if (action.startsWith("comment_")) return "message-square";
+  if (action === "task_updated" && details?.done === false && details.previousDone === true) return "rotate-ccw";
+  if (action.startsWith("task_")) return "list-checks";
+  if (details?.changes?.bodyMarkdown) return "file-diff";
   return "pencil";
 }
 
@@ -69,6 +74,8 @@ export function createActivity(ctx) {
   const heading = panel.querySelector("#activity-heading");
   const boardSelect = panel.querySelector("#activity-board");
   const updaterSelect = panel.querySelector("#activity-updater");
+  const kindSelect = panel.querySelector("#activity-kind");
+  const count = panel.querySelector("#activity-count");
   const rows = panel.querySelector("#activity-rows");
   const status = panel.querySelector("#activity-status");
   const more = panel.querySelector("#activity-more");
@@ -78,6 +85,7 @@ export function createActivity(ctx) {
   let path = "";
   let boardId = "";
   let updater = "";
+  let kind = "";
   let entries = [];
   const rowByOperation = new Map();
   let updaters = [];
@@ -100,18 +108,26 @@ export function createActivity(ctx) {
     };
     setOptions(boardSelect, [["", t("All boards")], ...boards], boardId);
     setOptions(updaterSelect, [["", t("All operators")], ...operators.map(name => [name, name])], updater);
+    setOptions(kindSelect, [["", t("All actions")], ...[...activityKinds].map(([value, label]) => [value, t(label)])], kind);
   }
 
   function renderOperation(entry, showBoard) {
-    const laneChange = activityLaneChange(entry);
-    const glyph = operationIcon(entry.action, laneChange);
-    const description = laneChange
-      ? `<span>${esc(laneChange[0])}</span>${icon("arrow-right")}<span class="visually-hidden"> → </span><span>${esc(laneChange[1])}</span>`
-      : esc(activityMessage(entry));
-    const label = `${description}${showBoard ? ` <bdi class="muted">(${esc(entry.boardName)})</bdi>` : ""}`;
+    const glyph = operationIcon(entry);
+    const created = entry.action === "ticket_created";
+    const changes = created ? "" : renderActivityChanges(entry, esc);
+    const boardLabel = showBoard ? ` <bdi class="muted">(${esc(entry.boardName)})</bdi>` : "";
+    const message = !created && entry.details?.changes?.bodyMarkdown ? t("Body updated") : activityMessage(entry);
+    const label = esc(message) + boardLabel;
+    const inlineChange = activityText.renderInlineChange(entry, message);
+    const preview = inlineChange ? null : activityText.render(entry, label);
+    const summary = `<span class="activity-feed-description">${label}</span>`;
+    const showTagAction = entry.action === "ticket_tag_reason_set" || entry.action === "ticket_tag_removed";
+    const content = inlineChange || changes
+      ? `${showTagAction ? summary : ""}${inlineChange ?? ""}${changes}${!preview && !showTagAction ? boardLabel : ""}${preview ?? ""}`
+      : preview ?? summary;
     return `<li class="activity-feed-action" data-activity-operation="${entry.id}" tabindex="-1">
       <span class="activity-glyph" data-glyph="${glyph}">${icon(glyph)}</span>
-      ${activityText.render(entry, label) ?? `<span class="activity-feed-description">${label}</span>`}
+      <div class="activity-feed-operation-content">${content}</div>
     </li>`;
   }
 
@@ -163,7 +179,7 @@ export function createActivity(ctx) {
       <colgroup><col class="activity-time-col"><col class="activity-operator-col"><col class="activity-action-col"><col>${boardId ? "" : '<col class="activity-board-col">'}</colgroup>
       <thead><tr>
         <th scope="col">${t("Time")}</th><th scope="col">${t("Operator")}</th>
-        <th scope="col">${t("Action taken")}</th><th scope="col">${t("Ticket")}</th>
+        <th scope="col">${t("Change details")}</th><th scope="col">${t("Ticket")}</th>
         ${boardId ? "" : `<th scope="col">${t("Board")}</th>`}
       </tr></thead>${body}</tbody></table></div>`;
     activityText.measure();
@@ -176,8 +192,10 @@ export function createActivity(ctx) {
   }
 
   function updateStatus() {
+    count.textContent = entries.length === 1 ? t("1 operation shown") :
+      entries.length ? t("{count} operations shown", { count: entries.length }) : "";
     status.textContent = controller ? t("Loading...") : failed ? t("Could not load activity.") :
-      !entries.length ? t(boardId || updater ? "No activity matches these filters." : "No activity yet.") :
+      !entries.length ? t(boardId || updater || kind ? "No activity matches these filters." : "No activity yet.") :
       endReached ? t("No earlier activity.") : "";
     more.hidden = Boolean(controller) || (!failed && !nextCursor);
     more.innerHTML = failed ? t("Try again") : icon("arrow-down") + t("Load earlier activity");
@@ -188,6 +206,7 @@ export function createActivity(ctx) {
     const params = new URLSearchParams({ limit: "50" });
     if (boardId) params.set("boardId", boardId);
     if (updater) params.set("updater", updater);
+    if (kind) params.set("kind", kind);
     if (nextCursor) params.set("cursor", nextCursor);
     const request = new AbortController();
     let footerFocus = false;
@@ -234,6 +253,8 @@ export function createActivity(ctx) {
     const selectedBoard = params.get("boardId");
     boardId = /^[1-9]\d*$/.test(selectedBoard ?? "") && Number.isSafeInteger(Number(selectedBoard)) ? selectedBoard : "";
     updater = params.get("updater") ?? "";
+    const selectedKind = params.get("kind");
+    kind = activityKinds.has(selectedKind) ? selectedKind : "";
     controller?.abort();
     controller = null;
     nextCursor = null;
@@ -312,10 +333,10 @@ export function createActivity(ctx) {
   }
 
   function filter() {
-    ctx.navigate(activityPath(boardSelect.value, updaterSelect.value));
+    ctx.navigate(activityPath(boardSelect.value, updaterSelect.value, kindSelect.value));
   }
 
-  for (const select of [boardSelect, updaterSelect]) select.addEventListener("change", filter);
+  for (const select of [boardSelect, updaterSelect, kindSelect]) select.addEventListener("change", filter);
   rows.addEventListener("click", event => activityText.handleClick(event, entries));
   panel.addEventListener("click", event => {
     const link = event.target.closest("[data-activity-ticket]");

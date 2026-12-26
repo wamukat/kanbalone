@@ -80,6 +80,12 @@ paths:
           description: Match the recorded updater exactly, including case and spacing.
           schema:
             $ref: '#/components/schemas/OperationUpdater'
+        - name: kind
+          in: query
+          description: Filter by operation type before pagination. Group covers ticket membership changes, task and comment cover their respective operations, and ticket covers the remaining entries.
+          schema:
+            type: string
+            enum: [group, task, ticket, comment]
         - name: cursor
           in: query
           description: Pass nextCursor from a previous response with the same filters to continue to older entries.
