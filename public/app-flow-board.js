@@ -201,10 +201,10 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     return "No unfinished tickets in the progress scope. Completed tickets are shown with related unfinished work.";
   }
 
-  function renderPlan(next) {
+  function renderPlan(next, singleColumn) {
     if (!next) return "";
     const items = model.plan.map(id => {
-      const label = tr("Show #{id} in diagram: {title}", { id, title: model.byId.get(id).title });
+      const label = tr(singleColumn ? "Show #{id} in list: {title}" : "Show #{id} in diagram: {title}", { id, title: model.byId.get(id).title });
       return `<li${id === next ? ' aria-current="step"' : ""}><button type="button" class="ghost"
         id="flow-jump-${id}" data-flow-jump="${id}" title="${label}" aria-label="${label}">#${id}</button></li>`;
     });
@@ -228,8 +228,6 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     const current = model.inspect(onlyOpen);
     const next = model.plan[0];
     const message = sourceError || (loading ? t("Refreshing flow…") : "");
-    const readyStatus = next ? tr("Next ready ticket: {ref}", { ref: refs([next]) })
-      : current.visible.length ? tr("No ticket ready. Check the waiting reasons in the diagram.") : "";
     const filterHidesAll = onlyOpen && !current.visible.length && model.inspect(false).visible.length > 0;
     let firstColumn = Infinity, lastColumn = 0;
     for (const ticket of current.visible) {
@@ -240,6 +238,8 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
     const columns = lastColumn - firstColumn + 1;
     const showsTasks = current.visible.some(ticket => ticket.taskCount > 0 && expandedTasks.has(ticket.id));
     const singleColumn = columns === 1 && !current.edges.length && !showsTasks;
+    const readyStatus = next ? tr("Next ready ticket: {ref}", { ref: refs([next]) })
+      : current.visible.length ? tr(singleColumn ? "No ticket ready" : "No ticket ready. Check the waiting reasons in the diagram.") : "";
     disconnectGraph();
     host.innerHTML = `
       <div class="flow-toolbar">
@@ -250,13 +250,13 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
       ${readyStatus || message ? `<div class="flow-summary" aria-live="polite">
         ${readyStatus ? `<span>${readyStatus}</span>` : ""}
         ${next ? `<strong class="flow-next-title" title="${esc(model.byId.get(next).title)}">${esc(model.byId.get(next).title)}</strong>
-          <button type="button" class="ghost filter-text-action" data-flow-jump="${next}" id="flow-show-next">${tr("Show in diagram")}</button>` : ""}
+          <button type="button" class="ghost filter-text-action" data-flow-jump="${next}" id="flow-show-next">${tr(singleColumn ? "Show in list" : "Show in diagram")}</button>` : ""}
         ${message ? `<span class="flow-notice">${esc(message)}</span>` : ""}
       </div>` : ""}
-      ${renderPlan(next)}
+      ${renderPlan(next, singleColumn)}
       ${current.visible.length ? `
-        <div class="flow-legend muted"><span>${tr("Dependency")}</span><span>${tr("Child completion")}</span>${showsTasks ? '<span>Task</span>' : ""}</div>
-        <div class="flow-scroll" role="region" aria-label="${tr("Ticket dependency diagram")}" tabindex="0">
+        ${singleColumn ? "" : `<div class="flow-legend muted"><span>${tr("Dependency")}</span><span>${tr("Child completion")}</span>${showsTasks ? `<span>${tr("Task")}</span>` : ""}</div>`}
+        <div class="flow-scroll" role="region" aria-label="${tr(singleColumn ? "Ticket list" : "Ticket dependency diagram")}" tabindex="0">
           <div class="flow-graph${singleColumn ? " flow-graph-wide-titles" : ""}" style="--flow-columns:${columns}">
             <svg class="flow-wires" aria-hidden="true">
               <defs>
@@ -277,7 +277,7 @@ export function createFlowBoard({ state, elements, api, openEditor, escapeHtml: 
               return `<div class="flow-ticket-group${tasksOpen ? " has-task-column" : ""}" style="grid-column:${model.columns.get(id) - firstColumn + 1}">
                 <article class="flow-card${done ? " is-done" : ""}${next === id ? " is-next" : ""}" data-flow-ticket="${id}" data-flow-node="${id}">
                   <span class="flow-card-identity"><span class="flow-card-id">#${id}</span>
-                    ${hasTasks ? `<button type="button" id="flow-toggle-tasks-${id}" class="flow-task-toggle ghost" data-flow-toggle-tasks="${id}" aria-expanded="${tasksOpen}" aria-controls="flow-tasks-${id}" aria-label="${taskLabel}" title="${taskLabel}">Task ${ticket.taskCount}${icon("chevron-right")}</button>` : ""}
+                    ${hasTasks ? `<button type="button" id="flow-toggle-tasks-${id}" class="flow-task-toggle ghost" data-flow-toggle-tasks="${id}" aria-expanded="${tasksOpen}" aria-controls="flow-tasks-${id}" aria-label="${taskLabel}" title="${taskLabel}">${tr("Task")} ${ticket.taskCount}${icon("chevron-right")}</button>` : ""}
                   </span>
                   <button type="button" id="flow-open-ticket-${id}" class="flow-card-title" data-flow-open="${id}"
                     title="${esc(tooltip)}"${progress ? ` aria-description="${esc(progress)}"` : ""}>${esc(ticket.title)}</button>

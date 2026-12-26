@@ -428,7 +428,8 @@ test("board renders and ticket dialog actions are wired", async ({ page }) => {
     const deleteCommentResult = await deleteCommentResponse;
     expect(deleteCommentResult.status()).toBe(204);
     await expect(page.locator("#ux-dialog")).not.toHaveJSProperty("open", true);
-    await expect(page.locator("#ticket-comments")).toContainText("No comments yet.");
+    await expect(page.locator("#ticket-comments")).toBeEmpty();
+    await expect(page.locator("#ticket-comments")).toBeHidden();
     await expect(page.locator("#comment-save-state")).toHaveText("Deleted");
     await expect(page.locator("#editor-save-state")).toBeHidden();
     await page.locator("#activity-tab-button").click();

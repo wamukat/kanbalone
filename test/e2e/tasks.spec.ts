@@ -28,7 +28,7 @@ test("Task Markdown, filters, counts, attribution and independent completion per
     await showCurrentTicket(page);
     await expect(card.locator(".ticket-task-count")).toHaveCount(0);
     const progress = page.locator("#ticket-task-progress");
-    await expect(progress).toHaveText("0/0");
+    await expect(progress).toBeHidden();
 
     const search = page.locator("#ticket-task-search");
     const query = page.locator("#ticket-task-query");

@@ -11,6 +11,8 @@ test("narrow screens start compact and explicit sidebar choices survive reload a
     await expect(page.getByRole("button", { name: "Open sidebar", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Open sidebar", exact: true }).click();
     await expect(page.locator(".shell")).not.toHaveClass(/sidebar-collapsed/);
+    await page.setViewportSize({ width: 900, height: 700 });
+    await expect(page.locator(".shell")).not.toHaveClass(/sidebar-collapsed/);
     await page.reload();
     await expect(page.locator(".shell")).not.toHaveClass(/sidebar-collapsed/);
     await page.getByRole("button", { name: "Toggle sidebar", exact: true }).click();
@@ -20,6 +22,11 @@ test("narrow screens start compact and explicit sidebar choices survive reload a
     await page.evaluate(() => localStorage.removeItem("kanbalone:sidebar-collapsed"));
     await page.reload();
     await expect(page.locator(".shell")).not.toHaveClass(/sidebar-collapsed/);
+    await page.setViewportSize({ width: 900, height: 700 });
+    await expect(page.locator(".shell")).toHaveClass(/sidebar-collapsed/);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await expect(page.locator(".shell")).not.toHaveClass(/sidebar-collapsed/);
+    expect(await page.evaluate(() => localStorage.getItem("kanbalone:sidebar-collapsed"))).toBeNull();
   } finally { await close(); }
 });
 

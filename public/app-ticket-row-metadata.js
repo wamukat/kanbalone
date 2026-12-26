@@ -22,16 +22,15 @@ export function renderTicketRowMetadata(ticket, options) {
   const { tags, remoteReferences, blockers, laneName, priority } = renderTicketMetadataContent(ticket, options);
   const statusIcons = options.renderTicketStatusIcons(ticket);
   const compactLabel = label => `<span class="list-compact-label" aria-hidden="true">${tr(label)}</span>`;
-  return `      <div class="list-cell muted list-blocker-cell" role="cell">${compactLabel("Blockers")}${blockers || `<span aria-hidden="true">-</span><span class="visually-hidden">${tr("No blockers")}</span>`}</div>
+  return `      <div class="list-cell muted list-blocker-cell" role="cell">${blockers ? compactLabel("Blockers") + blockers : `<span class="visually-hidden">${tr("No blockers")}</span>`}</div>
       <div class="list-tag-cell" role="cell">
-        ${compactLabel("Tags / References")}
+        ${tags || remoteReferences ? compactLabel("Tags / References") : ""}
         ${tags ? `<div class="tag-list list-tag-row">${tags}</div>` : ""}
         ${remoteReferences ? `<div class="list-remote-ref-row">${remoteReferences}</div>` : ""}
-        ${!tags && !remoteReferences ? '<span class="muted">-</span>' : ""}
       </div>
       <div class="list-cell list-priority-cell" role="cell">${compactLabel("Priority")}${priority || '<span class="muted">-</span>'}</div>
       <div class="list-cell muted list-lane-cell" role="cell">${compactLabel("Lane")}${laneName}</div>
-      <div class="list-cell list-status-cell" role="cell">${compactLabel("Status")}${statusIcons || '<span class="muted">-</span>'}</div>`;
+      <div class="list-cell list-status-cell" role="cell">${statusIcons ? compactLabel("Status") + statusIcons : ""}</div>`;
 }
 
 function renderBlockerReferences(ticket, { boardTickets, escapeHtml, showBlockerStatus = false }) {

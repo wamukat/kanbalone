@@ -70,7 +70,8 @@ test("Flow names the next ticket and jumps through a long plan without opening t
     await last.click();
     await expect(target).toBeFocused();
     await expect(target).toBeInViewport();
-    await page.getByRole("button", { name: "Show in diagram", exact: true }).press("Enter");
+    await expect(page.locator(".flow-legend")).toHaveCount(0);
+    await page.getByRole("button", { name: "Show in list", exact: true }).press("Enter");
     await expect(next).toBeFocused();
     await expect(next).toBeInViewport();
     await expect(page.locator("#editor-dialog")).toBeHidden();
@@ -102,7 +103,7 @@ test("Flow explains empty and waiting states and links to Kanban", async ({ page
     const dependent = await createTicket(page.request, baseUrl, board.id, {
       laneId: lanes[0].id, title: "Blocked work", blockerIds: [excluded.id],
     });
-    await expect(page.locator(".flow-summary")).toContainText("Check the waiting reasons in the diagram.");
+    await expect(page.locator(".flow-summary")).toHaveText("No ticket ready");
     await expect(page.locator(`#flow-open-ticket-${dependent.id}`)).toHaveAttribute("aria-description", `Waiting on progress-excluded tickets #${excluded.id}`);
     await expect(empty).toHaveCount(0);
   } finally {

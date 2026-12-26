@@ -52,7 +52,7 @@ test("Group separates progress from search counts and explains the current Group
       await expect(choice(mixed.id).locator("progress")).toHaveAttribute("max", String(total));
     };
     await checkProgress(3, 5);
-    await expect(result).toHaveText("7 matching · 7 searchable");
+    await expect(result).toHaveText("7 tickets");
     await expect(choice(complete.id)).toHaveCount(0);
     await expect(choice(empty.id).locator("progress")).toHaveCount(0);
     await help.press("Enter");
@@ -136,7 +136,7 @@ test("Group separates progress from search counts and explains the current Group
     await page.reload();
     await checkProgress(3, 4);
     await expect(breakdown).toBeHidden();
-    await expect(result).toHaveText("7 matching · 7 searchable");
+    await expect(result).toHaveText("7 tickets");
   } finally { await close(); }
 });
 
@@ -163,7 +163,7 @@ test("Group retries a concurrent transfer before publishing progress across Grou
     const progress = page.locator(".group-ticket-count");
     const result = page.locator(".group-result-count");
     const sidebarProgress = (id: number) => page.locator(`[data-select-group="${id}"] small`);
-    await expect(result).toHaveText("1 matching · 1 searchable");
+    await expect(result).toHaveText("1 ticket");
     await expect(progress).toHaveText("Progress: 0/1 complete");
     await expect(sidebarProgress(sibling.id)).toHaveText("Progress: 0/1 complete");
 
@@ -335,7 +335,8 @@ test("No Group is a conditional view of unassigned tickets with ordinary ticket 
     const created = await (await createdResponse).json();
     expect(created.groupId).toBeNull();
     await expect(ticketTitle(created.id)).toBeVisible();
-    await expect(view).toContainText("2 tickets");
+    await expect(view).toHaveText("No Group");
+    await expect(page.locator(".group-result-count")).toHaveText("3 matching (1 archived) · 3 searchable");
 
     const url = `${baseUrl}/api/boards/${board.id}/group-memberships`;
     const membership = { ticketIds: [child.id, created.id], groupId: group.id };

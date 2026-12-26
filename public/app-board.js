@@ -53,7 +53,7 @@ export function createBoardModule(ctx) {
       <div class="empty-state">
         <span class="empty-state-icon">${icon(iconName)}</span>
         <strong>${ctx.escapeHtml(title)}</strong>
-        <p>${ctx.escapeHtml(body)}</p>
+        ${body ? `<p>${ctx.escapeHtml(body)}</p>` : ""}
         ${actions}
       </div>
     `;
@@ -87,18 +87,18 @@ export function createBoardModule(ctx) {
       sidebarTagsModule.renderSidebarTags();
       boardSettingsModule.syncBoardSettingsPanel();
       elements.laneBoard.className = "lane-board empty";
-      elements.laneBoard.innerHTML = renderEmptyState({
-        iconName: "columns-3",
-        title: tr("No boards yet"),
-        body: tr("Use the + button in the sidebar to create your first board."),
-      });
       elements.groupBoard.innerHTML = "";
       elements.listBoard.className = "list-board empty";
-      elements.listBoard.innerHTML = renderEmptyState({
-        iconName: "columns-3",
-        title: tr("No boards yet"),
-        body: tr("Use the + button in the sidebar to create your first board."),
-      });
+      for (const board of [elements.laneBoard, elements.listBoard]) {
+        board.innerHTML = renderEmptyState({
+          iconName: "columns-3",
+          title: tr("No boards yet"),
+          actions: `<button type="button" class="empty-state-action action-with-icon" data-create-first-board${state.isCreatingBoard ? " hidden" : ""}>${icon("plus")}${tr("Create your first board")}</button>`,
+        });
+        board.querySelector("[data-create-first-board]").addEventListener("click", event => {
+          sidebarBoardsModule.createBoard(event.currentTarget);
+        });
+      }
       state.selectedListTicketIds = [];
       kanbanModule.cancelPendingRender();
       listModule.reset();

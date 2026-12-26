@@ -97,7 +97,7 @@ export async function createCompletionLane(request: APIRequestContext, baseUrl: 
 }
 
 export async function showCurrentTicket(page: Page) {
-  await page.locator("#ticket-visit-controls").waitFor();
+  await page.locator("#ticket-visit-controls:not([hidden])").waitFor({ state: "attached" });
   const toggle = page.locator("#ticket-visit-toggle");
   if (await toggle.getAttribute("aria-expanded") === "true") await toggle.click();
   await page.locator("#ticket-view").waitFor();

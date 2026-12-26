@@ -120,9 +120,8 @@ for (const language of ["en", "ja"] as const) {
       await expect(page.locator(".ticket-card")).toHaveCount(2);
       await expect(page.locator(".kanban-scroll-controls")).toBeVisible();
       await expect(title).toHaveText(board.name);
-      await expect(reset).toBeVisible();
+      await expect(reset).toBeHidden();
       await expect(reset).toBeDisabled();
-      const disabledColor = await reset.evaluate(button => getComputedStyle(button).color);
       const startingGeometry = await geometry();
       expect(Math.abs(startingGeometry.titleCenter - startingGeometry.viewCenter)).toBeLessThan(1);
       expect(startingGeometry.searchY).toBeGreaterThan(startingGeometry.viewCenter);
@@ -130,7 +129,7 @@ for (const language of ["en", "ja"] as const) {
       await search.fill("Focus");
       await expect(page.locator(".ticket-card")).toHaveCount(1);
       await expect(reset).toBeEnabled();
-      await expect(reset).not.toHaveCSS("color", disabledColor);
+      await expect(reset).toBeVisible();
       expect(await geometry()).toEqual(startingGeometry);
 
       for (const [mode, rows] of [
@@ -147,6 +146,8 @@ for (const language of ["en", "ja"] as const) {
 
       await reset.press("Enter");
       await expect(reset).toBeDisabled();
+      await expect(reset).toBeHidden();
+      await expect(search).toBeFocused();
       await expect(search).toHaveValue("");
       await expect(page.locator("#group-board .group-ticket-row")).toHaveCount(2);
       expect(await geometry()).toEqual(startingGeometry);

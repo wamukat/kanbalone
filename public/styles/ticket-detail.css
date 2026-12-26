@@ -479,6 +479,19 @@ a.ticket-external-reference-ref:hover {
   line-height: var(--line-height-body);
 }
 
+.comments-list:empty {
+  display: none;
+}
+
+.ticket-view-body:has(> .ticket-detail-empty-body-button) {
+  border: 0;
+  padding: 0;
+}
+
+.ticket-detail-empty-body-button {
+  font-size: var(--font-size-label);
+}
+
 .ticket-view-body :is(h1, h2, h3, h4, h5, h6) {
   line-height: var(--line-height-tight);
 }
@@ -791,6 +804,18 @@ button.visit-marker:is(:hover, :focus-visible, [aria-expanded="true"]) {
   min-width: 0;
   margin-inline-start: auto;
   font-size: var(--font-size-label);
+}
+
+/* Empty local tickets already have their add actions in view. Keep the change comparison toggle. */
+.editor-dialog:has(#ticket-view:not([hidden]) .ticket-detail-empty-body-button):has(#ticket-tasks-heading[hidden]):not(:has(
+  #ticket-body-tabs:not([hidden]), #ticket-relations:not([hidden]), #ticket-comments:not(:empty),
+  #comments-section[hidden], #comment-form:not([hidden])
+))
+  :is(
+    .ticket-visit-controls:not(:focus-within):has(> #ticket-visit-toggle[hidden]),
+    .ticket-visit-controls:not(:focus-within) > .ticket-section-nav
+  ) {
+  display: none;
 }
 
 .ticket-section-nav a,

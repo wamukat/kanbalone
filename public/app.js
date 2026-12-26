@@ -16,7 +16,7 @@ import { bindOperationUpdaterSettings } from "./app-operation-updater.js";
 import { hasPendingInlineNameSave } from "./app-inline-text-form.js";
 import { createEditorModule } from "./app-editor.js";
 import { createFiltersModule } from "./app-filters.js";
-import { createUiPreferencesController, saveEditorDialogSize } from "./app-preferences.js";
+import { createUiPreferencesController, readSidebarCollapsed, saveEditorDialogSize } from "./app-preferences.js";
 import { createRouterModule } from "./app-router.js";
 import { createAppState } from "./app-state.js";
 import { createUxModule } from "./app-ux.js";
@@ -117,6 +117,15 @@ function bindEvents() {
   });
   elements.sidebarToggleButton.addEventListener("click", toggleSidebar);
   elements.sidebarReopenButton.addEventListener("click", toggleSidebar);
+  window.matchMedia("(max-width: 900px)").addEventListener("change", () => {
+    if (!state.boards.length || elements.sidebar.contains(document.activeElement) || state.boardSettingsExpanded) return;
+    const collapsed = readSidebarCollapsed();
+    if (collapsed === state.sidebarCollapsed) return;
+    const movingFocus = [elements.sidebarReopenButton, elements.sidebarToggleButton].includes(document.activeElement);
+    state.sidebarCollapsed = collapsed;
+    syncSidebar();
+    if (movingFocus) (collapsed ? elements.sidebarReopenButton : elements.sidebarToggleButton).focus({ preventScroll: true });
+  });
   for (const link of [document.querySelector("#activity-nav-link"), document.querySelector("#board-activity-link")]) {
     link.addEventListener("click", event => {
       if (!isPlainLinkClick(event)) return;

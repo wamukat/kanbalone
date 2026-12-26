@@ -402,11 +402,14 @@ export function createTicketDetailModule(ctx) {
       elements.ticketViewBody.innerHTML = renderers.renderBodyDiff(ticket.remote.bodyMarkdown, ticket.bodyMarkdown);
       return;
     }
-    const editBody = t(ticket?.remote ? "Edit local body" : "Edit body only");
+    const hasBody = Boolean(ticket?.bodyHtml);
+    const editBody = t(hasBody
+      ? (ticket?.remote ? "Edit local body" : "Edit body only")
+      : (ticket?.remote ? "Add local body" : "Add description"));
     elements.ticketViewBody.innerHTML = `
-      <div class="ticket-detail-body-content">${ticket?.bodyHtml || `<p class="muted">${t("No description")}</p>`}</div>
-      <button type="button" class="ghost action-with-icon ticket-detail-inline-edit-button" data-detail-edit="body">
-        ${icon("pencil")}<span>${editBody}</span>
+      ${hasBody ? `<div class="ticket-detail-body-content">${ticket.bodyHtml}</div>` : ""}
+      <button type="button" class="ghost action-with-icon ${hasBody ? "ticket-detail-inline-edit-button" : "ticket-detail-empty-body-button"}" data-detail-edit="body">
+        ${icon(hasBody ? "pencil" : "plus")}<span>${editBody}</span>
       </button>
     `;
     for (const marker of elements.ticketViewBody.querySelectorAll(".task-checkbox[data-task-offset]")) {

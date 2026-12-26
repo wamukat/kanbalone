@@ -5,9 +5,6 @@ export function createTicketCommentRenderers(ctx, options) {
   const { state } = ctx;
 
   function renderComments(comments) {
-    if (comments.length === 0) {
-      return `<p class="muted">${t("No comments yet.")}</p>`;
-    }
     return comments
       .map(
         (comment) => {

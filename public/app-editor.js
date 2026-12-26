@@ -292,6 +292,8 @@ export function createEditorModule(ctx) {
     elements.remoteImportCreateButton.hidden = mode !== "edit" || Boolean(state.editingTicketId) || !hasEnabledRemoteProvider();
     visitModule.setViewing(mode === "view" && Boolean(state.editingTicketId));
     elements.editorForm.hidden = mode !== "edit";
+    elements.saveTicketButton.textContent = t(state.editingTicketId ? "Save" : "Create ticket");
+    elements.saveTicketButton.title = t(state.editingTicketId ? "Save (Ctrl/Cmd+Enter)" : "Create ticket (Ctrl/Cmd+Enter)");
     elements.headerEditButton.hidden = mode !== "view" || !state.editingTicketId;
     elements.headerCloseTicketButton.hidden = elements.headerEditButton.hidden;
     elements.linkChangeRequestButton.hidden = elements.headerEditButton.hidden;

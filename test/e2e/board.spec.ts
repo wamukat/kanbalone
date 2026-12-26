@@ -17,7 +17,7 @@ test("empty board onboarding focuses inline board creation", async ({ page }) =>
     await expect(page.locator(".toolbar")).toBeHidden();
     await expect(page.locator("#view-mode-toggle")).toBeHidden();
     await expect(page.locator("#sidebar-toggle-button")).toBeHidden();
-    await expect(page.locator("#new-board-button")).toHaveClass(/is-empty-target/);
+    await expect(page.locator("#lane-board [data-create-first-board]")).toBeVisible();
     const emptyAddButtonBox = await page
       .locator("#new-board-button")
       .boundingBox();
@@ -27,7 +27,7 @@ test("empty board onboarding focuses inline board creation", async ({ page }) =>
     expect(emptyAddButtonBox?.height).toBeLessThanOrEqual(33);
     await expect(page.locator("#lane-board")).toContainText("No boards yet");
 
-    await page.locator("#new-board-button").click();
+    await page.locator("#lane-board [data-create-first-board]").press("Enter");
     await expect(page.locator("[data-board-create-input]")).toBeFocused();
     await page.locator("#lane-board").click();
     await expect(page.locator("[data-board-create-input]")).toHaveCount(0);

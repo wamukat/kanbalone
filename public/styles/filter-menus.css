@@ -81,10 +81,8 @@
 }
 
 .toolbar-reset-filters:disabled {
-  border-color: var(--line);
-  background: var(--surface-inset);
-  color: var(--text-muted);
-  cursor: default;
+  /* Preserve the toolbar geometry when the first condition is applied. */
+  visibility: hidden;
 }
 
 .toolbar-reset-filters .icon {
