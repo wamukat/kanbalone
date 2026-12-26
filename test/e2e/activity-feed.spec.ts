@@ -108,6 +108,13 @@ test("Activity opens from both entries and keeps filters, loaded rows and positi
     await expect(page.locator("#board-title")).toHaveText(target.board.name);
     await expect(page).toHaveTitle("Planning — Kanbalone");
     await expect(page.locator(`[data-group-ticket="${ticket.id}"]`)).toBeVisible();
+    await page.goBack();
+    await showCurrentTicket(page);
+    await page.getByRole("button", { name: "Back to activity", exact: true }).click();
+    await expect(page).toHaveURL(filtered);
+    await expect(rows).toHaveCount(51);
+    await expect(oldest).toBeFocused();
+    expect(await feed.evaluate(el => el.scrollTop)).toBe(scroll);
   } finally {
     await close();
   }

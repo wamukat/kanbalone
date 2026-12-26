@@ -551,6 +551,7 @@ async function applyRouteFromLocation(options) {
   if (activityRoute) {
     const href = path + location.search;
     const rowId = history.state?.activityRow;
+    const position = history.state?.activityPosition;
     closeEditorForActivity();
     customViews.leave();
     const entering = !activity.active;
@@ -559,7 +560,8 @@ async function applyRouteFromLocation(options) {
     await entered;
     if (!isCurrent() || location.pathname + location.search !== href) return;
     if (ticketRoute) {
-      activity.restoreOrigin(rowId);
+      await activity.restoreOrigin(rowId, position?.loaded, position?.scroll, isCurrent);
+      if (!isCurrent()) return;
       await openActivityTicket(Number(ticketRoute[1]), { fromHistory: true });
     } else if (entering) {
       activity.focusHeading();
@@ -673,6 +675,7 @@ function syncTicketUrl(ticketId, options) {
     history[replace ? "replaceState" : "pushState"]({
       activityFrom: activity.path,
       activityRow: activity.rowId,
+      activityPosition: activity.position,
       returnToActivity: linked ? history.state.returnToActivity : !replace,
     }, "", path);
     return;

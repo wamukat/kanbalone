@@ -132,7 +132,7 @@ export function createActivity(ctx) {
     more.innerHTML = failed ? t("Try again") : icon("arrow-down") + t("Load earlier activity");
   }
 
-  async function loadPage() {
+  async function loadPage({ restoring = false } = {}) {
     if (controller || !path) return;
     const params = new URLSearchParams({ limit: "50" });
     if (boardId) params.set("boardId", boardId);
@@ -151,7 +151,7 @@ export function createActivity(ctx) {
       updaters = result.updaters;
       renderFilters();
       renderRows();
-      if (firstAddedId && (document.activeElement === document.body || document.activeElement === more) && !ctx.editorOpen()) {
+      if (!restoring && firstAddedId && (document.activeElement === document.body || document.activeElement === more) && !ctx.editorOpen()) {
         const first = rows.querySelector(`[data-activity-entry="${firstAddedId}"] a`);
         if (first) {
           first.focus({ preventScroll: true });
@@ -223,6 +223,19 @@ export function createActivity(ctx) {
     (link || heading).focus({ preventScroll: true });
   }
 
+  async function restoreOrigin(rowId, loaded, scroll, isCurrent) {
+    // Leaving for a Group releases the feed. Rebuild just the pages that
+    // were open in this ticket's history entry, without storing ticket data.
+    while (isCurrent() && !controller && !failed && nextCursor && entries.length < loaded) {
+      const before = entries.length;
+      await loadPage({ restoring: true });
+      if (entries.length <= before) break;
+    }
+    if (!isCurrent()) return;
+    if (Number.isFinite(scroll)) panel.scrollTop = scroll;
+    rememberTicket(rowId ? rows.querySelector(`[data-activity-entry="${rowId}"] a`) : null);
+  }
+
   function markUnavailable(ticketId) {
     entries = entries.map(entry => entry.ticketId === ticketId ? { ...entry, ticketId: null } : entry);
     renderRows();
@@ -250,6 +263,7 @@ export function createActivity(ctx) {
     get rowId() { return origin?.id ?? null; },
     enter, leave, markUnavailable, focusReturn,
     focusHeading: () => heading.focus({ preventScroll: true }),
-    restoreOrigin: id => rememberTicket(id ? rows.querySelector(`[data-activity-entry="${id}"] a`) : null),
+    get position() { return { loaded: entries.length, scroll: origin?.scroll ?? panel.scrollTop }; },
+    restoreOrigin,
   };
 }
