@@ -66,7 +66,7 @@ paths:
     get:
       operationId: listActivity
       summary: List activity across tickets
-      description: Returns compact ticket activity in descending timestamp and activity ID order. Board filtering uses the board recorded on each entry. Retained entries for a deleted ticket have a null ticketId and a subjectTicketId for reference.
+      description: Returns compact ticket activity in descending timestamp and activity ID order when browsing, or ascending activity ID order with afterId. Board filtering uses the board recorded on each entry. Retained entries for a deleted ticket have a null ticketId and a subjectTicketId for reference.
       parameters:
         - name: boardId
           in: query
@@ -104,6 +104,18 @@ paths:
           in: query
           description: Include sanitized inline Markdown previews for the returned entries.
           schema: { type: boolean }
+        - name: snapshot
+          in: query
+          description: Include activityThrough and nextAfterId. Also implied by afterId or throughId.
+          schema: { type: boolean }
+        - name: afterId
+          in: query
+          description: Return operations recorded after this activity ID, including backdated operations. May not be combined with cursor.
+          schema: { type: integer, minimum: 0, maximum: 9007199254740991 }
+        - name: throughId
+          in: query
+          description: Include activity through this ID. Pass activityThrough from the first page to keep subsequent pages within the same range.
+          schema: { type: integer, minimum: 0, maximum: 9007199254740991 }
       responses:
         "200":
           description: Activity page and available updater names
@@ -137,6 +149,13 @@ paths:
                   nextCursor:
                     type: [string, 'null']
                     description: Cursor for older entries, or null when the end is reached.
+                  nextAfterId:
+                    type: [integer, 'null']
+                    description: Exclusive starting ID of the next update page, or null when the requested range is complete.
+                  activityThrough:
+                    type: integer
+                    minimum: 0
+                    description: Inclusive watermark of the snapshot. Can be used as afterId after all update pages have been read.
         "400": { $ref: '#/components/responses/Error' }
         "500": { $ref: '#/components/responses/Error' }
 

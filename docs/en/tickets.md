@@ -90,6 +90,8 @@ Open **Activity** in the sidebar to see ticket operations across all boards, new
 
 Operations by the same operator on the same ticket are listed together when they fall within 60 seconds of the newest operation in that row.
 
+New activity that matches your filters appears automatically while you're at the top. While you're reading an expanded entry, reviewing a ticket or browsing older activity, choose the **new activities** button to show the waiting operations and return to the top.
+
 Group membership, lane, priority, title and other recorded changes show the previous and new values. Tags and relationships show what was added or removed. A Task entry shows its number, the operation and the recorded text. Short Task edits show both versions directly in the row.
 
 Activity displays recorded ticket, comment and Task text as Markdown. The one-line preview shows inline formatting. Choose **Full text** or **Show deleted text** to see headings, lists and other block formatting. **Show diff** displays the formatted versions side by side. **Show Markdown changes** opens the source comparison. When an older Task entry only has an excerpt, choose **Show excerpt** to read the part that was recorded.

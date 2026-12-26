@@ -27,7 +27,11 @@ function writeCursor(position: ActivityPosition): string {
   return Buffer.from(JSON.stringify([position.createdAt, position.id]), "utf8").toString("base64url");
 }
 
-type ActivityQuery = { boardId?: number; updater?: string; kind?: ActivityKind; cursor?: string; limit?: number; includeHtml?: boolean };
+const activityBoundary = { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER } as const;
+type ActivityQuery = {
+  boardId?: number; updater?: string; kind?: ActivityKind; cursor?: string; limit?: number; includeHtml?: boolean;
+  snapshot?: boolean; afterId?: number; throughId?: number;
+};
 
 export function registerActivityRoutes(app: FastifyInstance, sqlite: Database.Database): void {
   app.get<{ Querystring: ActivityQuery }>("/api/activity", {
@@ -42,6 +46,9 @@ export function registerActivityRoutes(app: FastifyInstance, sqlite: Database.Da
           cursor: { type: "string", maxLength: 768, pattern: cursorPattern },
           limit: { ...positiveIntegerSchema, maximum: maxLimit, default: defaultLimit },
           includeHtml: { type: "boolean" },
+          snapshot: { type: "boolean" },
+          afterId: activityBoundary,
+          throughId: activityBoundary,
         },
       },
       response: {
@@ -65,6 +72,8 @@ export function registerActivityRoutes(app: FastifyInstance, sqlite: Database.Da
             },
             updaters: { type: "array", items: { type: "string" } },
             nextCursor: { type: ["string", "null"] },
+            activityThrough: activityBoundary,
+            nextAfterId: { anyOf: [positiveIntegerSchema, { type: "null" }] },
           },
         },
         400: errorSchema,
@@ -72,12 +81,19 @@ export function registerActivityRoutes(app: FastifyInstance, sqlite: Database.Da
       },
     },
   }, async (request, reply) => {
-    const { boardId, updater, kind, cursor, limit = defaultLimit, includeHtml } = request.query;
+    const { boardId, updater, kind, cursor, limit = defaultLimit, includeHtml, afterId, throughId } = request.query;
     const position = cursor === undefined ? undefined : readCursor(cursor);
     if (position === null) return reply.code(400).send({ error: "Invalid activity cursor" });
+    if (afterId !== undefined && (position !== undefined || (throughId !== undefined && throughId < afterId))) {
+      return reply.code(400).send({ error: "afterId cannot be combined with cursor or a smaller throughId" });
+    }
     if (updater !== undefined) requireValidUpdater(updater);
-    const { activity, updaters, next } = listActivityFeed(sqlite, { boardId, updater, kind, cursor: position, limit, includeHtml });
+    const { activity, updaters, next, nextAfterId, activityThrough } = listActivityFeed(sqlite, {
+      boardId, updater, kind, cursor: position, limit, includeHtml, afterId, throughId,
+    });
     reply.header("Cache-Control", "no-store");
-    return { activity, updaters, nextCursor: next ? writeCursor(next) : null };
+    const page = { activity, updaters, nextCursor: next ? writeCursor(next) : null };
+    return request.query.snapshot || afterId !== undefined || throughId !== undefined
+      ? { ...page, nextAfterId, activityThrough } : page;
   });
 }

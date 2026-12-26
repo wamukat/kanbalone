@@ -2,6 +2,154 @@ import { expect, test } from "@playwright/test";
 import Database from "better-sqlite3";
 import { createBoard, createTicket, showCurrentTicket, startTestApp } from "./helpers.js";
 
+test("Activity updates at the top and queues new operations while reading older rows and an expanded diff", async ({ page }) => {
+  const { app, baseUrl, dbFile, close } = await startTestApp(page);
+  try {
+    await page.setViewportSize({ width: 1440, height: 640 });
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Delivery", laneNames: ["Review"] });
+    const older = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Release checklist" });
+    const current = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id, title: "Weekly report", bodyMarkdown: "**Draft**", updater: "Codex",
+    });
+    async function addComment(ticket: number, bodyMarkdown: string, updater = "Codex") {
+      const saved = await app.inject({
+        method: "POST", url: `/api/tickets/${ticket}/comments`, payload: { bodyMarkdown, updater },
+      });
+      expect(saved.statusCode).toBe(201);
+    }
+    for (let n = 0; n < 20; n++) await addComment(older.id, "Historical note " + n);
+    const db = new Database(dbFile);
+    try {
+      db.prepare("UPDATE activity_logs SET created_at = ? WHERE action = 'comment_added'").run("2000-01-01T00:00:00.000Z");
+    } finally {
+      db.close();
+    }
+    expect((await app.inject({
+      method: "PATCH", url: `/api/tickets/${current.id}`, payload: { bodyMarkdown: "**Ready**", updater: "Codex" },
+    })).statusCode).toBe(200);
+    const activityUrl = `${baseUrl}/activity?boardId=${board.id}&updater=Codex`;
+    const stream = page.waitForResponse(baseUrl + "/api/custom-views/events");
+    await page.goto(activityUrl);
+    await stream;
+    const feed = page.locator("#activity-panel");
+    const button = page.locator("#activity-new");
+    const scroll = () => feed.evaluate(node => node.scrollTop);
+    await expect(feed.getByText("Historical note 0", { exact: true })).toBeAttached();
+    await addComment(current.id, "Automatically displayed");
+    await expect(feed.getByText("Automatically displayed", { exact: true })).toBeVisible();
+    await expect(button).toBeHidden();
+    expect(await scroll()).toBe(0);
+
+    await feed.evaluate(node => { node.scrollTop = 400; });
+    const reading = await scroll();
+    expect(reading).toBeGreaterThan(0);
+    await Promise.all([
+      addComment(current.id, "Queued first"),
+      addComment(current.id, "Queued second"),
+      addComment(current.id, "Queued third"),
+      addComment(current.id, "Excluded by operator", "Reviewer"),
+    ]);
+    await expect(button).toHaveText("3 new activities");
+    await expect(button).toBeInViewport();
+    await expect(feed.getByText("Queued third", { exact: true })).toHaveCount(0);
+    expect(await scroll()).toBe(reading);
+    await button.press("Enter");
+    await expect(button).toBeHidden();
+    await expect(feed.getByText("Queued third", { exact: true })).toBeVisible();
+    await expect(feed.getByText("Excluded by operator", { exact: true })).toHaveCount(0);
+    expect(await scroll()).toBe(0);
+
+    await feed.getByRole("button", { name: "Show diff" }).click();
+    await feed.getByText("Show Markdown changes", { exact: true }).click();
+    const raw = feed.locator(".activity-feed-text-body .activity-text-details");
+    await expect(raw).toHaveAttribute("open", "");
+    await feed.getByRole("heading", { name: "Activity" }).focus();
+    await feed.evaluate(node => { node.scrollTop = 0; });
+    await addComment(current.id, "Queued while reading a diff");
+    await expect(button).toHaveText("1 new activity");
+    await expect(raw).toHaveAttribute("open", "");
+    expect(await scroll()).toBe(0);
+
+    const link = feed.locator(`[data-activity-ticket="${current.id}"]`).first();
+    await link.click();
+    await showCurrentTicket(page);
+    await addComment(current.id, "Queued during ticket review");
+    await expect(button).toHaveText("2 new activities");
+    await page.getByRole("button", { name: "Back to activity", exact: true }).click();
+    await expect(page).toHaveURL(activityUrl);
+    await expect(link).toBeFocused();
+    await button.click();
+    await expect(raw).toHaveAttribute("open", "");
+    await expect(feed.getByText("Queued during ticket review", { exact: true })).toBeVisible();
+  } finally {
+    await close();
+  }
+});
+
+test("Applying queued comments keeps unavailable ticket links disabled", async ({ page }) => {
+  const { app, baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Delivery", laneNames: ["Review"] });
+    const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Old link" });
+    const url = `/api/tickets/${ticket.id}`;
+    async function comment(bodyMarkdown: string) {
+      expect((await app.inject({ method: "POST", url: url + "/comments", payload: { bodyMarkdown } })).statusCode).toBe(201);
+    }
+    await comment("Original comment");
+    await page.goto(baseUrl + "/activity?kind=comment");
+    const link = page.locator(`[data-activity-ticket="${ticket.id}"]`);
+    await link.focus();
+    await comment("Queued comment");
+    const button = page.locator("#activity-new");
+    await expect(button).toBeVisible();
+    expect((await app.inject({ method: "DELETE", url })).statusCode).toBe(204);
+    await link.click();
+    await expect(link).toHaveCount(0);
+    await button.click();
+    await expect(page.getByText("Queued comment", { exact: true })).toBeVisible();
+    await expect(link).toHaveCount(0);
+  } finally {
+    await close();
+  }
+});
+
+test("Activity catches up across pages after an initial 503 and after reconnect", async ({ page }) => {
+  const { app, baseUrl, close } = await startTestApp(page);
+  let connect!: () => void;
+  const open = new Promise<void>(resolve => { connect = resolve; });
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Delivery", laneNames: ["Review"] });
+    const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Activity during a gap" });
+    const comments = `/api/tickets/${ticket.id}/comments`;
+    async function addComment(bodyMarkdown: string) {
+      const saved = await app.inject({ method: "POST", url: comments, payload: { bodyMarkdown, updater: "Codex" } });
+      expect(saved.statusCode).toBe(201);
+    }
+    await page.route(baseUrl + "/api/custom-views/events", async route => {
+      await open;
+      await route.fulfill({ status: 503 });
+    }, { times: 1 });
+    await page.goto(baseUrl + "/activity?kind=comment", { waitUntil: "domcontentloaded" });
+    const feed = page.locator("#activity-panel");
+    await expect(feed.getByRole("status")).toHaveText("No activity matches these filters.");
+    await Promise.all(Array.from({ length: 53 }, (_, index) => addComment("During initial gap " + index)));
+    await expect(feed.locator("[data-activity-operation]")).toHaveCount(0);
+    connect();
+    await expect(feed.locator("[data-activity-operation]")).toHaveCount(53);
+    await expect(feed.locator("[data-activity-entry]")).toHaveCount(1);
+
+    await page.context().setOffline(true);
+    app.server.closeAllConnections();
+    await addComment("During reconnect");
+    await page.context().setOffline(false);
+    await expect(feed.getByText("During reconnect", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(feed.locator("[data-activity-operation]")).toHaveCount(54);
+  } finally {
+    connect();
+    await close();
+  }
+});
+
 test("Activity renders Markdown previews, historical blocks and source-only changes", async ({ page }) => {
   const { app, baseUrl, close } = await startTestApp(page);
   try {
