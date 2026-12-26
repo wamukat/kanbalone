@@ -27,12 +27,14 @@ function textPreview(entry) {
   return {
     kind,
     text: excerptOnly ? { recorded: source } : text,
+    excerptOnly,
     toggle: excerptOnly ? "Show excerpt" : mode === "change" ? "Show diff" : deleted ? "Show deleted text" : "Full text",
     excerpt: chars.slice(0, excerptLimit).join("").replace(/\s+/gu, " ").trim(),
+    excerptHtml: entry.textHtml?.excerpt,
     inline: kind === "task" && (mode !== "change" || excerptOnly),
     structured: !excerptOnly && mode !== "recorded",
     // Only compact comment entries leave the exact limit ambiguous.
-    shortened: (!excerptOnly && mode !== "recorded") || details.bodyExcerptShortened === true ||
+    shortened: (!excerptOnly && mode !== "recorded") || entry.textHtml?.excerptExpandable === true || details.bodyExcerptShortened === true ||
       /[\r\n]/.test(source) || chars.length > excerptLimit || (kind === "comment" && deferred && chars.length === excerptLimit),
   };
 }
@@ -41,7 +43,12 @@ function inlineTaskChange(entry) {
   const change = entry.action === "task_updated" ? entry.details?.taskTextChange : null;
   const shortLine = value => typeof value === "string" && value.trim() && value === value.replace(/\s+/gu, " ").trim() &&
     [...value].length <= 40;
-  return shortLine(change?.before) && shortLine(change?.after) && change.before !== change.after ? change : null;
+  if (!shortLine(change?.before) || !shortLine(change?.after) || change.before === change.after) return null;
+  // A syntax-only edit can render identically. Keep the comparison and its
+  // Markdown source available in that case.
+  const visibleText = html => html?.replace(/<[^>]+>/g, "").trim();
+  if (entry.textHtml?.before !== undefined && visibleText(entry.textHtml.before) === visibleText(entry.textHtml.after)) return null;
+  return change;
 }
 
 export function createActivityText({ api, panel, rows, escapeHtml: esc }) {
@@ -56,10 +63,23 @@ export function createActivityText({ api, panel, rows, escapeHtml: esc }) {
   }
 
   function displayedText(preview, state) {
-    if (!state?.open) return esc(preview.excerpt);
+    if (!state?.open) return preview.excerptHtml || esc(preview.excerpt);
     if (state.failed) return esc(t("Could not load recorded text. Close and reopen to retry."));
     if (!state.text) return esc(t("Loading recorded text..."));
-    return preview.structured ? renderRecordedText(state.text, esc) : esc(state.text.recorded);
+    const { text, html } = state;
+    const body = (rendered, raw) => `<div class="markdown">${rendered || esc(raw || t("Empty text"))}</div>`;
+    const panel = (label, rendered, raw) => `<section class="activity-text-panel">
+      <div class="activity-text-label muted">${t(label)}</div>${body(rendered, raw)}</section>`;
+    if ("before" in text) {
+      if (!html) return renderRecordedText(text, esc);
+      return `<div class="activity-text-comparison activity-feed-rendered-diff">
+        ${panel("Before", html.before, text.before)}${panel("After", html.after, text.after)}
+      </div><details class="activity-text-details"${state.sourceOpen ? " open" : ""}><summary>${t("Show Markdown changes")}</summary>
+        ${renderRecordedText(text, esc)}</details>`;
+    }
+    if ("deleted" in text) return panel("Text at deletion", html?.deleted, text.deleted);
+    if (preview.excerptOnly) return body(preview.excerptHtml, text.recorded);
+    return body(html?.recorded, text.recorded);
   }
 
   function render(entry, label) {
@@ -107,12 +127,19 @@ export function createActivityText({ api, panel, rows, escapeHtml: esc }) {
     updateControl(block);
   }
 
-  async function open(entry) {
+  rows.addEventListener("toggle", event => {
+    if (!(event.target instanceof HTMLDetailsElement)) return;
+    const block = event.target.closest(previewSelector);
+    const state = states.get(Number(block?.dataset.activityTextPreview));
+    if (state) state.sourceOpen = event.target.open;
+  }, true);
+
+  async function open(entry, sourceOpen = false) {
     const preview = textPreview(entry);
     if (!preview) return;
     let state = states.get(entry.id);
     if (!state) {
-      state = { preview, open: false, text: preview.text, request: null, failed: false };
+      state = { preview, open: false, sourceOpen, text: preview.text, request: null, failed: false };
       states.set(entry.id, state);
     }
     state.open = true;
@@ -123,7 +150,7 @@ export function createActivityText({ api, panel, rows, escapeHtml: esc }) {
     const request = new AbortController();
     state.request = request;
     try {
-      const result = await api(`/api/tickets/${entry.subjectTicketId}/activity/${entry.id}`, { signal: request.signal });
+      const result = await api(`/api/tickets/${entry.subjectTicketId}/activity/${entry.id}?includeHtml=true`, { signal: request.signal });
       if (states.get(entry.id) !== state) return;
       const text = readRecordedText(result);
       if (result.id !== entry.id || result.subjectTicketId !== entry.subjectTicketId || result.action !== entry.action ||
@@ -131,6 +158,7 @@ export function createActivityText({ api, panel, rows, escapeHtml: esc }) {
         throw new Error("Unexpected recorded activity text");
       }
       state.text = text;
+      state.html = result.textHtml;
     } catch {
       if (states.get(entry.id) === state) state.failed = true;
     } finally {
@@ -153,7 +181,7 @@ export function createActivityText({ api, panel, rows, escapeHtml: esc }) {
 
   function handleClick(event, entries) {
     const target = event.target;
-    if (!(target instanceof Element)) return;
+    if (!(target instanceof Element) || target.closest("a")) return;
     const button = target.closest(toggleSelector);
     const text = target.closest(textSelector);
     if (!button && !text) return;
@@ -187,7 +215,7 @@ export function createActivityText({ api, panel, rows, escapeHtml: esc }) {
     render, handleClick, measure, reset,
     renderInlineChange(entry, label) {
       const change = inlineTaskChange(entry);
-      return change ? valueChange(label, change.before, change.after, esc) : null;
+      return change ? valueChange(label, change.before, change.after, esc, entry.textHtml) : null;
     },
     get focusedId() {
       return document.activeElement?.matches(toggleSelector)
@@ -197,12 +225,16 @@ export function createActivityText({ api, panel, rows, escapeHtml: esc }) {
     get expandedIds() {
       return [...states].filter(([, state]) => state.open).map(([id]) => id);
     },
-    restore(ids, entries) {
+    get expandedSourceIds() {
+      return [...states].filter(([, state]) => state.open && state.sourceOpen).map(([id]) => id);
+    },
+    restore(ids, entries, sourceIds) {
       if (!Array.isArray(ids) || !ids.length) return;
       const expanded = new Set(ids);
+      const sources = new Set(Array.isArray(sourceIds) ? sourceIds : []);
       // Restoring the background feed must not delay opening the ticket.
       for (const entry of entries) {
-        if (expanded.has(entry.id)) void open(entry);
+        if (expanded.has(entry.id)) void open(entry, sources.has(entry.id));
       }
     },
   };

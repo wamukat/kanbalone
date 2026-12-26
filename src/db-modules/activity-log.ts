@@ -1,9 +1,9 @@
 import type Database from "better-sqlite3";
 
+import { activityExcerptHtml, activityExcerptLimit as excerptLimit } from "../activity-markdown.js";
 import type { ActivityLogRow } from "../types.js";
 import { mapActivityLog } from "./mappers.js";
 
-const excerptLimit = 160;
 const taskPreviewByteLimit = 160;
 
 export function activityBodyPreview(bodyMarkdown: string) {
@@ -65,9 +65,10 @@ type ActivityQuery = {
   kind?: ActivityKind;
   cursor?: ActivityPosition;
   limit: number;
+  includeHtml?: boolean;
 };
 
-export function listActivityFeed(sqlite: Database.Database, { boardId, updater, kind, cursor, limit }: ActivityQuery) {
+export function listActivityFeed(sqlite: Database.Database, { boardId, updater, kind, cursor, limit, includeHtml }: ActivityQuery) {
   const predicates: string[] = [];
   const args: Array<string | number> = [];
   if (boardId !== undefined) {
@@ -106,6 +107,13 @@ export function listActivityFeed(sqlite: Database.Database, { boardId, updater, 
             'after', json_extract(page.details_json, '$.newBodyMarkdown')))
         ELSE page.compact_details END
       ELSE page.compact_details END AS details_json,
+      CASE WHEN ? AND json_valid(page.details_json) THEN substr(coalesce(
+        CASE WHEN json_extract(page.details_json, '$.changeVersion') = 1
+          THEN json_extract(page.details_json, '$.changes.bodyMarkdown.after') END,
+        json_extract(page.details_json, '$.bodyMarkdown'),
+        json_extract(page.details_json, '$.newBodyMarkdown'),
+        json_extract(page.details_json, '$.deletedBodyMarkdown')
+      ), 1, ${excerptLimit + 1}) END AS excerpt_markdown,
       b.name AS board_name,
       coalesce(t.title, (
         SELECT CASE WHEN json_valid(removed.details_json) THEN json_extract(removed.details_json, '$.title') END
@@ -118,13 +126,17 @@ export function listActivityFeed(sqlite: Database.Database, { boardId, updater, 
     JOIN boards b ON b.id = page.board_id
     LEFT JOIN tickets t ON t.id = page.ticket_id
     ORDER BY page.created_at DESC, page.id DESC
-  `).all(...args, limit + 1) as Array<ActivityLogRow & { board_name: string; ticket_title: unknown }>;
+  `).all(...args, limit + 1, includeHtml ? 1 : 0) as Array<ActivityLogRow & { board_name: string; ticket_title: unknown; excerpt_markdown: unknown }>;
 
-  const activity = rows.slice(0, limit).map(row => ({
-    ...mapActivityLog(row),
-    boardName: row.board_name,
-    ticketTitle: typeof row.ticket_title === "string" ? row.ticket_title : null,
-  }));
+  const activity = rows.slice(0, limit).map(row => {
+    const entry = mapActivityLog(row);
+    return {
+      ...entry,
+      boardName: row.board_name,
+      ticketTitle: typeof row.ticket_title === "string" ? row.ticket_title : null,
+      textHtml: includeHtml ? activityExcerptHtml(entry, row.excerpt_markdown) : undefined,
+    };
+  });
   const updaters = sqlite.prepare(`
     SELECT DISTINCT updater FROM activity_logs WHERE updater IS NOT NULL ORDER BY updater
   `).pluck().all() as string[];

@@ -2,6 +2,76 @@ import { expect, test } from "@playwright/test";
 import Database from "better-sqlite3";
 import { createBoard, createTicket, showCurrentTicket, startTestApp } from "./helpers.js";
 
+test("Activity renders Markdown previews, historical blocks and source-only changes", async ({ page }) => {
+  const { app, baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Delivery", laneNames: ["Review"] });
+    const target = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Linked ticket" });
+    const markdown = `## Test environments\n\n- **macOS**\n- [Linux](/tickets/${target.id})\n\n- [x] Ready\n\n![Preview diagram](/fixture-diagram.png)`;
+    const ticket = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id, title: "Markdown ticket", bodyMarkdown: markdown,
+    });
+    const ticketUrl = `/api/tickets/${ticket.id}`;
+    const task = await app.inject({ method: "POST", url: ticketUrl + "/tasks", payload: { bodyMarkdown: "**Test** `Linux`" } });
+    expect(task.statusCode).toBe(201);
+    const taskUrl = ticketUrl + "/tasks/" + task.json().number;
+    expect((await app.inject({
+      method: "PATCH", url: taskUrl, payload: { bodyMarkdown: "**Verify** `Linux`", expectedRevision: 1 },
+    })).statusCode).toBe(200);
+    expect((await app.inject({
+      method: "PATCH", url: taskUrl, payload: { bodyMarkdown: "__Verify__ `Linux`", expectedRevision: 2 },
+    })).statusCode).toBe(200);
+
+    let imageRequests = 0;
+    await page.route(url => url.pathname === "/api/activity", async route => {
+      const url = new URL(route.request().url());
+      url.searchParams.set("limit", "4");
+      await route.continue({ url: String(url) });
+    });
+    await page.route("**/fixture-diagram.png", async route => {
+      imageRequests++;
+      await route.abort();
+    });
+    await page.goto(baseUrl + "/activity");
+    const feed = page.getByRole("region", { name: "Activity" });
+    const creation = feed.locator("[data-activity-creation]");
+    const preview = creation.locator("[data-activity-text-body]");
+    const toggle = creation.getByRole("button", { name: "Full text" });
+    await expect(preview.locator("strong")).toHaveText("macOS");
+    await expect(preview).toContainText("Test environments");
+    await expect(preview).not.toContainText("##");
+    await expect(preview.locator("img")).toHaveCount(0);
+    expect(imageRequests).toBe(0);
+    await preview.getByRole("link", { name: "Linux" }).click();
+    await showCurrentTicket(page);
+    await expect(page.locator("#editor-header-title")).toHaveText(target.title);
+    await page.getByRole("button", { name: "Back to activity", exact: true }).click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect(preview.getByRole("heading", { name: "Test environments" })).toBeVisible();
+    await expect(preview.locator("li")).toHaveCount(3);
+    await expect(preview.locator("img")).toHaveAttribute("src", "/fixture-diagram.png");
+    await expect(preview.getByRole("img", { name: "Completed" })).toBeVisible();
+    await expect(preview.locator("input, [data-task-offset]")).toHaveCount(0);
+    await expect(preview).not.toContainText("kanbalone-");
+
+    const updates = feed.locator("[data-activity-operation]").filter({ hasText: "Updated Task #1" });
+    await expect(updates.locator(".activity-change-before strong")).toHaveText("Test");
+    await expect(updates.locator(".activity-change-after strong")).toHaveText("Verify");
+    await updates.getByRole("button", { name: "Show diff" }).click();
+    await expect(updates.locator(".activity-feed-rendered-diff strong")).toHaveText(["Verify", "Verify"]);
+    await updates.getByText("Show Markdown changes", { exact: true }).click();
+    await feed.getByRole("button", { name: "Load earlier activity" }).click();
+    await expect(feed.locator("[data-activity-operation]")).toHaveCount(5);
+    await expect(updates.locator(".activity-text-details pre").first()).toBeVisible();
+    await expect(updates.locator(".activity-text-details pre")).toHaveText(["**Verify** `Linux`", "__Verify__ `Linux`"]);
+    const stored = await app.inject(ticketUrl + "/tasks/1");
+    expect(stored.json().bodyMarkdown).toBe("__Verify__ `Linux`");
+  } finally {
+    await close();
+  }
+});
+
 test("Activity shows recorded Group, Task and text changes and keeps the action filter on return", async ({ page }) => {
   const { app, baseUrl, close } = await startTestApp(page);
   try {
@@ -76,11 +146,11 @@ test("Activity shows recorded Group, Task and text changes and keeps the action 
     await expect(inline.locator("img")).toHaveCount(0);
     const deleted = items.filter({ hasText: "タスク #1 を削除" });
     await deleted.getByRole("button", { name: "削除時の内容を見る" }).click();
-    await expect(deleted.locator("pre")).toHaveText("<img src=x> 実機で動作確認");
+    await expect(deleted.locator(".markdown")).toHaveText("<img src=x> 実機で動作確認");
     const body = items.filter({ hasText: "本文を更新" });
     await expect(body).toContainText("優先度");
     await body.getByRole("button", { name: "差分を表示" }).click();
-    await expect(body.locator("pre")).toHaveText(["元の本文", "変更した本文"]);
+    await expect(body.locator(".activity-feed-rendered-diff .markdown")).toHaveText(["元の本文", "変更した本文"]);
 
     const action = feed.getByRole("combobox", { name: "操作", exact: true });
     await action.selectOption("comment");
@@ -89,7 +159,9 @@ test("Activity shows recorded Group, Task and text changes and keeps the action 
     await expect(items).toHaveCount(2);
     const diff = items.filter({ hasText: `コメント #${createdComment.json().id} を編集` });
     await diff.getByRole("button", { name: "差分を表示" }).click();
-    await expect(diff.locator("pre")).toHaveText(["前のコメント", "次のコメント 第二行 <img src=x>"]);
+    await expect(diff.locator(".activity-feed-rendered-diff .markdown")).toHaveText(
+      ["前のコメント", "次のコメント 第二行 <img src=x>"], { useInnerText: true },
+    );
     await expect(diff.locator("img")).toHaveCount(0);
     const link = feed.locator(`[data-activity-ticket="${ticket.id}"]`);
     await link.click();
@@ -440,7 +512,7 @@ test("Activity previews recorded comments and keeps independent disclosures when
     await text(longId).click();
     await expect(toggle(longId)).toBeFocused();
     await expect(toggle(longId)).toHaveAttribute("aria-expanded", "true");
-    await expect.poll(() => text(longId).textContent()).toBe(original);
+    await expect(text(longId).locator(".markdown")).toContainText("Original ending.");
     await expect(text(longId).locator("img")).toHaveCount(0);
     expect(await text(longId).evaluate(el => getComputedStyle(el).whiteSpace)).toBe("pre-wrap");
     await toggle(mediumId).press("Space");
@@ -460,7 +532,7 @@ test("Activity previews recorded comments and keeps independent disclosures when
     await expect(page).toHaveURL(`${baseUrl}/groups/${groupId}`);
     let release!: () => void;
     const held = new Promise<void>(resolve => { release = resolve; });
-    await page.route(`**/api/tickets/${ticket.id}/activity/*`, async route => {
+    await page.route(url => url.pathname.startsWith(`/api/tickets/${ticket.id}/activity/`), async route => {
       await held;
       await route.continue();
     });
@@ -475,7 +547,7 @@ test("Activity previews recorded comments and keeps independent disclosures when
     } finally {
       release();
     }
-    await expect.poll(() => text(longId).textContent()).toBe(original);
+    await expect(text(longId).locator(".markdown")).toContainText("Original ending.");
     await expect(link).toBeFocused();
     await expect(link).toBeInViewport();
     await expect(toggle(mediumId)).toHaveAttribute("aria-expanded", "true");
@@ -571,7 +643,8 @@ test("Activity opens original ticket, Task and comment text independently and ha
       await expect(row(id)).toContainText("Ticket created");
       await expect(row(id).locator("[data-activity-text-preview]")).toHaveCount(0);
     }
-    await expect(text(creationPreview)).toHaveText("**Context** <img src=x> Original ticket ending.");
+    await expect(text(creationPreview).locator("strong")).toHaveText("Context");
+    await expect(text(creationPreview)).toHaveText("Context <img src=x> Original ticket ending.");
     await expect(text(taskPreview(short))).toHaveText("Reviewed.");
     await expect(toggle(taskPreview(short))).toBeHidden();
     await expect(toggle(legacyPreview)).toHaveText("Show excerpt");
@@ -581,12 +654,13 @@ test("Activity opens original ticket, Task and comment text independently and ha
 
     await expect(toggle(added)).toHaveText("Full text");
     await toggle(added).press("Enter");
-    await expect.poll(() => text(added).textContent()).toBe(taskBody);
+    await expect(text(added).locator(".markdown")).toContainText("Check the links.");
     await expect(text(added).locator("img")).toHaveCount(0);
     await text(commentPreview).click();
-    await expect.poll(() => text(commentPreview).textContent()).toBe(commentBody);
+    await expect(text(commentPreview).locator(".markdown")).toContainText("Comment ending.");
     await toggle(creationPreview).press("Enter");
-    await expect.poll(() => text(creationPreview).textContent()).toBe(initialBody);
+    await expect(text(creationPreview).locator("strong")).toHaveText("Context");
+    await expect(text(creationPreview).locator(".markdown")).toContainText("Original ticket ending.");
     await expect(text(creationPreview).locator("img")).toHaveCount(0);
     expect(detailRequests).toHaveLength(3);
     await expect(toggle(added)).toHaveAttribute("aria-expanded", "true");
@@ -663,7 +737,7 @@ test("Activity loads retained text for deleted tickets and discards preview resp
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.click();
-    await expect.poll(() => text.textContent()).toBe(original);
+    await expect(text.locator(".markdown")).toContainText("Retained ending.");
   } finally {
     releaseResponse();
     await close();
