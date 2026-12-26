@@ -37,6 +37,8 @@ The list is newest first, with higher activity IDs first when timestamps match. 
 
 Use `GET /api/tickets/6/activity?compact=true` to omit large recorded text from the list. When `details.bodyDetailsDeferred` is true, read the full entry from `GET /api/tickets/6/activity/:activityId` using its returned ID.
 
+New `task_created` entries keep the original Task text in `details.bodyMarkdown` on the full entry. Compact entries retain `details.bodyExcerpt` and set `details.bodyDetailsDeferred` when the original text can be retrieved. When the excerpt was shortened or flattened from multiple lines, `details.bodyExcerptShortened` is true. Older creation entries can contain only an excerpt.
+
 ## Compare ticket views
 
 `GET /api/tickets/6/change-snapshot` returns comparable field values and the committed `activityThrough` watermark from the same SQLite read transaction. Keep a prior snapshot to compare the values in `state`. Compare snapshots within the same `series`. The pair `revision`, `activityThrough` orders observations within that series. `?metadataOnly=true` returns only the series and the ticket's fingerprint for an update check.

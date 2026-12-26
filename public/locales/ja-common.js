@@ -50,6 +50,7 @@ export default {
   "Deleted ticket": "削除されたチケット",
   "Load earlier activity": "過去の履歴をさらに表示",
   "Full text": "全文",
+  "Show excerpt": "抜粋を表示",
   "No earlier activity.": "これより前のアクティビティはありません。",
   "Could not load activity.": "アクティビティを読み込めませんでした。",
   "No activity matches these filters.": "この条件に一致するアクティビティはありません。",

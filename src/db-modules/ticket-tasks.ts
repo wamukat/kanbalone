@@ -105,6 +105,10 @@ function taskActivity(
   const bodyExcerpt = text.length > 160 ? text.slice(0, 159).join("") + "…" : text.join("");
   const operation = action === "task_created" ? "Created" : action === "task_updated" ? "Updated" : "Deleted";
   const details: Record<string, unknown> = { taskNumber: task.number, bodyExcerpt, done: task.done };
+  if (action === "task_created") {
+    details.bodyMarkdown = task.bodyMarkdown;
+    if (text.length > 160 || /[\r\n]/.test(task.bodyMarkdown)) details.bodyExcerptShortened = true;
+  }
   if (previous) {
     const bodyChanged = previous.bodyMarkdown !== task.bodyMarkdown;
     Object.assign(details, { bodyChanged, previousDone: previous.done });
