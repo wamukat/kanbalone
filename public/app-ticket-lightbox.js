@@ -38,6 +38,7 @@ function openLightbox(editor, images, index) {
   const counter = document.createElement("output");
   function show(step) {
     index = (index + step + images.length) % images.length;
+    image.style.setProperty("--image-ratio", images[index].naturalWidth / images[index].naturalHeight);
     image.src = images[index].getAttribute("src");
     image.alt = images[index].alt;
     counter.textContent = `${index + 1} / ${images.length}`;
@@ -69,8 +70,11 @@ function openLightbox(editor, images, index) {
     if (event.target === dialog) dialog.close();
   });
   const close = () => dialog.close();
+  // History traversal can reuse the open editor for another ticket.
+  window.addEventListener("popstate", close);
   editor.addEventListener("close", close);
   dialog.addEventListener("close", () => {
+    window.removeEventListener("popstate", close);
     editor.removeEventListener("close", close);
     dialog.remove();
   });

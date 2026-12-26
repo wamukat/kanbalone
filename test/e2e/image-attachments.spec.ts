@@ -51,6 +51,8 @@ test("ticket attachments fit the detail view and open at the selected image", as
     const viewer = page.locator(".ticket-lightbox");
     await expect(viewer.locator("img")).toHaveAttribute("src", landscape);
     await expect(viewer).toContainText("2 / 2");
+    await viewer.locator("img").click();
+    await expect(viewer).toBeVisible();
     if (process.env.LIGHTBOX_CAPTURE) await page.screenshot({ path: process.env.LIGHTBOX_CAPTURE + "-wide.png" });
     await viewer.getByRole("button", { name: "Next image" }).click();
     await expect(viewer.locator("img")).toHaveAttribute("src", portrait);
@@ -63,6 +65,11 @@ test("ticket attachments fit the detail view and open at the selected image", as
     await images.last().press("Enter");
     await viewer.getByRole("button", { name: "Close" }).click();
     await expect(page.locator("#ticket-view")).toBeVisible();
+    await page.evaluate(() => history.pushState(null, "", "#ticket-view-body"));
+    await images.first().click();
+    await expect(viewer).toBeVisible();
+    await page.goBack();
+    await expect(viewer).not.toBeVisible();
     expect((await (await page.request.get(baseUrl + "/api/tickets/" + ticket.id)).json()).bodyMarkdown).toBe(bodyMarkdown);
   } finally {
     await close();

@@ -523,6 +523,8 @@ a.ticket-external-reference-ref:hover {
 }
 
 .ticket-view img.ticket-attachment {
+  min-width: 24px;
+  min-height: 24px;
   cursor: zoom-in;
 }
 
@@ -554,10 +556,9 @@ a.ticket-external-reference-ref:hover {
 
 .ticket-lightbox img {
   grid-area: 2 / 2;
-  width: 100%;
-  height: 100%;
+  width: min(100%, (100dvh - 6rem) * var(--image-ratio, 1));
+  max-height: 100%;
   object-fit: contain;
-  pointer-events: none;
 }
 
 .ticket-lightbox output {
