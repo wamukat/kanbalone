@@ -299,8 +299,7 @@ export function createActivity(ctx) {
       if (entries.length <= before) break;
     }
     if (!isCurrent()) return;
-    await comments.restore(position?.expandedComments, entries);
-    if (!isCurrent()) return;
+    comments.restore(position?.expandedComments, entries);
     const link = operationLink(rowId);
     if (link && Number.isFinite(position?.top)) panel.scrollTop += link.getBoundingClientRect().top - position.top;
     else if (Number.isFinite(position?.scroll)) panel.scrollTop = position.scroll;

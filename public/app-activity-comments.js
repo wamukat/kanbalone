@@ -160,10 +160,13 @@ export function createActivityComments({ api, rows, escapeHtml: esc }) {
     get expandedIds() {
       return [...states].filter(([, state]) => state.open).map(([id]) => id);
     },
-    async restore(ids, entries) {
+    restore(ids, entries) {
       if (!Array.isArray(ids) || !ids.length) return;
       const expanded = new Set(ids);
-      await Promise.all(entries.filter(entry => expanded.has(entry.id)).map(open));
+      // Restoring the background feed must not delay opening the ticket.
+      for (const entry of entries) {
+        if (expanded.has(entry.id)) void open(entry);
+      }
     },
   };
 }

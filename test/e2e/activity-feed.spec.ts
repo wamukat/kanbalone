@@ -284,8 +284,12 @@ test("Activity previews recorded comments and keeps independent disclosures when
   const { app, baseUrl, close } = await startTestApp(page);
   try {
     const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Delivery", laneNames: ["Review"] });
+    const group = await app.inject({
+      method: "POST", url: `/api/boards/${board.id}/groups`, payload: { name: "Review" },
+    });
+    const groupId = group.json().id;
     const ticket = await createTicket(page.request, baseUrl, board.id, {
-      laneId: lanes[0].id, title: "Review the release", updater: "Codex",
+      laneId: lanes[0].id, title: "Review the release", updater: "Codex", groupId,
     });
     const url = `/api/tickets/${ticket.id}/comments`;
     const original = '<img src=x onerror="alert(1)">\n\n' + "Check the proposed release before publishing. ".repeat(8) + "\nOriginal ending.";
@@ -340,13 +344,28 @@ test("Activity previews recorded comments and keeps independent disclosures when
     await expect(toggle(longId)).toHaveAttribute("aria-expanded", "true");
 
     await feed.getByRole("button", { name: "Load earlier activity" }).click();
-    await expect(feed.locator("[data-activity-operation]")).toHaveCount(4);
+    await expect(feed.locator("[data-activity-operation]")).toHaveCount(5);
     await expect(toggle(longId)).toHaveAttribute("aria-expanded", "true");
     await expect(toggle(mediumId)).toHaveAttribute("aria-expanded", "true");
 
-    const link = feed.locator(`[data-activity-ticket="${ticket.id}"]`);
+    const link = feed.locator("[data-activity-entry]").filter({ has: page.locator("[data-activity-comment]") }).getByRole("link");
     await link.click();
     await showCurrentTicket(page);
+    await page.locator(`[data-ticket-group="${groupId}"]`).click();
+    await expect(page).toHaveURL(`${baseUrl}/groups/${groupId}`);
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route(`**/api/tickets/${ticket.id}/activity/*`, async route => {
+      await held;
+      await route.continue();
+    });
+    try {
+      await page.goBack();
+      await showCurrentTicket(page);
+      await expect(page.locator("[data-activity-comment-text]").filter({ hasText: "Loading recorded text..." })).toHaveCount(2);
+    } finally {
+      release();
+    }
     await page.getByRole("button", { name: "Back to activity", exact: true }).click();
     await expect(page).toHaveURL(activity);
     await expect(link).toBeFocused();
