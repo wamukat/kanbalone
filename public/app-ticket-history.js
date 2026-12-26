@@ -148,10 +148,10 @@ function legacyReference(details, prefix, emptyValue = t("Not recorded")) {
   return isId(id) ? `#${id} · ${t("Name not recorded")}` : t("Not recorded");
 }
 
-export function valueChange(label, before, after, escape) {
+export function valueChange(label, before, after, escape, html) {
   return `<div class="activity-change-line"><span class="muted">${escape(label)}</span>
-    ${before !== null ? `<span class="activity-change-before"><span class="visually-hidden">${t("Before")} </span><bdi>${escape(before)}</bdi></span><span class="muted" aria-hidden="true">→</span>` : ""}
-    <span class="activity-change-after"><span class="visually-hidden">${t("After")} </span><bdi>${escape(after)}</bdi></span></div>`;
+    ${before !== null ? `<span class="activity-change-before"><span class="visually-hidden">${t("Before")} </span><bdi>${html?.before || escape(before)}</bdi></span><span class="muted" aria-hidden="true">→</span>` : ""}
+    <span class="activity-change-after"><span class="visually-hidden">${t("After")} </span><bdi>${html?.after || escape(after)}</bdi></span></div>`;
 }
 
 function renderChange(field, { before, after }, escape) {

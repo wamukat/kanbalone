@@ -14,6 +14,58 @@ type ActivityPage = {
   nextCursor: string | null;
 };
 
+test("activity HTML is opt-in, bounded in the feed and derived from the stored Markdown", async t => {
+  const dbFile = createDbFile();
+  const app = buildApp({ dbFile, remoteAdapters: {}, remoteCredentialProviders: [], remoteCredentialScopes: [] });
+  t.after(async () => {
+    await app.close();
+    fs.rmSync(path.dirname(dbFile), { recursive: true, force: true });
+  });
+  const { board, lanes } = (await app.inject({
+    method: "POST", url: "/api/boards", payload: { name: "Markdown", laneNames: ["Review"] },
+  })).json<BoardDetailView>();
+  const markdown = "## Original heading\n\n- **Step**\n- [x] Done\n\n![Chart](/chart.png)\n\n" +
+    "https://example.invalid/" + "x".repeat(300) + "\n\n<em>Raw HTML</em>";
+  const { id } = (await app.inject({
+    method: "POST", url: `/api/boards/${board.id}/tickets`,
+    payload: { laneId: lanes[0].id, title: "Recorded Markdown", bodyMarkdown: markdown },
+  })).json<TicketView>();
+  const plainPage = await app.inject("/api/activity");
+  assert.equal(plainPage.statusCode, 200);
+  assert.equal(plainPage.json().activity[0].textHtml, undefined);
+  const htmlPage = await app.inject("/api/activity?includeHtml=true");
+  assert.equal(htmlPage.statusCode, 200);
+  const [entry] = htmlPage.json().activity;
+  assert.match(entry.textHtml.excerpt, /Original heading/);
+  assert.match(entry.textHtml.excerpt, /<strong>Step<\/strong>/);
+  assert.doesNotMatch(entry.textHtml.excerpt, /##|<a |<img|kanbalone-/);
+  assert.equal(entry.textHtml.excerptExpandable, true);
+  assert.deepEqual(entry.details, plainPage.json().activity[0].details);
+
+  const detailPath = `/api/tickets/${id}/activity/${entry.id}`;
+  const plainDetail = await app.inject(detailPath);
+  assert.equal(plainDetail.json().textHtml, undefined);
+  const detail = await app.inject(detailPath + "?includeHtml=true");
+  assert.equal(detail.statusCode, 200);
+  const recorded = detail.json().textHtml.recorded;
+  assert.match(recorded, /<h2>Original heading<\/h2>/);
+  assert.match(recorded, /<ul>/);
+  assert.match(recorded, /<img src="\/chart.png"/);
+  assert.match(recorded, /&lt;em&gt;Raw HTML&lt;\/em&gt;/);
+  assert.match(recorded, /href="https:\/\/example\.invalid\/x+"/);
+  assert.doesNotMatch(recorded, /<input|data-task-offset|kanbalone-/);
+  assert.deepEqual(detail.json().details, plainDetail.json().details);
+  assert.equal(detail.json().details.bodyMarkdown, markdown);
+
+  // A literal ellipsis or exactly 160 characters need not mean truncation.
+  for (const bodyMarkdown of ["[Guide](/tickets/2)…", "[Guide](/tickets/2)".padEnd(160, ".")]) {
+    const task = await app.inject({ method: "POST", url: `/api/tickets/${id}/tasks`, payload: { bodyMarkdown } });
+    assert.equal(task.statusCode, 201);
+    const page = await app.inject("/api/activity?includeHtml=true&kind=task");
+    assert.match(page.json().activity[0].textHtml.excerpt, /href="\/tickets\/2"/);
+  }
+});
+
 test("activity spans recorded boards and filters by exact updater while keeping retained history", async t => {
   const dbFile = createDbFile();
   const app = buildApp({ dbFile, remoteAdapters: {}, remoteCredentialProviders: [], remoteCredentialScopes: [] });

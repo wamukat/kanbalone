@@ -100,6 +100,10 @@ paths:
             minimum: 1
             maximum: 100
             default: 50
+        - name: includeHtml
+          in: query
+          description: Include sanitized inline Markdown previews for the returned entries.
+          schema: { type: boolean }
       responses:
         "200":
           description: Activity page and available updater names
@@ -124,6 +128,8 @@ paths:
                             ticketTitle:
                               type: [string, 'null']
                               description: Current title or the title recorded at deletion, if available.
+                            textHtml:
+                              $ref: '#/components/schemas/ActivityTextHtml'
                   updaters:
                     type: array
                     description: Distinct non-null updater names across all boards.
@@ -3070,13 +3076,22 @@ paths:
           schema:
             type: string
             maxLength: 128
+        - name: includeHtml
+          in: query
+          description: Include sanitized HTML of the stored Markdown alongside the original text.
+          schema: { type: boolean }
       responses:
         "200":
           description: Recorded activity
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ActivityLog"
+                allOf:
+                  - $ref: '#/components/schemas/ActivityLog'
+                  - type: object
+                    properties:
+                      textHtml:
+                        $ref: '#/components/schemas/ActivityTextHtml'
         "404":
           $ref: "#/components/responses/Error"
         "409":
@@ -4741,6 +4756,17 @@ components:
         label: { type: string }
         color: { type: string }
 
+    ActivityTextHtml:
+      type: object
+      additionalProperties: false
+      description: Rendered Markdown for recorded activity text, when available. The stored details still contain the original Markdown.
+      properties:
+        excerpt: { type: string }
+        excerptExpandable: { type: boolean }
+        before: { type: string }
+        after: { type: string }
+        deleted: { type: string }
+        recorded: { type: string }
     ActivityLog:
       type: object
       properties:

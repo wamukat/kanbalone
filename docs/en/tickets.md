@@ -80,7 +80,7 @@ Operations by the same operator on the same ticket are listed together when they
 
 Group membership, lane, priority, title and other recorded changes show the previous and new values. Tags and relationships show what was added or removed. A Task entry shows its number, the operation and the recorded text. Short Task edits show both versions directly in the row.
 
-Choose **Show diff** to compare a recorded text edit, or **Show deleted text** to read text recorded at deletion. Ticket creation and comment additions show a one-line preview when text was recorded. Choose **Full text** to read the original text, or **Show excerpt** when an older Task entry only has an excerpt. Older activity may have missing details.
+Activity displays recorded ticket, comment and Task text as Markdown. The one-line preview shows inline formatting. Choose **Full text** or **Show deleted text** to see headings, lists and other block formatting. **Show diff** displays the formatted versions side by side. **Show Markdown changes** opens the source comparison. When an older Task entry only has an excerpt, choose **Show excerpt** to read the part that was recorded.
 
 Combine **Board**, **Operator** and **Action** to narrow the list. The count shows how many operations are currently loaded. To see what an AI assistant did while you were away, choose the name it used for its updates. The operator name comes from the recorded operation and does not verify identity.
 

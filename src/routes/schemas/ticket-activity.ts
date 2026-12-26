@@ -1,5 +1,18 @@
 import { positiveIntegerSchema } from "./common.js";
 
+export const activityTextHtmlSchema = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    excerpt: { type: "string" },
+    excerptExpandable: { type: "boolean" },
+    recorded: { type: "string" },
+    deleted: { type: "string" },
+    before: { type: "string" },
+    after: { type: "string" },
+  },
+} as const;
+
 export const activityLogViewSchema = {
   type: "object",
   required: ["id", "boardId", "ticketId", "subjectTicketId", "action", "message", "details", "createdAt", "updater"],
