@@ -1,5 +1,9 @@
 // UI strings only; user-authored content and API values remain unchanged.
 export default {
+  "Image viewer": "画像ビューアー",
+  "Enlarge image": "画像を拡大",
+  "Previous image": "前の画像",
+  "Next image": "次の画像",
   "Comment (optional)": "コメント（任意）",
   "Choose a restore lane": "復元先のレーンを選択",
   "Continue": "続ける",

@@ -1,4 +1,5 @@
 import { initializeShortcutHelp } from "./app-shortcut-help.js";
+import { bindTicketLightbox } from "./app-ticket-lightbox.js";
 import { bindSectionHelp } from "./app-section-help.js";
 import { getLocale, initializeLanguage, saveLocale, t } from "./app-i18n.js";
 import { findExactTicketSearchMatch, loadKanbanTicketCollections, loadListTicketCollection } from "./app-ticket-collections.js";
@@ -174,6 +175,7 @@ function bindEvents() {
   elements.ticketComments.addEventListener("click", handleCommentAction);
   elements.editorHeader.addEventListener("click", handleDetailClick);
   elements.ticketView.addEventListener("click", handleDetailClick);
+  bindTicketLightbox(elements.ticketView, elements.editorDialog);
   elements.editorHeader.addEventListener("change", handleDetailChange);
   elements.ticketView.addEventListener("change", handleDetailChange);
   elements.editorHeader.addEventListener("focusout", handleDetailFocusout);

@@ -517,6 +517,63 @@ a.ticket-external-reference-ref:hover {
   min-width: 0;
 }
 
+.ticket-view .markdown img {
+  max-height: min(35dvh, calc(var(--editor-detail-height, 100dvh) - 210px));
+  object-fit: contain;
+}
+
+.ticket-view img.ticket-attachment {
+  cursor: zoom-in;
+}
+
+.ticket-attachment:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+.ticket-lightbox {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100dvh;
+}
+
+.ticket-lightbox::backdrop {
+  background: rgb(0 0 0 / 86%);
+}
+
+.ticket-lightbox[open] {
+  display: grid;
+  place-items: center;
+  grid-template-columns: 3rem minmax(0, 1fr) 3rem;
+  grid-template-rows: 3rem minmax(0, 1fr) 3rem;
+}
+
+.ticket-lightbox img {
+  grid-area: 2 / 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.ticket-lightbox output {
+  grid-area: 1 / 2;
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+
+.ticket-lightbox .icon-button {
+  border-radius: 50%;
+}
+
+.lightbox-x { grid-area: 1 / 3; }
+.lightbox-chevron-left { grid-area: 2 / 1; }
+.lightbox-chevron-right { grid-area: 2 / 3; }
+
 .ticket-detail-inline-edit-button {
   justify-self: start;
   margin-top: var(--space-2);

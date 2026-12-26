@@ -5,6 +5,70 @@ const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwM
 const imageUrl = /\/api\/attachments\/[a-f0-9]{64}/;
 const uploadRoute = "**/api/attachments";
 
+test("ticket attachments fit the detail view and open at the selected image", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Design", laneNames: ["Review"] });
+    async function upload(width: number, height: number) {
+      const data = await page.evaluate(({ width, height }) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d")!;
+        ctx.fillStyle = width > height ? "#176557" : "#28496a";
+        ctx.fillRect(0, 0, width, height);
+        ctx.strokeStyle = "white";
+        ctx.lineWidth = 6;
+        ctx.strokeRect(30, 30, width - 60, height - 60);
+        ctx.fillStyle = "white";
+        ctx.font = "60px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(width + " × " + height, width / 2, height / 2);
+        return canvas.toDataURL().split(",")[1];
+      }, { width, height });
+      const response = await page.request.post(baseUrl + "/api/attachments", {
+        headers: { "content-type": "image/png" }, data: Buffer.from(data, "base64"),
+      });
+      expect(response.status()).toBe(201);
+      return (await response.json()).url;
+    }
+    const portrait = await upload(900, 1800);
+    const landscape = await upload(1800, 900);
+    const bodyMarkdown = `![Portrait](${portrait})\n\n![Landscape](${landscape})`;
+    const ticket = await createTicket(page.request, baseUrl, board.id, {
+      laneId: lanes[0].id, title: "Review page layouts", bodyMarkdown,
+    });
+    await page.goto(baseUrl + "/tickets/" + ticket.id);
+    await showCurrentTicket(page);
+    const images = page.locator("#ticket-view-body img");
+    await expect(images).toHaveCount(2);
+    await images.evaluateAll(nodes => Promise.all(nodes.map(node => (node as HTMLImageElement).decode())));
+    if (process.env.LIGHTBOX_CAPTURE) await page.screenshot({ path: process.env.LIGHTBOX_CAPTURE + "-detail.png" });
+    expect(await images.first().evaluate(img => img.clientHeight < img.closest("dialog")!.clientHeight)).toBe(true);
+    expect(await images.last().evaluate(img => img.clientWidth <= img.parentElement!.clientWidth)).toBe(true);
+    await images.last().click();
+    const viewer = page.locator(".ticket-lightbox");
+    await expect(viewer.locator("img")).toHaveAttribute("src", landscape);
+    await expect(viewer).toContainText("2 / 2");
+    if (process.env.LIGHTBOX_CAPTURE) await page.screenshot({ path: process.env.LIGHTBOX_CAPTURE + "-wide.png" });
+    await viewer.getByRole("button", { name: "Next image" }).click();
+    await expect(viewer.locator("img")).toHaveAttribute("src", portrait);
+    if (process.env.LIGHTBOX_CAPTURE) await page.screenshot({ path: process.env.LIGHTBOX_CAPTURE + "-tall.png" });
+    await page.keyboard.press("ArrowLeft");
+    await expect(viewer.locator("img")).toHaveAttribute("src", landscape);
+    await page.keyboard.press("Escape");
+    await expect(viewer).not.toBeVisible();
+    await expect(images.last()).toBeFocused();
+    await images.last().press("Enter");
+    await viewer.getByRole("button", { name: "Close" }).click();
+    await expect(page.locator("#ticket-view")).toBeVisible();
+    expect((await (await page.request.get(baseUrl + "/api/tickets/" + ticket.id)).json()).bodyMarkdown).toBe(bodyMarkdown);
+  } finally {
+    await close();
+  }
+});
+
 type ImageFile = { name: string; type?: string; data?: string; size?: number };
 
 async function transfer(input: Locator, kind: "paste" | "drop", files: ImageFile[], start: number, end = start) {
@@ -233,6 +297,9 @@ test("comment composer and inline editor keep uploads with the correct draft", a
     await page.locator("#save-comment-button").click();
     const item = page.locator(".comment-item");
     await expectLoaded(item.locator('img[alt="comment.png"]'));
+    await item.getByRole("button", { name: "Enlarge image — comment.png" }).click();
+    await expect(page.locator(".ticket-lightbox img")).toHaveAttribute("alt", "comment.png");
+    await page.keyboard.press("Escape");
     const edit = async () => {
       await item.locator("[data-toggle-comment-actions]").click();
       await item.locator("[data-edit-comment-id]").click();
