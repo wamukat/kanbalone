@@ -25,16 +25,47 @@ marked.setOptions({
   renderer,
 });
 
+type RenderOptions = {
+  visitUrl?: (url: string) => void;
+  editableTasks?: boolean;
+  activity?: boolean;
+  inline?: boolean;
+  links?: boolean;
+};
+
 export function renderMarkdown(markdown: string, visitUrl?: (url: string) => void, editableTasks = false): string {
+  return render(markdown, { visitUrl, editableTasks });
+}
+
+// Activity only interprets Markdown syntax. Raw HTML stays visible as text.
+export function renderActivityMarkdown(markdown: string, { inline = false, links = true } = {}): string {
+  return render(markdown, { activity: true, inline, links });
+}
+
+function escapeText(text: string): string {
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+function render(markdown: string, { visitUrl, editableTasks, activity, inline, links = true }: RenderOptions): string {
   const offsets = editableTasks && /\[[ xX]\]/.test(markdown) ? markdownTaskOffsets(markdown) : [];
-  const marker = `kanbalone-${randomUUID()}`;
+  const marker = offsets.length ? `kanbalone-${randomUUID()}` : "";
   let taskIndex = 0;
   const localRenderer = new marked.Renderer();
   localRenderer.code = renderer.code;
-  localRenderer.checkbox = token => `${renderer.checkbox(token)}${marker}:${taskIndex++}:end`;
-  const rawHtml = marked.parse(markdown ?? "", offsets.length ? { renderer: localRenderer } : {}) as string;
+  localRenderer.checkbox = offsets.length
+    ? token => `${renderer.checkbox(token)}${marker}:${taskIndex++}:end`
+    : renderer.checkbox;
+  if (activity) localRenderer.html = token => escapeText(token.text);
+  // Compact excerpts show the image label without issuing a network request.
+  if (inline) {
+    localRenderer.image = token => escapeText(token.text);
+    localRenderer.code = token => `<code>${escapeText(token.text)}</code>\n`;
+    localRenderer.br = () => " ";
+  }
+  const options = offsets.length || activity ? { renderer: localRenderer } : {};
+  const rawHtml = marked.parse(markdown ?? "", options) as string;
   const sanitizedHtml = sanitizeHtml(rawHtml, {
-    allowedTags: sanitizeHtml.defaults.allowedTags.concat([
+    allowedTags: inline ? ["strong", "em", "del", "s", "code", "span", ...(links ? ["a"] : [])] : sanitizeHtml.defaults.allowedTags.concat([
       "h1",
       "h2",
       "img",
@@ -67,7 +98,7 @@ export function renderMarkdown(markdown: string, visitUrl?: (url: string) => voi
       ? span.replace("<span ", `<span data-task-offset="${offsets[Number(index)]}" `) + " "
       : span + " ",
   ) : sanitizedHtml;
-  return linkifyTicketRefs(withOffsets);
+  return links ? linkifyTicketRefs(withOffsets) : withOffsets;
 }
 
 function sanitizeClassName(value: string): string {

@@ -1,9 +1,10 @@
 import type { FastifyInstance } from "fastify";
+import { activityRecordedHtml } from "../activity-markdown.js";
 import { sendOperationError } from "../route-helpers.js";
 
 import type { RegisterTicketRoutesContext } from "./ticket-route-context.js";
 import { positiveIntegerSchema } from "./schemas/common.js";
-import { activityLogViewSchema } from "./schemas/ticket-activity.js";
+import { activityLogViewSchema, activityTextHtmlSchema } from "./schemas/ticket-activity.js";
 
 const boundary = { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER } as const;
 
@@ -51,15 +52,22 @@ export function registerTicketActivityRoutes(app: FastifyInstance, ctx: Register
     }
   });
 
-  app.get<{ Querystring: { series?: string } }>("/api/tickets/:ticketId/activity/:activityId", {
+  app.get<{ Querystring: { series?: string; includeHtml?: boolean } }>("/api/tickets/:ticketId/activity/:activityId", {
     schema: {
       params: {
         type: "object",
         required: ["ticketId", "activityId"],
         properties: { ticketId: positiveIntegerSchema, activityId: positiveIntegerSchema },
       },
-      querystring: { type: "object", properties: { series: { type: "string", maxLength: 128 } } },
-      response: { 200: activityLogViewSchema, 404: schemas.errorSchema, 409: schemas.errorSchema },
+      querystring: { type: "object", properties: { series: { type: "string", maxLength: 128 }, includeHtml: { type: "boolean" } } },
+      response: {
+        200: {
+          ...activityLogViewSchema,
+          properties: { ...activityLogViewSchema.properties, textHtml: activityTextHtmlSchema },
+        },
+        404: schemas.errorSchema,
+        409: schemas.errorSchema,
+      },
     },
   }, async (request, reply) => {
     if (request.query.series !== undefined && request.query.series !== db.visitSeries) {
@@ -67,6 +75,6 @@ export function registerTicketActivityRoutes(app: FastifyInstance, ctx: Register
     }
     const activity = db.getActivity(getIdParam(request.params, "ticketId"), getIdParam(request.params, "activityId"));
     if (!activity) return reply.code(404).send({ error: "activity not found for this ticket" });
-    return activity;
+    return request.query.includeHtml ? { ...activity, textHtml: activityRecordedHtml(activity) } : activity;
   });
 }

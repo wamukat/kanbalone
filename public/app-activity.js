@@ -188,7 +188,7 @@ export function createActivity(ctx) {
 
   function operationLink(id) {
     const rowId = rowByOperation.get(id);
-    return rowId ? rows.querySelector(`[data-activity-entry="${rowId}"] a`) : null;
+    return rowId ? rows.querySelector(`[data-activity-entry="${rowId}"] [data-activity-ticket]`) : null;
   }
 
   function updateStatus() {
@@ -203,7 +203,7 @@ export function createActivity(ctx) {
 
   async function loadPage({ restoring = false } = {}) {
     if (controller || !path) return;
-    const params = new URLSearchParams({ limit: "50" });
+    const params = new URLSearchParams({ limit: "50", includeHtml: "true" });
     if (boardId) params.set("boardId", boardId);
     if (updater) params.set("updater", updater);
     if (kind) params.set("kind", kind);
@@ -320,7 +320,7 @@ export function createActivity(ctx) {
       if (entries.length <= before) break;
     }
     if (!isCurrent()) return;
-    activityText.restore(position?.expandedText ?? position?.expandedComments, entries);
+    activityText.restore(position?.expandedText ?? position?.expandedComments, entries, position?.expandedSources);
     const link = operationLink(rowId);
     if (link && Number.isFinite(position?.top)) panel.scrollTop += link.getBoundingClientRect().top - position.top;
     else if (Number.isFinite(position?.scroll)) panel.scrollTop = position.scroll;
@@ -339,11 +339,14 @@ export function createActivity(ctx) {
   for (const select of [boardSelect, updaterSelect, kindSelect]) select.addEventListener("change", filter);
   rows.addEventListener("click", event => activityText.handleClick(event, entries));
   panel.addEventListener("click", event => {
-    const link = event.target.closest("[data-activity-ticket]");
-    if (!link || !isPlainLinkClick(event)) return;
+    const link = event.target.closest("a[href]");
+    if (!link || !isPlainLinkClick(event) || link.target || link.hasAttribute("download")) return;
+    const row = link.closest("[data-activity-entry]");
+    const ticketId = Number(/^\/tickets\/([1-9]\d*)$/.exec(link.getAttribute("href"))?.[1]);
+    if (!row || !Number.isSafeInteger(ticketId)) return;
     event.preventDefault();
-    rememberTicket(link);
-    void ctx.openTicket(Number(link.dataset.activityTicket));
+    rememberTicket(row.querySelector("[data-activity-ticket]"), Number(row.dataset.activityEntry));
+    void ctx.openTicket(ticketId);
   });
   more.addEventListener("click", () => { void loadPage(); });
   back.addEventListener("mousedown", event => event.preventDefault());
@@ -358,6 +361,7 @@ export function createActivity(ctx) {
     get position() {
       return { loaded: entries.length, scroll: origin?.scroll ?? panel.scrollTop, top: origin?.top,
         expandedText: activityText.expandedIds,
+        expandedSources: activityText.expandedSourceIds,
         createdAt: entries.find(entry => entry.id === origin?.id)?.createdAt };
     },
     restoreOrigin,

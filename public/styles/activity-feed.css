@@ -114,8 +114,7 @@
   width: 14%;
 }
 
-.activity-feed-table th,
-.activity-feed-table td {
+.activity-feed-table > :is(thead, tbody) > tr > :is(th, td) {
   text-align: start;
   overflow-wrap: anywhere;
   padding: var(--space-2) var(--space-4);
@@ -123,13 +122,12 @@
 
 .activity-feed-table thead,
 .activity-feed-day,
-.activity-feed-table td:nth-child(-n+2),
-.activity-feed-table td:nth-child(5) {
+.activity-feed-table > tbody > tr > td:is(:nth-child(-n+2), :nth-child(5)) {
   color: var(--muted);
   font-size: var(--font-size-label);
 }
 
-.activity-feed-table td {
+.activity-feed-table > tbody > tr > td {
   border-top: 1px solid var(--line);
   vertical-align: top;
 }
@@ -226,6 +224,26 @@
   white-space: nowrap;
   color: var(--muted);
   font-size: var(--font-size-meta);
+}
+
+.activity-feed-operation-content a {
+  color: var(--accent);
+}
+
+.activity-feed-operation-content :is(code, .markdown) {
+  overflow-wrap: anywhere;
+}
+
+.activity-feed-text-body .markdown {
+  white-space: normal;
+}
+
+.activity-feed-text-body .markdown > :last-child {
+  margin-block-end: 0;
+}
+
+.activity-feed-rendered-diff .markdown {
+  margin-block-start: var(--space-1);
 }
 
 .activity-feed-text-preview[data-expanded="false"]:has(.activity-feed-text-toggle:not([hidden])) .activity-feed-text-body {

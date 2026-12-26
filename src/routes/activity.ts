@@ -4,7 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { activityKinds, listActivityFeed, type ActivityKind, type ActivityPosition } from "../db-modules/activity-log.js";
 import { requireValidUpdater } from "../operation-updater.js";
 import { errorSchema, positiveIntegerSchema } from "./schemas/common.js";
-import { activityLogViewSchema } from "./schemas/ticket-activity.js";
+import { activityLogViewSchema, activityTextHtmlSchema } from "./schemas/ticket-activity.js";
 
 const cursorPattern = "^[A-Za-z0-9_-]+$";
 const defaultLimit = 50;
@@ -27,7 +27,7 @@ function writeCursor(position: ActivityPosition): string {
   return Buffer.from(JSON.stringify([position.createdAt, position.id]), "utf8").toString("base64url");
 }
 
-type ActivityQuery = { boardId?: number; updater?: string; kind?: ActivityKind; cursor?: string; limit?: number };
+type ActivityQuery = { boardId?: number; updater?: string; kind?: ActivityKind; cursor?: string; limit?: number; includeHtml?: boolean };
 
 export function registerActivityRoutes(app: FastifyInstance, sqlite: Database.Database): void {
   app.get<{ Querystring: ActivityQuery }>("/api/activity", {
@@ -41,6 +41,7 @@ export function registerActivityRoutes(app: FastifyInstance, sqlite: Database.Da
           kind: { type: "string", enum: activityKinds },
           cursor: { type: "string", maxLength: 768, pattern: cursorPattern },
           limit: { ...positiveIntegerSchema, maximum: maxLimit, default: defaultLimit },
+          includeHtml: { type: "boolean" },
         },
       },
       response: {
@@ -58,6 +59,7 @@ export function registerActivityRoutes(app: FastifyInstance, sqlite: Database.Da
                   ...activityLogViewSchema.properties,
                   ticketTitle: { type: ["string", "null"] },
                   boardName: { type: "string" },
+                  textHtml: activityTextHtmlSchema,
                 },
               },
             },
@@ -70,11 +72,11 @@ export function registerActivityRoutes(app: FastifyInstance, sqlite: Database.Da
       },
     },
   }, async (request, reply) => {
-    const { boardId, updater, kind, cursor, limit = defaultLimit } = request.query;
+    const { boardId, updater, kind, cursor, limit = defaultLimit, includeHtml } = request.query;
     const position = cursor === undefined ? undefined : readCursor(cursor);
     if (position === null) return reply.code(400).send({ error: "Invalid activity cursor" });
     if (updater !== undefined) requireValidUpdater(updater);
-    const { activity, updaters, next } = listActivityFeed(sqlite, { boardId, updater, kind, cursor: position, limit });
+    const { activity, updaters, next } = listActivityFeed(sqlite, { boardId, updater, kind, cursor: position, limit, includeHtml });
     reply.header("Cache-Control", "no-store");
     return { activity, updaters, nextCursor: next ? writeCursor(next) : null };
   });
