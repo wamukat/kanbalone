@@ -25,6 +25,31 @@ const timeFormat = new Intl.DateTimeFormat(locale, {
   hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
 const dayKey = date => date.toDateString();
+const groupWindowMs = 60_000;
+
+function groupEntries(entries) {
+  const byTicket = new Map();
+  const groups = [];
+  // The server orders operations newest first. Keep the latest timestamp fixed
+  // so an older operation cannot extend the window for its ticket and operator.
+  for (const entry of entries) {
+    let byUpdater = byTicket.get(entry.subjectTicketId);
+    if (!byUpdater) {
+      byUpdater = new Map();
+      byTicket.set(entry.subjectTicketId, byUpdater);
+    }
+    const timestamp = Date.parse(entry.createdAt);
+    let group = byUpdater.get(entry.updater);
+    const elapsed = group?.timestamp - timestamp;
+    if (!(elapsed >= 0 && elapsed <= groupWindowMs)) {
+      group = { timestamp, operations: [] };
+      byUpdater.set(entry.updater, group);
+      groups.push(group);
+    }
+    group.operations.push(entry);
+  }
+  return groups;
+}
 
 function operationIcon(action, laneChange) {
   if (laneChange || ["ticket_moved_board", "ticket_transitioned"].includes(action)) return "arrow-right";
@@ -52,10 +77,12 @@ export function createActivity(ctx) {
   let boardId = "";
   let updater = "";
   let entries = [];
+  const rowByOperation = new Map();
   let updaters = [];
   let nextCursor = null;
   let controller = null;
   let failed = false;
+  let endReached = false;
   let origin = null;
 
   function renderFilters() {
@@ -73,26 +100,36 @@ export function createActivity(ctx) {
     setOptions(updaterSelect, [["", t("All operators")], ...operators.map(name => [name, name])], updater);
   }
 
-  function renderRow(entry, date) {
+  function renderOperation(entry, showBoard) {
     const laneChange = activityLaneChange(entry);
     const glyph = operationIcon(entry.action, laneChange);
     const description = laneChange
       ? `<span>${esc(laneChange[0])}</span>${icon("arrow-right")}<span class="visually-hidden"> → </span><span>${esc(laneChange[1])}</span>`
       : esc(activityMessage(entry));
+    return `<li class="activity-feed-action" data-activity-operation="${entry.id}" tabindex="-1">
+      <span class="activity-glyph" data-glyph="${glyph}">${icon(glyph)}</span>
+      <span class="activity-feed-description">${description}${showBoard ? ` <bdi class="muted">(${esc(entry.boardName)})</bdi>` : ""}</span>
+    </li>`;
+  }
+
+  function renderRow(operations, date) {
+    const [entry] = operations;
     const ticket = `<span class="activity-ticket-id">#${entry.subjectTicketId}</span> <bdi>${esc(entry.ticketTitle ?? t("Deleted ticket"))}</bdi>`;
+    // A ticket can move between boards inside one group. Preserve board names
+    // as recorded by each operation, in the order they first appear in the row.
+    const boardNames = [...new Set(operations.map(operation => operation.boardName))];
+    const mixedBoards = !boardId && boardNames.length > 1;
     return `<tr data-activity-entry="${entry.id}">
       <td><time datetime="${esc(entry.createdAt)}">${Number.isNaN(+date) ? "—" : timeFormat.format(date)}</time></td>
       <td><bdi class="record-updater">${esc(entry.updater ?? t("Unrecorded"))}</bdi></td>
-      <td><div class="activity-feed-action">
-        <span class="activity-glyph" data-glyph="${glyph}">${icon(glyph)}</span>
-        <span class="activity-feed-description">${description}</span>
-      </div></td>
+      <td><ul class="activity-feed-actions" role="list">${operations.map(op => renderOperation(op, mixedBoards)).join("")}</ul></td>
       <td>${entry.ticketId ? `<a class="activity-ticket-link" href="/tickets/${entry.ticketId}" data-activity-ticket="${entry.ticketId}">${ticket}</a>` : `<span class="muted">${ticket}</span>`}</td>
-      ${boardId ? "" : `<td><bdi>${esc(entry.boardName)}</bdi></td>`}
+      ${boardId ? "" : `<td>${boardNames.map(name => `<div><bdi>${esc(name)}</bdi></div>`).join("")}</td>`}
     </tr>`;
   }
 
   function renderRows() {
+    rowByOperation.clear();
     if (!entries.length) {
       rows.replaceChildren();
       return;
@@ -102,7 +139,9 @@ export function createActivity(ctx) {
     yesterday.setDate(yesterday.getDate() - 1);
     let lastDay = null;
     let body = "";
-    for (const entry of entries) {
+    for (const { operations } of groupEntries(entries)) {
+      const [entry] = operations;
+      for (const operation of operations) rowByOperation.set(operation.id, entry.id);
       const date = new Date(entry.createdAt);
       const key = dayKey(date);
       if (key !== lastDay) {
@@ -114,7 +153,7 @@ export function createActivity(ctx) {
           ${day ? `<strong>${esc(day)}</strong> ` : ""}${esc(label)}
         </th></tr>`;
       }
-      body += renderRow(entry, date);
+      body += renderRow(operations, date);
     }
     rows.innerHTML = `<div class="activity-feed-table-wrap"><table class="activity-feed-table" aria-labelledby="activity-heading">
       <colgroup><col class="activity-time-col"><col class="activity-operator-col"><col class="activity-action-col"><col>${boardId ? "" : '<col class="activity-board-col">'}</colgroup>
@@ -125,9 +164,15 @@ export function createActivity(ctx) {
       </tr></thead>${body}</tbody></table></div>`;
   }
 
+  function operationLink(id) {
+    const rowId = rowByOperation.get(id);
+    return rowId ? rows.querySelector(`[data-activity-entry="${rowId}"] a`) : null;
+  }
+
   function updateStatus() {
     status.textContent = controller ? t("Loading...") : failed ? t("Could not load activity.") :
-      !entries.length ? t(boardId || updater ? "No activity matches these filters." : "No activity yet.") : "";
+      !entries.length ? t(boardId || updater ? "No activity matches these filters." : "No activity yet.") :
+      endReached ? t("No earlier activity.") : "";
     more.hidden = Boolean(controller) || (!failed && !nextCursor);
     more.innerHTML = failed ? t("Try again") : icon("arrow-down") + t("Load earlier activity");
   }
@@ -139,24 +184,28 @@ export function createActivity(ctx) {
     if (updater) params.set("updater", updater);
     if (nextCursor) params.set("cursor", nextCursor);
     const request = new AbortController();
+    let footerFocus = false;
     controller = request;
     failed = false;
     updateStatus();
     try {
       const result = await api(`/api/activity?${params}`, { signal: request.signal });
       if (controller !== request) return;
-      const firstAddedId = entries.length && result.activity[0]?.id;
+      const adding = entries.length > 0;
       entries = entries.concat(result.activity);
       nextCursor = result.nextCursor;
+      endReached = adding && !nextCursor;
       updaters = result.updaters;
       renderFilters();
       renderRows();
-      if (!restoring && firstAddedId && (document.activeElement === document.body || document.activeElement === more) && !ctx.editorOpen()) {
-        const first = rows.querySelector(`[data-activity-entry="${firstAddedId}"] a`);
+      if (!restoring && adding && (document.activeElement === document.body || document.activeElement === more) && !ctx.editorOpen()) {
+        const firstNewRow = result.activity.find(entry => rowByOperation.get(entry.id) === entry.id && entry.ticketId);
+        const first = operationLink(firstNewRow?.id) ??
+          rows.querySelector(`[data-activity-operation="${result.activity[0]?.id}"]`);
         if (first) {
           first.focus({ preventScroll: true });
           first.scrollIntoView({ block: "nearest" });
-        }
+        } else footerFocus = true;
       }
     } catch (error) {
       if (controller === request) failed = true;
@@ -164,6 +213,7 @@ export function createActivity(ctx) {
       if (controller === request) {
         controller = null;
         updateStatus();
+        if (footerFocus) (nextCursor ? more : status).focus();
       }
     }
   }
@@ -180,6 +230,7 @@ export function createActivity(ctx) {
     controller?.abort();
     controller = null;
     nextCursor = null;
+    endReached = false;
     entries = [];
     // Keep operator choices available while a new filter is loading.
     panel.hidden = false;
@@ -200,6 +251,7 @@ export function createActivity(ctx) {
     origin = null;
     entries = [];
     updaters = [];
+    rowByOperation.clear();
     rows.replaceChildren();
     panel.hidden = true;
     back.hidden = true;
@@ -207,9 +259,9 @@ export function createActivity(ctx) {
     ctx.end();
   }
 
-  function rememberTicket(link) {
+  function rememberTicket(link, id = Number(link?.closest("[data-activity-entry]")?.dataset.activityEntry) || null) {
     origin = {
-      id: Number(link?.closest("[data-activity-entry]")?.dataset.activityEntry) || null,
+      id,
       scroll: panel.scrollTop,
       top: link?.getBoundingClientRect().top,
     };
@@ -217,10 +269,11 @@ export function createActivity(ctx) {
 
   function focusReturn() {
     if (!origin) return;
-    const { id, scroll } = origin;
+    const { id, scroll, top } = origin;
     origin = null;
-    panel.scrollTop = scroll;
-    const link = id && rows.querySelector(`[data-activity-entry="${id}"] a`);
+    const link = operationLink(id);
+    if (link && Number.isFinite(top)) panel.scrollTop += link.getBoundingClientRect().top - top;
+    else panel.scrollTop = scroll;
     (link || heading).focus({ preventScroll: true });
   }
 
@@ -238,10 +291,10 @@ export function createActivity(ctx) {
       if (entries.length <= before) break;
     }
     if (!isCurrent()) return;
-    const link = rowId && rows.querySelector(`[data-activity-entry="${rowId}"] a`);
+    const link = operationLink(rowId);
     if (link && Number.isFinite(position?.top)) panel.scrollTop += link.getBoundingClientRect().top - position.top;
     else if (Number.isFinite(position?.scroll)) panel.scrollTop = position.scroll;
-    rememberTicket(link);
+    rememberTicket(link, rowId);
   }
 
   function markUnavailable(ticketId) {

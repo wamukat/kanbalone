@@ -76,6 +76,8 @@ See [Record code changes](./records.md) to attach a patch or [Find and move tick
 
 Open **Activity** in the sidebar to see ticket operations across all boards, newest first. Open **Activity** at the top of a board to start with just that board.
 
+Operations by the same operator on the same ticket are listed together when they fall within 60 seconds of the newest operation in that row.
+
 Combine **Board** and **Operator** to narrow the list. To see what an AI assistant did while you were away, choose the name it used for its updates. The operator name comes from the recorded operation and does not verify identity.
 
 Open a ticket to inspect its details, then close it to return to the list. When a ticket moves between boards, earlier operations stay with the original board.
