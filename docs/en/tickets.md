@@ -72,4 +72,12 @@ Activity shows changes to the lane, tags, Group and ticket links when those deta
 
 See [Record code changes](./records.md) to attach a patch or [Find and move tickets](./organize.md) to complete and archive tickets.
 
+## Review activity across tickets
+
+Open **Activity** in the sidebar to see ticket operations across all boards, newest first. Open **Activity** at the top of a board to start with just that board.
+
+Combine **Board** and **Operator** to narrow the list. To see what an AI assistant did while you were away, choose the name it used for its updates. The operator name comes from the recorded operation and does not verify identity.
+
+Open a ticket to inspect its details, then close it to return to the list. When a ticket moves between boards, earlier operations stay with the original board.
+
 [Back to the user guide](./user-guide.md)

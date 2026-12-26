@@ -45,6 +45,12 @@
           </div>
           <div id="custom-view-links" class="board-list"></div>
         </nav>
+        <nav class="sidebar-section" aria-label="Activity" data-i18n-aria-label="Activity">
+          <a id="activity-nav-link" class="cv-nav-link activity-entry-link" href="/activity">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#history"></use></svg>
+            <span data-i18n="Activity">Activity</span>
+          </a>
+        </nav>
         <footer class="sidebar-footer">
           <div id="shortcut-hint" class="shortcut-hint" hidden>
             <span data-i18n="Press ? to see keyboard shortcuts.">Press ? to see keyboard shortcuts.</span>
@@ -153,6 +159,10 @@
               <button type="button" data-view-mode="group" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/icons.svg#folder-tree"></use></svg><span data-i18n="Group">Group</span></button>
               <button type="button" data-view-mode="flow" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/icons.svg#git-merge"></use></svg><span data-i18n="Flow">Flow</span></button>
             </div>
+            <a id="board-activity-link" class="activity-entry-link" href="/activity" hidden>
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#history"></use></svg>
+              <span data-i18n="Activity">Activity</span>
+            </a>
             <div id="kanban-search-summary" hidden>
               <span role="status"></span>
               <button type="button" class="ghost" data-i18n="Show first match">Show first match</button>
@@ -244,6 +254,23 @@
         <section id="group-board" class="group-board" aria-label="Groups" data-i18n-aria-label="Groups" hidden></section>
         <section id="flow-board" class="flow-board" aria-label="Flow" data-i18n-aria-label="Flow" hidden></section>
         <section id="custom-view-panel" aria-labelledby="custom-view-heading" hidden></section>
+        <section id="activity-panel" aria-labelledby="activity-heading" hidden>
+          <header class="activity-feed-header">
+            <h2 id="activity-heading" tabindex="-1">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#history"></use></svg>
+              <span data-i18n="Activity">Activity</span>
+            </h2>
+            <div class="activity-feed-filters">
+              <label><span data-i18n="Board">Board</span><select id="activity-board"></select></label>
+              <label><span data-i18n="Operator">Operator</span><select id="activity-updater"></select></label>
+            </div>
+          </header>
+          <div id="activity-rows"></div>
+          <div class="activity-feed-footer">
+            <span id="activity-status" class="muted" role="status"></span>
+            <button id="activity-more" type="button" class="ghost" hidden></button>
+          </div>
+        </section>
       </main>
     </div>
 
@@ -263,6 +290,7 @@
           </div>
           <div class="editor-header-actions">
             <button id="return-custom-view" type="button" class="ghost" data-i18n="Back to inbox" hidden>Back to inbox</button>
+            <button id="return-activity" type="button" class="ghost" data-i18n="Back to activity" hidden>Back to activity</button>
             <div id="editor-save-state" class="editor-save-state" hidden data-i18n="Saved">Saved</div>
             <button id="link-change-request-button" type="button" class="ghost icon-button" aria-label="Link MR/PR" data-i18n-aria-label="Link MR/PR" title="Link MR/PR" data-i18n-title="Link MR/PR" hidden>
               <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#link-plus"></use></svg>

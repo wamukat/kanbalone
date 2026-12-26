@@ -13,7 +13,7 @@ export function registerWebRoutes(app: FastifyInstance, sqlite: Database.Databas
     });
   }
 
-  for (const url of ["/", "/index.html", "/boards/:boardId", "/boards/:boardId/list", "/boards/:boardId/group", "/boards/:boardId/flow", "/groups/:groupId", "/tickets/:ticketId", "/inbox/:viewId"]) {
+  for (const url of ["/", "/index.html", "/boards/:boardId", "/boards/:boardId/list", "/boards/:boardId/group", "/boards/:boardId/flow", "/groups/:groupId", "/tickets/:ticketId", "/inbox/:viewId", "/activity", "/activity/"]) {
     app.get(url, sendShell);
   }
 

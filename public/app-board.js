@@ -1,5 +1,6 @@
 import { createBoardKeyboardModule } from "./app-board-keyboard.js";
 import { t as tr } from "./app-i18n.js";
+import { activityPath } from "./app-activity.js";
 import { renderTicketStatusIcons } from "./app-ticket-status.js";
 import { createListBoardModule } from "./app-board-list.js";
 import { createBoardSettingsModule } from "./app-board-settings.js";
@@ -61,6 +62,9 @@ export function createBoardModule(ctx) {
   function renderBoardDetail({ reuseReadyKanbanLanes = false, preserveCompletionScrollFor, laneResize } = {}) {
     keyboard.beforeRender();
     const detail = state.boardDetail;
+    const activityLink = document.querySelector("#board-activity-link");
+    activityLink.hidden = !detail;
+    if (detail) activityLink.href = activityPath(detail.board.id);
     kanbanEmpty.hidden = state.viewMode !== "kanban" || !detail || detail.tickets.length > 0 || !ctx.hasActiveTicketFilters();
     if (!kanbanEmpty.hidden) {
       const hasSearchTerm = !!state.filters.q;

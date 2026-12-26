@@ -3,6 +3,7 @@ import { commentRepresentation, requireCommentMatch } from "../comment-condition
 import { missingResource, OperationError } from "./operation-error.js";
 
 import { currentOperationUpdater } from "../operation-updater.js";
+import { compactActivityDetails } from "./activity-log.js";
 import { mapActivityLog, mapComment } from "./mappers.js";
 import { defaultCommentRemoteSync, getCommentRemoteSync, upsertCommentRemoteSync } from "./remote-tracking.js";
 import { addActivity as insertActivity } from "./ticket-writes.js";
@@ -199,27 +200,6 @@ export function deleteComment(
   touchBoard(sqlite, current.board_id, now);
   return { ticketId: current.ticket_id, boardId: current.board_id };
 }
-
-// Remove large Markdown values before they cross the SQLite/Node boundary.
-// The ordinary Activity API still returns the complete stored details.
-const compactActivityDetails = `
-  CASE WHEN json_valid(details_json) THEN
-    CASE WHEN (json_extract(details_json, '$.changeVersion') = 1 AND json_type(details_json, '$.changes.bodyMarkdown') = 'object')
-      OR (action IN ('comment_added', 'comment_imported', 'comment_updated', 'comment_deleted', 'task_updated', 'task_deleted')
-          AND 'text' IN (json_type(details_json, '$.bodyMarkdown'), json_type(details_json, '$.oldBodyMarkdown'),
-            json_type(details_json, '$.newBodyMarkdown'), json_type(details_json, '$.deletedBodyMarkdown')))
-    THEN json_set(
-      json_remove(details_json, '$.changes.bodyMarkdown.before', '$.changes.bodyMarkdown.after',
-        '$.bodyMarkdown', '$.oldBodyMarkdown', '$.newBodyMarkdown', '$.deletedBodyMarkdown'),
-      CASE WHEN action = 'comment_updated' AND
-        json_extract(details_json, '$.oldBodyMarkdown') = json_extract(details_json, '$.newBodyMarkdown')
-        THEN '$.bodyUnchanged' ELSE '$.bodyDetailsDeferred' END, json('true'),
-      '$.bodyExcerpt', coalesce(json_extract(details_json, '$.bodyExcerpt'),
-        substr(coalesce(json_extract(details_json, '$.bodyMarkdown'), json_extract(details_json, '$.newBodyMarkdown'),
-          json_extract(details_json, '$.deletedBodyMarkdown')), 1, 160)))
-    ELSE details_json END
-  ELSE details_json END
-`;
 
 export function listActivity(sqlite: Database.Database, ticketId: Id, compact = false, interval?: { after: number; through: number }): ActivityLogView[] {
   const hasActivity = sqlite

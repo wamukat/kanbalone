@@ -62,6 +62,72 @@ paths:
                       boardTickets: { type: string }
                       ticketComments: { type: string }
 
+  /api/activity:
+    get:
+      operationId: listActivity
+      summary: List activity across tickets
+      description: Returns compact ticket activity in descending timestamp and activity ID order. Board filtering uses the board recorded on each entry. Retained entries for a deleted ticket have a null ticketId and a subjectTicketId for reference.
+      parameters:
+        - name: boardId
+          in: query
+          description: Restrict results to the board recorded on each entry.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        - name: updater
+          in: query
+          description: Match the recorded updater exactly, including case and spacing.
+          schema:
+            $ref: '#/components/schemas/OperationUpdater'
+        - name: cursor
+          in: query
+          description: Pass nextCursor from a previous response with the same filters to continue to older entries.
+          schema:
+            type: string
+            maxLength: 768
+            pattern: '^[A-Za-z0-9_-]+$'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: Activity page and available updater names
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [activity, updaters, nextCursor]
+                properties:
+                  activity:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/ActivityLog'
+                        - type: object
+                          required: [boardName, ticketTitle]
+                          properties:
+                            boardName:
+                              type: string
+                              description: Current name of the recorded board.
+                            ticketTitle:
+                              type: [string, 'null']
+                              description: Current title or the title recorded at deletion, if available.
+                  updaters:
+                    type: array
+                    description: Distinct non-null updater names across all boards.
+                    items: { type: string }
+                  nextCursor:
+                    type: [string, 'null']
+                    description: Cursor for older entries, or null when the end is reached.
+        "400": { $ref: '#/components/responses/Error' }
+        "500": { $ref: '#/components/responses/Error' }
+
   /api/custom-views:
     get:
       operationId: listCustomViews

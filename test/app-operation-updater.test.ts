@@ -121,6 +121,9 @@ test("a historical database backup migrates to nullable updater columns and pres
   const comment = old.addComment({ ticketId: ticket.id, bodyMarkdown: "Historical comment" });
   old.createGroup({ boardId: board.id, name: "Old group" });
   const tables = ["activity_logs", "comments", "group_activity_logs"];
+  // The pre-updater schema had neither the column nor the feed indexes.
+  const feedIndexes = ["activity_logs_created_id_idx", "activity_logs_board_created_id_idx", "activity_logs_updater_created_id_idx"];
+  for (const index of feedIndexes) old.sqlite.exec(`DROP INDEX ${index}`);
   for (const table of tables) old.sqlite.exec(`ALTER TABLE ${table} DROP COLUMN updater`);
   const snapshot = (db: Database.Database, table: string) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all();
   const before = Object.fromEntries([...tables, "tickets"].map(table => [table, snapshot(old.sqlite, table)]));
@@ -134,6 +137,8 @@ test("a historical database backup migrates to nullable updater columns and pres
         assert.deepEqual(snapshot(db.sqlite, table), before[table].map(row => ({ ...row as object, updater: null })));
       }
       assert.deepEqual(snapshot(db.sqlite, "tickets"), before.tickets);
+      const indexes = db.sqlite.prepare("SELECT name FROM pragma_index_list('activity_logs')").pluck().all();
+      for (const index of feedIndexes) assert.ok(indexes.includes(index));
       assert.deepEqual(db.sqlite.pragma("foreign_key_check"), []);
       assert.deepEqual(db.sqlite.pragma("integrity_check"), [{ integrity_check: "ok" }]);
     } finally { db.close(); }
