@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
+import Database from "better-sqlite3";
 import { createBoard, createTicket, showCurrentTicket, startTestApp } from "./helpers.js";
 
 test("Activity opens from both entries and keeps filters, loaded rows and position when reviewing a ticket", async ({ page }) => {
-  const { app, baseUrl, close } = await startTestApp(page);
+  const { app, baseUrl, close, dbFile } = await startTestApp(page);
   try {
     const source = await createBoard(page.request, baseUrl, { name: "Delivery", laneNames: ["Todo", "Review"] });
     const target = await createBoard(page.request, baseUrl, { name: "Planning", laneNames: ["Ready"] });
@@ -40,6 +41,17 @@ test("Activity opens from both entries and keeps filters, loaded rows and positi
       method: "PATCH", url: membershipUrl, payload: { ...membership, expectedToken: preview.json().expectedToken },
     });
     expect(saved.statusCode).toBe(200);
+
+    // Keep the original 100-row navigation scenario separate from grouping.
+    const sqlite = new Database(dbFile);
+    try {
+      const ids = sqlite.prepare("SELECT id FROM activity_logs ORDER BY id").pluck().all();
+      const setTime = sqlite.prepare("UPDATE activity_logs SET created_at = ? WHERE id = ?");
+      const start = Date.now() - 4 * 60 * 60 * 1_000;
+      ids.forEach((id, i) => setTime.run(new Date(start + i * 61_000).toISOString(), id));
+    } finally {
+      sqlite.close();
+    }
 
     const originalBoard = `${baseUrl}/boards/${source.board.id}`;
     const scoped = `${baseUrl}/activity?boardId=${source.board.id}`;
@@ -122,6 +134,107 @@ test("Activity opens from both entries and keeps filters, loaded rows and positi
     await expect(rows).toHaveCount(101);
     await expect(oldest).toBeFocused();
     expect(Math.abs((await oldest.boundingBox())!.y - originalTop)).toBeLessThan(2);
+  } finally {
+    await close();
+  }
+});
+
+test("Activity stacks every operation in the latest 60 seconds for each ticket and operator", async ({ page }) => {
+  const { app, baseUrl, close, dbFile } = await startTestApp(page);
+  try {
+    const source = await createBoard(page.request, baseUrl, { name: "Delivery", laneNames: ["Todo"] });
+    const target = await createBoard(page.request, baseUrl, { name: "Planning", laneNames: ["Ready"] });
+    const group = await app.inject({
+      method: "POST", url: `/api/boards/${target.board.id}/groups`, payload: { name: "Release planning" },
+    });
+    expect(group.statusCode).toBe(201);
+    const groupId = group.json().id;
+    const ticket = await createTicket(page.request, baseUrl, target.board.id, {
+      laneId: target.lanes[0].id, title: "Check the release", groupId,
+    });
+    const other = await createTicket(page.request, baseUrl, source.board.id, {
+      laneId: source.lanes[0].id, title: "Update the guide",
+    });
+    const sqlite = new Database(dbFile);
+    function addOperation(
+      at: number, ticketId: number, boardId: number, updater: string | null, action: string, message: string,
+    ) {
+      const createdAt = new Date(Date.UTC(2026, 0, 15, 12) + at).toISOString();
+      const result = sqlite.prepare(`
+        INSERT INTO activity_logs (board_id, ticket_id, subject_ticket_id, updater, action, message, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(boardId, ticketId, ticketId, updater, action, message, createdAt);
+      return { id: Number(result.lastInsertRowid), createdAt };
+    }
+    try {
+      sqlite.exec("DELETE FROM activity_logs");
+      const latest = addOperation(120_000, ticket.id, target.board.id, "Codex", "ticket_updated", "Ticket updated");
+      addOperation(115_000, other.id, source.board.id, "Codex", "ticket_updated", "Ticket updated");
+      addOperation(110_000, ticket.id, target.board.id, "Claude", "comment_added", "Comment added");
+      const second = addOperation(106_000, ticket.id, source.board.id, "Codex", "comment_added", "Comment added");
+      addOperation(81_000, other.id, source.board.id, "Codex", "comment_added", "Comment added");
+      const boundary = addOperation(60_000, ticket.id, source.board.id, "Codex", "comment_added", "Comment added");
+      const outside = addOperation(59_999, ticket.id, source.board.id, "Codex", "ticket_archived", "Ticket archived");
+      addOperation(50_000, ticket.id, source.board.id, null, "ticket_updated", "Ticket updated");
+      addOperation(48_000, ticket.id, source.board.id, null, "comment_added", "Comment added");
+      const oldest = addOperation(1_000, ticket.id, source.board.id, "Codex", "comment_added", "Comment added");
+
+      await page.route(url => url.pathname === "/api/activity", async route => {
+        const url = new URL(route.request().url());
+        url.searchParams.set("limit", "3");
+        await route.continue({ url: String(url) });
+      });
+      await page.goto(`${baseUrl}/activity`);
+      const feed = page.getByRole("region", { name: "Activity" });
+      const rows = feed.locator("[data-activity-entry]");
+      const more = feed.getByRole("button", { name: "Load earlier activity" });
+      const row = (id: number) => feed.locator(`[data-activity-entry="${id}"]`);
+      const operations = (id: number) => row(id).locator("[data-activity-operation]");
+      const operationIds = (id: number) => operations(id).evaluateAll(items =>
+        items.map(item => Number(item.getAttribute("data-activity-operation"))));
+
+      await expect(rows).toHaveCount(3);
+      await expect(row(latest.id).locator("time")).toHaveAttribute("datetime", latest.createdAt);
+      await more.click();
+      await expect(operations(latest.id)).toHaveCount(3);
+      expect(await operationIds(latest.id)).toEqual([latest.id, second.id, boundary.id]);
+      await expect(operations(latest.id)).toHaveText(["Ticket updated", "Comment added", "Comment added"]);
+      await expect(row(latest.id).getByRole("cell").last().locator("bdi")).toHaveText(["Planning", "Delivery"]);
+      await expect(rows).toHaveCount(3);
+      await expect(more).toBeFocused();
+      await more.click();
+      await expect(rows).toHaveCount(5);
+      await expect(rows.last()).toContainText("Unrecorded");
+      await expect(rows.last().locator("[data-activity-operation]")).toHaveCount(2);
+      await more.click();
+      await expect(operations(outside.id)).toHaveCount(2);
+      expect(await operationIds(outside.id)).toEqual([outside.id, oldest.id]);
+      await expect(more).toBeHidden();
+      await expect(feed.getByRole("status")).toBeFocused();
+
+      // The user returns via browser history after a new operation takes over
+      // the group's leading ID. Focus still follows the original operation.
+      await row(latest.id).getByRole("link").click();
+      await showCurrentTicket(page);
+      await page.locator(`[data-ticket-group="${groupId}"]`).click();
+      await expect(page).toHaveURL(`${baseUrl}/groups/${groupId}`);
+      const newer = addOperation(120_500, ticket.id, target.board.id, "Codex", "ticket_updated", "Ticket updated");
+      await page.goBack();
+      await showCurrentTicket(page);
+      await page.getByRole("button", { name: "Back to activity", exact: true }).click();
+      await expect(page).toHaveURL(`${baseUrl}/activity`);
+      await expect(row(newer.id).getByRole("link")).toBeFocused();
+      expect(await operationIds(newer.id)).toEqual([newer.id, latest.id, second.id]);
+
+      await feed.getByLabel("Board").selectOption(String(source.board.id));
+      await feed.getByLabel("Operator").selectOption("Codex");
+      await expect(page).toHaveURL(`${baseUrl}/activity?boardId=${source.board.id}&updater=Codex`);
+      await expect(rows.first()).toContainText(other.title);
+      await expect(row(second.id)).toContainText(ticket.title);
+      await expect(feed.getByRole("columnheader", { name: "Board", exact: true })).toHaveCount(0);
+    } finally {
+      sqlite.close();
+    }
   } finally {
     await close();
   }

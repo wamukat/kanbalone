@@ -49,6 +49,7 @@ export default {
   "Yesterday": "昨日",
   "Deleted ticket": "削除されたチケット",
   "Load earlier activity": "過去の履歴をさらに表示",
+  "No earlier activity.": "これより前のアクティビティはありません。",
   "Could not load activity.": "アクティビティを読み込めませんでした。",
   "No activity matches these filters.": "この条件に一致するアクティビティはありません。",
   "Add blockers by ID or title": "番号・タイトルでブロッカーを追加",

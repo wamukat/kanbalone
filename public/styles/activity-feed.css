@@ -126,6 +126,7 @@
 
 .activity-feed-table td {
   border-top: 1px solid var(--line);
+  vertical-align: top;
 }
 
 .activity-feed-table time,
@@ -153,6 +154,14 @@
 
 .activity-feed-description {
   flex-wrap: wrap;
+}
+
+.activity-feed-actions {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .activity-glyph {
