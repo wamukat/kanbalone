@@ -82,7 +82,7 @@ test("Group keeps the List alignment and puts ticket creation at the right", asy
     await expect(page.locator("[data-group-remove]")).toHaveCount(1);
     await expect(page.locator("[data-group-remove]")).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole("button", { name: "Toggle sidebar", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Open sidebar", exact: true })).toBeVisible();
     await expect.poll(async () => (await page.locator("#group-board").boundingBox())?.width ?? 0).toBeGreaterThan(300);
     const mobileLanes = await page.locator(".group-ticket-meta").evaluateAll(es => es.map(e => e.getBoundingClientRect().left));
     expect(Math.max(...mobileLanes) - Math.min(...mobileLanes)).toBeLessThanOrEqual(1);
