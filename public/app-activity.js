@@ -211,6 +211,7 @@ export function createActivity(ctx) {
     origin = {
       id: Number(link?.closest("[data-activity-entry]")?.dataset.activityEntry) || null,
       scroll: panel.scrollTop,
+      top: link?.getBoundingClientRect().top,
     };
   }
 
@@ -223,17 +224,24 @@ export function createActivity(ctx) {
     (link || heading).focus({ preventScroll: true });
   }
 
-  async function restoreOrigin(rowId, loaded, scroll, isCurrent) {
-    // Leaving for a Group releases the feed. Rebuild just the pages that
-    // were open in this ticket's history entry, without storing ticket data.
-    while (isCurrent() && !controller && !failed && nextCursor && entries.length < loaded) {
+  async function restoreOrigin(rowId, position, isCurrent) {
+    // New events can push the original row beyond the last loaded page.
+    // Stop at its ordering key even if the row has since been removed.
+    function needsPage() {
+      const last = entries.at(-1);
+      return entries.length < position?.loaded || (last && position?.createdAt &&
+        (last.createdAt > position.createdAt || (last.createdAt === position.createdAt && last.id > rowId)));
+    }
+    while (isCurrent() && !controller && !failed && nextCursor && needsPage()) {
       const before = entries.length;
       await loadPage({ restoring: true });
       if (entries.length <= before) break;
     }
     if (!isCurrent()) return;
-    if (Number.isFinite(scroll)) panel.scrollTop = scroll;
-    rememberTicket(rowId ? rows.querySelector(`[data-activity-entry="${rowId}"] a`) : null);
+    const link = rowId && rows.querySelector(`[data-activity-entry="${rowId}"] a`);
+    if (link && Number.isFinite(position?.top)) panel.scrollTop += link.getBoundingClientRect().top - position.top;
+    else if (Number.isFinite(position?.scroll)) panel.scrollTop = position.scroll;
+    rememberTicket(link);
   }
 
   function markUnavailable(ticketId) {
@@ -263,7 +271,10 @@ export function createActivity(ctx) {
     get rowId() { return origin?.id ?? null; },
     enter, leave, markUnavailable, focusReturn,
     focusHeading: () => heading.focus({ preventScroll: true }),
-    get position() { return { loaded: entries.length, scroll: origin?.scroll ?? panel.scrollTop }; },
+    get position() {
+      return { loaded: entries.length, scroll: origin?.scroll ?? panel.scrollTop, top: origin?.top,
+        createdAt: entries.find(entry => entry.id === origin?.id)?.createdAt };
+    },
     restoreOrigin,
   };
 }

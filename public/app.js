@@ -560,7 +560,7 @@ async function applyRouteFromLocation(options) {
     await entered;
     if (!isCurrent() || location.pathname + location.search !== href) return;
     if (ticketRoute) {
-      await activity.restoreOrigin(rowId, position?.loaded, position?.scroll, isCurrent);
+      await activity.restoreOrigin(rowId, position, isCurrent);
       if (!isCurrent()) return;
       await openActivityTicket(Number(ticketRoute[1]), { fromHistory: true });
     } else if (entering) {

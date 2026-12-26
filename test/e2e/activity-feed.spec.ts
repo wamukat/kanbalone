@@ -16,7 +16,7 @@ test("Activity opens from both entries and keeps filters, loaded rows and positi
       method: "DELETE", url: `/api/tickets/${archived.id}`, payload: { updater: "Claude" },
     });
     expect(deleteResult.statusCode).toBe(204);
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < 99; i++) {
       const result = await app.inject({
         method: "POST", url: `/api/tickets/${ticket.id}/comments`, payload: { bodyMarkdown: `Completed step ${i}`, updater: "Codex" },
       });
@@ -73,8 +73,11 @@ test("Activity opens from both entries and keeps filters, loaded rows and positi
     await expect(operatorSelect).toHaveValue("Codex");
     await expect(rows).toHaveCount(50);
     await feed.getByRole("button", { name: "Load earlier activity" }).click();
-    await expect(rows).toHaveCount(51);
+    await expect(rows).toHaveCount(100);
+    await expect(rows.nth(50).getByRole("link")).toBeFocused();
     const oldest = rows.last().getByRole("link");
+    await oldest.focus();
+    const originalTop = (await oldest.boundingBox())!.y;
     await expect(oldest).toBeFocused();
     const scroll = await feed.evaluate(el => el.scrollTop);
     expect(scroll).toBeGreaterThan(0);
@@ -95,11 +98,11 @@ test("Activity opens from both entries and keeps filters, loaded rows and positi
     await page.locator("#ux-submit-button").click();
     await expect(modal).toBeHidden();
     await expect(page).toHaveURL(filtered);
-    await expect(rows).toHaveCount(51);
+    await expect(rows).toHaveCount(100);
     await expect(oldest).toBeFocused();
     expect(await feed.evaluate(el => el.scrollTop)).toBe(scroll);
     const comments = await app.inject(`/api/tickets/${ticket.id}/comments`);
-    expect(comments.json().comments).toHaveLength(50);
+    expect(comments.json().comments).toHaveLength(99);
 
     await page.goForward();
     await showCurrentTicket(page);
@@ -108,13 +111,17 @@ test("Activity opens from both entries and keeps filters, loaded rows and positi
     await expect(page.locator("#board-title")).toHaveText(target.board.name);
     await expect(page).toHaveTitle("Planning — Kanbalone");
     await expect(page.locator(`[data-group-ticket="${ticket.id}"]`)).toBeVisible();
+    // A new operation pushes the original row onto a third page.
+    await createTicket(page.request, baseUrl, source.board.id, {
+      laneId: source.lanes[0].id, title: "New activity", updater: "Codex",
+    });
     await page.goBack();
     await showCurrentTicket(page);
     await page.getByRole("button", { name: "Back to activity", exact: true }).click();
     await expect(page).toHaveURL(filtered);
-    await expect(rows).toHaveCount(51);
+    await expect(rows).toHaveCount(101);
     await expect(oldest).toBeFocused();
-    expect(await feed.evaluate(el => el.scrollTop)).toBe(scroll);
+    expect(Math.abs((await oldest.boundingBox())!.y - originalTop)).toBeLessThan(2);
   } finally {
     await close();
   }
