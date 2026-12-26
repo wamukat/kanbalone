@@ -76,9 +76,7 @@ Open **Actions → Release → Run workflow** on `main` and enter:
 | `publish` | `false` |
 | `candidate_artifact_id` | Leave empty |
 
-The workflow validates the target, version and release notes, then checks that the merged PR's final CI succeeded and its tested source tree matches the release target. It reuses the existing CI log artifact rather than repeating the shared checks and Chromium E2E tests. It then builds the `linux/amd64` candidate and verifies startup, API writes and persistence after restart using an isolated temporary volume. Upgrade and restoration checks remain in place. No additional dispatch input or approval step is required.
-
-If the tested tree differs or successful CI evidence is unavailable (including older targets or expired logs), dry-run automatically runs the existing full checks once. An unavailable result is not treated as a pass, and no manual recovery step is required.
+Every dry-run validates the target, version and release notes and runs the full verification workflow on the requested SHA. It also builds the `linux/amd64` candidate and verifies startup, API writes, persistence after restart, upgrades and restoration in isolation. A successful PR check cannot substitute for these checks.
 
 After the run succeeds, download the `release-image-VERSION-attempt-N` artifact. Copy its numeric artifact ID from the run summary or the `/artifacts/ID` segment of the artifact URL. Record it alongside the dry-run URL. The artifact contains the tested image and `manifest.json` with its commit SHA, image ID and archive checksum. Dry-run creates no tag, GitHub Release or GHCR image.
 
@@ -124,7 +122,7 @@ Confirm the published release notes, version tags and public image pull. Run the
 
 ## What CI checks
 
-`ci.yml` runs for all PRs without path filters, and supports manual dispatch for diagnosis. It does not repeat the full suite on pushes to `main`. `verify.yml` performs frozen installation, `pnpm check` and Chromium E2E, recording the actual checkout's Git tree in the existing CI log artifact. CI also builds and smoke-tests Docker; **Required checks** fails if a prerequisite fails, is cancelled or is skipped. Release dry-runs reuse successful PR checks for identical contents and still verify the actual candidate image.
+`ci.yml` runs **Required checks** on every PR. It checks lint, both TypeScript projects and added or modified unit and API test files. Manual dispatch runs the static checks. Before merging, run focused tests for affected behavior, browser flows and any persistence or recovery risks. The release dry-run runs `verify.yml` with the full suite, distribution checks, cross-platform Git tests and Chromium E2E.
 
 The source archive check permits only the consumer skill `skills/kanbalone-api`. Development skills in `dev/skills` must not enter the archive; Docker excludes skills entirely. `pages.yml` publishes the documentation site separately from product releases.
 

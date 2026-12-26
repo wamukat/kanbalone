@@ -8,8 +8,7 @@ Inspect callers and contracts before changing behavior.
 Make the smallest complete patch; avoid unrelated refactoring.
 Use apply_patch for file edits so the hook can record pending verification in the affected worktree.
 Do not bypass hooks or change their configuration to obtain a pass.
-Verify each coherent change with the commands in AGENTS.md. If edit recording is unavailable or scope is unconfirmed, confirm the affected worktree and run full verification there.
-Use status --require-full to confirm full verification of current worktree contents when handing off an uncommitted patch.
+Run the focused tests agreed with the primary agent in the affected worktree. Report their scope and results. The primary agent owns the final PR check.
 Add regression coverage when needed to prove the behavioral fix.
 Do not commit, push, merge, publish, or mutate user data.
 Do not spawn additional agents or review your own work as independent.
