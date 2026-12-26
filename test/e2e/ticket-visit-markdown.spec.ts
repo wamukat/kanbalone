@@ -56,11 +56,11 @@ test('rendered before/after, comment and Task retain Markdown and the saved comp
     if (!process.env.VISIT_BASELINE) {
       await expect(comments.locator('.markdown ul li')).toHaveCount(2);
       await expect(comments.locator('.markdown pre code')).toHaveText('pnpm test');
-      const tasks = changes(page).locator('.ticket-visit-section').filter({ has: page.getByRole('heading', { name: 'Task', exact: true }) });
+      const tasks = changes(page).locator('.ticket-visit-section').filter({ has: page.getByRole('heading', { name: 'タスク', exact: true }) });
       await expect(tasks.locator('.markdown .task-checkbox')).toHaveCount(2);
       await expect(tasks.locator('[data-task-offset],input')).toHaveCount(0);
     }
-    await changes(page).getByRole('heading', { name: 'Task', exact: true }).scrollIntoViewIfNeeded();
+    await changes(page).getByRole('heading', { name: process.env.VISIT_BASELINE ? 'Task' : 'タスク', exact: true }).scrollIntoViewIfNeeded();
     if (process.env.EVIDENCE_DIR) await page.screenshot({ path: `${process.env.EVIDENCE_DIR}/comments-tasks.png` });
     if (!process.env.VISIT_BASELINE) {
       const detail = changes(page).getByText('差分の詳細', { exact: true }).first();
@@ -170,7 +170,7 @@ test('edited collection text has rendered pairs and deleted text stays folded', 
     await expect(deleted.locator('.markdown')).toHaveCount(0);
     await deleted.locator('summary').click();
     await expect(deleted.locator('.markdown strong')).toHaveText('Removed comment');
-    const tasks = changes(page).locator('.ticket-visit-section').filter({ has: page.getByRole('heading', { name: 'Task', exact: true }) });
+    const tasks = changes(page).locator('.ticket-visit-section').filter({ has: page.getByRole('heading', { name: 'タスク', exact: true }) });
     await tasks.scrollIntoViewIfNeeded();
     await expect(tasks.locator('.ticket-visit-pair .markdown strong')).toHaveText(['Original task', 'Edited task']);
     await expect(tasks).toContainText('完了');

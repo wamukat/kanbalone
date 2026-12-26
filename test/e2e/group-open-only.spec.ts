@@ -135,7 +135,8 @@ test("Group open-only keeps contextual parents inert, composes with archive, and
     await expect(openOnly(page)).toHaveAttribute("aria-pressed", "true");
     await expect(title(page, 14)).toBeVisible();
     await expect(title(page, 15)).toHaveCount(0);
-    await expect(heading(page).locator(".group-ticket-count")).toHaveText("2 tickets");
+    await expect(heading(page).locator(".group-ticket-count")).toHaveCount(0);
+    await expect(page.locator(".group-result-count")).toHaveText("1 matching · 2 searchable");
 
     await page.goto(`${baseUrl}/boards/${qa.id}/group`);
     await expect(heading(page)).toContainText("QA checks");

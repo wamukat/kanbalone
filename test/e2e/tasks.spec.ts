@@ -361,8 +361,8 @@ test("Task activity identifies text edits made with completion or reopening", as
     await showCurrentTicket(page);
     await page.locator("#activity-tab-button").click();
     const activity = page.locator("#ticket-activity");
-    await expect(activity.getByText("Task #1 を完了し、本文を更新", { exact: true })).toBeVisible();
-    await expect(activity.getByText("Task #1 を再開し、本文を更新", { exact: true })).toBeVisible();
+    await expect(activity.getByText("タスク #1 を完了し、本文を更新", { exact: true })).toBeVisible();
+    await expect(activity.getByText("タスク #1 を再開し、本文を更新", { exact: true })).toBeVisible();
   } finally {
     await close();
   }
