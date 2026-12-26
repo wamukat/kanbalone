@@ -23,7 +23,7 @@ Kanbaloneに認証機能はありません。下の例ではこのPCからだけ
 docker run --rm \
   -p 127.0.0.1:3000:3000 \
   -v kanbalone-data:/app/data \
-  ghcr.io/wamukat/kanbalone:v1.12.1
+  ghcr.io/wamukat/kanbalone:v1.13.0
 ```
 
 ブラウザで [Kanbaloneを開く](http://127.0.0.1:3000)。データは `kanbalone-data` に残ります。

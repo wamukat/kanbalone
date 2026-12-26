@@ -18,7 +18,7 @@ Start Kanbalone with Docker. Kanbalone has no built-in authentication, so this e
 docker run --rm \
   -p 127.0.0.1:3000:3000 \
   -v kanbalone-data:/app/data \
-  ghcr.io/wamukat/kanbalone:v1.12.1
+  ghcr.io/wamukat/kanbalone:v1.13.0
 ```
 
 Open [Kanbalone](http://127.0.0.1:3000) in your browser and create a board. The `kanbalone-data` volume keeps your work after the container stops.

@@ -18,7 +18,7 @@ Dockerで起動します。Kanbaloneには認証機能がないため、下の�
 docker run --rm \
   -p 127.0.0.1:3000:3000 \
   -v kanbalone-data:/app/data \
-  ghcr.io/wamukat/kanbalone:v1.12.1
+  ghcr.io/wamukat/kanbalone:v1.13.0
 ```
 
 ブラウザで[Kanbalone](http://127.0.0.1:3000)を開き、ボードを作成します。コンテナを停止してもデータは `kanbalone-data` に残ります。

@@ -23,7 +23,7 @@ Kanbalone has no built-in authentication. This example binds the port to your co
 docker run --rm \
   -p 127.0.0.1:3000:3000 \
   -v kanbalone-data:/app/data \
-  ghcr.io/wamukat/kanbalone:v1.12.1
+  ghcr.io/wamukat/kanbalone:v1.13.0
 ```
 
 Open [Kanbalone](http://127.0.0.1:3000) in your browser. The `kanbalone-data` volume keeps your work when you recreate the container.
