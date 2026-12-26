@@ -86,6 +86,16 @@ curl -s -X POST http://127.0.0.1:3000/api/boards/3/tickets/bulk-transition \
   }'
 ```
 
+## 複数チケットの優先度を変更する
+
+チケットを取得し、IDと現在の優先度を指定します。対象が別ボードに移動・削除されたか、優先度が変わった場合は `409 STALE_BULK_PRIORITY` が返り、全件の変更が見送られます。再試行の前に現在の選択を確認してください。成功時には `tickets` と `changedTicketIds` が返ります。
+
+```bash
+curl -sS -X POST http://127.0.0.1:3000/api/boards/3/tickets/bulk-priority \
+  -H 'content-type: application/json' \
+  --data '{"tickets":[{"id":4,"expectedPriority":1},{"id":5,"expectedPriority":2}],"priority":3}'
+```
+
 <a id="archive-ticket"></a>
 ## アーカイブと復元
 

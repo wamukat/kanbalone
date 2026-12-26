@@ -218,3 +218,106 @@ test("switching to Kanban cannot race an outstanding List move with a card drag"
     await close();
   }
 });
+
+test("List priority choices preserve target identity and refresh the existing filter after save", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes: [lane] } = await createBoard(page.request, baseUrl, { name: "Priority triage", laneNames: ["Todo", "Later"] });
+    const tickets: Array<{ id: number }> = [];
+    for (const title of ["First", "Second", "Third"]) {
+      tickets.push(await createTicket(page.request, baseUrl, board.id, { laneId: lane.id, title, priority: 2 }));
+    }
+    await page.goto(`${baseUrl}/boards/${board.id}/list`);
+    await page.locator("#priority-filter-button").click();
+    await page.locator("#priority-filter-options input[value='2']").click();
+    await page.keyboard.press("Escape");
+    const row = (index: number) => page.locator(`[data-list-row-ticket-id="${tickets[index].id}"]`);
+    const read = async (index: number) => (await page.request.get(`${baseUrl}/api/tickets/${tickets[index].id}`)).json();
+    for (const index of [0, 2]) await row(index).getByRole("checkbox").check();
+    await row(2).locator(".list-ticket-link").press("Shift+F10");
+    const menu = page.getByRole("menu", { name: "2 selected", exact: true });
+    await expect(menu.getByRole("menuitem", { name: "Change lane" })).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("menuitem", { name: "Later", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem", { name: "Change priority" })).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    const priorities = page.getByRole("menu", { name: "Change priority", exact: true });
+    await expect(priorities.getByRole("menuitem", { name: "Medium (Current)" })).toBeDisabled();
+    await expect(priorities.getByRole("menuitem", { name: "Low" })).toBeFocused();
+    await page.keyboard.press("End");
+    const saved = page.waitForResponse(response => response.url().endsWith("/tickets/bulk-priority") && response.status() === 200);
+    await page.keyboard.press("Enter");
+    expect((await saved).request().postDataJSON()).toMatchObject({
+      tickets: [{ id: tickets[0].id, expectedPriority: 2 }, { id: tickets[2].id, expectedPriority: 2 }],
+      priority: 4,
+    });
+    await expect(page.locator("#toast")).toContainText("Priority changed for 2 tickets");
+    await expect(page.locator(".list-row")).toHaveCount(1);
+    await expect(page.locator("#search-input")).toBeFocused();
+    expect((await read(0)).priority).toBe(4);
+    expect((await read(1)).priority).toBe(2);
+    expect((await read(2)).priority).toBe(4);
+    await page.reload();
+    await expect(row(1)).toBeVisible();
+    await expect(page.locator(".list-row")).toHaveCount(1);
+  } finally {
+    await close();
+  }
+});
+
+test("List priority conflict keeps selection, and a lost response refreshes without resending", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  let releasePriority = () => {};
+  try {
+    const { board, lanes: [lane] } = await createBoard(page.request, baseUrl, { name: "Priority recovery", laneNames: ["Todo", "Later"] });
+    const first = await createTicket(page.request, baseUrl, board.id, { laneId: lane.id, title: "First" });
+    const second = await createTicket(page.request, baseUrl, board.id, { laneId: lane.id, title: "Second" });
+    const url = (id: number) => `${baseUrl}/api/tickets/${id}`;
+    const read = async (id: number) => (await page.request.get(url(id))).json();
+    const boardList = page.locator("#list-board");
+    const row = (id: number) => boardList.locator(`[data-list-row-ticket-id="${id}"]`);
+    let requests = 0;
+    const held = new Promise<void>(resolve => { releasePriority = resolve; });
+    await page.route("**/tickets/bulk-priority", async route => {
+      requests += 1;
+      if (requests === 1) {
+        await held;
+        await route.continue();
+      } else {
+        expect((await route.fetch()).ok()).toBe(true);
+        await route.abort();
+      }
+    });
+    await page.goto(`${baseUrl}/boards/${board.id}/list`);
+    for (const { id } of [first, second]) await row(id).getByRole("checkbox").check();
+    const chooseUrgent = async () => {
+      await row(first.id).locator(".list-ticket-link").click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Change priority" }).hover();
+      await page.getByRole("menuitem", { name: "Urgent", exact: true }).click();
+    };
+    const started = page.waitForRequest(request => request.url().endsWith("/tickets/bulk-priority"));
+    await chooseUrgent();
+    await started;
+    await expect(boardList).toHaveAttribute("inert", "");
+    expect((await page.request.patch(url(second.id), { data: { priority: 1 } })).ok()).toBe(true);
+    releasePriority();
+    await expect(page.locator("#toast")).toContainText("Selected tickets or priorities changed");
+    await expect(boardList).not.toHaveAttribute("inert", "");
+    for (const { id } of [first, second]) await expect(row(id).getByRole("checkbox")).toBeChecked();
+    expect((await read(first.id)).priority).toBe(2);
+    expect((await read(second.id)).priority).toBe(1);
+
+    await chooseUrgent();
+    await expect(page.locator("#toast")).toContainText("Priority change result unknown");
+    await expect(boardList).not.toHaveAttribute("inert", "");
+    await expect(page.locator(".list-row.is-selected")).toHaveCount(0);
+    expect((await read(first.id)).priority).toBe(4);
+    expect((await read(second.id)).priority).toBe(4);
+    expect(requests).toBe(2);
+  } finally {
+    releasePriority();
+    await close();
+  }
+});

@@ -323,6 +323,16 @@ export const ticketsResponseSchema = {
   },
 } as const;
 
+export const bulkSetTicketPriorityResponseSchema = {
+  type: "object",
+  required: ["tickets", "changedTicketIds"],
+  additionalProperties: false,
+  properties: {
+    tickets: ticketsResponseSchema.properties.tickets,
+    changedTicketIds: { type: "array", items: positiveIntegerSchema },
+  },
+} as const;
+
 export const ticketRelationCandidateQuerySchema = {
   type: "object",
   additionalProperties: false,

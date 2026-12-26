@@ -15,7 +15,7 @@ import { renderFilterRecovery } from "./app-board-actions.js";
 export function createBoardModule(ctx) {
   const { state, elements } = ctx;
   const listModule = createListBoardModule(
-    { ...ctx, renderBoardDetail, syncMovePending },
+    { ...ctx, renderBoardDetail, syncWritePending },
     { hasActiveTicketFilters: ctx.hasActiveTicketFilters, renderEmptyState, renderTicketStatusIcons },
   );
   const keyboard = createBoardKeyboardModule(ctx, listModule, {
@@ -59,10 +59,10 @@ export function createBoardModule(ctx) {
     `;
   }
 
-  // A direct move outlives the List view. Keep the other ticket surfaces on
+  // A List write can outlive the view. Keep the other ticket surfaces on
   // this board from starting a competing write, even after switching views.
-  function syncMovePending() {
-    const pending = listModule.isMovePending();
+  function syncWritePending() {
+    const pending = listModule.isWritePending();
     for (const surface of [elements.listBoard, elements.laneBoard, elements.groupBoard, elements.flowBoard]) {
       surface.inert = pending;
       if (pending) surface.setAttribute("aria-busy", "true");
@@ -71,7 +71,7 @@ export function createBoardModule(ctx) {
   }
 
   function renderBoardDetail({ reuseReadyKanbanLanes = false, preserveCompletionScrollFor, laneResize } = {}) {
-    syncMovePending();
+    syncWritePending();
     listModule.closeContextMenu();
     keyboard.beforeRender();
     const detail = state.boardDetail;

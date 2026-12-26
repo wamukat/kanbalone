@@ -3,12 +3,36 @@ import type { FastifyInstance } from "fastify";
 import { publishTicketMutation } from "../board-event-hub.js";
 import type { TicketMutationTarget } from "../types.js";
 import type { RestoreOptions } from "../db-modules/ticket-archive.js";
+import type { BulkSetTicketPriorityInput } from "../db-modules/ticket-mutations.js";
 
 import type { RegisterTicketRoutesContext } from "./ticket-route-context.js";
 import { getBodyBoolean, getBodyNumber, getBodyNumberArray, getBodyString, sendOperationError } from "../route-helpers.js";
 
 export function registerTicketBulkRoutes(app: FastifyInstance, ctx: RegisterTicketRoutesContext): void {
   const { db, getIdParam, publishBoardEvent, schemas, serializeTicketSummaries } = ctx;
+
+  app.post<{ Body: Omit<BulkSetTicketPriorityInput, "boardId"> }>("/api/boards/:boardId/tickets/bulk-priority", {
+    schema: {
+      params: schemas.idParamsSchema("boardId"),
+      body: schemas.bulkSetTicketPriorityBodySchema,
+      response: {
+        200: schemas.bulkSetTicketPriorityResponseSchema,
+        400: schemas.errorSchema,
+        404: schemas.errorSchema,
+        409: schemas.errorSchema,
+        500: schemas.errorSchema,
+      },
+    },
+  }, async (request, reply) => {
+    const boardId = getIdParam(request.params, "boardId");
+    try {
+      const { tickets, changedTicketIds } = db.bulkSetTicketPriority({ ...request.body, boardId });
+      if (changedTicketIds.length) publishBoardEvent(boardId, undefined, changedTicketIds);
+      return { tickets: serializeTicketSummaries(tickets), changedTicketIds };
+    } catch (error) {
+      return sendOperationError(reply, error);
+    }
+  });
 
   app.post("/api/boards/:boardId/tickets/bulk-transition", {
     preValidation: rejectCompletionFlags,

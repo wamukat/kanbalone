@@ -1,12 +1,23 @@
 import { t as tr } from "./app-i18n.js";
 import { requestTicketRestore } from "./app-ticket-restore.js";
-export function createListSelectionModule(ctx, onMovePendingChange) {
+export function createListSelectionModule(ctx, onWritePendingChange) {
   const { state } = ctx;
   let rangeAnchor = null;
-  const pendingMoveBoards = new Set();
+  const pendingWriteBoards = new Set();
 
-  function isMovePending() {
-    return pendingMoveBoards.has(state.activeBoardId);
+  function isWritePending() {
+    return pendingWriteBoards.has(state.activeBoardId);
+  }
+
+  async function runPendingWrite(boardId, message, write) {
+    pendingWriteBoards.add(boardId);
+    try {
+      onWritePendingChange(boardId, message);
+      await write();
+    } finally {
+      pendingWriteBoards.delete(boardId);
+      onWritePendingChange(boardId);
+    }
   }
 
   function matchedTickets() {
@@ -41,7 +52,7 @@ export function createListSelectionModule(ctx, onMovePendingChange) {
   }
 
   async function updateSelectedListArchive(isArchived, snapshot = selectionSnapshot()) {
-    if (isMovePending()) return;
+    if (isWritePending()) return;
     if (!confirmSelection(snapshot)) return;
     const { boardId } = snapshot;
     const eligibleIds = new Set(matchedTickets().filter(ticket => ticket.isArchived !== isArchived).map(ticket => ticket.id));
@@ -121,7 +132,7 @@ export function createListSelectionModule(ctx, onMovePendingChange) {
   }
 
   async function moveSelectedListTickets(snapshot = selectionSnapshot(), { anotherBoard = false } = {}) {
-    if (isMovePending()) return;
+    if (isWritePending()) return;
     const { ticketIds, boardId: sourceBoardId } = snapshot;
     if (ticketIds.length === 0) {
       return;
@@ -280,27 +291,57 @@ export function createListSelectionModule(ctx, onMovePendingChange) {
   async function moveToListLane(context, offered) {
     const { snapshot, tickets } = context;
     const sources = new Map(tickets.map(ticket => [ticket.id, ticket.laneId]));
-    if (isMovePending() || !confirmMoveSources(snapshot, sources)) return;
+    if (isWritePending() || !confirmMoveSources(snapshot, sources)) return;
     const lane = state.boardDetail.lanes.find(lane => lane.id === offered.id);
     if (!sameLane(lane, offered) || tickets.every(ticket => ticket.laneId === lane.id)) {
       ctx.showToast(tr("The destination changed. Close this dialog and select the destination again."), "error");
       return;
     }
-    pendingMoveBoards.add(snapshot.boardId);
-    onMovePendingChange(snapshot.boardId, true);
-    try {
-      if (await requestBulkMove(snapshot, snapshot.boardId, lane.id)) await reportMoved(snapshot);
-      else ctx.showToast(`${tr("Move result unknown")}. ${tr("Reload and check where these tickets are before trying again.")}`, "error");
-    } catch (error) {
-      ctx.showToast(error.message, "error");
-    } finally {
-      pendingMoveBoards.delete(snapshot.boardId);
-      onMovePendingChange(snapshot.boardId, false);
-    }
+    await runPendingWrite(snapshot.boardId, tr("Moving tickets…"), async () => {
+      try {
+        if (await requestBulkMove(snapshot, snapshot.boardId, lane.id)) await reportMoved(snapshot);
+        else ctx.showToast(`${tr("Move result unknown")}. ${tr("Reload and check where these tickets are before trying again.")}`, "error");
+      } catch (error) {
+        ctx.showToast(error.message, "error");
+      }
+    });
+  }
+
+  async function setListTicketPriority({ snapshot, tickets }, priority) {
+    if (isWritePending() || !confirmSelection(snapshot) || tickets.every(ticket => ticket.priority === priority)) return;
+    const { boardId } = snapshot;
+    await runPendingWrite(boardId, tr("Changing priority…"), async () => {
+      let result;
+      try {
+        result = await ctx.sendJson(`/api/boards/${boardId}/tickets/bulk-priority`, {
+          method: "POST",
+          body: { tickets: tickets.map(({ id, priority }) => ({ id, expectedPriority: priority })), priority },
+        });
+      } catch (error) {
+        if (error.status >= 400 && error.status < 500) {
+          if (error.code === "STALE_BULK_PRIORITY" && state.activeBoardId === boardId) {
+            await ctx.refreshBoardDetail().catch(() => {});
+          }
+          ctx.showToast(error.message, "error");
+        } else {
+          // The write may have committed even if its response did not arrive.
+          await refreshAfterSelection(snapshot).catch(() => {});
+          ctx.showToast(tr("Priority change result unknown. Reload and check the priorities before trying again."), "error");
+        }
+        return;
+      }
+      try {
+        await refreshAfterSelection(snapshot);
+        const count = result.changedTicketIds.length;
+        ctx.showToast(tr(count === 1 ? "Priority changed for {count} ticket" : "Priority changed for {count} tickets", { count }));
+      } catch {
+        ctx.showToast(tr("Priorities saved. Reload to refresh the list."), "error");
+      }
+    });
   }
 
   function contextForTicket(ticketId) {
-    if (isMovePending() || !matchedTickets().some(ticket => ticket.id === ticketId)) return null;
+    if (isWritePending() || !matchedTickets().some(ticket => ticket.id === ticketId)) return null;
     if (!state.selectedListTicketIds.includes(ticketId)) updateTicketSelectionForContext(ticketId);
     const snapshot = selectionSnapshot();
     const ids = new Set(snapshot.ticketIds);
@@ -319,7 +360,7 @@ export function createListSelectionModule(ctx, onMovePendingChange) {
   }
 
   async function deleteSelectedListTickets() {
-    if (isMovePending()) return;
+    if (isWritePending()) return;
     const snapshot = selectionSnapshot();
     const { ticketIds } = snapshot;
     if (ticketIds.length === 0) {
@@ -459,10 +500,11 @@ export function createListSelectionModule(ctx, onMovePendingChange) {
     handleListFamilySelection,
     handleListSelectAll,
     handleListTicketSelection,
-    isMovePending,
+    isWritePending,
     moveSelectedListTickets,
     moveToListLane,
     selectWithModifiers,
+    setListTicketPriority,
     updateSelectedListArchive,
   };
 }

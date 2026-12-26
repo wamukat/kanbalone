@@ -1,5 +1,6 @@
 import { t as tr } from "./app-i18n.js";
 import { icon } from "./icons.js";
+import { getPriorityLevel } from "./app-priority.js";
 
 export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
   let active;
@@ -61,13 +62,14 @@ export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
       );
     }
 
-    let laneMenu;
-    let move;
+    const submenus = new Map();
+    let shown;
+    let hoverTimer;
+    const cancelHover = () => clearTimeout(hoverTimer);
+    listeners.signal.addEventListener("abort", cancelHover, { once: true });
     const movePossible = canMoveToAnotherBoard || lanes.some(lane => tickets.some(ticket => ticket.laneId !== lane.id));
     if (movePossible && !tickets.some(ticket => ticket.isArchived)) {
-      const moveLabel = tr("Change lane");
-      laneMenu = panel(moveLabel);
-      laneMenu.hidden = true;
+      const laneMenu = appendSubmenu(tr("Change lane"));
       for (const lane of lanes) {
         const current = tickets.every(ticket => ticket.laneId === lane.id);
         const label = lane.isCompletionLane ? `${lane.name} (${tr("Completion lane")})` : lane.name;
@@ -79,14 +81,16 @@ export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
       if (canMoveToAnotherBoard) {
         laneMenu.append(item(tr("Move to another board…"), () => run(() => listSelection.moveSelectedListTickets(snapshot, { anotherBoard: true }))));
       }
-      move = item(moveLabel, () => showLanes(true), "chevron-right");
-      move.addEventListener("pointerenter", event => {
-        if (event.pointerType === "mouse") showLanes(false);
-      }, options);
-      move.setAttribute("aria-haspopup", "menu");
-      move.setAttribute("aria-expanded", "false");
-      menu.append(move);
-      root.append(laneMenu);
+    }
+
+    const priorityMenu = appendSubmenu(tr("Change priority"));
+    for (const priority of [1, 2, 3, 4]) {
+      const { label } = getPriorityLevel(priority);
+      const current = tickets.every(ticket => ticket.priority === priority);
+      const button = item(label, () => run(() => listSelection.setListTicketPriority(context, priority)), current ? "check" : null);
+      button.disabled = current;
+      if (current) button.setAttribute("aria-label", `${label} (${tr("Current")})`);
+      priorityMenu.append(button);
     }
 
     const archived = tickets.filter(ticket => ticket.isArchived).length;
@@ -99,42 +103,70 @@ export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
     place(menu, x, y);
     focusItem(menu);
 
-    function showLanes(focus) {
-      if (!laneMenu) return;
-      laneMenu.hidden = false;
-      const source = menu.getBoundingClientRect();
-      const left = source.right + laneMenu.offsetWidth <= window.innerWidth ? source.right : source.left - laneMenu.offsetWidth;
-      // Only activation can overlap the first panel. Hover must leave the parent item clickable.
-      if (left < 0 && !focus) {
-        laneMenu.hidden = true;
-        return;
-      }
-      move.setAttribute("aria-expanded", "true");
-      place(laneMenu, left < 0 ? source.left : left, move.getBoundingClientRect().top);
-      if (focus) focusItem(laneMenu);
+    function appendSubmenu(label) {
+      const child = panel(label);
+      child.hidden = true;
+      const button = item(label, () => showSubmenu(button, true), "chevron-right");
+      button.addEventListener("pointerenter", event => {
+        if (event.pointerType !== "mouse") return;
+        cancelHover();
+        if (shown && shown.button !== button) {
+          // Leave time to cross the parent menu diagonally toward the open submenu.
+          hoverTimer = setTimeout(() => showSubmenu(button, false), 180);
+        } else showSubmenu(button, false);
+      }, options);
+      button.addEventListener("pointerleave", cancelHover, options);
+      button.setAttribute("aria-haspopup", "menu");
+      button.setAttribute("aria-expanded", "false");
+      menu.append(button);
+      root.append(child);
+      submenus.set(button, child);
+      return child;
     }
 
-    function hideLanes() {
-      laneMenu.hidden = true;
-      move.setAttribute("aria-expanded", "false");
-      move.focus({ preventScroll: true });
+    function showSubmenu(button, focus) {
+      cancelHover();
+      const child = submenus.get(button);
+      child.hidden = false;
+      const source = menu.getBoundingClientRect();
+      const left = source.right + child.offsetWidth <= window.innerWidth ? source.right : source.left - child.offsetWidth;
+      // Only activation can overlap the first panel. Hover must leave the parent item clickable.
+      if (left < 0 && !focus) {
+        if (shown?.button !== button) child.hidden = true;
+        return;
+      }
+      if (shown && shown.button !== button) hideSubmenu(shown.child.contains(document.activeElement));
+      shown = { button, child };
+      button.setAttribute("aria-expanded", "true");
+      place(child, left < 0 ? source.left : left, button.getBoundingClientRect().top);
+      if (focus) focusItem(child);
+    }
+
+    function hideSubmenu(returnFocus) {
+      const { button, child } = shown;
+      if (returnFocus) button.focus({ preventScroll: true });
+      child.hidden = true;
+      button.setAttribute("aria-expanded", "false");
+      shown = undefined;
     }
 
     root.addEventListener("keydown", event => {
       if (event.isComposing) return;
-      const inLanes = laneMenu?.contains(event.target);
+      const child = shown?.child.contains(event.target) ? shown.child : null;
       if (event.key === "Tab") {
         close(true);
         return;
       }
       if (event.key === "Escape") {
         close(true);
-      } else if (inLanes && event.key === "ArrowLeft") {
-        hideLanes();
-      } else if (event.key === "ArrowRight" && event.target === move) {
-        showLanes(true);
+      } else if (child && event.key === "ArrowLeft") {
+        hideSubmenu(true);
+      } else if (event.key === "ArrowRight" && submenus.has(event.target)) {
+        showSubmenu(event.target, true);
       } else if (["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
-        focusItem(inLanes ? laneMenu : menu, event.key, event.target);
+        cancelHover();
+        if (!child && shown) hideSubmenu(false);
+        focusItem(child ?? menu, event.key, event.target);
       } else return;
       event.preventDefault();
       event.stopPropagation();

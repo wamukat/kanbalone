@@ -62,6 +62,8 @@ export type TicketRoutesSchemas = {
   activityLogsResponseSchema: RouteJsonSchema;
   bulkArchiveTicketsBodySchema: RouteJsonSchema;
   bulkMoveTicketsBodySchema: RouteJsonSchema;
+  bulkSetTicketPriorityBodySchema: RouteJsonSchema;
+  bulkSetTicketPriorityResponseSchema: RouteJsonSchema;
   bulkTransitionTicketsBodySchema: RouteJsonSchema;
   commentViewSchema: RouteJsonSchema;
   commentsResponseSchema: RouteJsonSchema;
