@@ -158,8 +158,14 @@ test("Group and No Group apply completion and archive filters to the same ordere
         if (!ungrouped && openOnly) assert.match(markup, /Remove 3 tickets from Group/);
       }
       assert.equal(regular.list, baseline.list);
-      if (ungrouped) assert.match(regular.header, /1009 tickets/);
-      else assert.match(regular.header, /Progress: 5\/1003 complete/);
+      if (ungrouped) {
+        const matchingIds = new Set(tickets.filter(t => (showArchived || !t.isArchived) && (!openOnly || !t.isResolved)).map(t => t.id));
+        const hasFilters = openOnly || showArchived;
+        const results = renderGroupViewSections({ ...current, matchingIds, hasFilters, referenceCount: context.length }, groupFilterOptions);
+        const count = 994 + visible.length - context.length;
+        assert.match(results.header, new RegExp(`>${count} ${hasFilters ? "matching" : "tickets"}`));
+        assert.doesNotMatch(results.list, /1009 tickets/);
+      } else assert.match(regular.header, /Progress: 5\/1003 complete/);
     }
     const explicitOff = renderGroupViewSections({ ...heading, openOnly: false }, groupFilterOptions, "auto");
     assert.equal(baseline.header, explicitOff.header);
