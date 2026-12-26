@@ -10,8 +10,8 @@ export function listMatchCount(count, total, references) {
 }
 
 export function renderListActions(tickets, selectedTicketIds, hasMoveTarget = false, resultCount = listMatchCount(tickets.length, tickets.length, 0), wideTitles = null, firstLaneId = null) {
-  return `<div class="list-actions">
-    <span class="list-result-count" role="status">${resultCount}</span>
+  return `<div class="ticket-results-toolbar list-actions">
+    <span class="ticket-result-count list-result-count" role="status">${resultCount}</span>
     ${selectedTicketIds.length ? renderSelectedActions(tickets, selectedTicketIds, hasMoveTarget) : ""}
     <span class="ticket-filter-scope muted">${tr("Search scope: entire board")}</span>
     ${wideTitles === null ? "" : `<button type="button" id="list-wide-titles" class="ghost filter-text-action" aria-pressed="${wideTitles}">${tr("Wide titles")}</button>`}

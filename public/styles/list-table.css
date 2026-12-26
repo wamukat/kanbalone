@@ -210,6 +210,12 @@
   max-width: 100%;
 }
 
+:is(.list-priority-cell, .group-ticket-priority) .ticket-priority-badge:is(.ticket-priority-low, .ticket-priority-medium):not(.ticket-priority-resolved) {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-muted);
+}
+
 .list-status-cell {
   display: inline-flex;
   flex-wrap: wrap;

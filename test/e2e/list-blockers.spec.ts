@@ -33,6 +33,10 @@ test("filtered List keeps blocker links and their current state across reloads",
     await page.goto(listUrl);
     await boardEvents;
     await expect(row(open.id)).toBeVisible();
+    const independent = page.locator(`[data-list-row-ticket-id="${open.id}"]`);
+    await expect(independent.locator(".list-blocker-cell")).toHaveText("No blockers");
+    await expect(independent.locator(".list-tag-cell")).toBeEmpty();
+    await expect(independent.locator(".list-status-cell")).toBeEmpty();
     await expect(row(archived.id)).toHaveCount(0);
     await expect(openLink).toBeVisible();
     await expect(archiveLink).toHaveCSS("text-decoration-line", "line-through");

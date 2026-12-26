@@ -108,20 +108,21 @@ test("priority selections keep the desktop toolbar stable and empty-result recov
     await expect(list.locator(".list-row")).toHaveCount(2);
 
     await page.locator('[data-view-mode="group"]').click();
-    await expect(groupBoard.locator(".group-ticket-toolbar .ticket-filter-scope")).toHaveText("Search scope: Shipping");
+    await expect(groupBoard.locator(".group-ticket-toolbar .ticket-filter-scope")).toHaveText("Search scope: selected Group");
+    await expect(groupBoard.locator(".ticket-filter-scope")).toHaveAttribute("title", "Search scope: Shipping");
     await search.fill("Nothing will match");
     await expect(groupBoard.locator(".group-empty")).toContainText("Nothing will match");
     await groupBoard.getByRole("button", { name: "Clear search term only" }).click();
     await expect(search).toBeFocused();
     await expect(groupBoard.locator(".group-ticket-row")).toHaveCount(2);
     await groupBoard.locator(`[data-select-group="${other.id}"]`).click();
-    await expect(groupBoard.locator(".ticket-filter-scope")).toHaveText("Search scope: Follow-up");
+    await expect(groupBoard.locator(".ticket-filter-scope")).toHaveAttribute("title", "Search scope: Follow-up");
     await expect(groupBoard.locator(".group-empty")).toContainText("No matching tickets");
     await expect(groupBoard.getByRole("button", { name: "Clear search term only" })).toHaveCount(0);
     await groupBoard.getByRole("button", { name: "Clear search and filters" }).click();
     await expect(groupBoard.locator(".group-ticket-row")).toHaveCount(1);
-    await expect(groupBoard.locator(".ticket-filter-scope")).toHaveText("Search scope: Follow-up");
-    await expect(page.getByRole("button", { name: "Clear all", exact: true })).toBeDisabled();
+    await expect(groupBoard.locator(".ticket-filter-scope")).toHaveAttribute("title", "Search scope: Follow-up");
+    await expect(page.locator("#reset-filters-button")).toBeHidden();
 
     const status = groupBoard.locator("[data-group-load-status]");
     const loadError = groupBoard.locator("[data-group-load-error]");

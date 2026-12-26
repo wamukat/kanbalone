@@ -337,8 +337,8 @@ test("ticket filters are preserved per board during the session", async ({ page 
     await expect(page.getByRole("button", { name: "Clear all" })).toBeVisible();
 
     await page.getByRole("button", { name: "Clear all" }).click();
-    await expect(page.getByRole("button", { name: "Clear all" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Clear all" })).toBeDisabled();
+    await expect(page.locator("#reset-filters-button")).toBeHidden();
+    await expect(page.locator("#reset-filters-button")).toBeDisabled();
     await expect(page.locator("#search-input")).toHaveValue("");
     await expect(page.locator("#priority-filter-button")).not.toHaveClass(/is-filter-active/);
     await expect(page.locator("#tag-filter-button")).not.toHaveClass(/is-filter-active/);

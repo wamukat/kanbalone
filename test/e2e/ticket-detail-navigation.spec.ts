@@ -39,9 +39,10 @@ test("direct links keep section navigation and drafts inside the ticket dialog",
     await expect(page.locator("#ticket-child-relations")).toBeFocused();
     await page.locator(`#ticket-child-relations a[href="/tickets/${child.id}"]`).press("Enter");
     await expect(page.locator("#editor-header-title")).toHaveText(child.title);
-    await expect(page.locator("#ticket-task-progress")).toHaveText("0/0");
+    await expect(page.locator("#ticket-task-progress")).toBeHidden();
+    await expect(page.locator("#ticket-task-add")).toBeEnabled();
     await jump("tasks");
-    await expect(page.locator("#ticket-tasks-heading")).toBeFocused();
+    await expect(page.locator("#ticket-task-add")).toBeFocused();
     await expect(page.locator("#ticket-task-add")).toBeInViewport();
     await page.goBack();
     await expect(page.locator("#editor-header-title")).toHaveText(ticket.title);

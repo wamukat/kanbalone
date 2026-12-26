@@ -18,7 +18,7 @@ async function groupFixture(page: Page, baseUrl: string, descriptionMarkdown = "
   return { board, group, parent };
 }
 
-test("Group keeps the List alignment and shows both ticket actions at the top left", async ({ page }) => {
+test("Group keeps the List alignment and puts ticket creation at the right", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { baseUrl, close } = await startTestApp(page);
   try {
@@ -26,6 +26,7 @@ test("Group keeps the List alignment and shows both ticket actions at the top le
     await page.goto(`${baseUrl}/boards/${board.id}/list`);
     await expect(page.locator(".list-ticket-link").first()).toBeVisible();
     const origin = await page.locator("#list-board").boundingBox();
+    const listCreate = (await page.locator("#list-create-ticket").boundingBox())!;
     const listTitle = await page.locator(".list-ticket-link").first().evaluate(e => {
       const style = getComputedStyle(e);
       return { fontSize: style.fontSize, fontWeight: style.fontWeight };
@@ -62,8 +63,13 @@ test("Group keeps the List alignment and shows both ticket actions at the top le
     expect(await title.boundingBox()).toEqual(rowBeforeHover);
     await create.focus();
     expect(await title.boundingBox()).toEqual(rowBeforeHover);
-    const toolbar = await page.locator(".group-ticket-toolbar").boundingBox();
-    expect((await add.boundingBox())!.x).toBeCloseTo(toolbar!.x, 1);
+    const toolbar = (await page.locator(".group-ticket-toolbar").boundingBox())!;
+    const result = (await page.locator(".group-result-count").boundingBox())!;
+    const createBox = (await create.boundingBox())!;
+    expect(result.x).toBeCloseTo(toolbar.x, 1);
+    expect(createBox.x + createBox.width).toBeCloseTo(toolbar.x + toolbar.width, 1);
+    expect(Math.abs((createBox.x + createBox.width) - (listCreate.x + listCreate.width))).toBeLessThanOrEqual(6);
+    expect((await add.boundingBox())!.x).toBeLessThan(createBox.x);
     await add.click();
     await expect(page.locator("#group-ticket-search")).toBeFocused();
     await page.locator("#group-ticket-search").fill("draft search");
@@ -83,8 +89,12 @@ test("Group keeps the List alignment and shows both ticket actions at the top le
     expect(await page.locator(".group-ticket-meta").first().evaluate(e => e.getBoundingClientRect().width)).toBe(72);
     await expect(add).toBeVisible();
     await expect(create).toBeVisible();
-    const mobileToolbar = await page.locator(".group-ticket-toolbar").boundingBox();
-    expect((await add.boundingBox())!.x).toBeCloseTo(mobileToolbar!.x, 1);
+    const mobileToolbar = (await page.locator(".group-ticket-toolbar").boundingBox())!;
+    for (const button of [add, create]) {
+      const bounds = (await button.boundingBox())!;
+      expect(bounds.x).toBeGreaterThanOrEqual(mobileToolbar.x);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(mobileToolbar.x + mobileToolbar.width);
+    }
 
   } finally { await close(); }
 });
@@ -193,7 +203,7 @@ test("Group header preserves view context and shares the List search", async ({ 
     await expect(page.locator("#board-title")).toHaveText(board.name);
     await expect(page.locator("#search-input")).toBeVisible();
     await expect(page.locator("#search-input")).toHaveValue("No match for this query");
-    await expect(page.locator("#group-board .ticket-filter-scope")).toHaveText("Search scope: A focused piece of work");
+    await expect(page.locator("#group-board .ticket-filter-scope")).toHaveAttribute("title", "Search scope: A focused piece of work");
     await expect(page.locator("[data-group-ticket]")).toHaveCount(0);
     await expect(page.locator(".group-empty")).toContainText("No matching tickets");
     expect(Math.abs((await page.locator("#group-board").boundingBox())!.y - listY)).toBeLessThanOrEqual(2);

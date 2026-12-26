@@ -140,7 +140,6 @@ export default {
   "All tags": "すべてのタグ",
   "All lanes": "すべてのレーン",
   "No boards yet": "ボードがありません",
-  "Use the + button in the sidebar to create your first board.": "サイドバーの＋から最初のボードを作成してください。",
   "Create your first board": "最初のボードを作成",
   "New board": "新しいボード",
   "Enter to create": "Enter で作成",

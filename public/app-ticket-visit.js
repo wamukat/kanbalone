@@ -123,7 +123,7 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
         break;
       }
       case "tasks":
-        reveal(section.querySelector("#ticket-tasks-heading"), section);
+        reveal(section.querySelector("#ticket-tasks-heading:not([hidden]), #ticket-task-add"), section);
         break;
       case "records":
         reveal(section.querySelector('[aria-selected="true"]'), section);
@@ -143,9 +143,9 @@ export function createTicketVisitModule({ dialog, normal, api, escapeHtml, showA
         syncUpdateNotice();
       });
     }
-    taskProgress.textContent = summary ? `${summary.done}/${summary.total}` : "";
-    taskProgress.hidden = !summary;
-    taskLink.setAttribute("aria-label", summary ? t("Tasks completed: {done} of {total}", summary) : t("Tasks"));
+    taskProgress.textContent = summary?.total ? `${summary.done}/${summary.total}` : "";
+    taskProgress.hidden = !summary?.total;
+    taskLink.setAttribute("aria-label", summary?.total ? t("Tasks completed: {done} of {total}", summary) : t("Tasks"));
   }
 
   function syncRelationLink(available) {

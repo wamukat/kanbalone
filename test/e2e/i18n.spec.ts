@@ -41,16 +41,12 @@ for (const locale of ["ja-JP", "en-US"]) {
     const newBoard = page.locator("#new-board-button");
     const name = page.locator("[data-board-create-input]");
     const guidance = japanese ? "最初のボードを作成" : "Create your first board";
-    const guidanceContent = () => newBoard.evaluate((button) => getComputedStyle(button, "::after").content);
+    const firstBoard = page.locator("#lane-board [data-create-first-board]");
     try {
       await page.goto(baseUrl);
       await expect(page.locator("html")).toHaveAttribute("lang", japanese ? "ja" : "en");
-      await expect(newBoard).toHaveClass(/is-empty-target/);
-      await expect(newBoard).toHaveAccessibleName(guidance);
-      await expect.poll(guidanceContent).toBe(JSON.stringify(guidance));
-      await expect(newBoard).toHaveCSS("animation-name", japanese ? "none" : "board-create-nudge");
-
-      await newBoard.click();
+      await expect(firstBoard).toHaveAccessibleName(guidance);
+      await firstBoard.click();
       await expect(name).toBeFocused();
       await expect(newBoard).toBeHidden();
       const hint = japanese ? "Enter で作成" : "Enter to create";
@@ -65,16 +61,17 @@ for (const locale of ["ja-JP", "en-US"]) {
       await name.press("Escape");
       await expect(name).toHaveCount(0);
       await expect(page.locator("#board-create-hint")).toHaveCount(0);
-      await expect.poll(guidanceContent).toBe(JSON.stringify(guidance));
+      await expect(firstBoard).toBeVisible();
+      await expect(firstBoard).toBeFocused();
 
       await newBoard.click();
       const boardName = "First board / 最初のボード";
       await name.fill(boardName);
       await name.press("Enter");
       await expect(page.locator(".board-button")).toHaveText(boardName);
+      await expect(page.locator(".board-button")).toHaveCSS("text-align", "left");
       await expect(page).toHaveURL(/\/boards\/\d+$/);
-      await expect(newBoard).not.toHaveClass(/is-empty-target/);
-      await expect.poll(guidanceContent).toBe("none");
+      await expect(firstBoard).toBeHidden();
       await expect(newBoard).toHaveAccessibleName(japanese ? "新しいボード" : "New board");
 
       const response = await page.request.get(`${baseUrl}/api/boards`);
@@ -83,7 +80,7 @@ for (const locale of ["ja-JP", "en-US"]) {
       expect(boards).toEqual([expect.objectContaining({ name: boardName })]);
       await page.reload();
       await expect(page.locator(".board-button")).toHaveText(boardName);
-      await expect.poll(guidanceContent).toBe("none");
+      await expect(firstBoard).toBeHidden();
     } finally { await close(); await context.close(); }
   });
 }
@@ -225,7 +222,8 @@ test("Japanese editor creates a ticket and persists its original content and API
     const { board, lanes } = await createBoard(page.request, baseUrl, { name: "日本語で作業", laneNames: ["Todo", "Review"] });
     await page.goto(`${baseUrl}/boards/${board.id}`);
     await page.locator(".add-ticket-button").first().click();
-    await expect(page.locator("#save-ticket-button")).toHaveText("保存");
+    await expect(page.locator("#save-ticket-button")).toHaveText("チケットを作成");
+    await expect(page.locator("#ticket-body")).toHaveAttribute("placeholder", "詳細を入力");
     await page.locator("#ticket-title").fill("Save / 保存 <&>");
     await page.locator("#ticket-body").fill("**Original** 日本語の本文");
     await page.locator("#ticket-priority").selectOption("3");
@@ -243,5 +241,9 @@ test("Japanese editor creates a ticket and persists its original content and API
     expect(saved.laneId).toBe(lanes[1].id);
     expect(saved.priority).toBe(3);
     expect(saved.isResolved).toBe(false);
+    await page.locator(".ticket-link").first().click();
+    await expect(page.locator("#ticket-task-add")).toHaveText("タスクを追加");
+    await page.getByRole("button", { name: "チケットを編集", exact: true }).click();
+    await expect(page.locator("#save-ticket-button")).toHaveText("保存");
   } finally { await close(); await context.close(); }
 });

@@ -68,13 +68,9 @@ export function createSidebarBoardsModule(ctx, options) {
       elements.boardList.append(createBoardInputRow());
     }
     elements.newBoardButton.hidden = state.isCreatingBoard;
-    const shouldGuideBoardCreate = !hasBoards && !state.isCreatingBoard;
-    elements.newBoardButton.classList.toggle("is-empty-target", shouldGuideBoardCreate);
-    elements.newBoardButton.title = shouldGuideBoardCreate ? tr("Create your first board") : tr("New board");
-    elements.newBoardButton.setAttribute(
-      "aria-label",
-      shouldGuideBoardCreate ? tr("Create your first board") : tr("New board"),
-    );
+    for (const button of elements.shell.querySelectorAll("[data-create-first-board]")) {
+      button.hidden = state.isCreatingBoard;
+    }
   }
 
   function createBoardInputRow() {
@@ -124,7 +120,9 @@ export function createSidebarBoardsModule(ctx, options) {
     }
   }
 
-  async function createBoard() {
+  let createTrigger = null;
+  function createBoard(trigger = elements.newBoardButton) {
+    createTrigger = trigger;
     state.isCreatingBoard = true;
     renderBoards();
     elements.boardList.querySelector("[data-board-create-input]")?.focus({ preventScroll: true });
@@ -142,6 +140,7 @@ export function createSidebarBoardsModule(ctx, options) {
     });
     ctx.saveBoardFilters?.();
     ctx.saveBoardViewMode?.();
+    createTrigger = null;
     state.isCreatingBoard = false;
     state.activeBoardId = created.board.id;
     ctx.restoreBoardViewMode?.(created.board.id);
@@ -157,7 +156,11 @@ export function createSidebarBoardsModule(ctx, options) {
     const hadFocus = document.activeElement?.matches("[data-board-create-input]");
     state.isCreatingBoard = false;
     renderBoards();
-    if (hadFocus) elements.newBoardButton.focus({ preventScroll: true });
+    if (hadFocus) {
+      const target = createTrigger?.getClientRects().length ? createTrigger : elements.newBoardButton;
+      target.focus({ preventScroll: true });
+    }
+    createTrigger = null;
   }
 
   function handleBoardListDragOver(event) {

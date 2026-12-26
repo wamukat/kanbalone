@@ -69,6 +69,7 @@ export function getAppElements() {
     ticketView: document.querySelector("#ticket-view"),
     editorDialogResizeHandle: document.querySelector("#editor-dialog-resize-handle"),
     editorForm: document.querySelector("#editor-form"),
+    saveTicketButton: document.querySelector("#save-ticket-button"),
     ticketViewMeta: document.querySelector("#ticket-view-meta"),
     ticketRemoteSummary: document.querySelector("#ticket-remote-summary"),
     ticketRelations: document.querySelector("#ticket-relations"),

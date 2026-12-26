@@ -279,6 +279,7 @@ export function createFiltersModule(ctx, options) {
     elements.resetFiltersButton.addEventListener("click", () => {
       closeBoardFilterPickers();
       resetBoardFilters();
+      elements.searchInput.focus({ preventScroll: true });
       saveBoardFilters();
       options.refreshBoardDetail().catch(error => options.showToast(error.message, "error"));
     });

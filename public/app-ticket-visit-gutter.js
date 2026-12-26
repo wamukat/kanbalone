@@ -267,7 +267,7 @@ export function createVisitGutter({ dialog, normal, displayedTicket, scroll, api
       }
       if (deleted.length) {
         add("removed", t(task ? "Tasks" : "Comments") + " · " + t("Deletion") + " (" + deleted.length + ")",
-          () => normal.querySelector(task ? "#ticket-tasks-heading" : "#comments-tab-button"), deleted, { badge: !bulk });
+          () => normal.querySelector(task ? "#ticket-tasks-heading:not([hidden]), #ticket-task-add" : "#comments-tab-button"), deleted, { badge: !bulk });
         rail.insertBefore(rail.lastElementChild, rail.children[first]);
       }
     }

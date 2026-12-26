@@ -146,8 +146,15 @@
   padding: var(--space-3) 32px 32px;
 }
 
+.flow-scroll:has(> .flow-graph-wide-titles) {
+  border: 0;
+  background: transparent;
+}
+
 .flow-graph-wide-titles {
-  width: min(100%, 34rem);
+  width: 100%;
+  padding: var(--space-2);
+  gap: var(--space-2);
   grid-template-columns: minmax(0, 1fr);
 }
 

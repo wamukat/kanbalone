@@ -2,6 +2,60 @@ import { expect, test } from "@playwright/test";
 
 import { closeTestApp, buildApp, createDbFile, getFreePort, path, startTestApp, createBoard, createTicket, updateTicket, showCurrentTicket } from "./helpers.js";
 
+test("empty detail presents direct add actions and persists the added content", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Empty details", laneNames: ["Todo"] });
+    const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Empty ticket" });
+    const url = `${baseUrl}/tickets/${ticket.id}`;
+    const api = `${baseUrl}/api/tickets/${ticket.id}`;
+    await page.goto(url);
+    await showCurrentTicket(page);
+    const addBody = page.getByRole("button", { name: "Add description", exact: true });
+    const addTask = page.getByRole("button", { name: "Add Task", exact: true });
+    const addComment = page.getByRole("button", { name: "Add Comment", exact: true });
+    await expect(addTask).toBeEnabled();
+    await expect(page.locator("#ticket-tasks-heading")).toBeHidden();
+    await expect(page.locator("#ticket-comments")).toBeHidden();
+    await expect(page.locator(".ticket-section-nav")).toBeHidden();
+    await expect(page.getByRole("button", { name: "Edit ticket", exact: true })).toBeVisible();
+
+    await addBody.press("Enter");
+    const description = page.locator("[data-detail-body-input]");
+    await expect(description).toBeFocused();
+    await description.press("Escape");
+    await expect(addBody).toBeFocused();
+    await addBody.press("Enter");
+    await description.fill("Saved description");
+    await description.press("Control+Enter");
+    await expect(page.getByRole("button", { name: "Edit body only", exact: true })).toBeVisible();
+    await expect(page.locator(".ticket-section-nav")).toBeVisible();
+
+    await addTask.click();
+    await page.locator("#ticket-task-body").fill("Saved Task");
+    await page.locator("#ticket-task-save").click();
+    await expect(page.locator("#ticket-task-list")).toContainText("Saved Task");
+    await addComment.click();
+    await page.locator("#comment-body").fill("Saved comment");
+    await page.locator("#save-comment-button").click();
+    await expect(page.locator("#ticket-comments")).toContainText("Saved comment");
+    expect(await (await page.request.get(api)).json()).toMatchObject({
+      bodyMarkdown: "Saved description",
+      comments: [{ bodyMarkdown: "Saved comment" }],
+    });
+    expect(await (await page.request.get(api + "/tasks")).json()).toMatchObject({ tasks: [{ bodyMarkdown: "Saved Task" }] });
+
+    await page.reload();
+    await showCurrentTicket(page);
+    await expect(page.locator("#ticket-view-body")).toContainText("Saved description");
+    await expect(page.locator("#ticket-task-list")).toContainText("Saved Task");
+    await expect(page.locator("#ticket-comments")).toContainText("Saved comment");
+  } finally {
+    await close();
+  }
+});
+
 test("ticket detail dialog closes with Escape and backdrop click", async ({ page }) => {
   const app = buildApp({
     dbFile: createDbFile(),

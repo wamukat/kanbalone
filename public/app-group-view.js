@@ -253,18 +253,19 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
   function groupList() {
     const visible = groups.filter((g) => all || g.isActive);
     const ungroupedChoice = ungroupedTicketCount
-      ? `<button type="button" class="ghost group-choice ${showUngrouped ? "selected" : ""}" data-select-group="ungrouped" aria-current="${showUngrouped}"><span class="group-choice-name">${tr("No Group")}</span><small>${ungroupedCount}</small></button>`
+      ? `<button type="button" class="ghost group-choice ${showUngrouped ? "selected" : ""}" data-select-group="ungrouped" aria-current="${showUngrouped}"><span class="group-choice-name">${tr("No Group")}</span>${showUngrouped ? "" : `<small>${ungroupedCount}</small>`}</button>`
       : "";
     const choices = visible.map(groupChoice).join("") + ungroupedChoice;
     return [
       `<div class="group-list-panel"><div class="group-list-heading"><h3>${tr("Groups")}</h3></div>`,
-      `<div class="group-list-controls"><div class="filter-toggle" aria-label="${tr("Group visibility")}">`,
-      `<button data-group-action="active" class="${!all ? "active" : ""}">${tr("Active")}</button>`,
-      `<button data-group-action="all" class="${all ? "active" : ""}">${tr("All")}</button></div>`,
-      sortButtons(sort),
-      "</div>",
+      groups.length ? [
+        `<div class="group-list-controls"><div class="filter-toggle" aria-label="${tr("Group visibility")}">`,
+        `<button data-group-action="active" class="${!all ? "active" : ""}">${tr("Active")}</button>`,
+        `<button data-group-action="all" class="${all ? "active" : ""}">${tr("All")}</button></div>`,
+        sortButtons(sort),
+        "</div>",
+      ].join("") : "",
       `<div class="group-choices">${choices || (groups.length ? `<p class="muted">${tr("No active Groups. No Groups have open tickets in the progress scope.")}</p><button class="ghost group-text-action" data-group-action="all">${tr("Show all Groups")}</button>` : "")}</div>`,
-      firstGroup && !creating ? `<p class="group-first-use muted">${tr("Create a Group to organize tickets.")}</p>` : "",
       groupCreateForm(),
       "</div>",
     ].join("");
@@ -307,36 +308,42 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
   }
 
   const createTicket = renderCreateTicketButton('data-group-action="new-ticket"');
+  const scopeTotal = showArchived ? tickets.length : tickets.filter(ticket => !ticket.isArchived).length;
   const matchedArchives = matchingIds ? tickets.filter(ticket => ticket.isArchived && matchingIds.has(ticket.id)).length : 0;
   const resultsLabel = filterStatus === "ready" && matchingIds && (selected || showUngrouped)
-    ? [
+    ? (hasFilters ? [
       tr("{count} matching", { count: matchingIds.size })
         + (matchedArchives ? ` ${tr("({count} archived)", { count: matchedArchives })}` : "")
         + (referenceCount ? ` + ${tr(referenceCount === 1 ? "1 reference parent" : "{count} reference parents", { count: referenceCount })}` : ""),
-      tr("{count} searchable", { count: showArchived ? tickets.length : tickets.filter(ticket => !ticket.isArchived).length }),
-    ].join(" · ")
+      tr("{count} searchable", { count: scopeTotal }),
+    ].join(" · ") : tr(matchingIds.size === 1 ? "1 ticket" : "{count} tickets", { count: matchingIds.size }))
     : "";
   const resultCount = resultsLabel
-    ? `<p class="muted group-result-count" role="status" title="${esc(resultsLabel)}&#10;${esc(tr("The search population includes tickets in this scope before filtering. It includes archived tickets when they are shown."))}">${esc(resultsLabel)}</p>`
+    ? `<p class="ticket-result-count group-result-count" role="status" title="${esc(resultsLabel)}${hasFilters ? `&#10;${esc(tr("The search population includes tickets in this scope before filtering. It includes archived tickets when they are shown."))}` : ""}">${esc(resultsLabel)}</p>`
     : "";
-  const resultStatus = filterStatus === "ready" ? resultCount : `<p class="muted group-result-count" data-group-load-status role="status">${tr(
+  const resultStatus = filterStatus === "ready" ? resultCount : `<p class="ticket-result-count group-result-count" data-group-load-status role="status">${tr(
     filterStatus === "loading" ? "Loading tickets..." : "Could not load tickets",
   )}${matchingIds?.size ? ` · ${tr("Showing previous results")}` : ""}</p>`;
-  const scopeLabel = selected ? tr("Search scope: {name}", { name: selected.name }) : tr("Search scope: no Group");
-  const scope = `<span class="ticket-filter-scope muted" title="${esc(scopeLabel)}">${esc(scopeLabel)}</span>`;
+  const scopeLabel = tr(selected ? "Search scope: selected Group" : "Search scope: no Group");
+  const scopeTitle = selected ? tr("Search scope: {name}", { name: selected.name }) : scopeLabel;
+  const scope = selected || hasFilters
+    ? `<span class="ticket-filter-scope muted" title="${esc(scopeTitle)}">${esc(scopeLabel)}</span>`
+    : "";
+  const addTickets = selected
+    ? `<button type="button" class="ghost ticket-toolbar-action" data-group-action="add">${icon("list-plus")}<span>${esc(tr("Add existing tickets"))}</span></button>`
+    : "";
+  const toolbar = `<div class="ticket-results-toolbar group-ticket-toolbar">${resultStatus}${scope}${addTickets}${createTicket}</div>`;
   const header = selected ? [
     groupHeading(selected),
     description(),
-    '<div class="group-ticket-toolbar">',
-    `<button type="button" class="ghost ticket-toolbar-action" data-group-action="add">${icon("list-plus")}<span>${esc(tr("Add existing tickets"))}</span></button>`,
-    `${createTicket}${resultStatus}${scope}</div>`,
+    toolbar,
     !selected.isActive
       ? `<p class="muted">${tr("This Group has no open tickets in the progress scope.")}</p>`
       : "",
     adding ? addForm() : "",
   ].join("") : showUngrouped ? [
-    `<div class="group-detail-heading"><h3>${tr("No Group")}</h3><span class="muted group-ticket-count">${ungroupedCount}</span></div>`,
-    `<div class="group-ticket-toolbar">${createTicket}${resultStatus}${scope}</div>`,
+    `<div class="group-detail-heading"><h3>${tr("No Group")}</h3></div>`,
+    toolbar,
   ].join("") : resultStatus;
   const families = includeTickets && (selected || showUngrouped) ? ticketFamilies() : null;
   /** @type {import("./app-group-types.js").GroupTicketWindowModel | null} */ let ticketWindow = null;

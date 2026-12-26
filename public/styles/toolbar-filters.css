@@ -40,6 +40,22 @@
   font-size: var(--font-size-meta);
 }
 
+.ticket-results-toolbar {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-height: var(--control-height-compact);
+}
+
+.ticket-results-toolbar:not(:has(> .ticket-filter-scope)) > .ticket-create-action {
+  margin-inline-start: auto;
+}
+
+.ticket-result-count {
+  color: var(--muted);
+  font-size: var(--font-size-label);
+}
+
 .toolbar-search {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

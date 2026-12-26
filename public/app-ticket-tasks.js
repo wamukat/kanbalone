@@ -65,6 +65,7 @@ export function createTicketTasks(host, ctx) {
     <p id="ticket-task-empty" class="muted" hidden></p>
   `;
   const add = /** @type {HTMLButtonElement} */ (host.querySelector("#ticket-task-add"));
+  const heading = /** @type {HTMLElement} */ (host.querySelector("#ticket-tasks-heading"));
   const search = /** @type {HTMLButtonElement} */ (host.querySelector("#ticket-task-search"));
   const query = /** @type {HTMLInputElement} */ (host.querySelector("#ticket-task-query"));
   const openOnly = /** @type {HTMLButtonElement} */ (host.querySelector("#ticket-task-open-only"));
@@ -104,6 +105,9 @@ export function createTicketTasks(host, ctx) {
   function renderControls(session) {
     const { busy, draft } = session;
     add.disabled = busy || !session.loaded;
+    const emptyTasks = session.loaded && !session.tasks.length && !draft && !session.error;
+    if (emptyTasks && document.activeElement === heading) add.focus({ preventScroll: true });
+    heading.hidden = emptyTasks;
     form.hidden = !draft;
     add.setAttribute("aria-expanded", String(draft?.number === null));
     body.readOnly = busy;
