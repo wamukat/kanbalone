@@ -4,12 +4,13 @@ Find your running version at the bottom of the sidebar or in the `version` field
 
 ## Choose your upgrade path
 
-This guide covers **stable releases through v1.12.1**. The newest releases appear first. Select rows where the version on the right is **newer than your current version and no later than your target**. The last two rows cover ranges. If a range overlaps your upgrade, open its link and apply the same rule to the individual releases.
+This guide covers **stable releases through v1.13.0**. The newest releases appear first. Select rows where the version on the right is **newer than your current version and no later than your target**. The last two rows cover ranges. If a range overlaps your upgrade, open its link and apply the same rule to the individual releases.
 
 Then follow the [common steps](#upgrade-steps). When crossing several versions, test the upgrade on a restored copy first.
 
 | From → To | What to check |
 | --- | --- |
+| v1.12.1 → v1.13.0 | Startup creates Activity indexes automatically. No manual migration is needed. |
 | v1.12.0 → v1.12.1 | Follow the common steps. No additional migration is needed. |
 | v1.11.1 → v1.12.0 | No data migration. Choose the destination lane explicitly for bulk moves across boards. |
 | v1.11.0 → v1.11.1 | [Saved lists open as inboxes](#upgrade-v1-11). Verify the sort order. |
