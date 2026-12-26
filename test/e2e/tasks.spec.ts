@@ -238,7 +238,10 @@ test("Task body opens its inline editor without intercepting Markdown content or
 
     await preview.getByRole("link", { name: "Tasks heading" }).click();
     await expect(page).toHaveURL(/#ticket-tasks-heading$/);
-    await preview.getByRole("img", { name: "Example" }).click();
+    await preview.getByRole("button", { name: "Enlarge image — Example" }).click();
+    await expect(page.locator(".ticket-lightbox img")).toHaveAttribute("src", url);
+    await expect(page.locator(".ticket-lightbox output")).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await expect(inlineBody).toHaveCount(0);
     const plain = preview.getByText("Click this plain paragraph to edit.", { exact: true });
     const box = (await plain.boundingBox())!;
