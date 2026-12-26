@@ -37,7 +37,7 @@ The list is newest first, with higher activity IDs first when timestamps match. 
 
 Use `GET /api/tickets/6/activity?compact=true` to omit large recorded text from the list. When `details.bodyDetailsDeferred` is true, read the full entry from `GET /api/tickets/6/activity/:activityId` using its returned ID.
 
-New `task_created` entries keep the original Task text in `details.bodyMarkdown` on the full entry. Compact entries retain `details.bodyExcerpt` and set `details.bodyDetailsDeferred` when the original text can be retrieved. When the excerpt was shortened or flattened from multiple lines, `details.bodyExcerptShortened` is true. Older creation entries can contain only an excerpt.
+New `ticket_created` and `task_created` entries with text keep the original body in `details.bodyMarkdown` on the full entry. Compact entries retain `details.bodyExcerpt` and set `details.bodyDetailsDeferred` when the original text can be retrieved. When the excerpt was shortened or flattened from multiple lines, `details.bodyExcerptShortened` is true. Earlier ticket creation entries may lack a recorded body, and older Task creation entries may contain only an excerpt.
 
 ## Compare ticket views
 

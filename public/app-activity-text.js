@@ -5,11 +5,13 @@ import { icon } from "./icons.js";
 const excerptLimit = 160;
 
 function textPreview(entry) {
-  const kind = entry.action === "comment_added" ? "comment" : entry.action === "task_created" ? "task" : null;
+  const kind = entry.action === "comment_added" ? "comment" :
+    entry.action === "task_created" ? "task" : entry.action === "ticket_created" ? "creation" : null;
   if (!kind) return null;
   const recorded = entry.details?.bodyMarkdown;
   const text = typeof recorded === "string" ? recorded : null;
   const deferred = entry.details?.bodyDetailsDeferred === true;
+  if (kind === "creation" && !deferred && text === null) return null;
   const source = text ?? entry.details?.bodyExcerpt;
   if (typeof source !== "string" || !source.trim()) return null;
   const chars = [...source];

@@ -119,10 +119,14 @@ export function renderHistoryDetails(entry, currentComments, escape) {
 
   const deferred = details.bodyDetailsDeferred === true;
   const recordedBody = readRecordedText(entry);
+  if (action === "ticket_created" && (deferred || recordedBody) && isText(details.bodyExcerpt)) {
+    content.push(`<div class="activity-change-line activity-text-excerpt">${escape(details.bodyExcerpt)}</div>`);
+  }
   if (deferred || recordedBody) {
     const label = action === "comment_deleted" || action === "task_deleted" ? t("Show deleted text") :
       action === "comment_added" || action === "comment_imported" ? t("Show recorded comment text") :
-      action === "task_created" ? t("Show recorded task text") : t("Show text change");
+      action === "task_created" ? t("Show recorded task text") :
+      action === "ticket_created" ? t("Show recorded ticket body") : t("Show text change");
     const id = isId(entry.id) ? entry.id : "";
     content.push(`<details class="activity-text-details"${deferred && id ? ` data-activity-detail-id="${id}"` : ""}>
       <summary>${label}</summary>
@@ -184,6 +188,9 @@ export function readRecordedText(entry) {
   }
   if (isText(details.deletedBodyMarkdown)) return { deleted: details.deletedBodyMarkdown };
   if ((commentActions[entry.action] || entry.action === "task_created") && isText(details.bodyMarkdown)) {
+    return { recorded: details.bodyMarkdown };
+  }
+  if (entry.action === "ticket_created" && isText(details.bodyMarkdown) && details.bodyMarkdown.trim()) {
     return { recorded: details.bodyMarkdown };
   }
   return null;

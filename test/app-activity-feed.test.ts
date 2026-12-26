@@ -118,3 +118,71 @@ test("activity uses an exclusive timestamp and ID cursor across ties and newer i
     assert.equal((await app.inject("/api/activity?" + query)).statusCode, 400, query);
   }
 });
+
+test("ticket creation retains the initial Markdown without returning it in compact feeds", async t => {
+  const dbFile = createDbFile();
+  const app = buildApp({ dbFile, remoteAdapters: {}, remoteCredentialProviders: [], remoteCredentialScopes: [] });
+  t.after(async () => {
+    await app.close();
+    fs.rmSync(path.dirname(dbFile), { recursive: true, force: true });
+  });
+  const boardResponse = await app.inject({
+    method: "POST", url: "/api/boards", payload: { name: "Creation fixtures", laneNames: ["Todo"] },
+  });
+  assert.equal(boardResponse.statusCode, 201);
+  const { board, lanes } = boardResponse.json<BoardDetailView>();
+  const create = async (title: string, bodyMarkdown: string) => {
+    const result = await app.inject({
+      method: "POST", url: `/api/boards/${board.id}/tickets`, payload: { laneId: lanes[0].id, title, bodyMarkdown },
+    });
+    assert.equal(result.statusCode, 201);
+    return result.json<TicketView>().id;
+  };
+  const original = "  **Initial**\n\n" + "長".repeat(4_000) + "\nInitial ending.  ";
+  const id = await create("Recorded body", original);
+  const blank = await create("No body", " \n ");
+  const legacy = await create("Older body", "A body on the ticket");
+  const sqlite = new Database(dbFile);
+  try {
+    sqlite.prepare(`
+      UPDATE activity_logs SET details_json = json_remove(details_json, '$.bodyMarkdown', '$.bodyExcerpt', '$.bodyExcerptShortened')
+      WHERE subject_ticket_id = ? AND action = 'ticket_created'
+    `).run(legacy);
+  } finally {
+    sqlite.close();
+  }
+  const ticket = `/api/tickets/${id}`;
+  assert.equal((await app.inject({ method: "PATCH", url: ticket, payload: { bodyMarkdown: "Edited later." } })).statusCode, 200);
+  assert.equal((await app.inject({ method: "DELETE", url: ticket })).statusCode, 204);
+
+  const read = async (url: string) => {
+    const result = await app.inject(url);
+    assert.equal(result.statusCode, 200);
+    return result.json<ActivityPage>().activity;
+  };
+  const global = await read("/api/activity");
+  const creation = (activity: ActivityLogView[], ticketId: number) => activity.find(entry =>
+    entry.action === "ticket_created" && entry.subjectTicketId === ticketId);
+  const globalCreation = creation(global, id);
+  assert.ok(globalCreation);
+  const ticketCreation = creation(await read(ticket + "/activity?compact=true"), id);
+  assert.ok(ticketCreation);
+  assert.deepEqual(ticketCreation.details, globalCreation.details);
+  assert.equal(globalCreation.details.bodyDetailsDeferred, true);
+  assert.equal(globalCreation.details.bodyExcerptShortened, true);
+  assert.equal(globalCreation.details.bodyExcerpt, "**Initial** " + "長".repeat(147) + "…");
+  assert.equal(globalCreation.details.title, "Recorded body");
+  assert.equal(globalCreation.details.changeVersion, 1);
+  assert.equal(globalCreation.details.bodyMarkdown, undefined);
+  assert.doesNotMatch(JSON.stringify(globalCreation.details), /Initial ending\./);
+  for (const other of [blank, legacy]) {
+    const details = creation(global, other)?.details;
+    assert.ok(details);
+    for (const key of ["bodyMarkdown", "bodyExcerpt", "bodyDetailsDeferred"]) assert.equal(Object.hasOwn(details, key), false);
+  }
+
+  const retained = await app.inject(ticket + "/activity/" + globalCreation.id);
+  assert.equal(retained.statusCode, 200);
+  assert.equal(retained.json<ActivityLogView>().details.bodyMarkdown, original);
+  assert.equal(retained.json<ActivityLogView>().ticketId, null);
+});

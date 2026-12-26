@@ -37,7 +37,7 @@ curl -s http://127.0.0.1:3000/api/tickets/6/activity
 
 一覧から大きい本文を省くには `GET /api/tickets/6/activity?compact=true` を使います。`details.bodyDetailsDeferred` がtrueなら、返された履歴IDを指定した `GET /api/tickets/6/activity/:activityId` で全文を取得できます。
 
-新しい `task_created` の履歴では、作成時のTask本文が個別取得の `details.bodyMarkdown` に入ります。コンパクトな一覧には `details.bodyExcerpt` が残り、個別取得で全文を読める場合は `details.bodyDetailsDeferred` がtrueになります。抜粋が短縮されていたり、複数行が1行に整形されていたりする場合は `details.bodyExcerptShortened` がtrueです。古い作成履歴には抜粋だけが残っているものがあります。
+本文がある新しい `ticket_created` と `task_created` の履歴では、作成時の本文が個別取得の `details.bodyMarkdown` に入ります。コンパクトな一覧には `details.bodyExcerpt` が残り、個別取得で全文を読める場合は `details.bodyDetailsDeferred` がtrueになります。抜粋が短縮されていたり、複数行が1行に整形されていたりする場合は `details.bodyExcerptShortened` がtrueです。古いチケット作成履歴には本文が記録されていない場合があり、古いTask作成履歴には抜粋だけが残っている場合があります。
 
 ## チケットの表示時点を比較する
 

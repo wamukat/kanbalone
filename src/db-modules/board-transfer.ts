@@ -4,6 +4,7 @@ import { assertLaneSettings, createMigratedCompletionLane } from "./lane-complet
 import { saveArchiveOrigin } from "./archive-origin.js";
 import { nextTicketPosition } from "./ordering.js";
 import { recordTicketContentActivity } from "./ticket-content-activity.js";
+import { recordedActivityBody } from "./activity-log.js";
 import { OperationError } from "./operation-error.js";
 import { PortableImportError } from "./portable-import-error.js";
 import { requireValidUpdater } from "../operation-updater.js";
@@ -397,13 +398,17 @@ export function importBoardPayload(
 
 function importArchivedTicket(sqlite: Database.Database, boardId: Id, laneId: Id | null, ticket: BoardExport["tickets"][number], tagIds: Id[]) {
   const now = new Date().toISOString();
+  const bodyMarkdown = ticket.bodyMarkdown ?? "";
   const id = Number(sqlite.prepare(`INSERT INTO tickets (board_id, lane_id, title, body_markdown, is_resolved, is_archived,
     priority, position, created_at, updated_at, archive_origin) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`)
-    .run(boardId, laneId, ticket.title, ticket.bodyMarkdown ?? "", Number(ticket.isResolved), ticket.priority ?? 2,
+    .run(boardId, laneId, ticket.title, bodyMarkdown, Number(ticket.isResolved), ticket.priority ?? 2,
       laneId === null ? ticket.position : nextTicketPosition(sqlite, laneId), now, now,
       JSON.stringify(ticket.archiveOrigin)).lastInsertRowid);
   replaceTicketTags(sqlite, id, tagIds);
   recordTicketContentActivity(sqlite, id, now);
-  addActivity(sqlite, { boardId, ticketId: id, action: "ticket_created", message: "Ticket created", createdAt: now });
+  addActivity(sqlite, {
+    boardId, ticketId: id, action: "ticket_created", message: "Ticket created", createdAt: now,
+    details: recordedActivityBody(bodyMarkdown),
+  });
   return { id, isResolved: ticket.isResolved };
 }

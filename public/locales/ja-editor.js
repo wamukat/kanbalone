@@ -430,6 +430,7 @@ export default {
   "Show deleted text": "削除時の内容を見る",
   "Show recorded comment text": "記録されたコメントを読む",
   "Show recorded task text": "記録されたタスク本文を読む",
+  "Show recorded ticket body": "記録されたチケット本文を読む",
   "Show text change": "本文の変更を見る",
   "Loading recorded text...": "記録された本文を読み込み中…",
   "Could not load recorded text. Close and reopen to retry.": "記録された本文を取得できませんでした。閉じて開き直すと再試行できます。",

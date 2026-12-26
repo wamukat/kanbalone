@@ -4,6 +4,7 @@ import { renderMarkdown } from "../markdown.js";
 import { checkIfMatch, requireVersionCondition, type IfMatch } from "../conditional-request.js";
 import type { Id, TicketTask, TicketTaskCounts, TicketTaskRecord, TicketTaskState } from "../types.js";
 import { addActivity } from "./ticket-writes.js";
+import { activityBodyPreview, recordedActivityBody } from "./activity-log.js";
 
 export const maxTaskBodyLength = 100_000;
 const maxInteger = Number.MAX_SAFE_INTEGER;
@@ -101,14 +102,10 @@ function taskActivity(
   sqlite: Database.Database, boardId: Id, ticketId: Id, task: TicketTaskRecord, now: string,
   action: "task_created" | "task_updated" | "task_deleted", previous?: TicketTaskRecord,
 ): void {
-  const text = [...task.bodyMarkdown.trim().replace(/\s+/gu, " ")];
-  const bodyExcerpt = text.length > 160 ? text.slice(0, 159).join("") + "…" : text.join("");
   const operation = action === "task_created" ? "Created" : action === "task_updated" ? "Updated" : "Deleted";
-  const details: Record<string, unknown> = { taskNumber: task.number, bodyExcerpt, done: task.done };
-  if (action === "task_created") {
-    details.bodyMarkdown = task.bodyMarkdown;
-    if (text.length > 160 || /[\r\n]/.test(task.bodyMarkdown)) details.bodyExcerptShortened = true;
-  }
+  const body = action === "task_created" ? recordedActivityBody(task.bodyMarkdown)
+    : { bodyExcerpt: activityBodyPreview(task.bodyMarkdown).bodyExcerpt };
+  const details: Record<string, unknown> = { taskNumber: task.number, ...body, done: task.done };
   if (previous) {
     const bodyChanged = previous.bodyMarkdown !== task.bodyMarkdown;
     Object.assign(details, { bodyChanged, previousDone: previous.done });

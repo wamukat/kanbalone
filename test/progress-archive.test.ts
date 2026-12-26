@@ -295,8 +295,8 @@ test("restoring removes a mismatched parent edge and retains the valid child edg
 
 test("format 6 retains archive origins, exclusion, Tasks, implementation records and images while remapping current relationships", async t => {
   const { db, dbFile, boardId, todo, backlog, done, group, create } = fixture(t);
-  const blocker = create("Checked", { laneId: done.id });
-  const archived = create("Waiting", { blockerIds: [blocker.id], parentTicketId: blocker.id });
+  const blocker = create("Checked", { laneId: done.id, bodyMarkdown: "Checked source" });
+  const archived = create("Waiting", { blockerIds: [blocker.id], parentTicketId: blocker.id, bodyMarkdown: "Old source" });
   db.updateTicket(archived.id, { isArchived: true });
   db.deleteLane(todo.id);
   const tag = db.getCompletionLaneSettings(boardId, "progress-excluded").etag;
@@ -309,6 +309,7 @@ test("format 6 retains archive origins, exclusion, Tasks, implementation records
   const upload = await app.inject({ method: "POST", url: "/api/attachments", headers: { "content-type": "image/png" }, payload: png });
   assert.equal(upload.statusCode, 201, upload.body);
   const imageUrl = upload.json().url as string;
+  db.updateTicket(archived.id, { bodyMarkdown: `Imported context\n\n![Archived source](${imageUrl})` });
   const patch = "--- a/example.txt\n+++ b/example.txt\n@@ -1 +1 @@\n-old\n+new\n";
   const post = await app.inject({
     method: "POST", url: `/api/tickets/${archived.id}/implementation-records`,
@@ -330,6 +331,14 @@ test("format 6 retains archive origins, exclusion, Tasks, implementation records
   assert.equal(archivedCopy.parentTicketId, blockerCopy.id);
   assert.equal(imported.lanes.find(lane => lane.name === backlog.name)?.isProgressExcludedLane, true);
   assert.equal(archivedCopy.doneTaskCount, 1);
+  for (const copy of [archivedCopy, blockerCopy]) {
+    const creation = db.listActivity(copy.id).filter(entry => entry.action === "ticket_created");
+    assert.equal(creation.length, 1);
+    assert.equal(creation[0].details.bodyMarkdown, copy.bodyMarkdown);
+    const compact = db.listActivity(copy.id, true).find(entry => entry.id === creation[0].id);
+    assert.equal(compact?.details.bodyDetailsDeferred, true);
+    assert.equal(compact?.details.bodyMarkdown, undefined);
+  }
   const reexport = db.exportBoard(imported.board.id);
   assert.equal(reexport.formatVersion, 6);
   assert.deepEqual(reexport.attachments, payload.attachments);
