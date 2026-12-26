@@ -78,6 +78,8 @@ Open **Activity** in the sidebar to see ticket operations across all boards, new
 
 Operations by the same operator on the same ticket are listed together when they fall within 60 seconds of the newest operation in that row.
 
+Comment additions show a one-line preview. For longer comments, choose **Full text** to read the original comment directly in Activity.
+
 Combine **Board** and **Operator** to narrow the list. To see what an AI assistant did while you were away, choose the name it used for its updates. The operator name comes from the recorded operation and does not verify identity.
 
 Open a ticket to inspect its details, then close it to return to the list. When a ticket moves between boards, earlier operations stay with the original board.

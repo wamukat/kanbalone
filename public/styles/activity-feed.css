@@ -164,6 +164,66 @@
   list-style: none;
 }
 
+.activity-feed-action:has(> .activity-feed-comment) {
+  align-items: flex-start;
+}
+
+.activity-feed-comment {
+  flex: 1;
+  min-width: 0;
+}
+
+.activity-feed-comment-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  flex-wrap: wrap;
+  min-height: 27px;
+}
+
+.activity-feed-comment-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
+  min-height: 24px;
+  border-color: transparent;
+  color: var(--accent);
+  font-size: var(--font-size-label);
+}
+
+.activity-feed-comment-toggle .icon {
+  width: var(--icon-size-small);
+  height: var(--icon-size-small);
+  transform: rotate(90deg);
+}
+
+.activity-feed-comment-toggle[aria-expanded="true"] .icon {
+  transform: rotate(-90deg);
+}
+
+.activity-feed-comment-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--font-size-meta);
+}
+
+.activity-feed-comment[data-expanded="false"]:has(.activity-feed-comment-toggle:not([hidden])) .activity-feed-comment-text {
+  cursor: pointer;
+}
+
+.activity-feed-comment[data-expanded="true"] .activity-feed-comment-text {
+  margin-block-start: var(--space-1);
+  padding-inline-start: var(--space-2);
+  border-inline-start: 2px solid var(--accent);
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .activity-glyph {
   display: inline-grid;
   place-items: center;

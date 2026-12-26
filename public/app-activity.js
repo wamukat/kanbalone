@@ -1,4 +1,5 @@
 import { getLocale, t } from "./app-i18n.js";
+import { createActivityComments } from "./app-activity-comments.js";
 import { activityLaneChange, activityMessage } from "./app-ticket-history.js";
 import { icon } from "./icons.js";
 
@@ -73,6 +74,7 @@ export function createActivity(ctx) {
   const more = panel.querySelector("#activity-more");
   const nav = document.querySelector("#activity-nav-link");
   const back = document.querySelector("#return-activity");
+  const comments = createActivityComments({ api, rows, escapeHtml: esc });
   let path = "";
   let boardId = "";
   let updater = "";
@@ -106,9 +108,10 @@ export function createActivity(ctx) {
     const description = laneChange
       ? `<span>${esc(laneChange[0])}</span>${icon("arrow-right")}<span class="visually-hidden"> → </span><span>${esc(laneChange[1])}</span>`
       : esc(activityMessage(entry));
+    const label = `${description}${showBoard ? ` <bdi class="muted">(${esc(entry.boardName)})</bdi>` : ""}`;
     return `<li class="activity-feed-action" data-activity-operation="${entry.id}" tabindex="-1">
       <span class="activity-glyph" data-glyph="${glyph}">${icon(glyph)}</span>
-      <span class="activity-feed-description">${description}${showBoard ? ` <bdi class="muted">(${esc(entry.boardName)})</bdi>` : ""}</span>
+      ${comments.render(entry, label) ?? `<span class="activity-feed-description">${label}</span>`}
     </li>`;
   }
 
@@ -129,6 +132,7 @@ export function createActivity(ctx) {
   }
 
   function renderRows() {
+    const focusedComment = comments.focusedId;
     rowByOperation.clear();
     if (!entries.length) {
       rows.replaceChildren();
@@ -162,6 +166,8 @@ export function createActivity(ctx) {
         <th scope="col">${t("Action taken")}</th><th scope="col">${t("Ticket")}</th>
         ${boardId ? "" : `<th scope="col">${t("Board")}</th>`}
       </tr></thead>${body}</tbody></table></div>`;
+    comments.measure();
+    if (focusedComment) comments.focus(focusedComment);
   }
 
   function operationLink(id) {
@@ -222,6 +228,7 @@ export function createActivity(ctx) {
     if (path === nextPath && !refresh) return;
     if (!path) ctx.begin();
     path = nextPath;
+    comments.reset();
     origin = null;
     const params = new URL(nextPath, location.origin).searchParams;
     const selectedBoard = params.get("boardId");
@@ -251,6 +258,7 @@ export function createActivity(ctx) {
     origin = null;
     entries = [];
     updaters = [];
+    comments.reset();
     rowByOperation.clear();
     rows.replaceChildren();
     panel.hidden = true;
@@ -291,6 +299,8 @@ export function createActivity(ctx) {
       if (entries.length <= before) break;
     }
     if (!isCurrent()) return;
+    await comments.restore(position?.expandedComments, entries);
+    if (!isCurrent()) return;
     const link = operationLink(rowId);
     if (link && Number.isFinite(position?.top)) panel.scrollTop += link.getBoundingClientRect().top - position.top;
     else if (Number.isFinite(position?.scroll)) panel.scrollTop = position.scroll;
@@ -307,6 +317,7 @@ export function createActivity(ctx) {
   }
 
   for (const select of [boardSelect, updaterSelect]) select.addEventListener("change", filter);
+  rows.addEventListener("click", event => comments.handleClick(event, entries));
   panel.addEventListener("click", event => {
     const link = event.target.closest("[data-activity-ticket]");
     if (!link || !isPlainLinkClick(event)) return;
@@ -326,6 +337,7 @@ export function createActivity(ctx) {
     focusHeading: () => heading.focus({ preventScroll: true }),
     get position() {
       return { loaded: entries.length, scroll: origin?.scroll ?? panel.scrollTop, top: origin?.top,
+        expandedComments: comments.expandedIds,
         createdAt: entries.find(entry => entry.id === origin?.id)?.createdAt };
     },
     restoreOrigin,
