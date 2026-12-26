@@ -291,7 +291,9 @@ export function importBoardPayload(
     });
 
     const sortedTickets = sortPortableItems(payload.tickets, (a, b) => a.position - b.position || a.id - b.id);
-    sortedTickets.forEach((ticket) => {
+    sortedTickets.forEach((source) => {
+      // Legacy exports allow numeric zero. Store the same text in the ticket and its creation history.
+      const ticket = typeof source.bodyMarkdown === "number" ? { ...source, bodyMarkdown: String(source.bodyMarkdown) } : source;
       const sourceLane = payload.lanes.find(lane => lane.id === ticket.laneId);
       const archivedSnapshot = version === 6 && ticket.isArchived;
       if (!sourceLane && !(archivedSnapshot && ticket.laneId === null)) {

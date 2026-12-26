@@ -231,7 +231,19 @@ test("portable import retains media and size failures and historic accepted inpu
   assert.equal(Number(imported.tickets[0].title), 17);
   assert.equal(imported.tickets[0].bodyMarkdown, "");
   assert.deepEqual(imported.tickets[0].comments, []);
-  assert.match(imported.tickets[1].bodyMarkdown, /^0(?:\.0+)?$/);
+  const creationBody = f.sqlite.prepare("SELECT json_extract(details_json, '$.bodyMarkdown') FROM activity_logs WHERE ticket_id = ? AND action = 'ticket_created'").pluck();
+  assert.equal(imported.tickets[1].bodyMarkdown, "0");
+  assert.equal(creationBody.get(imported.tickets[1].id), "0");
+  const archived = {
+    ...source.tickets[0], bodyMarkdown: 0, isArchived: true, isResolved: false,
+    archiveOrigin: { lane: null, group: null, parentTicketId: null, childTicketIds: [], blockerIds: [], blockedTicketIds: [], relatedIds: [] },
+  };
+  const archive = (await f.request({ ...source, formatVersion: 6, tickets: [archived] }, 201)).json<BoardDetailView>();
+  assert.equal(archive.tickets[0].bodyMarkdown, "0");
+  assert.equal(creationBody.get(archive.tickets[0].id), "0");
+  const afterImport = f.snapshot();
+  await f.request({ ...legacy, tickets: [{ ...legacy.tickets[1], bodyMarkdown: 1 }] }, 400);
+  assert.deepEqual(f.snapshot(), afterImport);
   const defaultLanes = (await f.request({ board: { name: "Default lanes" }, lanes: [], tags: [], tickets: [] }, 201)).json<BoardDetailView>();
   assert.ok(defaultLanes.lanes.length > 0);
 });
