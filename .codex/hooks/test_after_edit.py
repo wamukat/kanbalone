@@ -135,7 +135,7 @@ def record_hook():
         if root:
             record_edit(root, [], unknown=True)
         return hook_message(
-            "Edit scope unconfirmed. Confirm the affected worktree(s) and run full verification there."
+            "Edit scope unconfirmed. Confirm the affected worktree(s) and run PR verification there."
         )
 
     by_root = defaultdict(set)
@@ -266,13 +266,24 @@ def simple_markdown(root, path):
     return not (CODE_MARKUP.search(old) or CODE_MARKUP.search(new))
 
 
-def plan(root, receipt, tests, full):
-    if full or receipt.get("unknown_scope") or not receipt.get("paths"):
+def pr_plan(root, tests):
+    commands = [["pnpm", "lint"], ["pnpm", "exec", "tsc", "--noEmit"], ["pnpm", "check:public"]]
+    if tests:
+        if not all(TEST.fullmatch(t) and (root / t).is_file() for t in tests):
+            raise ValueError("Specify existing test/*.test.ts files with --test")
+        commands.append(["pnpm", "exec", "node", "--import", "tsx", "--test", *tests])
+    return "pr", commands
+
+
+def plan(root, receipt, tests, action):
+    if action == "full":
         return "full", [FULL_CHECK]
+    if action == "pr" or receipt.get("unknown_scope") or not receipt.get("paths"):
+        return pr_plan(root, tests)
     # Git status can omit changes on paths marked assume-unchanged or skip-worktree.
     index = git(root, "ls-files", "-v", "-z").stdout.split(b"\0")
     if any(entry[:1] == b"S" or entry[:1].islower() for entry in index):
-        return "full", [FULL_CHECK]
+        return pr_plan(root, tests)
     dirty = git(root, "status", "--porcelain=v1", "--untracked-files=all", "--no-renames", "-z")
     paths = set(receipt["paths"])
     paths.update(os.fsdecode(entry[3:]) for entry in dirty.stdout.split(b"\0") if entry)
@@ -280,7 +291,7 @@ def plan(root, receipt, tests, full):
         return "docs", [["git", "diff", "--check", "HEAD"], ["pnpm", "docs:build"]]
     if paths.issubset(tests) and all(TEST.fullmatch(t) and (root / t).is_file() for t in tests):
         return "unit", [["pnpm", "exec", "node", "--import", "tsx", "--test", *tests]]
-    return "full", [FULL_CHECK]
+    return pr_plan(root, tests)
 
 
 def run(command, root, timeout):
@@ -316,7 +327,7 @@ def verify(root, path, args):
                 write_receipt(path, receipt)
                 print(f"Verification incomplete. {error}", file=sys.stderr)
                 return 1
-            level, commands = plan(root, receipt, args.test, args.action == "full")
+            level, commands = plan(root, receipt, args.test, args.action)
             attempt = {
                 "level": level, "commands": commands, "results": [],
                 "fingerprint": before, "cwd": str(root), "started_at": now(),
@@ -371,12 +382,13 @@ def status(root, path, require_full, require_commit):
         receipt["full_verified"] = full_verified
         if require_commit:
             head = git(root, "rev-parse", "--verify", "HEAD", check=False).stdout.strip()
+            eligible = full_verified or (not require_full and state == "verified" and attempt.get("level") == "pr")
             commit_verified = bool(
-                full_verified and head and attempt["fingerprint"] == commit_fingerprint(root, os.fsdecode(head))
+                eligible and head and attempt["fingerprint"] == commit_fingerprint(root, os.fsdecode(head))
                 and git(root, "rev-parse", "--verify", "HEAD", check=False).stdout.strip() == head
             )
             receipt.update(commit_verified=commit_verified, head=os.fsdecode(head) or None)
-            if full_verified and not commit_verified:
+            if eligible and not commit_verified:
                 receipt["commit_reason"] = (
                     "HEAD, index and verified worktree contents must agree. "
                     "For unrelated local changes, verify the candidate in a clean isolated worktree."
@@ -391,16 +403,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action")
     commands.add_parser("record", help="read a PostToolUse event from stdin")
-    for action in ("unit", "full"):
+    for action in ("unit", "pr", "full"):
         command = commands.add_parser(action)
         command.add_argument("--timeout", type=int, default=540, help="seconds per verification command")
-        if action == "unit":
+        if action != "full":
             command.add_argument("--test", action="append", default=[], help="a related test file")
         else:
             command.set_defaults(test=[])
     status_parser = commands.add_parser("status")
     status_parser.add_argument("--require-full", action="store_true")
-    status_parser.add_argument("--require-commit", action="store_true", help="require full verification of HEAD and a matching index")
+    status_parser.add_argument("--require-commit", action="store_true", help="require PR or full verification of HEAD and a matching index")
     args = parser.parse_args()
     if args.action in (None, "record"):
         return record_hook()
@@ -420,5 +432,5 @@ if __name__ == "__main__":
     except BlockingIOError:
         sys.exit("Verification is already running in this worktree.")
     except (OSError, subprocess.SubprocessError, ValueError, KeyError) as error:
-        print(f"Verification incomplete. Confirm the worktree and run full verification. {error}", file=sys.stderr)
+        print(f"Verification incomplete. Confirm the worktree and retry verification. {error}", file=sys.stderr)
         sys.exit(2)

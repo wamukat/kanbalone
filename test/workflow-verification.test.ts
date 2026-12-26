@@ -133,7 +133,7 @@ test("patch paths route across linked worktrees and several edits form one check
   assert.equal(status(linked, "commit").state, "pending");
 });
 
-test("prose uses docs checks while examples, shared changes and unknown scope require full checks", t => {
+test("prose uses docs checks while examples, shared changes and unknown scope use PR checks", t => {
   const { root, cli, record, status, calls } = fixture(t);
   write(root, "docs/usage.md", "# Usage\n\nUpdated instructions.\n");
   record(root, "*** Update File: docs/usage.md", "@@", "-Original instructions.", "+Updated instructions.");
@@ -144,7 +144,7 @@ test("prose uses docs checks while examples, shared changes and unknown scope re
   write(root, "docs/usage.md", "# Usage\n\nRun `node report.mjs --preview`.\n");
   record(root, "*** Update File: docs/usage.md", "@@", "-Old.", "+Command.");
   assert.equal(cli(root, ["unit"]).status, 0);
-  assert.equal(status(root, "full").exit, 0);
+  assert.equal(status(root, "full").exit, 1);
   write(root, "docs/usage.md", "# Usage\n\nOriginal instructions.\n");
 
   write(root, "public/app-ticket-pages.js", "// Shared source.\n");
@@ -152,7 +152,7 @@ test("prose uses docs checks while examples, shared changes and unknown scope re
   record(root, "*** Add File: public/app-ticket-pages.js", "+// Shared source.",
     "*** Add File: test/app-ticket-pages.test.ts", "+// Same-name test.");
   assert.equal(cli(root, ["unit", "--test", "test/app-ticket-pages.test.ts"]).status, 0);
-  assert.equal(status(root).attempt.level, "full");
+  assert.equal(status(root).attempt.level, "pr");
   rmSync(path.join(root, "public/app-ticket-pages.js"));
   rmSync(path.join(root, "test/app-ticket-pages.test.ts"));
 
@@ -167,7 +167,28 @@ test("prose uses docs checks while examples, shared changes and unknown scope re
   assert.deepEqual(status(root).paths, []);
   assert.equal(cli(root, ["unit"]).status, 0);
   assert.equal(status(root).unknown_scope, false);
-  assert.deepEqual(calls().map(call => call.args), [["docs:build"], ["check"], ["check"], ["check"]]);
+  const checks = [["lint"], ["exec", "tsc", "--noEmit"], ["check:public"]];
+  assert.deepEqual(calls().map(call => call.args), [
+    ["docs:build"], ...checks, ...checks,
+    ["exec", "node", "--import", "tsx", "--test", "test/app-ticket-pages.test.ts"], ...checks,
+  ]);
+});
+
+test("focused PR checks verify a matching commit without satisfying the full gate", t => {
+  const { root, cli, status, calls } = fixture(t);
+  assert.equal(cli(root, ["pr", "--test", "test/missing.test.ts"]).status, 2);
+  assert.equal(cli(root, ["pr", "--test", "test/labels.test.ts"]).status, 0);
+  assert.deepEqual(calls().map(call => call.args), [
+    ["lint"], ["exec", "tsc", "--noEmit"], ["check:public"],
+    ["exec", "node", "--import", "tsx", "--test", "test/labels.test.ts"],
+  ]);
+  assert.equal(status(root, "commit").exit, 0);
+  assert.equal(status(root, "full").exit, 1);
+  assert.equal(cli(root, ["status", "--require-commit", "--require-full"]).status, 1);
+  write(root, "public/labels.js", "// Changed after checking");
+  assert.equal(status(root, "commit").exit, 1);
+  assert.equal(cli(root, ["pr"], { env: { RECORDER: "fail" } }).status, 1);
+  assert.equal(status(root, "commit").exit, 1);
 });
 
 test("the commit gate compares verified worktree bytes, HEAD and the staged index", t => {

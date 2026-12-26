@@ -6,7 +6,7 @@
 
 ```mermaid
 flowchart TD
-  A[変更PR] --> B[共通CIとDocker検証]
+  A[変更PR] --> B[関連テストと軽量CI]
   B --> C[mainへマージ]
   C --> D[Prepare release: バージョンと日英ノートの準備PR]
   D --> E[ノートを完成・レビュー・CI成功・マージ]
@@ -28,9 +28,9 @@ flowchart TD
 | ファイル | 起動 | 処理 |
 | --- | --- | --- |
 | `verify.yml` | `workflow_call` | frozen install、配布スキル検査、`pnpm check`、Chromium E2E |
-| `ci.yml` | PR / 手動 | 共通検証、Dockerビルド・スモーク、固定名 **Required checks** への集約 |
+| `ci.yml` | PR / 手動 | **Required checks** でLint・型検査とPRで変更した単体/APIテストを実行 |
 | `prepare-release.yml` | mainから手動 | `codex/release-VERSION`でバージョン・現行配布例・日英ノートの雛形を更新しPR作成 |
-| `release.yml` | mainから手動 | 同じ内容の成功済みPR検査を再利用し、記録がない場合だけ全件検査。dry-runで候補イメージを検証・保存し、公開実行では指定IDの候補を公開 |
+| `release.yml` | mainから手動 | dry-runごとに全件検査を実施し、候補イメージを検証・保存し、公開実行では指定IDの候補を公開 |
 | `pages.yml` | 従来の起動条件 | 製品リリースと独立したドキュメントサイト公開 |
 
 旧`docker-image.yml`、`openapi-lint.yml`、`docker-publish.yml`は置換し、タグpushから直接イメージを公開する経路を廃止しました。
@@ -39,8 +39,8 @@ flowchart TD
 
 ## 3. 検証と配布の境界
 
-- 必須CIにパスフィルターはありません。前提ジョブの失敗・中断・skipは集約チェックを失敗させます。
-- `pnpm check`でOpenAPI・単体/API・型・docsを確認し、含まれていないChromium E2Eは別ジョブで実行します。ログ・レポートの保存期間は30日です。
+- 必須CIにパスフィルターはありません。通常PRでは変更に関連する動作をマージ前に確認します。
+- リリースのdry-runでは`pnpm check`でOpenAPI・単体/API・型・docsを確認し、含まれていないChromium E2Eは別ジョブで実行します。ログ・レポートの保存期間は30日です。
 - Gitアーカイブに含めるスキルは`skills/kanbalone-api`のみです。`dev/skills`などが混入したら失敗します。Dockerにはスキルを含めません。
 - リリース準備で日英ノートを雛形として生成します。レビュー前のマーカーやプレースホルダーが残っていると公開できません。過去の移行例やエビデンスは一括置換しません。
 - 対象SHAとpackage/OpenAPIのバージョンを照合します。実行途中にmainの最新へ追従しません。
