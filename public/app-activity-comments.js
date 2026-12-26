@@ -22,7 +22,7 @@ function commentPreview(entry) {
   };
 }
 
-export function createActivityComments({ api, rows, escapeHtml: esc }) {
+export function createActivityComments({ api, panel, rows, escapeHtml: esc }) {
   const states = new Map();
   const toggleSelector = "[data-activity-comment-toggle]";
   const textSelector = "[data-activity-comment-text]";
@@ -113,7 +113,17 @@ export function createActivityComments({ api, rows, escapeHtml: esc }) {
     } finally {
       if (states.get(entry.id) === state) {
         state.request = null;
+        // A restored comment above the active ticket can finish loading after
+        // the editor has closed. Keep a visible link in place as the row grows.
+        const link = rows.querySelector("[data-activity-ticket]:focus");
+        const before = link?.getBoundingClientRect();
         paint(entry.id, state);
+        if (before) {
+          const view = panel.getBoundingClientRect();
+          if (before.bottom > view.top && before.top < view.bottom) {
+            panel.scrollTop += link.getBoundingClientRect().top - before.top;
+          }
+        }
       }
     }
   }

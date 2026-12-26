@@ -74,7 +74,7 @@ export function createActivity(ctx) {
   const more = panel.querySelector("#activity-more");
   const nav = document.querySelector("#activity-nav-link");
   const back = document.querySelector("#return-activity");
-  const comments = createActivityComments({ api, rows, escapeHtml: esc });
+  const comments = createActivityComments({ api, panel, rows, escapeHtml: esc });
   let path = "";
   let boardId = "";
   let updater = "";
