@@ -51,11 +51,12 @@ export type ActivityPosition = { createdAt: string; id: number };
 
 export const activityKinds = ["group", "task", "ticket", "comment"] as const;
 export type ActivityKind = typeof activityKinds[number];
+const commentPredicate = "(action GLOB 'comment_*' OR action GLOB 'remote_comment_*')";
 const activityKindPredicates: Record<ActivityKind, string> = {
   group: "action = 'ticket_group_changed'",
   task: "action GLOB 'task_*'",
-  comment: "action GLOB 'comment_*'",
-  ticket: "action <> 'ticket_group_changed' AND action NOT GLOB 'task_*' AND action NOT GLOB 'comment_*'",
+  comment: commentPredicate,
+  ticket: `action <> 'ticket_group_changed' AND action NOT GLOB 'task_*' AND NOT ${commentPredicate}`,
 };
 
 type ActivityQuery = {

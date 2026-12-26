@@ -182,6 +182,17 @@ test("activity filters operation types before paging and includes only bounded i
   for (const [kind, action] of [["group", "ticket_group_changed"], ["ticket", "ticket_created"], ["comment", "comment_added"]]) {
     assert.deepEqual((await read("kind=" + kind)).activity.map(row => row.action), [action]);
   }
+  // Simulate a remote delivery failure without contacting a provider.
+  const sqlite = new Database(dbFile);
+  try {
+    sqlite.prepare(`INSERT INTO activity_logs (board_id, ticket_id, subject_ticket_id, updater, action, message, created_at)
+      VALUES (?, ?, ?, 'Codex', 'remote_comment_push_failed', 'Remote comment push failed', ?)`)
+      .run(board.id, ticket.id, ticket.id, new Date().toISOString());
+  } finally {
+    sqlite.close();
+  }
+  assert.deepEqual((await read("kind=comment")).activity.map(row => row.action), ["remote_comment_push_failed", "comment_added"]);
+  assert.deepEqual((await read("kind=ticket")).activity.map(row => row.action), ["ticket_created"]);
 });
 
 test("ticket creation retains the initial Markdown without returning it in compact feeds", async t => {

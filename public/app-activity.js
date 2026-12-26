@@ -61,7 +61,7 @@ function operationIcon({ action, details }) {
   if (action === "ticket_archived") return "archive";
   if (action === "ticket_restored") return "rotate-ccw";
   if (["ticket_moved_board", "ticket_transitioned"].includes(action) || details?.changes?.lane) return "arrow-right";
-  if (action.startsWith("comment_")) return "message-square";
+  if (action.startsWith("comment_") || action.startsWith("remote_comment_")) return "message-square";
   if (action === "task_updated" && details?.done === false && details.previousDone === true) return "rotate-ccw";
   if (action.startsWith("task_")) return "list-checks";
   if (details?.changes?.bodyMarkdown) return "file-diff";
