@@ -60,6 +60,7 @@ type ListBoardElements = {
 };
 
 type ListBoardContext = {
+  syncMovePending(): void;
   api(path: string, options?: unknown): Promise<unknown>;
   clearBoardSearch(): Promise<void>;
   confirmAndRun(options: unknown): Promise<unknown> | unknown;
@@ -110,6 +111,8 @@ export function renderListActions<T extends ListActionTicket>(
 type ListAnchor = { id: number; index: number; offset: number; top: boolean; bottom: boolean };
 
 export function createListBoardModule(ctx: ListBoardContext, options: ListBoardOptions): {
+  closeContextMenu(): void;
+  isMovePending(): boolean;
   getOrderedTicketIds(): number[];
   focusTicket(ticketId: number, options?: { scroll?: boolean }): boolean;
   revealTicket(ticketId: number, scroll?: boolean): HTMLElement | null;
@@ -117,6 +120,8 @@ export function createListBoardModule(ctx: ListBoardContext, options: ListBoardO
   restoreAnchor(anchor: ListAnchor): void;
   handleListBoardChange(event: Event): void;
   handleListBoardClick(event: Event): void;
+  handleListBoardContextMenu(event: MouseEvent): void;
+  handleListBoardKeydown(event: KeyboardEvent): void;
   handleListBoardScroll(event: Event): void;
   paintVisibleListRows(): void;
   renderListBoard(detail: ListBoardDetail): void;

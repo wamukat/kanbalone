@@ -65,6 +65,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
     if (!row) return null;
     const listRowId = Number(row.dataset.listRowTicketId);
     if (element.matches("[data-list-ticket-id]")) return { listRowId, query: "[data-list-ticket-id]" };
+    if (element.matches("[data-list-context-trigger]")) return { listRowId, query: "[data-list-context-trigger]" };
     if (element.matches("[data-select-family-ticket-id]")) return { listRowId, query: "[data-select-family-ticket-id]" };
     if (element.matches(".list-ticket-remote-ref, .list-ticket-external-ref")) {
       return { listRowId, query: `a[href="${CSS.escape(element.getAttribute("href"))}"]` };
@@ -282,7 +283,7 @@ export function createBoardKeyboardModule(ctx, listModule, {
   }
 
   async function moveFromOrigin(element) {
-    if (laneMoveOpening || !state.boardNavigationReady || state.boardNavigationLoading) return;
+    if (laneMoveOpening || !state.boardNavigationReady || state.boardNavigationLoading || listModule.isMovePending()) return;
     laneMoveOpening = true;
     const target = { ...context(), id: identity(element) };
     try {

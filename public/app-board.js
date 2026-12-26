@@ -15,7 +15,7 @@ import { renderFilterRecovery } from "./app-board-actions.js";
 export function createBoardModule(ctx) {
   const { state, elements } = ctx;
   const listModule = createListBoardModule(
-    { ...ctx, renderBoardDetail },
+    { ...ctx, renderBoardDetail, syncMovePending },
     { hasActiveTicketFilters: ctx.hasActiveTicketFilters, renderEmptyState, renderTicketStatusIcons },
   );
   const keyboard = createBoardKeyboardModule(ctx, listModule, {
@@ -59,7 +59,20 @@ export function createBoardModule(ctx) {
     `;
   }
 
+  // A direct move outlives the List view. Keep the other ticket surfaces on
+  // this board from starting a competing write, even after switching views.
+  function syncMovePending() {
+    const pending = listModule.isMovePending();
+    for (const surface of [elements.listBoard, elements.laneBoard, elements.groupBoard, elements.flowBoard]) {
+      surface.inert = pending;
+      if (pending) surface.setAttribute("aria-busy", "true");
+      else surface.removeAttribute("aria-busy");
+    }
+  }
+
   function renderBoardDetail({ reuseReadyKanbanLanes = false, preserveCompletionScrollFor, laneResize } = {}) {
+    syncMovePending();
+    listModule.closeContextMenu();
     keyboard.beforeRender();
     const detail = state.boardDetail;
     const activityLink = document.querySelector("#board-activity-link");
@@ -133,6 +146,8 @@ export function createBoardModule(ctx) {
 
   elements.boardList.addEventListener("dragover", sidebarBoardsModule.handleBoardListDragOver);
   elements.listBoard.addEventListener("click", listModule.handleListBoardClick);
+  elements.listBoard.addEventListener("contextmenu", listModule.handleListBoardContextMenu);
+  elements.listBoard.addEventListener("keydown", listModule.handleListBoardKeydown);
   elements.listBoard.addEventListener("change", listModule.handleListBoardChange);
   elements.listBoard.addEventListener("scroll", listModule.handleListBoardScroll, true);
 

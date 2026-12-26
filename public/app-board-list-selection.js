@@ -1,7 +1,13 @@
 import { t as tr } from "./app-i18n.js";
 import { requestTicketRestore } from "./app-ticket-restore.js";
-export function createListSelectionModule(ctx) {
+export function createListSelectionModule(ctx, onMovePendingChange) {
   const { state } = ctx;
+  let rangeAnchor = null;
+  const pendingMoveBoards = new Set();
+
+  function isMovePending() {
+    return pendingMoveBoards.has(state.activeBoardId);
+  }
 
   function matchedTickets() {
     return state.viewMode === "list" && state.boardNavigationReady && state.boardDetail?.board.id === state.activeBoardId
@@ -34,8 +40,9 @@ export function createListSelectionModule(ctx) {
     if (state.activeBoardId === snapshot.boardId) await ctx.refreshBoardDetail();
   }
 
-  async function updateSelectedListArchive(isArchived) {
-    const snapshot = selectionSnapshot();
+  async function updateSelectedListArchive(isArchived, snapshot = selectionSnapshot()) {
+    if (isMovePending()) return;
+    if (!confirmSelection(snapshot)) return;
     const { boardId } = snapshot;
     const eligibleIds = new Set(matchedTickets().filter(ticket => ticket.isArchived !== isArchived).map(ticket => ticket.id));
     const ticketIds = snapshot.ticketIds.filter(id => eligibleIds.has(id));
@@ -113,13 +120,13 @@ export function createListSelectionModule(ctx) {
     return !openingTicket && canOpen();
   }
 
-  async function moveSelectedListTickets() {
-    const snapshot = selectionSnapshot();
+  async function moveSelectedListTickets(snapshot = selectionSnapshot(), { anotherBoard = false } = {}) {
+    if (isMovePending()) return;
     const { ticketIds, boardId: sourceBoardId } = snapshot;
     if (ticketIds.length === 0) {
       return;
     }
-    const targetBoards = state.boards;
+    const targetBoards = state.boards.filter(board => !anotherBoard || board.id !== sourceBoardId);
     if (targetBoards.length === 0) {
       ctx.showToast(tr("Create another board or lane before moving tickets"), "error");
       return;
@@ -130,7 +137,7 @@ export function createListSelectionModule(ctx) {
     const selectedLaneIds = [...new Set(selectedTickets.map((ticket) => ticket.laneId))];
     const sourceLanes = new Map(selectedTickets.map(ticket => [ticket.id, ticket.laneId]));
     if (!confirmSelection(snapshot)) return;
-    const initialTargetLanes = getMoveTargetLanes(state.boardDetail.lanes, sourceBoardId, selectedLaneIds);
+    const initialTargetLanes = anotherBoard ? [] : getMoveTargetLanes(state.boardDetail.lanes, sourceBoardId, selectedLaneIds);
     let moved = false;
     let retry = false;
     const dialogPromise = ctx.openFormDialog({
@@ -154,12 +161,14 @@ export function createListSelectionModule(ctx) {
         ? tr("Move selected tickets to another lane or board.")
         : tr("Matching tag names will be kept. Group membership and parent, child, and blocker links outside the destination board will be cleared.");
     };
-    updateDestination(sourceBoardId, initialTargetLanes);
+    if (anotherBoard) void loadTargetLanes();
+    else updateDestination(sourceBoardId, initialTargetLanes);
     laneSelect.addEventListener("change", () => {
       ctx.elements.uxError.hidden = true;
       ctx.elements.uxSubmitButton.disabled = !laneSelect.value;
     });
-    boardSelect.addEventListener("change", async () => {
+    boardSelect.addEventListener("change", loadTargetLanes);
+    async function loadTargetLanes() {
       ctx.elements.uxError.hidden = true;
       const currentRequest = ++requestId;
       const boardId = Number(boardSelect.value);
@@ -175,7 +184,7 @@ export function createListSelectionModule(ctx) {
         laneSelect.innerHTML = `<option value="">${tr("Could not load lanes")}</option>`;
         ctx.showToast(error.message, "error");
       }
-    });
+    }
 
     async function submitMove() {
       if (!confirmSelection(snapshot)) return;
@@ -196,32 +205,21 @@ export function createListSelectionModule(ctx) {
             throw error;
           }
         }
-        if (!confirmSelection(snapshot)) return;
-        if (matchedTickets().some(ticket => selectedIds.has(ticket.id)
-          && (ticket.isArchived || sourceLanes.get(ticket.id) !== ticket.laneId))) {
-          ctx.showToast(tr("Selection or filters changed. Select the tickets again."), "error");
-          return;
-        }
+        if (!confirmMoveSources(snapshot, sourceLanes)) return;
         const board = targetBoards.find(item => item.id === boardId);
         const offered = offeredLanes.find(item => item.id === laneId);
         const lane = target.lanes.find(item => item.id === laneId);
         if (!board || target.board.id !== boardId || target.board.name !== board.name
-          || !offered || !lane || lane.name !== offered.name || lane.isCompletionLane !== offered.isCompletionLane) {
+          || !sameLane(lane, offered)) {
           return destinationChanged;
         }
         try {
-          await ctx.sendJson(`/api/boards/${sourceBoardId}/tickets/bulk-move`, {
-            method: "POST",
-            body: { ticketIds, boardId, laneId },
-          });
-          moved = true;
+          moved = await requestBulkMove(snapshot, boardId, laneId);
         } catch (error) {
-          if ([400, 404, 409].includes(error.status)) {
-            retry = true;
-            throw error;
-          }
-          // The transaction may already have committed. Never offer a blind retry.
-          await refreshAfterSelection(snapshot).catch(() => {});
+          retry = true;
+          throw error;
+        }
+        if (!moved) {
           return {
             title: tr("Move result unknown"),
             message: tr("Reload and check where these tickets are before trying again."),
@@ -239,15 +237,89 @@ export function createListSelectionModule(ctx) {
     await dialogPromise;
     dialogOpen = false;
     if (!moved) return;
+    await reportMoved(snapshot);
+  }
+
+  function confirmMoveSources(snapshot, sourceLanes) {
+    if (!confirmSelection(snapshot)) return false;
+    if (!matchedTickets().some(ticket => sourceLanes.has(ticket.id)
+      && (ticket.isArchived || sourceLanes.get(ticket.id) !== ticket.laneId))) return true;
+    ctx.showToast(tr("Selection or filters changed. Select the tickets again."), "error");
+    return false;
+  }
+
+  function sameLane(lane, offered) {
+    return !!lane && !!offered && lane.id === offered.id && lane.name === offered.name && lane.isCompletionLane === offered.isCompletionLane;
+  }
+
+  async function requestBulkMove(snapshot, boardId, laneId) {
+    try {
+      await ctx.sendJson(`/api/boards/${snapshot.boardId}/tickets/bulk-move`, {
+        method: "POST",
+        body: { ticketIds: snapshot.ticketIds, boardId, laneId },
+      });
+      return true;
+    } catch (error) {
+      if ([400, 404, 409].includes(error.status)) throw error;
+      // The transaction may already have committed. Never offer a blind retry.
+      await refreshAfterSelection(snapshot).catch(() => {});
+      return false;
+    }
+  }
+
+  async function reportMoved(snapshot) {
+    const count = snapshot.ticketIds.length;
     try {
       await refreshAfterSelection(snapshot);
-      ctx.showToast(tr(ticketIds.length === 1 ? "{count} ticket moved" : "{count} tickets moved", { count: ticketIds.length }));
+      ctx.showToast(tr(count === 1 ? "{count} ticket moved" : "{count} tickets moved", { count }));
     } catch {
       ctx.showToast(tr("Tickets moved. Reload to refresh the list."), "error");
     }
   }
 
+  async function moveToListLane(context, offered) {
+    const { snapshot, tickets } = context;
+    const sources = new Map(tickets.map(ticket => [ticket.id, ticket.laneId]));
+    if (isMovePending() || !confirmMoveSources(snapshot, sources)) return;
+    const lane = state.boardDetail.lanes.find(lane => lane.id === offered.id);
+    if (!sameLane(lane, offered) || tickets.every(ticket => ticket.laneId === lane.id)) {
+      ctx.showToast(tr("The destination changed. Close this dialog and select the destination again."), "error");
+      return;
+    }
+    pendingMoveBoards.add(snapshot.boardId);
+    onMovePendingChange(snapshot.boardId, true);
+    try {
+      if (await requestBulkMove(snapshot, snapshot.boardId, lane.id)) await reportMoved(snapshot);
+      else ctx.showToast(`${tr("Move result unknown")}. ${tr("Reload and check where these tickets are before trying again.")}`, "error");
+    } catch (error) {
+      ctx.showToast(error.message, "error");
+    } finally {
+      pendingMoveBoards.delete(snapshot.boardId);
+      onMovePendingChange(snapshot.boardId, false);
+    }
+  }
+
+  function contextForTicket(ticketId) {
+    if (isMovePending() || !matchedTickets().some(ticket => ticket.id === ticketId)) return null;
+    if (!state.selectedListTicketIds.includes(ticketId)) updateTicketSelectionForContext(ticketId);
+    const snapshot = selectionSnapshot();
+    const ids = new Set(snapshot.ticketIds);
+    const tickets = matchedTickets().filter(ticket => ids.has(ticket.id));
+    return {
+      snapshot, tickets,
+      lanes: state.boardDetail.lanes,
+      canMoveToAnotherBoard: state.boards.some(board => board.id !== snapshot.boardId),
+    };
+  }
+
+  function updateTicketSelectionForContext(ticketId) {
+    state.selectedListTicketIds = [ticketId];
+    rememberRangeAnchor(ticketId);
+    ctx.renderBoardDetail();
+  }
+
   async function deleteSelectedListTickets() {
+    if (isMovePending()) return;
     const snapshot = selectionSnapshot();
     const { ticketIds } = snapshot;
     if (ticketIds.length === 0) {
@@ -279,11 +351,36 @@ export function createListSelectionModule(ctx) {
       target.checked = state.selectedListTicketIds.includes(ticketId);
       return;
     }
-    if (target.checked) {
-      state.selectedListTicketIds = [...new Set([...state.selectedListTicketIds, ticketId])];
-    } else {
-      state.selectedListTicketIds = state.selectedListTicketIds.filter((id) => id !== ticketId);
+    updateTicketSelection(ticketId, target.checked);
+  }
+
+  function updateTicketSelection(ticketId, checked) {
+    state.selectedListTicketIds = checked
+      ? [...new Set([...state.selectedListTicketIds, ticketId])]
+      : state.selectedListTicketIds.filter(id => id !== ticketId);
+    rememberRangeAnchor(ticketId);
+    ctx.renderBoardDetail();
+  }
+
+  function rememberRangeAnchor(ticketId) {
+    rangeAnchor = { ticketId, boardId: state.activeBoardId, selection: state.selectedListTicketIds, filters: JSON.stringify(state.filters) };
+  }
+
+  function selectWithModifiers(ticketId, orderedIds, { range, additive }) {
+    const matches = new Set(matchedTickets().map(ticket => ticket.id));
+    if (!matches.has(ticketId)) return;
+    if (!range) {
+      updateTicketSelection(ticketId, !state.selectedListTicketIds.includes(ticketId));
+      return;
     }
+    const activeIds = orderedIds.filter(id => matches.has(id));
+    const end = activeIds.indexOf(ticketId);
+    if (end < 0) return;
+    const previous = rangeAnchor && isCurrentSelection(rangeAnchor) ? activeIds.indexOf(rangeAnchor.ticketId) : -1;
+    const start = previous < 0 ? end : previous;
+    const rangeIds = activeIds.slice(Math.min(start, end), Math.max(start, end) + 1);
+    state.selectedListTicketIds = additive ? [...new Set([...state.selectedListTicketIds, ...rangeIds])] : rangeIds;
+    rememberRangeAnchor(activeIds[start]);
     ctx.renderBoardDetail();
   }
 
@@ -356,11 +453,16 @@ export function createListSelectionModule(ctx) {
       state.selectedListTicketIds = [];
       ctx.renderBoardDetail();
     },
+    confirmSelection,
+    contextForTicket,
     deleteSelectedListTickets,
     handleListFamilySelection,
     handleListSelectAll,
     handleListTicketSelection,
+    isMovePending,
     moveSelectedListTickets,
+    moveToListLane,
+    selectWithModifiers,
     updateSelectedListArchive,
   };
 }
