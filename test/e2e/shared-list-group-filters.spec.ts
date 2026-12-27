@@ -3,7 +3,7 @@ import { createBoard, createTicket, startTestApp, updateTicket } from "./helpers
 
 const search = (page: Page) => page.locator("#search-input");
 const selected = (page: Page) => page.locator(".list-selection-count").first();
-const checkbox = (page: Page, id: number) => page.locator(`[data-list-ticket-id="${id}"]`);
+const checkbox = (page: Page, id: number) => page.locator(`.list-row [data-list-ticket-id="${id}"]`);
 const listRow = (page: Page, id: number) => page.locator(`[data-list-row-ticket-id="${id}"]`);
 
 test("List selection cannot revive after view navigation or browser history", async ({ page }) => {

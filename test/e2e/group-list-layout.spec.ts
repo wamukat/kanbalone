@@ -52,19 +52,21 @@ for (const locale of ['ja', 'en']) test(`${locale}: Group shares List metadata w
     await expect(row(blocked.id).locator('.group-ticket-blockers button')).toHaveAttribute('title',/Dependency outside/);
     await page.request.post(`${base}/api/tickets/${child.id}/change-request-links`, {data:{url:'https://github.com/example/product/pull/43'}});
     await expect(row(child.id).locator('.list-remote-ref-row')).toContainText('example/product#43');
-    const hierarchy = async (selector: string) => page.locator(selector).evaluate(cell => {
-      const left = cell.getBoundingClientRect().left;
+    const hierarchy = async (selector: string, group: boolean) => page.locator(selector).evaluate((cell, group) => {
+      // Group places the selection controls inside the title cell. List has a separate column.
+      const controls = group ? cell.querySelector('.group-ticket-selection')!.getBoundingClientRect().width : 0;
+      const left = cell.getBoundingClientRect().left + (group ? controls + parseFloat(getComputedStyle(cell).columnGap) : 0);
       return ['.ticket-hierarchy-icon', '.ticket-hierarchy-id', '.list-ticket-title'].map(part => {
         const box = cell.querySelector(part)!.getBoundingClientRect();
         return { left: box.left - left, width: part === '.list-ticket-title' ? null : box.width };
       });
-    });
-    const groupTitle = await hierarchy(`[data-group-row-id="${child.id}"] .ticket-hierarchy-cell`);
+    }, group);
+    const groupTitle = await hierarchy(`[data-group-row-id="${child.id}"] .ticket-hierarchy-cell`, true);
     await page.locator('[data-view-mode="list"]').click();
     const listCell = page.locator(`[data-list-row-ticket-id="${child.id}"] .list-tag-cell`);
     await expect(listCell.locator('.tag > [aria-hidden="true"]')).toHaveText(tags[0].name);
     await expect(listCell.locator('.list-ticket-external-ref')).toHaveCount(2);
-    expect(await hierarchy(`[data-list-row-ticket-id="${child.id}"] .ticket-hierarchy-cell`)).toEqual(groupTitle);
+    expect(await hierarchy(`[data-list-row-ticket-id="${child.id}"] .ticket-hierarchy-cell`, false)).toEqual(groupTitle);
     await expect(page.locator('[data-list-sort-key="tags"]')).toContainText(locale === 'ja' ? 'タグ / 参照' : 'Tags / References');
     const listGeometry = await page.locator('.list-grid .list-header, .list-grid .list-row').evaluateAll(rows => rows.map(row => ({
       height: row.getBoundingClientRect().height,
@@ -75,7 +77,7 @@ for (const locale of ['ja', 'en']) test(`${locale}: Group shares List metadata w
       item.cells.forEach((cell, index) => expect(cell.left).toBeCloseTo(listGeometry[0].cells[index].left, 1));
       expect(item.cells[1].width).toBeGreaterThan(item.cells[3].width);
     }
-    const childSelection = page.locator(`[data-list-ticket-id="${child.id}"]`);
+    const childSelection = page.locator(`.list-row [data-list-ticket-id="${child.id}"]`);
     await childSelection.check();
     await page.setViewportSize({ width: 930, height: 1000 });
     const narrowTitle = page.locator(`[data-list-row-ticket-id="${child.id}"] .list-ticket-title`);
