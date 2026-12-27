@@ -285,6 +285,8 @@ for (const [language, theme] of [["en", "light"], ["ja", "dark"]] as const) {
       }
       await expect(resolvedRow.locator("input")).toBeFocused();
       await page.keyboard.press("Tab");
+      await expect(resolvedRow.locator("[data-list-context-trigger]")).toBeFocused();
+      await page.keyboard.press("Tab");
       await expect(resolvedRow.locator(".list-ticket-link")).toBeFocused();
       await expect(resolvedRow).toHaveCSS("background-image", /linear-gradient/);
       for (const label of contrastLabels) {
