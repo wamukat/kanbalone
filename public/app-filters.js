@@ -16,7 +16,8 @@ export function createFiltersModule(ctx, options) {
   let filterBoardId = null;
   let lanes = [];
   let tags = [];
-  const { pickers: [lanePicker, priorityPicker, tagPicker], close: closeBoardFilterPickers, position: positionFilterPicker } = createBoardFilterPickers([
+  let groups = [];
+  const { pickers: [lanePicker, priorityPicker, tagPicker, groupPicker], close: closeBoardFilterPickers, position: positionFilterPicker } = createBoardFilterPickers([
     {
       root: elements.laneFilter,
       label: "Lane: {value}",
@@ -35,6 +36,11 @@ export function createFiltersModule(ctx, options) {
       emptyLabel: tr("No tags yet."),
       renderName: (tag) => renderTag(tag, ctx.escapeHtml),
       onChange: (ids) => updateSelection("tagIds", ids),
+    },
+    {
+      root: elements.groupFilter,
+      label: "Group: {value}",
+      onChange: (ids) => updateSelection("listGroupIds", ids),
     },
   ]);
 
@@ -57,6 +63,7 @@ export function createFiltersModule(ctx, options) {
     filterBoardId = null;
     lanes = [];
     tags = [];
+    groups = [];
   }
 
   const toolbar = elements.shell.querySelector(".toolbar");
@@ -78,6 +85,7 @@ export function createFiltersModule(ctx, options) {
     const viewClasses = ["view-kanban", "view-list", "view-group"];
     const savedClasses = viewClasses.filter((name) => elements.shell.classList.contains(name));
     const laneHidden = elements.laneFilter.hidden;
+    const groupHidden = elements.groupFilter.hidden;
     const openOnlyHidden = elements.openOnlyButton.hidden;
     const minHeight = toolbar.style.minHeight;
     const filters = toolbar.querySelector(".toolbar-filters");
@@ -88,12 +96,14 @@ export function createFiltersModule(ctx, options) {
       elements.shell.classList.remove(...viewClasses);
       elements.shell.classList.add("view-list");
       elements.laneFilter.hidden = false;
+      elements.groupFilter.hidden = false;
       elements.openOnlyButton.hidden = false;
       height = toolbar.getBoundingClientRect().height;
     } finally {
       elements.shell.classList.remove(...viewClasses);
       elements.shell.classList.add(...savedClasses);
       elements.laneFilter.hidden = laneHidden;
+      elements.groupFilter.hidden = groupHidden;
       elements.openOnlyButton.hidden = openOnlyHidden;
       toolbar.style.minHeight = minHeight;
       filters.scrollLeft = scrollLeft;
@@ -122,12 +132,16 @@ export function createFiltersModule(ctx, options) {
     elements.listBoard.hidden = state.viewMode !== "list";
     const shared = state.viewMode === "list" || state.viewMode === "group";
     elements.laneFilter.hidden = !shared;
+    elements.groupFilter.hidden = state.viewMode !== "list";
     elements.openOnlyButton.hidden = !shared;
     syncSharedToolbarHeight();
   }
 
   function resetBoardFilters() {
-    applyBoardFilters({ openOnly: state.viewMode === "kanban" && state.filters.openOnly === true });
+    applyBoardFilters({
+      openOnly: state.viewMode === "kanban" && state.filters.openOnly === true,
+      listGroupIds: state.viewMode === "list" ? undefined : state.filters.listGroupIds,
+    });
   }
 
   function saveBoardFilters(boardId = state.activeBoardId) {
@@ -156,15 +170,18 @@ export function createFiltersModule(ctx, options) {
     filterBoardId = detail.board.id;
     lanes = detail.lanes;
     tags = detail.tags;
-    const { laneIds, tagIds, legacyTagName } = state.filters;
+    const { laneIds, tagIds, legacyTagName, listGroupIds = [] } = state.filters;
+    if (detail.groupChoices) groups = detail.groupChoices;
+    const groupIds = new Set(groups.map(group => group.id));
+    const nextGroups = detail.groupChoices ? listGroupIds.filter(id => groupIds.has(id)) : listGroupIds;
     const laneChoices = new Set(lanes.map(lane => lane.id));
     const tagChoices = new Set(tags.map(tag => tag.id));
     const migratedTag = legacyTagName && tags.find(tag => tag.name === legacyTagName);
     const nextLanes = laneIds.filter(id => laneChoices.has(id));
     const nextTags = tagIds.filter(id => tagChoices.has(id));
     if (migratedTag && !nextTags.includes(migratedTag.id)) nextTags.push(migratedTag.id);
-    if (legacyTagName || nextLanes.length !== laneIds.length || nextTags.length !== tagIds.length) {
-      const nextFilters = { ...state.filters, laneIds: nextLanes, tagIds: nextTags };
+    if (legacyTagName || nextGroups.length !== listGroupIds.length || nextLanes.length !== laneIds.length || nextTags.length !== tagIds.length) {
+      const nextFilters = { ...state.filters, laneIds: nextLanes, tagIds: nextTags, listGroupIds: nextGroups };
       delete nextFilters.legacyTagName;
       state.filters = normalizeStoredFilters(nextFilters);
       saveBoardFilters();
@@ -210,6 +227,7 @@ export function createFiltersModule(ctx, options) {
 
   function hasActiveTicketFilters({ ignoreSearch = false } = {}) {
     return (!ignoreSearch && state.filters.q !== "")
+      || (state.viewMode === "list" && Boolean(state.filters.listGroupIds?.length))
       || (state.viewMode !== "kanban" && (state.filters.laneIds.length > 0 || state.filters.openOnly === true))
       || state.filters.includeArchived
       || state.filters.priority.length > 0
@@ -296,6 +314,7 @@ export function createFiltersModule(ctx, options) {
     }
     elements.searchInput.closest(".toolbar-search")?.classList.toggle("is-filter-active", state.filters.q !== "");
     lanePicker.update(lanes, state.filters.laneIds);
+    groupPicker.update(groups, state.filters.listGroupIds ?? []);
     elements.includeArchivedButton.classList.toggle("active", state.filters.includeArchived);
     elements.includeArchivedButton.setAttribute("aria-pressed", String(state.filters.includeArchived));
     elements.openOnlyButton.classList.toggle("active", state.filters.openOnly === true);

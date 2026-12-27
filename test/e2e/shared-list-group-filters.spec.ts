@@ -6,6 +6,50 @@ const selected = (page: Page) => page.locator(".list-selection-count").first();
 const checkbox = (page: Page, id: number) => page.locator(`.list-row [data-list-ticket-id="${id}"]`);
 const listRow = (page: Page, id: number) => page.locator(`[data-list-row-ticket-id="${id}"]`);
 
+test("List remembers multiple Groups and No Group without narrowing other views", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Planning", laneNames: ["Ready"] });
+    const path = baseUrl + "/api/boards/" + board.id;
+    for (const name of ["Alpha", "No Group"]) {
+      const group = await (await page.request.post(path + "/groups", { data: { name } })).json();
+      await createTicket(page.request, baseUrl, board.id, { title: name + " task", laneId: lanes[0].id, groupId: group.id });
+    }
+    const other = await createTicket(page.request, baseUrl, board.id, { title: "Unassigned", laneId: lanes[0].id });
+    await page.goto(baseUrl + "/boards/" + board.id + "/list");
+    await checkbox(page, other.id).check();
+    const rows = page.locator("[data-list-row-ticket-id]");
+    const picker = page.locator("#group-filter-button");
+    const choice = (name: string) => page.locator("#group-filter-options").getByRole("checkbox", { name, exact: true });
+    await picker.click();
+    await choice("Alpha").check();
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("Alpha task");
+    await choice("No Group").check();
+    await expect(rows).toHaveCount(2);
+    await expect(checkbox(page, other.id)).not.toBeChecked();
+    await page.reload();
+    await expect(rows).toHaveCount(2);
+    await picker.click();
+    await page.locator("#group-filter-options").getByRole("checkbox", { name: /^No Group \(#\d+\)$/ }).check();
+    await expect(rows).toHaveCount(3);
+    await choice("No Group").uncheck();
+    await expect(listRow(page, other.id)).toHaveCount(0);
+    await search(page).fill("Unassigned");
+    await expect(rows).toHaveCount(0);
+    await search(page).clear();
+    await expect(rows).toHaveCount(2);
+    await page.locator('[data-view-mode="group"]').click();
+    await expect(picker).toBeHidden();
+    await page.locator('[data-select-group="ungrouped"]').click();
+    await expect(page.locator('[data-group-ticket="' + other.id + '"]')).toBeVisible();
+    await page.locator('[data-view-mode="list"]').click();
+    await expect(rows).toHaveCount(2);
+    await page.locator("#reset-filters-button").click();
+    await expect(rows).toHaveCount(3);
+  } finally { await close(); }
+});
+
 test("List selection cannot revive after view navigation or browser history", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {

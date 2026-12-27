@@ -193,6 +193,20 @@
                     <button type="button" class="ghost board-filter-clear" data-i18n="Clear selection" disabled>Clear selection</button>
                   </div>
                 </div>
+                <div id="group-filter" class="board-filter-picker" hidden>
+                  <button id="group-filter-button" class="board-filter-trigger" type="button" aria-expanded="false" aria-controls="group-filter-options">
+                    <span id="group-filter-label" data-i18n="Group">Group</span>
+                    <span class="board-filter-summary">
+                      <span class="board-filter-names" data-i18n="All">All</span>
+                      <span class="board-filter-more" hidden></span>
+                    </span>
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="/icons.svg#chevron-right"></use></svg>
+                  </button>
+                  <div id="group-filter-options" class="board-filter-options" role="group" aria-labelledby="group-filter-label" popover="manual" tabindex="-1" hidden>
+                    <div class="board-filter-choices"></div>
+                    <button type="button" class="ghost board-filter-clear" data-i18n="Clear selection" disabled>Clear selection</button>
+                  </div>
+                </div>
                 <div id="priority-filter" class="board-filter-picker">
                   <button id="priority-filter-button" class="board-filter-trigger" type="button" aria-expanded="false" aria-controls="priority-filter-options">
                     <span id="priority-filter-label" data-i18n="Priority">Priority</span>

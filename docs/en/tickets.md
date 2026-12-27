@@ -36,7 +36,7 @@ Right-click one ticket in List, Group or Kanban and choose **Save as Markdown**.
 
 If the ticket includes locally attached images in its description, Tasks or comments, the download is a ZIP with the Markdown file and an `images` folder. Without local attachments a single ticket downloads as a Markdown file.
 
-To save multiple tickets in List, select the rows and right-click one of them. Choose **Save 2 tickets as ZIP** (the number reflects your selection). You get one ZIP containing one Markdown file per ticket, even when there are no images.
+To save multiple tickets in List or Group, select the rows and right-click one of them. Choose **Save 2 tickets as ZIP** (the number reflects your selection). You get one ZIP containing one Markdown file per ticket, even when there are no images.
 
 Extract the entire ZIP to preserve image links. Shared images appear only once. Images hosted elsewhere remain links. A ZIP can hold up to 64 MiB of content and images.
 

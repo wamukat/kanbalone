@@ -6,7 +6,7 @@ const EDITOR_DIALOG_SIZE_KEY = "kanbalone:editor-dialog-size";
 
 /**
  * @typedef {"kanban" | "list" | "group" | "flow"} BoardViewMode
- * @typedef {{ q: string; laneIds: number[]; includeArchived: boolean; priority: string[]; tagIds: number[]; openOnly?: boolean; legacyTagName?: string }} BoardFilters
+ * @typedef {{ q: string; laneIds: number[]; listGroupIds?: number[]; includeArchived: boolean; priority: string[]; tagIds: number[]; openOnly?: boolean; legacyTagName?: string }} BoardFilters
  * @typedef {{
  *   activeBoardId: number | null;
  *   filtersByBoardId: Record<string, BoardFilters>;
@@ -224,9 +224,9 @@ function normalizeStoredFiltersByBoard(value) {
 }
 
 /** @param {unknown} value @returns {number[]} */
-function normalizeFilterIds(value) {
+function normalizeFilterIds(value, minimum = 1) {
   if (!Array.isArray(value)) return [];
-  return [...new Set(value.filter(id => Number.isSafeInteger(id) && id > 0))].sort((a, b) => a - b);
+  return [...new Set(value.filter(id => Number.isSafeInteger(id) && id >= minimum))].sort((a, b) => a - b);
 }
 
 /** @param {any} filters @returns {BoardFilters} */
@@ -234,6 +234,8 @@ export function normalizeStoredFilters(filters) {
   const priority = Array.isArray(filters?.priority)
     ? filters.priority.filter(/** @param {unknown} item */ (item) => typeof item === "string" && ["low", "medium", "high", "urgent"].includes(item))
     : [];
+  // Zero represents tickets without a Group. Group IDs are positive.
+  const listGroupIds = normalizeFilterIds(filters?.listGroupIds, 0);
   const legacyLaneId = typeof filters?.lane === "string" && /^\d+$/.test(filters.lane) ? Number(filters.lane) : null;
   const legacyTagName = filters?.legacyTagName ?? (Array.isArray(filters?.tagIds) ? null : filters?.tag);
   return {
@@ -245,6 +247,7 @@ export function normalizeStoredFilters(filters) {
       : Array.isArray(filters?.status) && filters.status.includes("archived"),
     priority: [...new Set(priority)],
     tagIds: normalizeFilterIds(filters?.tagIds),
+    ...(listGroupIds.length ? { listGroupIds } : {}),
     ...(typeof filters?.openOnly === "boolean" ? { openOnly: filters.openOnly } : {}),
     // A board's old tag name can be resolved once its tags are loaded.
     ...(typeof legacyTagName === "string" && legacyTagName ? { legacyTagName } : {}),

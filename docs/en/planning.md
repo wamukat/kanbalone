@@ -33,7 +33,9 @@ By default, completed tickets stay in the list with a check mark and subdued tex
 
 **Active** shows Groups with open tickets in the progress scope, plus empty Groups. Use **All** to find completed Groups, Groups with only candidate work, or Groups with only archived tickets.
 
-The toolbar uses the same filters as List and applies them to the selected Group or **No Group**. A matching child can show its filtered parent as a labelled reference row. Adjust the filters to bring that parent into the results before opening it.
+In List, use **Group** in the toolbar to select one or more Groups, including **No Group**. Tickets matching any selected option appear. Each board remembers this selection for List only.
+
+In Group view, use filters such as lane and tag within the selected Group or **No Group**. A matching child can show its filtered parent as a labelled reference row. Adjust the filters to bring that parent into the results before opening it.
 
 Group rows show lane, status, and priority beside the title. Tags, references, and blockers appear under the title when present. Select a blocker ID to open its ticket, and read the adjacent status to see whether it is still open, resolved, or archived.
 
