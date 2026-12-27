@@ -98,7 +98,7 @@ export function createListBoardModule(ctx, options) {
         ? renderEmptyState({
           iconName: "search",
           title: tr("No matching tickets"),
-          body: describeTicketFilters(state.filters, detail.lanes, detail.tags),
+          body: describeTicketFilters(state.filters, detail.lanes, detail.tags, detail.groupChoices),
           actions: renderFilterRecovery({ hasSearchTerm: !!state.filters.q, searchOnly }),
         })
         : renderEmptyState({

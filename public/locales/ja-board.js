@@ -345,6 +345,7 @@ export default {
   "Status: {value}": "状態：{value}",
   "Search: “{value}”": "検索：「{value}」",
   "Lane: {value}": "レーン：{value}",
+  "Group: {value}": "グループ：{value}",
   "Priority: {value}": "優先度：{value}",
   "Tag: {value}": "タグ：{value}",
   "Blocked by {count} unresolved ticket": "未完了のブロッカー {count} 件",

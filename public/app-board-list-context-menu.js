@@ -100,7 +100,7 @@ export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
       menu.append(item(tr("Add to Group…"), () => run(() => listSelection.addSelectionToGroup(context))));
     }
 
-    if (snapshot.viewMode === "list" && tickets.length > 1) {
+    if (["list", "group"].includes(snapshot.viewMode) && tickets.length > 1) {
       menu.append(item(tr("Save {count} tickets as ZIP", { count: tickets.length }),
         () => run(() => saveTicketMarkdown(ctx, snapshot))));
     }

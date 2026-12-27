@@ -82,7 +82,7 @@ export async function findExactTicketSearchMatch(api, url, collection, options) 
 }
 
 /** Load matched rows and reference parents independently.
- * @param {FetchPage} api @param {string} url @param {LoadOptions} options */
+ * @param {FetchPage} api @param {string} url @param {LoadOptions & {groupIds?: number[]}} options */
 export async function loadListTicketCollection(api, url, options) {
   const displayUrl = new URL(url, "http://kanbalone.invalid");
   displayUrl.searchParams.set("include_blocker_references", "true");
@@ -91,6 +91,11 @@ export async function loadListTicketCollection(api, url, options) {
     collectTicketPages(api, displayUrl.pathname + displayUrl.search, fetchOptions),
     collectTicketPages(api, boardReferences(displayUrl.pathname), { ...fetchOptions, followPageLimit: true }),
   ]);
+  // Restrict matches before deriving reference parents. Keep board references intact.
+  if (options.groupIds?.length) {
+    const groups = new Set(options.groupIds);
+    display.tickets = display.tickets.filter(ticket => groups.has(Number(ticket.groupId ?? 0)));
+  }
   const matched = new Set(display.tickets.map(ticket => ticket.id));
   const parents = new Set(display.tickets.map(ticket => ticket.parentTicketId)
     .filter(id => typeof id === "number" && !matched.has(id)));

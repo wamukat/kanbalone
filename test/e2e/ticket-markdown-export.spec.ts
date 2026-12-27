@@ -222,6 +222,29 @@ test("List shares images across selected files and never downloads a partial bat
   }
 });
 
+test("Group downloads only the checked tickets in one ZIP and keeps the selection", async ({ page }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Handoff", laneNames: ["Ready"] });
+    const response = await page.request.post(baseUrl + "/api/boards/" + board.id + "/groups", { data: { name: "Release" } });
+    const group = await response.json();
+    const selected = [];
+    for (const title of ["First", "Second", "Other"]) {
+      const ticket = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, groupId: group.id, title });
+      if (title !== "Other") selected.push(ticket);
+    }
+    await page.goto(baseUrl + "/boards/" + board.id + "/group");
+    const check = (id: number) => page.locator('[data-list-ticket-id="' + id + '"]');
+    for (const ticket of selected) await check(ticket.id).check();
+    await page.locator('[data-group-ticket="' + selected[0].id + '"]').click({ button: "right" });
+    const download = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: "Save 2 tickets as ZIP" }).click();
+    const files = storedZipContents(await readFile(await (await download).path()));
+    expect([...files.keys()].sort()).toEqual(selected.map(ticket => `ticket-${ticket.id}-${ticket.title}.md`).sort());
+    for (const ticket of selected) await expect(check(ticket.id)).toBeChecked();
+  } finally { await close(); }
+});
+
 test("Group reports unavailable images without downloading an incomplete ticket", async ({ page }) => {
   const { baseUrl, close } = await startTestApp(page);
   try {

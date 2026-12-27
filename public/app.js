@@ -419,8 +419,18 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
     syncBoardEvents();
     // Keep unaccepted update metadata available if another read supersedes this one.
     externalUpdateRefresh = beginExternalUpdateRefresh();
-    const detail = await api(`/api/boards/${boardId}`, { signal });
+    const [detail, groupList] = await Promise.all([
+      api(`/api/boards/${boardId}`, { signal }),
+      viewMode === "list" ? api(`/api/boards/${boardId}/groups?status=all&sort=name&order=asc`, { signal }) : null,
+    ]);
     if (generation !== boardRefreshGeneration || boardId !== state.activeBoardId || viewMode !== state.viewMode) return;
+    if (groupList) {
+      const unassigned = t("No Group");
+      detail.groupChoices = [
+        { id: 0, name: unassigned },
+        ...groupList.groups.map(({ id, name }) => ({ id, name: name === unassigned ? `${name} (#${id})` : name })),
+      ];
+    }
     normalizeBoardFiltersForDetail(detail);
     const isCurrent = () => generation === boardRefreshGeneration && boardId === state.activeBoardId && viewMode === state.viewMode;
     const flow = viewMode === "flow" ? await loadFlowSnapshot(api, detail, { isCurrent, signal }) : null;
@@ -436,7 +446,7 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
       ? { tickets: [], completionPages: {} }
       : viewMode === "kanban"
         ? await loadKanbanTicketCollections(api, detail.lanes, url, { limits: completionRequested, isCurrent, signal })
-        : await loadListTicketCollection(api, url, { isCurrent, signal }));
+        : await loadListTicketCollection(api, url, { isCurrent, signal, groupIds: state.filters.listGroupIds }));
     if (generation !== boardRefreshGeneration || boardId !== state.activeBoardId || viewMode !== state.viewMode) return;
     const exactTicketSearchId = viewMode === "kanban" || viewMode === "list"
       ? await findExactTicketSearchMatch(api, url, allTickets, { isCurrent, signal }) : null;
@@ -445,6 +455,7 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
       board: detail.board,
       lanes: detail.lanes,
       tags: detail.tags,
+      groupChoices: detail.groupChoices,
       tickets: filterTicketsForDisplay(allTickets.tickets),
       contextTickets: allTickets.contextTickets ?? [],
       completionPages: allTickets.completionPages,
@@ -755,7 +766,7 @@ const ticketUpdateHighlights = createTicketUpdateHighlights({
   state, elements, api,
   scopeKey: () => state.activeBoardId && !customViews.active && !activity.active
     ? JSON.stringify([state.activeBoardId, state.viewMode, buildTicketListUrl(),
-      state.viewMode === "group" ? boardModule.selectedGroupScope() : null])
+      state.viewMode === "group" ? boardModule.selectedGroupScope() : state.viewMode === "list" ? state.filters.listGroupIds : null])
     : null,
 });
 

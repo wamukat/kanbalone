@@ -27,6 +27,7 @@ export function getAppElements() {
     searchClearButton: document.querySelector("#search-clear-button"),
     exactTicketSearchButton: document.querySelector("#exact-ticket-search"),
     laneFilter: document.querySelector("#lane-filter"),
+    groupFilter: document.querySelector("#group-filter"),
     viewModeButtons: [...document.querySelectorAll("#view-mode-toggle button")],
     includeArchivedButton: document.querySelector("#include-archived-filter"),
     openOnlyButton: document.querySelector("#open-only-filter"),
