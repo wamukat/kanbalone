@@ -685,12 +685,15 @@ export function createGroupBoardModule(ctx) {
     const group = selected;
     if (!group || !isCurrentTicketScope() || !matchingIds.has(id)) return;
     const targetBoardId = boardId;
-    const stillCurrent = () => state.activeBoardId === targetBoardId && selectedId === group.id
-      && isCurrentTicketScope() && matchingIds.has(id);
+    const routeIsCurrent = ctx.captureBoardNavigation();
+    const filterUrl = loadedFilterUrl;
+    const sameScope = () => routeIsCurrent() && state.activeBoardId === targetBoardId && selectedId === group.id
+      && loadedFilterUrl === filterUrl && isCurrentTicketScope();
+    const stillCurrent = () => sameScope() && matchingIds.has(id);
     const request = { ticketIds: [id], groupId: null };
-    const origin = ticketWindow?.captureFocus();
+    const origin = captureTicketFocus(document.activeElement);
     const restoreOrigin = () => {
-      if (origin && state.activeBoardId === targetBoardId && loadedSelection === group.id && state.viewMode === "group") {
+      if (origin && stillCurrent() && document.activeElement === document.body) {
         restoreTicketFocus(origin, true);
       }
     };
@@ -728,8 +731,13 @@ export function createGroupBoardModule(ctx) {
       } catch (error) {
         const status = error instanceof Error && "status" in error ? Number(error.status) : 0;
         if (status >= 400 && status < 500) throw error;
-        if (state.activeBoardId === targetBoardId) await ctx.refreshBoardDetail({ awaitGroupLoad: true }).catch(() => {});
+        if (!sameScope()) return;
+        const refreshed = await ctx.refreshBoardDetail({ awaitGroupLoad: true }).catch(() => false);
+        if (!sameScope()) return;
         ctx.showToast(tr("Reload and check Group membership before trying again."), "error");
+        // A lost response may follow a committed removal. Only report the
+        // write error on a row still present in the refreshed Group.
+        if (refreshed && matchingIds.has(id)) throw error;
         return;
       }
       if (state.activeBoardId !== targetBoardId) return;
@@ -738,6 +746,7 @@ export function createGroupBoardModule(ctx) {
       });
       focusMembershipAction(targetBoardId, group.id);
     } catch (error) {
+      if (!sameScope()) return;
       restoreOrigin();
       throw error;
     }

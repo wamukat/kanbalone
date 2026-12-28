@@ -26,6 +26,84 @@ async function fixture(page: Page) {
   return { ...runtime, board, lanes, makeGroup, makeTicket, read, view, groupRow, groupTitle, dialog, reviewGroup };
 }
 
+for (const committed of [false, true]) {
+  test(`Group row removal reconciles ${committed ? "a lost response" : "a server error"} without retrying`, async ({ page }) => {
+    const f = await fixture(page);
+    try {
+      const group = await f.makeGroup("Delivery");
+      const parent = await f.makeTicket("Prepare release", { groupId: group.id });
+      const child = await f.makeTicket("Review notes", { parentTicketId: parent.id });
+      const other = await f.makeTicket("Check schedule", { groupId: group.id });
+      await f.view("group");
+      const remove = page.locator(`[data-group-remove="${parent.id}"]`);
+      await remove.press("Enter");
+      await expect(f.dialog.locator(".group-impact-list li")).toHaveCount(2);
+      const evidence = process.env.GROUP_ERROR_EVIDENCE;
+      const capture = async (step: string) => {
+        if (evidence && !committed) await page.screenshot({
+          path: `docs/development/evidence/group-error-focus/${step}-${evidence}.png`, animations: "disabled",
+        });
+      };
+      await capture("confirm");
+      let writes = 0;
+      await page.route("**/group-memberships", async route => {
+        writes++;
+        if (!committed) return route.fulfill({ status: 500, json: { error: "Save failed" } });
+        expect((await route.fetch()).ok()).toBe(true);
+        await route.abort();
+      });
+      const refreshed = page.waitForResponse(`${f.baseUrl}/api/groups/${group.id}`);
+      await page.locator("#ux-submit-button").press("Enter");
+      await refreshed;
+      await expect(page.locator("#toast")).toContainText("Reload and check Group membership before trying again.");
+      await capture("result");
+      if (committed) {
+        await expect(remove).toHaveCount(0);
+        await expect(page.locator(".group-error")).toBeEmpty();
+      } else {
+        await expect(page.locator(".group-error")).toContainText("Save failed");
+        await expect(remove).toBeFocused();
+      }
+      await page.reload();
+      await expect(f.groupTitle(other.id)).toBeVisible();
+      await expect(remove).toHaveCount(committed ? 0 : 1);
+      for (const ticket of [parent, child]) expect((await f.read(ticket.id)).groupId).toBe(committed ? null : group.id);
+      expect((await f.read(child.id)).parentTicketId).toBe(parent.id);
+      expect((await f.read(other.id)).groupId).toBe(group.id);
+      expect(writes).toBe(1);
+    } finally { await f.close(); }
+  });
+}
+
+test("a late row removal error does not follow the user to another Group", async ({ page }) => {
+  const f = await fixture(page);
+  try {
+    const first = await f.makeGroup("Delivery");
+    const second = await f.makeGroup("Planning");
+    const ticket = await f.makeTicket("Prepare release", { groupId: first.id });
+    const other = await f.makeTicket("Check schedule", { groupId: second.id });
+    await f.view("group");
+    await page.locator(`[data-select-group="${first.id}"]`).click();
+    await page.locator(`[data-group-remove="${ticket.id}"]`).press("Enter");
+    const pending = page.waitForEvent("request", request => request.url().endsWith("/group-memberships"));
+    const failed = page.waitForResponse("**/group-memberships");
+    await page.route("**/group-memberships", async route => {
+      await f.groupTitle(other.id).waitFor();
+      await route.fulfill({ status: 500, json: { error: "Save failed" } });
+    });
+    await page.locator("#ux-submit-button").press("Enter");
+    await pending;
+    const switcher = page.locator(`[data-select-group="${second.id}"]`);
+    await switcher.press("Enter");
+    await (await failed).finished();
+    await expect(f.groupTitle(other.id)).toBeVisible();
+    await expect(switcher).toBeFocused();
+    await expect(page.locator(".group-error")).toBeEmpty();
+    expect((await f.read(ticket.id)).groupId).toBe(first.id);
+    expect((await f.read(other.id)).groupId).toBe(second.id);
+  } finally { await f.close(); }
+});
+
 test("Group range selection follows displayed rows and context actions save only that range", async ({ page }) => {
   const f = await fixture(page);
   try {
