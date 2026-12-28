@@ -103,13 +103,14 @@ export async function chooseTicketGroup(ctx, { boardId, ticketIds, isCurrentActi
   const changed = new Set(preview.changedTicketIds);
   const targets = preview.tickets.filter(item => changed.has(item.id));
   if (!targets.length || targets.some(item => item.isArchived)) throw stale();
+  const single = targets.length === 1;
   const extras = targets.filter(item => !selectedIds.has(item.id)).length;
   return ctx.openFormDialog({
     title,
-    message: removing ? t("Remove {count} tickets from their Groups?", { count: targets.length })
-      : changing ? t("Move {count} tickets to “{name}”?", { count: targets.length, name: group.name })
+    message: removing ? t(single ? "Remove this ticket from its Group?" : "Remove {count} tickets from their Groups?", { count: targets.length })
+      : changing ? t(single ? "Move this ticket to “{name}”?" : "Move {count} tickets to “{name}”?", { count: targets.length, name: group.name })
       : t(showImpact ? "Add {count} tickets to “{name}”?" : "Add these tickets to “{name}”?", { count: targets.length, name: group.name }),
-    fields: `${showImpact && extras ? `<p>${escapeHtml(t("{selected} selected · {related} additional parent/child tickets", { selected: ticketIds.length, related: extras }))}</p>` : ""}
+    fields: `${showImpact && extras ? `<p>${escapeHtml(t("{selected} selected · {related} additional parent/child tickets", { selected: targets.length - extras, related: extras }))}</p>` : ""}
       <ul class="group-impact-list">${targets.map(item => `<li>#${item.id} ${escapeHtml(item.title)}</li>`).join("")}</ul>`,
     submitLabel: title,
     onSubmit: async () => {

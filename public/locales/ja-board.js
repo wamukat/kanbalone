@@ -218,6 +218,8 @@ export default {
   "Add {count} selected tickets to Group…": "選択した {count} 件をグループに追加…",
   "Row-end +/− applies to that ticket and its family only.": "行末のボタンはその行と親子のみが対象です。",
   "Row": "行",
+  "Remove this ticket from its Group?": "このチケットをグループから解除しますか？",
+  "Move this ticket to “{name}”?": "このチケットを「{name}」に移動しますか？",
   "Change Group…": "グループを変更…",
   "Change Group": "グループを変更",
   "No other Groups available.": "変更先のグループがありません。",

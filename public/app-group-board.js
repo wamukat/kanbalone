@@ -720,11 +720,22 @@ export function createGroupBoardModule(ctx) {
         ctx.showToast(tr("The ticket is no longer in the current results"), "error");
         return;
       }
-      await ctx.sendJson(`/api/boards/${targetBoardId}/group-memberships`, {
-        method: "PATCH",
-        body: { ...request, expectedToken: preview.expectedToken },
+      try {
+        await ctx.sendJson(`/api/boards/${targetBoardId}/group-memberships`, {
+          method: "PATCH",
+          body: { ...request, expectedToken: preview.expectedToken },
+        });
+      } catch (error) {
+        const status = error instanceof Error && "status" in error ? Number(error.status) : 0;
+        if (status >= 400 && status < 500) throw error;
+        if (state.activeBoardId === targetBoardId) await ctx.refreshBoardDetail({ awaitGroupLoad: true }).catch(() => {});
+        ctx.showToast(tr("Reload and check Group membership before trying again."), "error");
+        return;
+      }
+      if (state.activeBoardId !== targetBoardId) return;
+      await ctx.refreshBoardDetail().catch(() => {
+        ctx.showToast(tr("Group membership saved. Reload to refresh the list."), "error");
       });
-      await ctx.refreshBoardDetail();
       focusMembershipAction(targetBoardId, group.id);
     } catch (error) {
       restoreOrigin();

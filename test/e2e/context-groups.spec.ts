@@ -12,8 +12,8 @@ async function setup(page: Page) {
   const app = await startTestApp(page);
   const { baseUrl } = app;
   const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Planning", laneNames: ["Inbox", "Ready"] });
-  const path = `${baseUrl}/api/boards/${board.id}`;
-  const group = async (name: string) => (await page.request.post(path + "/groups", { data: { name } })).json();
+  const boardPath = `${baseUrl}/api/boards/${board.id}`;
+  const group = async (name: string) => (await page.request.post(boardPath + "/groups", { data: { name } })).json();
   const source = await group("Research");
   const target = await group("Launch");
   const ticket = (title: string, extra = {}) => createTicket(page.request, baseUrl, board.id,
@@ -23,8 +23,57 @@ async function setup(page: Page) {
   const other = await ticket("Budget");
   const read = async (id: number) => (await page.request.get(`${baseUrl}/api/tickets/${id}`)).json();
   const visit = (view: string) => page.goto(`${baseUrl}/boards/${board.id}${view ? "/" + view : ""}`);
-  return { ...app, source, target, ticket, parent, child, other, read, visit, path };
+  return { ...app, source, target, ticket, parent, child, other, read, visit };
 }
+
+test("direct reassignment skips unchanged tickets and keeps archived children in their original Group", async ({ page }) => {
+  const f = await setup(page);
+  try {
+    const archived = await f.ticket("Filed", { isArchived: true, parentTicketId: f.parent.id });
+    const same = await f.ticket("Already there", { groupId: f.target.id });
+    await f.visit("list");
+    const row = (id: number) => page.locator(`[data-list-row-ticket-id="${id}"]`);
+    for (const t of [f.parent, same]) await row(t.id).getByRole("checkbox").check();
+    await row(f.parent.id).locator(".list-ticket-link").press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Change Group…" }).click();
+    await page.getByRole("radio", { name: f.target.name }).check();
+    await page.locator("#ux-submit-button").click();
+    await expect(page.locator(".group-impact-list li")).toHaveText([/#\d+ Plan/, /#\d+ Sketch/]);
+    await expect(page.locator("#ux-dialog")).toContainText("1 selected · 1 additional");
+    await page.locator("#ux-submit-button").click();
+    await expect(page.locator("#ux-dialog")).toBeHidden();
+    for (const t of [f.parent, f.child, same]) expect((await f.read(t.id)).groupId).toBe(f.target.id);
+    expect((await f.read(archived.id)).groupId).toBe(f.source.id);
+  } finally { await f.close(); }
+});
+
+test("a filtered Group move reviews hidden children and rejects a destination renamed during review", async ({ page }) => {
+  const f = await setup(page);
+  try {
+    const match = await f.ticket("Plan notes");
+    await f.visit("group");
+    await page.locator(`[data-select-group="${f.source.id}"]`).click();
+    await page.locator("#search-input").fill("Plan");
+    const row = (id: number) => page.locator(`[data-group-row-id="${id}"]`);
+    await expect(row(f.child.id)).toHaveCount(0);
+    for (const t of [f.parent, match]) await row(t.id).getByRole("checkbox").check();
+    await row(match.id).locator("[data-group-ticket]").press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Change Group…" }).click();
+    await page.getByRole("radio", { name: f.target.name }).check();
+    await page.locator("#ux-submit-button").click();
+    await expect(page.locator(".group-impact-list li")).toHaveCount(3);
+    await expect(page.locator(".group-impact-list")).toContainText("Sketch");
+    const response = await page.request.patch(`${f.baseUrl}/api/groups/${f.target.id}`, {
+      data: { name: "Revised", expectedRevision: f.target.revision },
+    });
+    expect(response.ok()).toBe(true);
+    await page.locator("#ux-submit-button").click();
+    await expect(page.locator("#ux-dialog [role=alert]")).toContainText("Cancel and review again");
+    await frame(page, "change-stale");
+    await page.keyboard.press("Escape");
+    for (const t of [f.parent, f.child, match]) expect((await f.read(t.id)).groupId).toBe(f.source.id);
+  } finally { await f.close(); }
+});
 
 test("a lost Group move response refreshes without replaying the write", async ({ page }) => {
   const f = await setup(page);
@@ -186,6 +235,7 @@ for (const locale of ["en-US", "ja-JP"]) test.describe(locale, () => {
       await page.keyboard.press("Escape");
       await expect(page.locator("#ux-dialog")).toBeHidden();
       expect((await f.read(f.child.id)).groupId).toBe(f.source.id);
+      await frame(page, name + "-cancel");
       await open();
       await review();
       await page.locator("#ux-submit-button").click();

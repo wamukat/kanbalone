@@ -417,7 +417,7 @@ export function createListSelectionModule(ctx, onWritePendingChange, group) {
     let stored = false;
     const { boardId, ticketIds } = snapshot;
     const sources = new Map(tickets.map(ticket => [ticket.id, ticket.groupId ?? null]));
-    const canAdd = () => {
+    const isCurrentAction = () => {
       if (!isCurrentSelection(snapshot)) return false;
       const current = actionContext(snapshot);
       return eligible(current) && current.tickets.length === ticketIds.length
@@ -425,7 +425,7 @@ export function createListSelectionModule(ctx, onWritePendingChange, group) {
     };
     try {
       await chooseTicketGroup(ctx, {
-        boardId, ticketIds, isCurrentAction: canAdd, showImpact: true, mode, sources,
+        boardId, ticketIds, isCurrentAction, showImpact: true, mode, sources,
         async save(path, body) {
           return runPendingWrite(boardId, tr("Updating Group membership…"), async () => {
             if (adding && snapshot.viewMode === "group") group().retainUngrouped();
