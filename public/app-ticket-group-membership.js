@@ -43,62 +43,73 @@ function bindGroupFilter(picker, submit) {
   filter();
 }
 
-export async function chooseTicketGroup(ctx, { boardId, ticketIds, canAdd, save, showImpact = false }) {
+export async function chooseTicketGroup(ctx, { boardId, ticketIds, canAdd, save, showImpact = false, mode = "add", sources = new Map() }) {
   const { elements, escapeHtml } = ctx;
   const path = `/api/boards/${boardId}`;
   const memberships = `${path}/group-memberships`;
   const stale = () => new Error(t("Ticket relationships or Group membership changed. Cancel and review again."));
   const selectedIds = new Set(ticketIds);
+  const removing = mode === "remove";
+  const title = removing ? t("Remove from Group") : t("Add to Group");
   let group;
   let preview;
-  const { groups } = await ctx.api(`${path}/groups?status=all&sort=name&order=asc`);
-  if (!canAdd() || elements.uxDialog.open) return;
-  if (!groups.length) {
-    await ctx.openConfirmDialog({
+  if (removing) {
+    preview = await ctx.sendJson(`${memberships}/preview`, { method: "POST", body: { ticketIds, groupId: null } });
+    if (!canAdd() || elements.uxDialog.open) return;
+    const rows = new Map(preview.tickets.map(row => [row.id, row]));
+    if (!ticketIds.every(id => rows.get(id)?.groupId === sources.get(id))) throw stale();
+  } else {
+    const { groups } = await ctx.api(`${path}/groups?status=all&sort=name&order=asc`);
+    if (!canAdd() || elements.uxDialog.open) return;
+    if (!groups.length) {
+      await ctx.openConfirmDialog({
+        title: t("Add to Group"),
+        message: t("No Groups yet."),
+      });
+      return;
+    }
+
+    const review = ctx.openFormDialog({
       title: t("Add to Group"),
-      message: t("No Groups yet."),
+      fields: groupPicker(groups, escapeHtml, showImpact),
+      submitLabel: t("Review"),
+      onSubmit: async () => {
+        if (!canAdd()) throw stale();
+        const selector = elements.uxFields.querySelector('select[name="group-id"], input[name="group-id"]:checked');
+        group = groups.find(item => item.id === Number(selector?.value));
+        if (!group) return false;
+        const request = { ticketIds, groupId: group.id };
+        elements.uxFields.inert = true;
+        try {
+          preview = await ctx.sendJson(`${memberships}/preview`, { method: "POST", body: request });
+        } finally {
+          elements.uxFields.inert = false;
+        }
+        const unassigned = new Set(preview.tickets.filter(item => item.groupId == null).map(item => item.id));
+        if (!canAdd() || !ticketIds.every(id => unassigned.has(id))
+          || preview.tickets.some(item => item.groupId != null && item.groupId !== group.id)) throw stale();
+      },
     });
-    return;
+    const picker = elements.uxFields.querySelector(".group-picker");
+    if (picker) bindGroupFilter(picker, elements.uxSubmitButton);
+    const reviewed = await review;
+    if (!reviewed || !canAdd()) return;
+
   }
-
-  const review = ctx.openFormDialog({
-    title: t("Add to Group"),
-    fields: groupPicker(groups, escapeHtml, showImpact),
-    submitLabel: t("Review"),
-    onSubmit: async () => {
-      if (!canAdd()) throw stale();
-      const selector = elements.uxFields.querySelector('select[name="group-id"], input[name="group-id"]:checked');
-      group = groups.find(item => item.id === Number(selector?.value));
-      if (!group) return false;
-      const request = { ticketIds, groupId: group.id };
-      elements.uxFields.inert = true;
-      try {
-        preview = await ctx.sendJson(`${memberships}/preview`, { method: "POST", body: request });
-      } finally {
-        elements.uxFields.inert = false;
-      }
-      const unassigned = new Set(preview.tickets.filter(item => item.groupId == null).map(item => item.id));
-      if (!canAdd() || !ticketIds.every(id => unassigned.has(id))
-        || preview.tickets.some(item => item.groupId != null && item.groupId !== group.id)) throw stale();
-    },
-  });
-  const picker = elements.uxFields.querySelector(".group-picker");
-  if (picker) bindGroupFilter(picker, elements.uxSubmitButton);
-  const reviewed = await review;
-  if (!reviewed || !canAdd()) return;
-
-  const targets = preview.tickets.filter(item => item.groupId == null);
+  const changed = new Set(preview.changedTicketIds);
+  const targets = preview.tickets.filter(item => changed.has(item.id));
+  if (!targets.length || targets.some(item => item.isArchived)) throw stale();
   const extras = targets.filter(item => !selectedIds.has(item.id)).length;
   return ctx.openFormDialog({
-    title: t("Add to Group"),
-    message: t(showImpact ? "Add {count} tickets to “{name}”?" : "Add these tickets to “{name}”?", { count: targets.length, name: group.name }),
+    title,
+    message: removing ? t("Remove {count} tickets from their Groups?", { count: targets.length }) : t(showImpact ? "Add {count} tickets to “{name}”?" : "Add these tickets to “{name}”?", { count: targets.length, name: group.name }),
     fields: `${showImpact && extras ? `<p>${escapeHtml(t("{selected} selected · {related} additional parent/child tickets", { selected: ticketIds.length, related: extras }))}</p>` : ""}
       <ul class="group-impact-list">${targets.map(item => `<li>#${item.id} ${escapeHtml(item.title)}</li>`).join("")}</ul>`,
-    submitLabel: t("Add to Group"),
+    submitLabel: title,
     onSubmit: async () => {
       if (!canAdd()) throw stale();
       try {
-        return await save(memberships, { ticketIds, groupId: group.id, expectedToken: preview.expectedToken });
+        return await save(memberships, { ticketIds, groupId: group?.id ?? null, expectedToken: preview.expectedToken });
       } catch (error) {
         if (error.code === "STALE_GROUP_CONTEXT") throw stale();
         throw error;

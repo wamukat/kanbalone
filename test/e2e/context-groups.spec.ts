@@ -1,0 +1,87 @@
+import { expect, test, type Page } from "@playwright/test";
+import { createBoard, createTicket, startTestApp } from "./helpers.js";
+
+const capture = process.env.CONTEXT_EVIDENCE;
+async function frame(page: Page, name: string) {
+  if (capture) await page.screenshot({
+    path: `docs/development/evidence/context-groups/${name}-${capture}.png`, animations: "disabled",
+  });
+}
+
+async function setup(page: Page) {
+  const app = await startTestApp(page);
+  const { baseUrl } = app;
+  const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Planning", laneNames: ["Inbox", "Ready"] });
+  const path = `${baseUrl}/api/boards/${board.id}`;
+  const group = async (name: string) => (await page.request.post(path + "/groups", { data: { name } })).json();
+  const source = await group("Research");
+  const target = await group("Launch");
+  const ticket = (title: string, extra = {}) => createTicket(page.request, baseUrl, board.id,
+    { title, laneId: lanes[0].id, groupId: source.id, ...extra });
+  const parent = await ticket("Plan");
+  const child = await ticket("Sketch", { parentTicketId: parent.id });
+  const other = await ticket("Budget");
+  const read = async (id: number) => (await page.request.get(`${baseUrl}/api/tickets/${id}`)).json();
+  const visit = (view: string) => page.goto(`${baseUrl}/boards/${board.id}${view ? "/" + view : ""}`);
+  return { ...app, source, target, ticket, parent, child, other, read, visit, path };
+}
+
+for (const locale of ["en-US", "ja-JP"]) test.describe(locale, () => {
+  test.use({ locale, viewport: { width: 1440, height: 900 }, colorScheme: "light" });
+  const ja = locale === "ja-JP";
+  test("Kanban single and Group bulk removal use the reviewed family", async ({ page }) => {
+    const f = await setup(page);
+    try {
+      await f.visit("");
+      const remove = page.getByRole("menuitem", { name: ja ? "グループから解除…" : "Remove from Group…" });
+      await page.locator(`.ticket-card[data-ticket-id="${f.parent.id}"] .ticket-link`).press("Shift+F10");
+      await remove.click();
+      await expect(page.locator(".group-impact-list li")).toHaveCount(2);
+      await page.keyboard.press("Escape");
+      await f.visit("group");
+      await page.locator(`[data-select-group="${f.source.id}"]`).click();
+      const row = (id: number) => page.locator(`[data-group-row-id="${id}"]`);
+      for (const t of [f.parent, f.child]) await row(t.id).getByRole("checkbox").check();
+      await row(f.child.id).locator("[data-group-ticket]").press("Shift+F10");
+      await remove.click();
+      await expect(page.locator(".group-impact-list li")).toHaveCount(2);
+      await page.locator("#ux-submit-button").click();
+      await expect(row(f.parent.id)).toHaveCount(0);
+      expect((await f.read(f.child.id)).groupId).toBeNull();
+      expect((await f.read(f.other.id)).groupId).toBe(f.source.id);
+    } finally { await f.close(); }
+  });
+  for (const action of ["remove"]) test(`${action} selected families`, async ({ page }) => {
+    const f = await setup(page);
+    try {
+      const name = `${action}-${locale}`;
+      await f.visit("list");
+      const row = (id: number) => page.locator(`[data-list-row-ticket-id="${id}"]`);
+      for (const t of [f.parent, f.other]) await row(t.id).getByRole("checkbox").check();
+      await frame(page, name + "-input");
+      const open = () => row(f.parent.id).locator(".list-ticket-link").click({ button: "right" });
+      await open();
+      await expect(page.getByRole("menu")).toBeVisible();
+      await frame(page, name + "-menu");
+      if (capture === "before") return;
+      const review = async () => {
+        await page.getByRole("menuitem", { name: ja ? "グループから解除…" : "Remove from Group…" }).click();
+        await expect(page.locator(".group-impact-list li")).toHaveCount(3);
+        await expect(page.locator(".group-impact-list")).toContainText("Sketch");
+      };
+      await review();
+      await frame(page, name + "-review");
+      await page.keyboard.press("Escape");
+      await expect(page.locator("#ux-dialog")).toBeHidden();
+      expect((await f.read(f.child.id)).groupId).toBe(f.source.id);
+      await open();
+      await review();
+      await page.locator("#ux-submit-button").click();
+      await expect(page.locator("#ux-dialog")).toBeHidden();
+      await page.reload();
+      await expect(row(f.parent.id)).toBeVisible();
+      for (const t of [f.parent, f.child, f.other]) expect((await f.read(t.id)).groupId).toBeNull();
+      await frame(page, name + "-reload");
+    } finally { await f.close(); }
+  });
+});

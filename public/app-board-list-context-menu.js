@@ -98,6 +98,8 @@ export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
     }
     if (context.canAddToGroup) {
       menu.append(item(tr("Add to Group…"), () => run(() => listSelection.addSelectionToGroup(context))));
+    } else if (context.canRemoveFromGroup) {
+      menu.append(item(tr("Remove from Group…"), () => run(() => listSelection.updateGroup(context, "remove"))));
     }
 
     if (["list", "group"].includes(snapshot.viewMode) && tickets.length > 1) {
