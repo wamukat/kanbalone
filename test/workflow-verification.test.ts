@@ -244,8 +244,12 @@ test("raw names, modes, links and removals hash identically across commit", t =>
   const { root, cli, status } = fixture(t);
   rmSync(path.join(root, "test"), { recursive: true });
   rmSync(path.join(root, "docs/usage.md"));
-  const file = Buffer.concat([Buffer.from(path.join(root, "docs/a\t\n")), Buffer.from([0xff])]);
+  const file = path.join(root, "docs/本\t\n.txt");
   writeFileSync(file, Buffer.alloc(150000, 42), { mode: 0o755 });
+  // APFS requires valid UTF-8. Exercise undecodable bytes separately on Linux.
+  if (process.platform === "linux") {
+    writeFileSync(Buffer.concat([Buffer.from(path.join(root, "docs/raw-")), Buffer.from([0xff])]), "raw");
+  }
   symlinkSync("old name.md", path.join(root, "docs/link"));
   write(root, "docs/nested/file", "");
   write(root, "docs/z", "After nested directory");

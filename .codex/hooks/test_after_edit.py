@@ -19,6 +19,7 @@ import tempfile
 
 
 RECEIPT = "kanbalone-verification.json"
+DIRECTORY_FLAGS = os.O_DIRECTORY | getattr(os, "O_PATH", getattr(os, "O_SEARCH", os.O_RDONLY))
 FULL_CHECK = ["pnpm", "check"]
 PATCH_HEADER = re.compile(r"\*\*\* (Add File|Update File|Delete File|Move to): (.+)")
 CODE_MARKUP = re.compile(
@@ -225,7 +226,7 @@ def source_fingerprint(root):
         if not resolved.is_relative_to(root):
             raise ValueError("A tracked path has a directory alias outside the worktree.")
         try:
-            directory = os.open(path, os.O_DIRECTORY | getattr(os, "O_PATH", os.O_RDONLY))
+            directory = os.open(path, DIRECTORY_FLAGS)
         except FileNotFoundError:
             continue
         try:
