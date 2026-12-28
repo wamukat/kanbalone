@@ -73,7 +73,7 @@ export function createBoardModule(ctx) {
 
   function renderBoardDetail({ reuseReadyKanbanLanes = false, preserveCompletionScrollFor, laneResize } = {}) {
     syncWritePending();
-    listModule.closeContextMenu();
+    const restoreFlowMenu = listModule.beforeBoardRender();
     keyboard.beforeRender();
     const detail = state.boardDetail;
     const activityLink = document.querySelector("#board-activity-link");
@@ -145,6 +145,7 @@ export function createBoardModule(ctx) {
     }
     ctx.syncViewMode();
     keyboard.afterRender();
+    restoreFlowMenu?.();
     return groupLoad;
   }
 

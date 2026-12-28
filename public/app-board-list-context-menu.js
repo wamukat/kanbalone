@@ -30,7 +30,7 @@ export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
     root.append(menu);
     const listeners = new AbortController();
     const options = { signal: listeners.signal };
-    active = { root, listeners, origin, trigger };
+    active = { root, listeners, origin, trigger, context, reposition };
     trigger?.setAttribute("aria-expanded", "true");
     document.body.append(root);
 
@@ -139,21 +139,31 @@ export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
       return child;
     }
 
+    function reposition(left, top) {
+      place(menu, left, top);
+      if (shown) placeSubmenu(shown.button, shown.child, true);
+    }
+
+    function placeSubmenu(button, child, allowOverlap) {
+      const source = menu.getBoundingClientRect();
+      const left = source.right + child.offsetWidth <= window.innerWidth ? source.right : source.left - child.offsetWidth;
+      // Only activation can overlap the first panel. Hover must leave the parent item clickable.
+      if (left < 0 && !allowOverlap) return false;
+      place(child, left < 0 ? source.left : left, button.getBoundingClientRect().top);
+      return true;
+    }
+
     function showSubmenu(button, focus) {
       cancelHover();
       const child = submenus.get(button);
       child.hidden = false;
-      const source = menu.getBoundingClientRect();
-      const left = source.right + child.offsetWidth <= window.innerWidth ? source.right : source.left - child.offsetWidth;
-      // Only activation can overlap the first panel. Hover must leave the parent item clickable.
-      if (left < 0 && !focus) {
+      if (!placeSubmenu(button, child, focus)) {
         if (shown?.button !== button) child.hidden = true;
         return;
       }
       if (shown && shown.button !== button) hideSubmenu(shown.child.contains(document.activeElement));
       shown = { button, child };
       button.setAttribute("aria-expanded", "true");
-      place(child, left < 0 ? source.left : left, button.getBoundingClientRect().top);
       if (focus) focusItem(child);
     }
 
@@ -202,7 +212,11 @@ export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
     window.addEventListener("resize", () => close(true), options);
   }
 
-  return { open, close };
+  function focusedFlowMenu() {
+    if (active?.origin.flowKeyboard && active.root.contains(document.activeElement)) return active;
+  }
+
+  return { open, close, focusedFlowMenu };
 }
 
 function panel(label) {
