@@ -26,6 +26,54 @@ async function setup(page: Page) {
   return { ...app, source, target, ticket, parent, child, other, read, visit };
 }
 
+test.describe("Flow archive focus", () => {
+  test.use({ locale: "en-US", viewport: { width: 1440, height: 900 }, colorScheme: "light" });
+  for (const moveFocus of [false, true]) {
+    test(moveFocus ? "keeps focus moved during refresh" : "returns to the visible filter after refresh", async ({ page }) => {
+      const f = await setup(page);
+      let resume!: () => void;
+      const held = new Promise<void>(resolve => { resume = resolve; });
+      try {
+        await f.visit("flow");
+        const title = page.locator(`#flow-open-ticket-${f.other.id}`);
+        const switcher = page.locator('[data-view-mode="flow"]');
+        const filter = page.locator("#flow-unfinished");
+        await title.press("Shift+F10");
+        const archive = page.getByRole("menuitem", { name: "Archive 1 ticket" });
+        await page.keyboard.press("End");
+        await expect(archive).toBeFocused();
+        if (!moveFocus) await frame(page, "flow-focus-menu");
+        const snapshot = "**/api/boards/*/tickets?archived=all*";
+        await page.route(snapshot, async route => {
+          await held;
+          await route.continue();
+        });
+        const refreshing = page.waitForRequest(snapshot);
+        await page.keyboard.press("Enter");
+        await refreshing;
+        await expect(page.locator("#flow-board")).toHaveAttribute("aria-busy", "true");
+        if (moveFocus) {
+          await switcher.focus();
+          await expect(switcher).toBeFocused();
+        }
+        resume();
+        await expect(title).toHaveCount(0);
+        await expect(page.locator("#flow-board")).not.toHaveAttribute("aria-busy", "true");
+        expect((await f.read(f.other.id)).isArchived).toBe(true);
+        await expect(filter).toBeVisible();
+        if (!moveFocus) await frame(page, "flow-focus-result");
+        await expect(moveFocus ? switcher : filter).toBeFocused();
+        await page.reload();
+        await expect(page.locator(`#flow-open-ticket-${f.child.id}`)).toBeVisible();
+        await expect(title).toHaveCount(0);
+      } finally {
+        resume();
+        await f.close();
+      }
+    });
+  }
+});
+
 test("direct reassignment skips unchanged tickets and keeps archived children in their original Group", async ({ page }) => {
   const f = await setup(page);
   try {

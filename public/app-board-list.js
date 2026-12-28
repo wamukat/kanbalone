@@ -384,6 +384,7 @@ export function createListBoardModule(ctx, options) {
     else {
       const title = rowById(origin.ticketId)?.querySelector(activeSurface().title);
       if (title) title.focus({ preventScroll: true });
+      else if (origin.viewMode === "flow") elements.flowBoard.querySelector("#flow-unfinished")?.focus({ preventScroll: true });
       else if (!(origin.groupFocus && group().focusEditorTicket(origin.groupFocus))) elements.searchInput.focus({ preventScroll: true });
     }
   }
