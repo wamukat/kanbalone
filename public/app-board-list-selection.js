@@ -30,7 +30,7 @@ export function createListSelectionModule(ctx, onWritePendingChange, group) {
   function matchedTickets() {
     if (!state.boardNavigationReady || state.boardDetail?.board.id !== state.activeBoardId) return [];
     if (state.viewMode === "group") return group().actionTickets();
-    return ["list", "kanban"].includes(state.viewMode) ? state.boardDetail.tickets : [];
+    return ["list", "kanban", "flow"].includes(state.viewMode) ? state.boardDetail.tickets : [];
   }
 
   function selectedIds() {
@@ -377,7 +377,7 @@ export function createListSelectionModule(ctx, onWritePendingChange, group) {
 
   function contextForTicket(ticketId) {
     if (isWritePending() || !matchedTickets().some(ticket => ticket.id === ticketId)) return null;
-    if (state.viewMode === "kanban") return contextForSingleTicket(ticketId);
+    if (["kanban", "flow"].includes(state.viewMode)) return contextForSingleTicket(ticketId);
     if (!selectedIds().includes(ticketId)) {
       setSelection([ticketId]);
       rememberRangeAnchor(ticketId);
@@ -397,32 +397,38 @@ export function createListSelectionModule(ctx, onWritePendingChange, group) {
     const tickets = matchedTickets().filter(ticket => ids.has(ticket.id));
     return {
       snapshot, tickets, canAddToGroup: canAddTicketsToGroup(tickets),
+      canRemoveFromGroup: tickets.length > 0 && tickets.every(ticket => !ticket.isArchived && ticket.groupId != null),
       lanes: state.boardDetail.lanes,
       canMoveToAnotherBoard: state.boards.some(board => board.id !== snapshot.boardId),
     };
   }
 
-  async function addSelectionToGroup({ snapshot, canAddToGroup } = actionContext()) {
-    if (choosingGroup || isWritePending() || document.querySelector("dialog[open]") || !canAddToGroup
+  async function updateGroup(context = actionContext(), mode = "add") {
+    const { snapshot, tickets } = context;
+    const adding = mode === "add";
+    const eligible = value => adding ? value.canAddToGroup : value.canRemoveFromGroup;
+    if (choosingGroup || isWritePending() || document.querySelector("dialog[open]") || !eligible(context)
       || !confirmSelection(snapshot)) return;
     if (snapshot.ticketIds.length > 100) {
-      ctx.showToast(tr("Select up to 100 tickets to add to a Group at once."), "error");
+      ctx.showToast(tr("Select up to 100 tickets at once."), "error");
       return;
     }
     choosingGroup = true;
     let stored = false;
     const { boardId, ticketIds } = snapshot;
-    const canAdd = () => {
+    const sources = new Map(tickets.map(ticket => [ticket.id, ticket.groupId ?? null]));
+    const isCurrentAction = () => {
       if (!isCurrentSelection(snapshot)) return false;
       const current = actionContext(snapshot);
-      return current.canAddToGroup && current.tickets.length === ticketIds.length;
+      return eligible(current) && current.tickets.length === ticketIds.length
+        && current.tickets.every(ticket => sources.get(ticket.id) === (ticket.groupId ?? null));
     };
     try {
       await chooseTicketGroup(ctx, {
-        boardId, ticketIds, canAdd, showImpact: true,
+        boardId, ticketIds, isCurrentAction, showImpact: true, mode, sources,
         async save(path, body) {
-          return runPendingWrite(boardId, tr("Adding tickets to Group…"), async () => {
-            if (snapshot.viewMode === "group") group().retainUngrouped();
+          return runPendingWrite(boardId, tr("Updating Group membership…"), async () => {
+            if (adding && snapshot.viewMode === "group") group().retainUngrouped();
             try {
               await ctx.sendJson(path, { method: "PATCH", body });
               stored = true;
@@ -431,13 +437,13 @@ export function createListSelectionModule(ctx, onWritePendingChange, group) {
               // A failed response does not establish whether the selection was saved.
               if (state.activeBoardId === boardId) await ctx.refreshBoardDetail({ awaitGroupLoad: true }).catch(() => {});
               return {
-                title: tr("Group addition result unknown"),
+                title: adding ? tr("Group addition result unknown") : tr("Group membership result unknown"),
                 message: tr("Reload and check Group membership before trying again."),
               };
             }
             try {
               await refreshAfterSelection(snapshot);
-              ctx.showToast(tr("Tickets added to Group"));
+              ctx.showToast(adding ? tr("Tickets added to Group") : tr("Group membership saved"));
             } catch {
               ctx.showToast(tr("Group membership saved. Reload to refresh the list."), "error");
             }
@@ -586,7 +592,8 @@ export function createListSelectionModule(ctx, onWritePendingChange, group) {
       renderSelection();
     },
     actionContext,
-    addSelectionToGroup,
+    addSelectionToGroup: updateGroup,
+    updateGroup,
     selectedIds,
     confirmSelection,
     contextForTicket,

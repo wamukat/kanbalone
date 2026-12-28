@@ -16,14 +16,15 @@ Copy the Group's address, such as `/groups/42`, to share it or save it as a book
 
 For an unassigned ticket, choose **Add to Group** in its details. For long lists, enter part of a Group name to narrow the choices. Select a Group and choose **Review**. Check which parent and child tickets will be added before confirming. Restore archived tickets first.
 
-To sort unassigned work, open **No Group** and check one or more rows. **Shift-click** selects a range and **Ctrl-click** (**Command-click** on Mac) toggles one row. With the title focused, hold the same modifier and press **Space**. Right-click a selected row and choose **Add to Group…**. To assign only one row, use the add button at the end of that row. You can also right-click a List row or a single Kanban card. **Shift+F10** opens the menu from the ticket title.
+To sort unassigned work, open **No Group** and check one or more rows. **Shift-click** selects a range and **Ctrl-click** (**Command-click** on Mac) toggles one row. With the title focused, hold the same modifier and press **Space**. Right-click a selected row and choose **Add to Group…**. The row-end add and remove buttons start from that ticket alone, even with other rows checked. Review its family before confirming. The add button beside the selection count uses all checked rows. You can also right-click a List row or a single Kanban card. **Shift+F10** opens the menu from the ticket title.
 
 Search all Groups by name, select a destination, and choose **Review**. Confirm the listed tickets, including any additional parent or child tickets. After saving from **No Group**, you can keep working through the remaining rows. A Kanban card stays in its current lane when added to a Group.
 
 Click the Group name to rename it, or **Add description** to write a Markdown description. Save the description with Ctrl/Cmd+Enter; Enter alone inserts a new line. You can also open a Group from its link in ticket details.
 
 - **Sort Groups**: use the calendar or text icon to sort by creation date or name. Press again to reverse the order.
-- **Remove from Group**: select the folder with a minus sign at the end of the row. Check which parents and children will leave the Group, then confirm. The tickets are kept. To move them to another Group, remove them here and add them there.
+- **Remove from Group**: select the folder with a minus sign at the end of the row. Check which parents and children will leave the Group, then confirm. The tickets are kept.
+- **Change Group…** moves grouped tickets directly. Right-click one Kanban card or one or more selected rows in List or Group. Choose a destination and review the changes. Tickets already there are omitted. If a review goes stale, cancel and reopen it. If the result is unknown, reload and check membership before retrying.
 
 ## Progress and membership
 
@@ -52,6 +53,8 @@ Choose **Flow** beside the board title to see the board's work. The diagram read
 ![Dependencies from choosing form fields to preparing handouts and building the event page](../assets/user-guide/en-flow.png)
 
 The summary shows the next ready ticket's number and title. Choose **Show in diagram** to jump to its card. To find another ticket, choose its number in **Planned order**. Expand **Planned order** first if there are nine or more tickets.
+
+Right-click a ticket card or press **Shift+F10** on its title for single-ticket actions. Tasks, connectors and the diagram background have no ticket menu.
 
 Click a ticket title to open its details. Tasks start collapsed; use each ticket's **Task count** button to expand or collapse them. Expanded Tasks appear as smaller nodes branching directly from their ticket, with completion marks and excerpts. Refreshing the flow or changing its filter preserves expansion; reloading the page resets it. Click a Task to open its ticket. Hover over a node or use Tab to focus it to highlight its direct connections. Related completed tickets appear individually. Turn on **Show unfinished only** to hide completed tickets and their branches.
 

@@ -145,6 +145,9 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     const excluded = !t.isArchived && lanes.some(lane => lane.id === t.laneId && lane.isProgressExcludedLane);
     const count = canRemove ? hierarchy().relatedCount(t.id) : 0;
     const removeLabel = count > 1 ? tr("Remove {count} tickets from Group", { count }) : tr("Remove from Group");
+    const rowLabel = esc(tr("{action} · this row #{id} and related tickets", {
+      action: canRemove ? removeLabel : tr("Add to Group…"), id: t.id,
+    }));
     const title = renderTicketHierarchyTitle(t, {
       escapeHtml: esc, digits: boardIdDigits, view: "group", context, renderIcon: rowIcon,
       tasks: renderTicketTaskCount(t, esc),
@@ -161,8 +164,8 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     <div role="cell" class="group-ticket-priority">${fields?.priority ?? ""}</div>
     <div role="cell" class="group-ticket-meta">${fields ? `<span>${fields.laneName}${excluded ? ` <small class="muted" data-progress-excluded>${esc(tr("Excluded from progress"))}</small>` : ""}</span>${status ? `<span class="ticket-status-icons group-ticket-status">${status}</span>` : ""}` : ""}</div>
     <div role="cell" class="group-row-actions">
-    ${canRemove ? `<button class="ghost icon-button group-remove-button group-text-action" data-group-remove="${t.id}" title="${count === 1 ? tr("Remove 1 ticket from Group") : removeLabel}" aria-label="${removeLabel}" ${busy ? "disabled" : ""}>${rowIcon("folder-minus")}</button>`
-      : showUngrouped && !context && !t.isArchived ? `<button type="button" tabindex="-1" class="ghost icon-button group-text-action" data-context-add-group data-context-ticket-id="${t.id}" title="${tr("Add to Group…")}" aria-label="${tr("Add to Group…")}">${icon("list-plus")}</button>` : ""}
+    ${canRemove ? `<button class="ghost icon-button group-remove-button group-text-action" data-group-remove="${t.id}" title="${rowLabel}" aria-label="${rowLabel}" ${busy ? "disabled" : ""}>${rowIcon("folder-minus")}</button>`
+      : showUngrouped && !context && !t.isArchived ? `<button type="button" tabindex="-1" class="ghost icon-button group-text-action" data-context-add-group data-context-ticket-id="${t.id}" title="${rowLabel}" aria-label="${rowLabel}">${icon("list-plus")}</button>` : ""}
     </div>
   </div>`;
   }
@@ -339,11 +342,12 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
   const addTickets = selected
     ? `<button type="button" class="ghost ticket-toolbar-action" data-group-action="add">${icon("list-plus")}<span>${esc(tr("Add existing tickets"))}</span></button>`
     : "";
+  const addSelected = tr("Add {count} selected tickets to Group…", { count: actionIds.size });
   const selectedActions = filterStatus === "ready" && actionIds.size ? `<div class="list-selected-actions">
     <span class="list-selection-count">${tr("{count} selected", { count: actionIds.size })}</span>
     <button type="button" class="list-action-button icon-button" data-context-clear-selection aria-label="${tr("Clear selection")}" title="${tr("Clear selection")}">${icon("x")}</button>
-    ${showUngrouped && tickets.every(ticket => !actionIds.has(ticket.id) || !ticket.isArchived) ? `<button type="button" class="list-action-button icon-button" data-context-add-group aria-label="${tr("Add to Group…")}" title="${tr("Add to Group…")}">${icon("list-plus")}</button>` : ""}
-  </div>` : "";
+    ${showUngrouped && tickets.every(ticket => !actionIds.has(ticket.id) || !ticket.isArchived) ? `<button type="button" class="list-action-button icon-button" data-context-add-group aria-label="${addSelected}" title="${addSelected}">${icon("list-plus")}</button>` : ""}
+  </div><small class="muted">${tr("Row-end +/− applies to that ticket and its family only.")}</small>` : "";
   const toolbar = `<div class="ticket-results-toolbar group-ticket-toolbar">${resultStatus}${selectedActions}${scope}${addTickets}${createTicket}</div>`;
   const header = selected ? [
     groupHeading(selected),
@@ -393,7 +397,7 @@ export function renderGroupViewSections(view, { escapeHtml: esc, lanes, rowIcon 
     `<p class="group-error" role="alert">${esc(error)}</p>`,
     ticketLoadError ? `<p class="group-error" data-group-load-error role="alert">${esc(ticketLoadError)}</p>` : "",
   ].join("");
-  const columns = selected || showUngrouped ? `<div class="list-header group-list-header" role="row">${["ID / Title", "Priority", "Lane / Status"].map(label => `<div role="columnheader">${tr(label)}</div>`).join("")}<div role="columnheader"><span class="visually-hidden">${tr("Remove from Group")}</span></div></div>` : "";
+  const columns = selected || showUngrouped ? `<div class="list-header group-list-header" role="row">${["ID / Title", "Priority", "Lane / Status"].map(label => `<div role="columnheader">${tr(label)}</div>`).join("")}<div role="columnheader">${tr("Row")}</div></div>` : "";
   const actionOrder = families?.flatMap(({ parent, children, context }) =>
     [...(context ? [] : [parent.id]), ...children.map(child => child.id)]) ?? [];
   return { list: groupList(), header, columns, tickets: rows, footer, ticketWindow, actionOrder };

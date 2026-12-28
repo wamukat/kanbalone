@@ -76,6 +76,33 @@ test("Group HTTP CRUD, sanitized Markdown, sorting, duplicate names and empty de
   const markdown=await app.inject({method:"POST",url:"/api/markdown/preview",payload:{bodyMarkdown:"[bad](javascript:alert(1)) **safe**"}});assert.equal(markdown.statusCode,200);assert.doesNotMatch(markdown.json().bodyHtml,/href="javascript:/);
 });
 
+test("reviewed family moves reject a renamed destination and concurrent reassignment atomically", async t => {
+  const { app, boardId, todo } = await setup();
+  t.after(() => app.close());
+  const source = await group(app, boardId, "Source");
+  const target = await group(app, boardId, "Target");
+  const parent = await ticket(app, boardId, todo, "Parent", { groupId: source.id });
+  const child = await ticket(app, boardId, todo, "Child", { parentTicketId: parent.id });
+  const sibling = await ticket(app, boardId, todo, "Sibling", { parentTicketId: parent.id });
+  const other = await ticket(app, boardId, todo, "Independent", { groupId: source.id });
+  const url = `/api/boards/${boardId}/group-memberships`;
+  const payload = { ticketIds: [child.id, parent.id, other.id], groupId: target.id };
+  const preview = async () => (await app.inject({ method: "POST", url: url + "/preview", payload })).json();
+  const commit = (expectedToken: string) => app.inject({ method: "PATCH", url, payload: { ...payload, expectedToken } });
+  const first = await preview();
+  assert.deepEqual(first.changedTicketIds, [parent.id, child.id, sibling.id, other.id]);
+  assert.equal(first.targetGroupRevision, target.revision);
+  assert.equal((await app.inject({ method: "PATCH", url: `/api/groups/${target.id}`,
+    payload: { expectedRevision: target.revision, name: "Renamed" } })).statusCode, 200);
+  assert.equal((await commit(first.expectedToken)).json().code, "STALE_GROUP_CONTEXT");
+  const next = await preview();
+  await assign(app, boardId, [other.id], null);
+  assert.equal((await commit(next.expectedToken)).statusCode, 409);
+  for (const id of first.changedTicketIds) {
+    assert.equal((await app.inject(`/api/tickets/${id}`)).json().groupId, id === other.id ? null : source.id);
+  }
+});
+
 test("Group membership changes leave archived children in their original Group", async t => {
   const {app,boardId,todo,done}=await setup();t.after(()=>app.close());
   await app.inject({method:"PATCH",url:`/api/lanes/${done}`,headers:{"if-match":(await app.inject(`/api/boards/${boardId}/completion-lanes`)).headers.etag!},payload:{isCompletionLane:true}});

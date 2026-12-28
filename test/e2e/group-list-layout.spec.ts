@@ -95,7 +95,7 @@ for (const locale of ['ja', 'en']) test(`${locale}: Group shares List metadata w
     await expect(row(child.id)).toHaveCount(0);
     await expect(row(child2.id)).toHaveCount(0);
     const remove = row(parent.id).locator('[data-group-remove]');
-    const removeLabel = locale === 'ja' ? '3 件をグループから解除' : 'Remove 3 tickets from Group';
+    const removeLabel = locale === 'ja' ? `3 件をグループから解除（この行 #${parent.id} とその親子が対象）` : `Remove 3 tickets from Group · this row #${parent.id} and related tickets`;
     await expect(remove).toHaveAttribute('title', removeLabel);
     await expect(remove).toHaveAccessibleName(removeLabel);
     const actionBox = await remove.boundingBox();
