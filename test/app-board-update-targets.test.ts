@@ -27,8 +27,8 @@ function fixture(t: TestContext) {
     assert.equal(response.statusCode, expectedStatus, response.body);
     return response;
   };
-  const watch = async (address: string, boardId: number) => {
-    const response = await fetch(`${address}/api/boards/${boardId}/events`, {
+  const watch = async (address: string, boardId: number, additions = false) => {
+    const response = await fetch(`${address}/api/boards/${boardId}/events${additions ? "?additions=true" : ""}`, {
       signal: AbortSignal.any([streams.signal, AbortSignal.timeout(12000)]),
     });
     assert.equal(response.status, 200);
@@ -46,7 +46,7 @@ function fixture(t: TestContext) {
         }
         return Array.from(frames.matchAll(/^data: (.+)$/gm), ([, payload]) => {
           const { sentAt, ...event } = JSON.parse(payload);
-          assert.equal(event.boardId, boardId);
+          if (!additions || event.event !== "board_created") assert.equal(event.boardId, boardId);
           assert.ok(Number.isFinite(Date.parse(sentAt)));
           event.affectedTicketIds?.sort((a: number, b: number) => a - b);
           return event;
@@ -58,6 +58,21 @@ function fixture(t: TestContext) {
   };
   return { db, app, watch, write };
 }
+
+test("only opted-in board streams receive additions, without other boards' ticket updates", async t => {
+  const { app, db, watch, write } = fixture(t);
+  const { board } = db.createBoard({ name: "Studio" });
+  const address = await app.listen({ host: "127.0.0.1", port: 0 });
+  const original = await watch(address, board.id);
+  const sidebar = await watch(address, board.id, true);
+  const response = await write("POST", "/api/boards", 201, { name: "Orchard", laneNames: ["Ready"] });
+  const { board: added, lanes } = response.json();
+  await write("POST", `/api/boards/${added.id}/tickets`, 201, { laneId: lanes[0].id, title: "Sample" });
+  await write("DELETE", `/api/boards/${board.id}`, 204);
+  const end = { event: "board_deleted", boardId: board.id };
+  assert.deepEqual(await original(), [end]);
+  assert.deepEqual(await sidebar(), [{ event: "board_created", boardId: added.id }, end]);
+});
 
 function update(boardId: number, affectedTicketIds?: number[], origin?: string) {
   return {

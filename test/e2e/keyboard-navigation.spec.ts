@@ -18,7 +18,7 @@ async function scrollPositions(page: Page) {
 }
 
 async function goToBoard(page: Page, url: string) {
-  const events = page.waitForResponse(response => /\/api\/boards\/\d+\/events$/.test(response.url()) && response.status() === 200);
+  const events = page.waitForResponse(response => /\/api\/boards\/\d+\/events$/.test(new URL(response.url()).pathname) && response.status() === 200);
   await page.goto(url);
   await events;
 }

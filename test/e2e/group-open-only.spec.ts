@@ -163,7 +163,7 @@ test("completing tickets updates focus, No Group remains selected when filtered 
       ticket(3, "Already reviewed", { groupId: null, done: true }),
     ]);
     const url = `${baseUrl}/boards/${board.id}/group`;
-    const connection = page.waitForResponse(response => response.url() === `${baseUrl}/api/boards/${board.id}/events`);
+    const connection = page.waitForResponse(response => new URL(response.url()).pathname === `/api/boards/${board.id}/events`);
     await page.goto(url);
     await connection;
     await expect(heading(page)).toContainText("No Group");

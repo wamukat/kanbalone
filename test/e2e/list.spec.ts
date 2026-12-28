@@ -4,7 +4,7 @@ import { closeTestApp, buildApp, createBoard, createCompletionLane, createDbFile
 
 async function gotoListAndWaitForBoardEvents(page: Page, baseUrl: string, boardId: number) {
   const eventsResponse = page.waitForResponse((response) =>
-    response.url().endsWith(`/api/boards/${boardId}/events`) &&
+    new URL(response.url()).pathname.endsWith(`/api/boards/${boardId}/events`) &&
     response.status() === 200,
   );
   await page.goto(`${baseUrl}/boards/${boardId}/list`);

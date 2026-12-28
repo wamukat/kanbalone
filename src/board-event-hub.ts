@@ -34,6 +34,7 @@ export function publishTicketMutation(
 
 export class BoardEventHub {
   readonly #clients = new Map<Id, Set<ServerResponse>>();
+  readonly #additionClients = new Set<ServerResponse>();
   readonly #customViewClients = new Set<ServerResponse>();
 
   addCustomViewClient = (response: ServerResponse): void => {
@@ -49,13 +50,15 @@ export class BoardEventHub {
     this.#broadcast(this.#customViewClients, { event: "board_updated", boardId });
   };
 
-  addClient = (boardId: Id, response: ServerResponse): void => {
+  addClient = (boardId: Id, response: ServerResponse, additions = false): void => {
+    if (additions) this.#additionClients.add(response);
     const clients = this.#clients.get(boardId) ?? new Set<ServerResponse>();
     clients.add(response);
     this.#clients.set(boardId, clients);
   };
 
   removeClient = (boardId: Id, response: ServerResponse): void => {
+    this.#additionClients.delete(response);
     const clients = this.#clients.get(boardId);
     if (!clients) {
       return;
@@ -68,6 +71,9 @@ export class BoardEventHub {
 
   publish: PublishBoardEvent = (boardId, event = "board_updated", affectedTicketIds) => {
     this.publishGlobalBoardUpdate(boardId);
+    if (event === "board_created") {
+      this.#broadcast(this.#additionClients, { event, boardId, sentAt: new Date().toISOString() });
+    }
     const clients = this.#clients.get(boardId);
     if (!clients) return;
     const origin = mutationOrigin.getStore();
@@ -99,6 +105,7 @@ export class BoardEventHub {
       }
     }
     this.#clients.clear();
+    this.#additionClients.clear();
     this.#customViewClients.clear();
   }
 }

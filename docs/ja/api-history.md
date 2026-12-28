@@ -56,6 +56,8 @@ curl -N http://127.0.0.1:3000/api/boards/3/events
 data: {"boardId":3,"event":"board_updated","sentAt":"2026-04-10T00:00:00.000Z"}
 ```
 
+既定では指定したボードの更新だけを受信します。`?additions=true` を付けると、別のクライアントが `POST /api/boards` でボードを作成したときに、同じ接続で `board_created` も受信できます。`boardId` は新しいボードの ID です。切断中のイベントは再送されないため、接続時、再接続時、作成通知の受信時に `GET /api/boards` で現在の並び順を取得してください。
+
 <a id="implementation-records"></a>
 ## 実装記録
 

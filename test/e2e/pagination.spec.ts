@@ -67,7 +67,7 @@ test("completion pages preserve expansion and scroll on updates, and priority fi
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     const fixture = await seed(page, baseUrl), boardId = fixture.board.id, doneId = fixture.lanes.find((l: { isCompletionLane: boolean }) => l.isCompletionLane).id;
-    const events = page.waitForResponse(r => r.url().endsWith(`/boards/${boardId}/events`));
+    const events = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/boards/${boardId}/events`));
     await page.goto(`${baseUrl}/boards/${boardId}`); await events;
     await expect(lane(page, doneId).locator(".ticket-card")).toHaveCount(5);
     await page.locator(".completion-show-more").click();

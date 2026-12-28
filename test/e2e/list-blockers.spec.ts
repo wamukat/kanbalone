@@ -29,7 +29,7 @@ test("filtered List keeps blocker links and their current state across reloads",
     const openLink = blockers.getByRole("button", { name: `#${open.id} Collect logs (Open)` });
     const archiveLink = blockers.getByRole("button", { name: `#${archived.id} Check the previous backup (Resolved, Archived)` });
     const search = page.locator("#search-input");
-    const boardEvents = page.waitForResponse(response => response.url() === `${baseUrl}/api/boards/${board.id}/events` && response.ok());
+    const boardEvents = page.waitForResponse(response => new URL(response.url()).pathname === `/api/boards/${board.id}/events` && response.ok());
     await page.goto(listUrl);
     await boardEvents;
     await expect(row(open.id)).toBeVisible();

@@ -1,7 +1,9 @@
 import { apiMutationOrigin } from "./app-api.js";
 
 export function createBoardEventsModule(ctx, options) {
-  const { state, elements } = ctx;
+  const { state, elements, boardAdditions } = ctx;
+  let reconnectTimer;
+  let reconnectDelay = 1000;
   let ticketCreationRefresh;
   let flowCatchupSource = null;
   const externalUpdates = new Map();
@@ -22,6 +24,7 @@ export function createBoardEventsModule(ctx, options) {
   }
 
   function closeBoardEvents() {
+    clearTimeout(reconnectTimer);
     if (state.boardEvents) {
       state.boardEvents.close();
     }
@@ -42,12 +45,19 @@ export function createBoardEventsModule(ctx, options) {
     }
     closeBoardEvents();
     const boardId = state.activeBoardId;
-    const source = new EventSource(`/api/boards/${boardId}/events`);
+    // Share the board connection so three desktop tabs leave HTTP/1.1
+    // connections available for normal requests.
+    boardAdditions.useBoardStream();
+    const source = new EventSource(`/api/boards/${boardId}/events?additions=true`);
     const receive = (event) => {
       if (state.boardEvents !== source || state.activeBoardId !== boardId) return;
       let payload;
       try { payload = JSON.parse(event.data); }
       catch { /* Legacy or missing event metadata still refreshes the board. */ }
+      if (payload?.event === "board_created" && payload.boardId !== boardId) {
+        boardAdditions.invalidate();
+        return;
+      }
       if (payload?.event === "board_updated" || event.type === "board_updated") {
         const scope = options.captureUpdateScope();
         if (scope && payload?.boardId === boardId && Array.isArray(payload.affectedTicketIds)
@@ -71,7 +81,10 @@ export function createBoardEventsModule(ctx, options) {
     source.addEventListener("board_imported", receive);
     source.addEventListener("board_created", receive);
     source.onopen = () => {
-      if (state.boardEvents !== source || !options.isFlowActive?.()) return;
+      if (state.boardEvents !== source) return;
+      reconnectDelay = 1000;
+      boardAdditions.invalidate();
+      if (!options.isFlowActive?.()) return;
       // A board write may have landed between the snapshot and subscription.
       // Keep the current navigation read alive and catch up after it renders.
       flowCatchupSource = source;
@@ -82,6 +95,8 @@ export function createBoardEventsModule(ctx, options) {
       options.flowNeedsRefresh?.();
       if (source.readyState === EventSource.CLOSED) {
         closeBoardEvents();
+        reconnectTimer = setTimeout(syncBoardEvents, reconnectDelay);
+        reconnectDelay = Math.min(reconnectDelay * 2, 8000);
       }
     };
     state.boardEvents = source;

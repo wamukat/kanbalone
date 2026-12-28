@@ -842,6 +842,12 @@ paths:
       operationId: subscribeBoardEvents
       parameters:
         - $ref: "#/components/parameters/BoardId"
+        - name: additions
+          in: query
+          description: Also receive board_created messages with the newly created board's ID for sidebar updates.
+          schema:
+            type: boolean
+            default: false
       responses:
         "200":
           description: SSE stream

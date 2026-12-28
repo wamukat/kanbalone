@@ -1,3 +1,4 @@
+import { subscribeGlobalEvents } from "./app-global-events.js";
 import { t } from "./app-i18n.js";
 import { createViewSettings, definitionOf, emptyDefinition } from "./app-custom-view-settings.js";
 import { readViewPage } from "./app-custom-view-pages.js";
@@ -37,7 +38,7 @@ export function createCustomViews(ctx) {
   let previewTimer;
   let saving = false;
   let origin = null;
-  let source;
+  let unsubscribe;
   let timer;
   let refreshing = false;
   let restoring = null;
@@ -221,13 +222,13 @@ export function createCustomViews(ctx) {
   }
 
   function connect() {
-    if (source || !globalThis.EventSource) return;
-    source = new EventSource(`${base}/events`);
-    source.onmessage = () => {
-      if (active && elements.editorDialog.open) ctx.checkTicketVisitUpdate?.();
-      schedule();
-    };
-    source.onopen = schedule;
+    unsubscribe ??= subscribeGlobalEvents({
+      open: schedule,
+      message() {
+        if (active && elements.editorDialog.open) ctx.checkTicketVisitUpdate?.();
+        schedule();
+      },
+    });
   }
 
   function clearSession() {
@@ -254,8 +255,8 @@ export function createCustomViews(ctx) {
     id = null;
     clearTimeout(timer);
     timer = null;
-    source?.close();
-    source = null;
+    unsubscribe?.();
+    unsubscribe = null;
     panel.hidden = true;
     panel.replaceChildren();
     backButton.hidden = true;

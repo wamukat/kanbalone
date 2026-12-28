@@ -35,7 +35,7 @@ test("List selection spans pages and virtual rows, then drops filtered and moved
       const url = new URL(request.url());
       if (url.pathname === `/api/boards/${boardId}/tickets` && url.searchParams.has("cursor")) requestedNextPage = true;
     });
-    const events = page.waitForResponse(response => response.url().endsWith(`/api/boards/${boardId}/events`));
+    const events = page.waitForResponse(response => new URL(response.url()).pathname.endsWith(`/api/boards/${boardId}/events`));
     await page.goto(`${baseUrl}/boards/${boardId}/list`);
     await events;
     const selectAll = page.locator("#list-select-all");

@@ -165,7 +165,7 @@ test("a moved ticket outside the lane filter returns to search and late SSE keep
     const item = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Move focus" });
     const other = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Other" });
     await createTicket(page.request, baseUrl, board.id, { laneId: lanes[1].id, title: "Filtered out" });
-    const events = page.waitForResponse(r => r.url().endsWith(`/api/boards/${board.id}/events`) && r.ok());
+    const events = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/api/boards/${board.id}/events`) && r.ok());
     await page.goto(`${baseUrl}/boards/${board.id}/list`); await events;
     await page.locator('#lane-filter-button').click();
     await page.locator('#lane-filter-options').getByRole('checkbox', { name: 'Todo', exact: true }).check();

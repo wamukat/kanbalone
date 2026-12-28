@@ -388,7 +388,7 @@ test("Group rows show per-ticket Task counts and refresh them while retaining hi
       expect((await page.request.post(taskUrl(id), { data: { bodyMarkdown: "Check the delivery", done: completed } })).status()).toBe(201);
     }
 
-    const events = page.waitForResponse(response => response.url().endsWith(`/api/boards/${board.id}/events`));
+    const events = page.waitForResponse(response => new URL(response.url()).pathname.endsWith(`/api/boards/${board.id}/events`));
     await page.goto(`${baseUrl}/boards/${board.id}/group`);
     await events;
     const row = (id: number) => page.locator(`[data-group-row-id="${id}"]`);

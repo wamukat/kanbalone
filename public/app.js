@@ -7,6 +7,7 @@ import { loadFlowSnapshot } from "./app-flow-snapshot.js";
 import { readTicketPage, ticketPageUrl } from "./app-ticket-pages.js";
 import { api, createSendJson } from "./app-api.js";
 import { createBoardEventsModule } from "./app-board-events.js";
+import { createBoardAdditions } from "./app-board-additions.js";
 import { createTicketUpdateHighlights } from "./app-ticket-update-highlights.js";
 import { createBoardModule } from "./app-board.js";
 import { createActivity, isActivityPath, isPlainLinkClick } from "./app-activity.js";
@@ -292,8 +293,10 @@ function handleDialogBackdropClick(event) {
 }
 
 async function refreshBoards({ refreshDetail = true } = {}) {
-  const data = await api("/api/boards");
-  state.boards = data.boards;
+  await boardAdditions.localChange(async () => {
+    const data = await api("/api/boards");
+    state.boards = data.boards;
+  });
   pruneUiPreferencesForBoards();
   if (!state.activeBoardId && state.boards.length > 0) {
     state.activeBoardId = state.boards[0].id;
@@ -407,6 +410,7 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
   try {
     if (!state.activeBoardId) {
       closeBoardEvents();
+      boardAdditions.useGlobalStream();
       state.boardDetail = null;
       state.boardTickets = [];
       clearBoardFilterChoices();
@@ -534,6 +538,7 @@ function beginBoardOverride() {
   ++boardRefreshGeneration;
   boardRefreshAbort?.abort();
   closeBoardEvents();
+  boardAdditions.useGlobalStream();
   state.boardRefreshPendingAfterDialog = false;
   boardBeforeView = { activeBoardId: state.activeBoardId, boardDetail: state.boardDetail, boardTickets: state.boardTickets };
   state.boardDetail = null;
@@ -738,6 +743,15 @@ const {
   syncViewMode,
 } = filtersModule;
 
+const boardAdditions = createBoardAdditions({
+  state, api,
+  render: () => renderBoards(),
+  openFirst: id => {
+    if (customViews.active || activity.active || state.boardDetail) return;
+    if (!state.activeBoardId || state.activeBoardId === id) return selectBoard(id);
+  },
+});
+
 const {
   beginExternalUpdateRefresh,
   preserveCompletionScrollFor,
@@ -747,7 +761,7 @@ const {
   flushFlowCatchup,
   syncBoardEvents,
 } = createBoardEventsModule(
-  { state, elements },
+  { state, elements, boardAdditions },
   {
     refreshBoardDetail,
     captureUpdateScope: () => ticketUpdateHighlights.captureScope(),
@@ -889,6 +903,7 @@ routerModule = createRouterModule(
 );
 
 const boardModule = createBoardModule({
+  boardAdditions,
   buildTicketListUrl,
   captureBoardNavigation,
   clearUnavailableGroupUrl: routerModule.clearUnavailableGroupUrl,

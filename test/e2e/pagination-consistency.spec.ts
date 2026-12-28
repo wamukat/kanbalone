@@ -8,7 +8,7 @@ test("Kanban renders one card without refetching lanes when a ticket moves betwe
     const boardId = fixture.board.id, from = fixture.lanes[1].id, to = fixture.lanes[0].id;
     const ticket = await createTicket(page.request, baseUrl, boardId, {laneId:from,title:"Moving ticket"});
     // Isolate the collection load by suppressing SSE's independent refresh.
-    await page.route("**/api/boards/*/events", route => route.abort());
+    await page.route(url => /^\/api\/boards\/\d+\/events$/.test(url.pathname), route => route.abort());
     await page.goto(`${baseUrl}/boards/${boardId}`);
     await expect(page.locator(`.ticket-card[data-ticket-id="${ticket.id}"]`)).toHaveCount(1);
     await page.evaluate(id => {

@@ -244,7 +244,7 @@ test("named views reject stale saves and deletes, persist through restart and ba
   assert.equal(db.getTicket(ticket.id)?.bodyMarkdown, "Plain text");
 });
 
-test("one custom view event stream receives view edits, board reorders and normal ticket/comment changes", async t => {
+test("one custom view stream receives view edits, board additions and reorders, and ticket/comment changes", async t => {
   const { app, db, board, query, save } = fixture(t);
   const a = board("First");
   const b = board("Second");
@@ -286,6 +286,15 @@ test("one custom view event stream receives view edits, board reorders and norma
     assert.equal((await app.inject({ method: "PATCH", url: `/api/tickets/${ticket.id}`, payload: { laneId: a.lanes[3].id } })).statusCode, 200);
     assert.deepEqual(await nextEvent(), { event: "board_updated", boardId: a.board.id });
     assert.equal((await query(view)).json().total, 1);
+    const created = await fetch(origin + "/api/boards", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Third", laneNames: ["Ready"] }),
+    });
+    assert.equal(created.status, 201);
+    const { board: third } = await created.json();
+    assert.deepEqual(await nextEvent(), { event: "board_updated", boardId: third.id });
+    const list = await (await fetch(origin + "/api/boards")).json();
+    assert.deepEqual(list.boards.map((entry: { id: number }) => entry.id), [b.board.id, a.board.id, third.id]);
   } finally {
     controller.abort();
     await reader.cancel().catch(() => {});

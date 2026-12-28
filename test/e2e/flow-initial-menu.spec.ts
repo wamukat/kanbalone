@@ -23,7 +23,7 @@ test("Flow keeps the open priority submenu anchored when subscription catch-up s
     await add("Review", 1);
     await add("Schedule", 0);
     await add("Publish", 1);
-    await page.route(`${baseUrl}/api/boards/${board.id}/events`, async route => {
+    await page.route(url => url.pathname === `/api/boards/${board.id}/events`, async route => {
       await held;
       await route.continue();
     });
@@ -96,7 +96,7 @@ for (const scenario of ["direct", "during refresh", "before subscription", "unch
       const early = scenario === "before subscription" || scenario === "unchanged";
       const direct = scenario === "direct";
       let reads = 0;
-      if (early) await page.route(api + "/events", async route => {
+      if (early) await page.route(url => url.pathname === new URL(api).pathname + "/events", async route => {
         await held;
         await route.continue();
       });
