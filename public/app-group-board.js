@@ -702,6 +702,10 @@ export function createGroupBoardModule(ctx) {
         })
       );
       if (!stillCurrent()) return;
+      if (!preview.tickets.some(ticket => ticket.id === id)
+        || preview.tickets.some(ticket => ticket.isArchived || ticket.groupId !== group.id)) {
+        throw new Error(tr("Ticket relationships or Group membership changed. Cancel and review again."));
+      }
       const confirmed = await ctx.openFormDialog({
         title: tr("Remove from Group?"),
         message: tr("Remove {count} ticket(s) from “{name}”? Parent/child relationships and ticket status stay unchanged.", { count: preview.tickets.length, name: group.name }),

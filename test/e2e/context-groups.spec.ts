@@ -57,6 +57,38 @@ test("a lost Group move response refreshes without replaying the write", async (
 for (const locale of ["en-US", "ja-JP"]) test.describe(locale, () => {
   test.use({ locale, viewport: { width: 1440, height: 900 }, colorScheme: "light" });
   const ja = locale === "ja-JP";
+  for (const adding of [true, false]) test(`row shortcut ${adding ? "add" : "remove"}`, async ({ page }) => {
+    const f = await setup(page);
+    try {
+      const name = `row-${adding ? "add" : "remove"}-${locale}`;
+      const checked = adding ? await f.ticket("Notes", { groupId: null }) : f.other;
+      const shortcut = adding ? await f.ticket("Draft", { groupId: null }) : f.parent;
+      await f.visit("group");
+      await page.locator(`[data-select-group="${adding ? "ungrouped" : f.source.id}"]`).click();
+      const row = (id: number) => page.locator(`[data-group-row-id="${id}"]`);
+      await row(checked.id).getByRole("checkbox").check();
+      const button = row(shortcut.id).locator(adding ? "[data-context-add-group]" : "[data-group-remove]");
+      await button.hover();
+      await frame(page, name + "-hover");
+      if (capture !== "before") {
+        await expect(button).toHaveAccessibleName(ja ? /この行/ : /this row/i);
+        await expect(button).toHaveAttribute("title", await button.getAttribute("aria-label") ?? "");
+      }
+      await button.click();
+      if (adding) {
+        await page.getByRole("radio", { name: f.target.name }).check();
+        await page.locator("#ux-submit-button").click();
+      }
+      await expect(page.locator(".group-impact-list li")).toHaveCount(adding ? 1 : 2);
+      await frame(page, name + "-review");
+      await page.locator("#ux-submit-button").click();
+      await expect(row(shortcut.id)).toHaveCount(0);
+      await expect(row(checked.id).getByRole("checkbox")).toBeChecked();
+      expect((await f.read(checked.id)).groupId).toBe(adding ? null : f.source.id);
+      expect((await f.read(shortcut.id)).groupId).toBe(adding ? f.target.id : null);
+      await frame(page, name + "-saved");
+    } finally { await f.close(); }
+  });
   test("Kanban single and Group bulk removal use the reviewed family", async ({ page }) => {
     const f = await setup(page);
     try {

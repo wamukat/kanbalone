@@ -16,7 +16,7 @@ Copy the Group's address, such as `/groups/42`, to share it or save it as a book
 
 For an unassigned ticket, choose **Add to Group** in its details. For long lists, enter part of a Group name to narrow the choices. Select a Group and choose **Review**. Check which parent and child tickets will be added before confirming. Restore archived tickets first.
 
-To sort unassigned work, open **No Group** and check one or more rows. **Shift-click** selects a range and **Ctrl-click** (**Command-click** on Mac) toggles one row. With the title focused, hold the same modifier and press **Space**. Right-click a selected row and choose **Add to Group…**. To assign only one row, use the add button at the end of that row. You can also right-click a List row or a single Kanban card. **Shift+F10** opens the menu from the ticket title.
+To sort unassigned work, open **No Group** and check one or more rows. **Shift-click** selects a range and **Ctrl-click** (**Command-click** on Mac) toggles one row. With the title focused, hold the same modifier and press **Space**. Right-click a selected row and choose **Add to Group…**. The row-end add and remove buttons start from that ticket alone, even with other rows checked. Review its family before confirming. The add button beside the selection count uses all checked rows. You can also right-click a List row or a single Kanban card. **Shift+F10** opens the menu from the ticket title.
 
 Search all Groups by name, select a destination, and choose **Review**. Confirm the listed tickets, including any additional parent or child tickets. After saving from **No Group**, you can keep working through the remaining rows. A Kanban card stays in its current lane when added to a Group.
 

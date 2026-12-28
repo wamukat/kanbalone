@@ -116,10 +116,10 @@ test("Group invalidates retained rows for ticket, hierarchy, lane, archive and m
     await expect(row.locator(".group-ticket-meta")).toHaveText("Released", { useInnerText: true });
     const child = await createTicket(page.request, baseUrl, board.id, { laneId: lanes[0].id, title: "Child", parentTicketId: ticket.id });
     await expect(page.locator(`[data-group-ticket="${child.id}"]`)).toBeVisible();
-    await expect(page.locator(`[data-group-remove="${ticket.id}"]`)).toHaveAttribute("aria-label", "Remove 2 tickets from Group");
+    await expect(page.locator(`[data-group-remove="${ticket.id}"]`)).toHaveAttribute("aria-label", `Remove 2 tickets from Group · this row #${ticket.id} and related tickets`);
     await updateTicket(page.request, baseUrl, child.id, { parentTicketId: null });
     await expect(page.locator(`[data-group-remove="${child.id}"]`)).toBeVisible();
-    await expect(page.locator(`[data-group-remove="${ticket.id}"]`)).toHaveAttribute("aria-label", "Remove from Group");
+    await expect(page.locator(`[data-group-remove="${ticket.id}"]`)).toHaveAttribute("aria-label", `Remove from Group · this row #${ticket.id} and related tickets`);
     await updateTicket(page.request, baseUrl, child.id, { parentTicketId: ticket.id });
     await expect(page.locator(`[data-group-remove="${child.id}"]`)).toHaveCount(0);
     await updateTicket(page.request, baseUrl, ticket.id, { isArchived: true });
