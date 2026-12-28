@@ -4474,6 +4474,10 @@ components:
     GroupMembershipPreview:
       allOf:
       - $ref: '#/components/schemas/GroupChangePreview'
+      properties:
+        targetGroupRevision:
+          type: [integer, 'null']
+          description: Destination revision bound to expectedToken, or null for removal.
       description: Membership previews never require Group resolution; candidates and parentChanges are empty. changedTicketIds
         contains persisted IDs.
     GroupMembershipResult:

@@ -425,7 +425,7 @@ export function createListSelectionModule(ctx, onWritePendingChange, group) {
     };
     try {
       await chooseTicketGroup(ctx, {
-        boardId, ticketIds, canAdd, showImpact: true, mode, sources,
+        boardId, ticketIds, isCurrentAction: canAdd, showImpact: true, mode, sources,
         async save(path, body) {
           return runPendingWrite(boardId, tr("Updating Group membership…"), async () => {
             if (adding && snapshot.viewMode === "group") group().retainUngrouped();

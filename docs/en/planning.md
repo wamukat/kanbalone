@@ -23,7 +23,8 @@ Search all Groups by name, select a destination, and choose **Review**. Confirm 
 Click the Group name to rename it, or **Add description** to write a Markdown description. Save the description with Ctrl/Cmd+Enter; Enter alone inserts a new line. You can also open a Group from its link in ticket details.
 
 - **Sort Groups**: use the calendar or text icon to sort by creation date or name. Press again to reverse the order.
-- **Remove from Group**: select the folder with a minus sign at the end of the row. Check which parents and children will leave the Group, then confirm. The tickets are kept. To move them to another Group, remove them here and add them there.
+- **Remove from Group**: select the folder with a minus sign at the end of the row. Check which parents and children will leave the Group, then confirm. The tickets are kept.
+- **Change Group…** moves grouped tickets directly. Right-click one Kanban card or one or more selected rows in List or Group. Choose a destination and review the changes. Tickets already there are omitted. If a review goes stale, cancel and reopen it. If the result is unknown, reload and check membership before retrying.
 
 ## Progress and membership
 

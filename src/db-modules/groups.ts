@@ -27,6 +27,7 @@ export type GroupPreview = {
   parentChanges: Array<{ ticketId: number; fromParentTicketId: number | null; toParentTicketId: number | null }>;
   changedTicketIds: number[];
   targetGroupId: number | null;
+  targetGroupRevision?: number | null;
 };
 type EditInput = GroupEditFields & { boardId?: number; parentTicketId?: number | null; title?: string; [key: string]: unknown };
 type GroupRow = { id: number; board_id: number; name: string; description_markdown: string; revision: number; created_at: string; updated_at: string };
@@ -182,8 +183,11 @@ function view(t: TicketRow): GroupPreviewTicket { return { id:t.id, ...(t.id===0
 function validateIds(ids: number[]): void {
   if (!Array.isArray(ids) || ids.length>100 || new Set(ids).size!==ids.length || ids.some(id=>!Number.isSafeInteger(id)||id<1)) groupError("Expected up to 100 unique positive ticket IDs", "INVALID_TICKET_IDS", 400);
 }
-function validateGroup(db:Sqlite,id:number|null|undefined,boardId:number):void {
-  if(id==null)return; const g=getGroup(db,id); if(!g||g.boardId!==boardId)groupError("Group does not belong to board","INVALID_GROUP",400);
+function validateGroup(db:Sqlite,id:number|null|undefined,boardId:number) {
+  if (id == null) return null;
+  const group = getGroup(db, id);
+  if (!group || group.boardId !== boardId) groupError("Group does not belong to board","INVALID_GROUP",400);
+  return group;
 }
 function membershipToken(rows: TicketRow[], operation: unknown): string {
   const membership = rows.map(({id, board_id, parent_ticket_id, group_id}) => ({
@@ -199,13 +203,20 @@ function ticketChangeToken(db:Sqlite, rows:TicketRow[], input:unknown):string {
 export function previewGroupMemberships(db:Sqlite,boardId:number,input:MembershipInput):GroupPreview {
   return db.transaction(()=> {
     requireBoard(db,boardId);validateIds(input.ticketIds);if(!input.ticketIds.length)groupError("Select at least one ticket","INVALID_TICKET_IDS",400);
-    validateGroup(db,input.groupId,boardId);const all=rowsForBoard(db,boardId);
+    const targetGroupRevision = validateGroup(db, input.groupId, boardId)?.revision ?? null;
+    const all=rowsForBoard(db,boardId);
     const selected=new Map<number,TicketRow>();input.ticketIds.forEach(id=>connected(all,id).forEach(t=>{
       if (t.is_archived) archiveWriteConflict();
       selected.set(t.id,t);
     }));
     const rows=[...selected.values()].sort((a,b)=>a.id-b.id);
-    return {expectedToken:membershipToken(rows,{boardId,ticketIds:[...input.ticketIds].sort((a,b)=>a-b),groupId:input.groupId}),requiresResolution:false,candidates:[],tickets:rows.map(view),parentChanges:[],targetGroupId:input.groupId,changedTicketIds:rows.filter(t=>(t.group_id??null)!==input.groupId).map(t=>t.id)};
+    const operation = { boardId, ticketIds: [...input.ticketIds].sort((a,b) => a-b), groupId: input.groupId, targetGroupRevision };
+    return {
+      expectedToken: membershipToken(rows, operation), targetGroupRevision,
+      requiresResolution: false, candidates: [], tickets: rows.map(view), parentChanges: [],
+      targetGroupId: input.groupId,
+      changedTicketIds: rows.filter(t => (t.group_id ?? null) !== input.groupId).map(t => t.id),
+    };
   })();
 }
 export function setGroupMemberships(db:Sqlite,boardId:number,input:MembershipInput,now:string):{changedTicketIds:number[];affectedGroups:GroupView[]} {

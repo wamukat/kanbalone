@@ -43,38 +43,43 @@ function bindGroupFilter(picker, submit) {
   filter();
 }
 
-export async function chooseTicketGroup(ctx, { boardId, ticketIds, canAdd, save, showImpact = false, mode = "add", sources = new Map() }) {
+export async function chooseTicketGroup(ctx, { boardId, ticketIds, isCurrentAction, save, showImpact = false, mode = "add", sources = new Map() }) {
   const { elements, escapeHtml } = ctx;
   const path = `/api/boards/${boardId}`;
   const memberships = `${path}/group-memberships`;
   const stale = () => new Error(t("Ticket relationships or Group membership changed. Cancel and review again."));
   const selectedIds = new Set(ticketIds);
   const removing = mode === "remove";
-  const title = removing ? t("Remove from Group") : t("Add to Group");
+  const changing = mode === "change";
+  const title = removing ? t("Remove from Group") : changing ? t("Change Group") : t("Add to Group");
+  function verifySources(preview) {
+    const rows = new Map(preview.tickets.map(row => [row.id, row]));
+    if (!ticketIds.every(id => rows.get(id)?.groupId === (sources.get(id) ?? null))) throw stale();
+  }
   let group;
   let preview;
   if (removing) {
     preview = await ctx.sendJson(`${memberships}/preview`, { method: "POST", body: { ticketIds, groupId: null } });
-    if (!canAdd() || elements.uxDialog.open) return;
-    const rows = new Map(preview.tickets.map(row => [row.id, row]));
-    if (!ticketIds.every(id => rows.get(id)?.groupId === sources.get(id))) throw stale();
+    if (!isCurrentAction() || elements.uxDialog.open) return;
+    verifySources(preview);
   } else {
-    const { groups } = await ctx.api(`${path}/groups?status=all&sort=name&order=asc`);
-    if (!canAdd() || elements.uxDialog.open) return;
+    const { groups: allGroups } = await ctx.api(`${path}/groups?status=all&sort=name&order=asc`);
+    if (!isCurrentAction() || elements.uxDialog.open) return;
+    const groups = changing ? allGroups.filter(item => ticketIds.some(id => sources.get(id) !== item.id)) : allGroups;
     if (!groups.length) {
       await ctx.openConfirmDialog({
-        title: t("Add to Group"),
-        message: t("No Groups yet."),
+        title,
+        message: changing ? t("No other Groups available.") : t("No Groups yet."),
       });
       return;
     }
 
     const review = ctx.openFormDialog({
-      title: t("Add to Group"),
+      title,
       fields: groupPicker(groups, escapeHtml, showImpact),
       submitLabel: t("Review"),
       onSubmit: async () => {
-        if (!canAdd()) throw stale();
+        if (!isCurrentAction()) throw stale();
         const selector = elements.uxFields.querySelector('select[name="group-id"], input[name="group-id"]:checked');
         group = groups.find(item => item.id === Number(selector?.value));
         if (!group) return false;
@@ -85,16 +90,15 @@ export async function chooseTicketGroup(ctx, { boardId, ticketIds, canAdd, save,
         } finally {
           elements.uxFields.inert = false;
         }
-        const unassigned = new Set(preview.tickets.filter(item => item.groupId == null).map(item => item.id));
-        if (!canAdd() || !ticketIds.every(id => unassigned.has(id))
-          || preview.tickets.some(item => item.groupId != null && item.groupId !== group.id)) throw stale();
+        verifySources(preview);
+        if (!isCurrentAction() || preview.targetGroupRevision !== group.revision
+          || (!changing && preview.tickets.some(item => item.groupId != null && item.groupId !== group.id))) throw stale();
       },
     });
     const picker = elements.uxFields.querySelector(".group-picker");
     if (picker) bindGroupFilter(picker, elements.uxSubmitButton);
     const reviewed = await review;
-    if (!reviewed || !canAdd()) return;
-
+    if (!reviewed || !isCurrentAction()) return;
   }
   const changed = new Set(preview.changedTicketIds);
   const targets = preview.tickets.filter(item => changed.has(item.id));
@@ -102,12 +106,14 @@ export async function chooseTicketGroup(ctx, { boardId, ticketIds, canAdd, save,
   const extras = targets.filter(item => !selectedIds.has(item.id)).length;
   return ctx.openFormDialog({
     title,
-    message: removing ? t("Remove {count} tickets from their Groups?", { count: targets.length }) : t(showImpact ? "Add {count} tickets to “{name}”?" : "Add these tickets to “{name}”?", { count: targets.length, name: group.name }),
+    message: removing ? t("Remove {count} tickets from their Groups?", { count: targets.length })
+      : changing ? t("Move {count} tickets to “{name}”?", { count: targets.length, name: group.name })
+      : t(showImpact ? "Add {count} tickets to “{name}”?" : "Add these tickets to “{name}”?", { count: targets.length, name: group.name }),
     fields: `${showImpact && extras ? `<p>${escapeHtml(t("{selected} selected · {related} additional parent/child tickets", { selected: ticketIds.length, related: extras }))}</p>` : ""}
       <ul class="group-impact-list">${targets.map(item => `<li>#${item.id} ${escapeHtml(item.title)}</li>`).join("")}</ul>`,
     submitLabel: title,
     onSubmit: async () => {
-      if (!canAdd()) throw stale();
+      if (!isCurrentAction()) throw stale();
       try {
         return await save(memberships, { ticketIds, groupId: group?.id ?? null, expectedToken: preview.expectedToken });
       } catch (error) {
@@ -126,12 +132,12 @@ export function createTicketGroupMembership(ctx, applyMembership) {
     const ticket = state.dialogTicket;
     if (!ticket || ticket.isArchived || ticket.groupId != null || pending || elements.uxDialog.open) return;
     const isCurrent = ctx.captureDialogScope();
-    const canAdd = () => isCurrent() && state.dialogMode === "view"
+    const isCurrentAction = () => isCurrent() && state.dialogMode === "view"
       && !state.dialogTicket.isArchived && state.dialogTicket.groupId == null;
     pending = true;
     try {
       const saved = await chooseTicketGroup(ctx, {
-        boardId: ticket.boardId, ticketIds: [ticket.id], canAdd,
+        boardId: ticket.boardId, ticketIds: [ticket.id], isCurrentAction,
         async save(path, body) {
           const result = await ctx.sendJson(path, { method: "PATCH", body });
           if (isCurrent()) applyMembership(result.changedTickets.find(item => item.id === ticket.id));

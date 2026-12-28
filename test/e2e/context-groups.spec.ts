@@ -26,6 +26,34 @@ async function setup(page: Page) {
   return { ...app, source, target, ticket, parent, child, other, read, visit, path };
 }
 
+test("a lost Group move response refreshes without replaying the write", async ({ page }) => {
+  const f = await setup(page);
+  try {
+    await f.visit("group");
+    await page.locator(`[data-select-group="${f.source.id}"]`).click();
+    const row = page.locator(`[data-group-row-id="${f.parent.id}"]`);
+    await row.locator("[data-group-ticket]").press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Change Group…" }).click();
+    await page.getByRole("radio", { name: f.target.name }).check();
+    await page.locator("#ux-submit-button").click();
+    await expect(page.locator(".group-impact-list li")).toHaveCount(2);
+    let writes = 0;
+    await page.route("**/group-memberships", async route => {
+      writes++;
+      expect((await route.fetch()).ok()).toBe(true);
+      await route.abort();
+    });
+    await page.locator("#ux-submit-button").click();
+    await expect(page.locator("#ux-dialog")).toContainText("Group membership result unknown");
+    await frame(page, "change-lost-response");
+    await page.keyboard.press("Escape");
+    await expect(row).toHaveCount(0);
+    expect(writes).toBe(1);
+    expect((await f.read(f.child.id)).groupId).toBe(f.target.id);
+    expect((await f.read(f.other.id)).groupId).toBe(f.source.id);
+  } finally { await f.close(); }
+});
+
 for (const locale of ["en-US", "ja-JP"]) test.describe(locale, () => {
   test.use({ locale, viewport: { width: 1440, height: 900 }, colorScheme: "light" });
   const ja = locale === "ja-JP";
@@ -51,9 +79,10 @@ for (const locale of ["en-US", "ja-JP"]) test.describe(locale, () => {
       expect((await f.read(f.other.id)).groupId).toBe(f.source.id);
     } finally { await f.close(); }
   });
-  for (const action of ["remove"]) test(`${action} selected families`, async ({ page }) => {
+  for (const action of ["remove", "change"]) test(`${action} selected families`, async ({ page }) => {
     const f = await setup(page);
     try {
+      const change = action === "change";
       const name = `${action}-${locale}`;
       await f.visit("list");
       const row = (id: number) => page.locator(`[data-list-row-ticket-id="${id}"]`);
@@ -65,7 +94,14 @@ for (const locale of ["en-US", "ja-JP"]) test.describe(locale, () => {
       await frame(page, name + "-menu");
       if (capture === "before") return;
       const review = async () => {
-        await page.getByRole("menuitem", { name: ja ? "グループから解除…" : "Remove from Group…" }).click();
+        if (change) {
+          await page.getByRole("menuitem", { name: ja ? "グループを変更…" : "Change Group…" }).click();
+          await page.getByRole("radio", { name: f.target.name }).check();
+          await frame(page, name + "-picker");
+          await page.locator("#ux-submit-button").click();
+        } else {
+          await page.getByRole("menuitem", { name: ja ? "グループから解除…" : "Remove from Group…" }).click();
+        }
         await expect(page.locator(".group-impact-list li")).toHaveCount(3);
         await expect(page.locator(".group-impact-list")).toContainText("Sketch");
       };
@@ -80,7 +116,7 @@ for (const locale of ["en-US", "ja-JP"]) test.describe(locale, () => {
       await expect(page.locator("#ux-dialog")).toBeHidden();
       await page.reload();
       await expect(row(f.parent.id)).toBeVisible();
-      for (const t of [f.parent, f.child, f.other]) expect((await f.read(t.id)).groupId).toBeNull();
+      for (const t of [f.parent, f.child, f.other]) expect((await f.read(t.id)).groupId).toBe(change ? f.target.id : null);
       await frame(page, name + "-reload");
     } finally { await f.close(); }
   });
