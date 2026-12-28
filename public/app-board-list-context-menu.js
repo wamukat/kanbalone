@@ -30,7 +30,7 @@ export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
     root.append(menu);
     const listeners = new AbortController();
     const options = { signal: listeners.signal };
-    active = { root, listeners, origin, trigger };
+    active = { root, listeners, origin, trigger, context };
     trigger?.setAttribute("aria-expanded", "true");
     document.body.append(root);
 
@@ -202,7 +202,11 @@ export function createListContextMenu({ listSelection, ctx, restoreFocus }) {
     window.addEventListener("resize", () => close(true), options);
   }
 
-  return { open, close };
+  function focusedFlowMenu() {
+    if (active?.origin.flowKeyboard && active.root.contains(document.activeElement)) return active;
+  }
+
+  return { open, close, focusedFlowMenu };
 }
 
 function panel(label) {

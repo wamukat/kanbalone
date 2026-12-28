@@ -51,6 +51,7 @@ export function createListBoardModule(ctx, options) {
   const listSelection = createListSelectionModule(ctx, onWritePendingChange, group);
   const contextMenu = createListContextMenu({ listSelection, ctx, restoreFocus: restoreContextFocus });
   const writeOrigins = new Map();
+  let pendingFlowMenu;
   let listModel = null;
   let listSort = null;
   let listWindow = null;
@@ -415,6 +416,58 @@ export function createListBoardModule(ctx, options) {
     }
   }
 
+  // Flow leaves the previous graph visible during the subscription catch-up.
+  // Remember only the focused ticket, never actions from the old snapshot.
+  function requestFlowMenu(title) {
+    const { activeBoardId: boardId } = state;
+    if (title !== document.activeElement || !elements.flowBoard.contains(title)
+      || state.boardDetail?.board.id !== boardId || document.querySelector("dialog[open]")) return;
+    const origin = {
+      ...captureOrigin(Number(title.dataset.flowOpen), false),
+      flowKeyboard: true, isCurrent: ctx.captureBoardNavigation(),
+    };
+    if (state.boardNavigationReady) return openFlowMenu(origin);
+    if (!state.boardNavigationLoading) return;
+    const listeners = new AbortController();
+    pendingFlowMenu = { origin, listeners };
+    const cancel = () => {
+      listeners.abort();
+      pendingFlowMenu = null;
+    };
+    const options = { signal: listeners.signal, capture: true };
+    title.addEventListener("blur", cancel, options);
+    document.addEventListener("pointerdown", cancel, options);
+    document.addEventListener("keydown", cancel, options);
+    window.addEventListener("blur", cancel, { signal: listeners.signal });
+  }
+
+  function openFlowMenu(origin, previous) {
+    if (previous && contextMenu.focusedFlowMenu() !== previous) return;
+    if (!origin.isCurrent() || state.viewMode !== "flow" || state.activeBoardId !== origin.boardId
+      || !state.boardNavigationReady || document.querySelector("dialog[open]")) return contextMenu.close();
+    const row = rowById(origin.ticketId);
+    if (!row || row.closest("[hidden], [inert]") || !row.getClientRects().length) return contextMenu.close(true);
+    if (!previous && row.querySelector(".flow-card-title") !== document.activeElement) return;
+    const context = listSelection.contextForSingleTicket(origin.ticketId);
+    if (!context) return contextMenu.close(true);
+    // Keep the focused item (including submenus) only when all action inputs
+    // still match. Otherwise rebuild the menu from the accepted snapshot.
+    if (previous && JSON.stringify(previous.context) === JSON.stringify(context)) return;
+    const point = row.getBoundingClientRect();
+    contextMenu.open(context, { x: point.left, y: point.bottom, origin });
+  }
+
+  function beforeBoardRender() {
+    // Detach before Flow replaces the focused title. The renderer restores
+    // focus to the matching title, or to the filter if the card disappeared.
+    const previous = contextMenu.focusedFlowMenu();
+    const origin = pendingFlowMenu?.origin ?? previous?.origin;
+    pendingFlowMenu?.listeners.abort();
+    pendingFlowMenu = null;
+    if (!previous || state.viewMode !== "flow" || !state.boardDetail) contextMenu.close(true);
+    if (origin) return () => openFlowMenu(origin, previous);
+  }
+
   function openContextMenu(event, anchored = false) {
     if (document.querySelector("dialog[open]")) return;
     const row = selectableRow(event.target);
@@ -468,7 +521,10 @@ export function createListBoardModule(ctx, options) {
     if (!event.defaultPrevented && !event.isComposing && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey
       && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))
       && event.target.matches(".list-ticket-link, .ticket-link, .flow-card-title, [data-list-ticket-id], [data-list-context-trigger]")) {
-      openContextMenu(event, true);
+      if (state.viewMode === "flow" && event.target.matches(".flow-card-title")) {
+        event.preventDefault();
+        requestFlowMenu(event.target);
+      } else openContextMenu(event, true);
       return;
     }
     if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.repeat
@@ -479,6 +535,7 @@ export function createListBoardModule(ctx, options) {
   }
 
   return {
+    beforeBoardRender,
     closeContextMenu: () => contextMenu.close(true),
     isWritePending: listSelection.isWritePending,
     getOrderedTicketIds,
