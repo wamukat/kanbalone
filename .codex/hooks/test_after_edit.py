@@ -2,11 +2,12 @@
 
 import argparse
 from collections import defaultdict
-from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 import fcntl
 import hashlib
-from itertools import groupby
+from itertools import groupby, islice
 import json
 import os
 from pathlib import Path
@@ -217,6 +218,33 @@ def source_fingerprint(root):
     files = set(git(
         root, "ls-files", "--cached", "--others", "--exclude-standard", "-z",
     ).stdout.split(b"\0")) - {b""}
+    # Overlap high-latency file opens on macOS only.
+    with (ThreadPoolExecutor(max_workers=8) if sys.platform == "darwin" else nullcontext()) as pool:
+        return hash_worktree(root, algorithm, files, pool)
+
+
+def hash_worktree(root, algorithm, files, pool):
+    def read_blob(name):
+        # Git can report an embedded repository as "dir/". Stat the
+        # directory itself so it fails the regular-file check.
+        leaf = os.path.basename(name) or b"."
+        try:
+            mode = os.lstat(leaf, dir_fd=directory).st_mode
+        except FileNotFoundError:
+            # A deletion must hash identically before and after commit.
+            return None
+        if stat.S_ISLNK(mode):
+            data = os.readlink(leaf, dir_fd=directory)
+            validate_symlink(root, root / os.fsdecode(name), os.fsdecode(data), files)
+            identity = blob_hash(algorithm, len(data))
+            identity.update(data)
+            git_mode = b"120000"
+        elif stat.S_ISREG(mode):
+            git_mode, identity = regular_blob(directory, leaf, algorithm)
+        else:
+            raise ValueError("Source fingerprint requires regular files and symlinks.")
+        return name, git_mode, identity.hexdigest().encode()
+
     digest = hashlib.sha256()
     # Keep Git byte order and pin only the current directory. Never reuse a
     # containment check for subsequent lookups through a mutable path.
@@ -232,26 +260,17 @@ def source_fingerprint(root):
         try:
             if not os.path.samestat(os.fstat(directory), resolved.stat()):
                 raise ValueError("Source directory changed during verification.")
-            for name in names:
-                # Git can report an embedded repository as "dir/". Stat the
-                # directory itself so it fails the regular-file check.
-                leaf = os.path.basename(name) or b"."
-                try:
-                    mode = os.lstat(leaf, dir_fd=directory).st_mode
-                except FileNotFoundError:
-                    # A deletion must hash identically before and after commit.
-                    continue
-                if stat.S_ISLNK(mode):
-                    data = os.readlink(leaf, dir_fd=directory)
-                    validate_symlink(root, root / os.fsdecode(name), os.fsdecode(data), files)
-                    identity = blob_hash(algorithm, len(data))
-                    identity.update(data)
-                    git_mode = b"120000"
-                elif stat.S_ISREG(mode):
-                    git_mode, identity = regular_blob(directory, leaf, algorithm)
-                else:
-                    raise ValueError("Source fingerprint requires regular files and symlinks.")
-                add_blob(digest, name, git_mode, identity.hexdigest().encode())
+            # Bound queued work and consume results in byte order.
+            while batch := list(islice(names, 64)):
+                results = pool.map(read_blob, batch) if pool and len(batch) >= 4 else map(read_blob, batch)
+                for blob in results:
+                    if blob is not None:
+                        add_blob(digest, *blob)
+        except BaseException:
+            # map can raise while other workers still use this directory.
+            if pool:
+                pool.shutdown(wait=True)
+            raise
         finally:
             os.close(directory)
     return digest.hexdigest()

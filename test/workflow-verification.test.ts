@@ -261,6 +261,48 @@ test("raw names, modes, links and removals hash identically across commit", t =>
   assert.equal(status(root, "commit").state, "pending");
 });
 
+test("parallel fingerprints preserve byte order and drain workers before closing on failure", t => {
+  const { root } = fixture(t);
+  for (let i = 0; i < 70; i++) write(root, `batch/file-${i}`, String(i));
+  symlinkSync("file-1", path.join(root, "batch/link"));
+  execFileSync(python, ["-B", "-c", `
+import os, sys, threading, time
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0, sys.argv[1])
+import test_after_edit as hook
+
+root = Path.cwd()
+with patch.object(sys, "platform", "linux"):
+    expected = hook.source_fingerprint(root)
+original = hook.regular_blob
+started = threading.Event()
+finished = threading.Event()
+
+def failing_read(directory, leaf, algorithm):
+    if leaf == b"file-0":
+        assert started.wait(5)
+        raise OSError("injected read failure")
+    if leaf == b"file-1":
+        started.set()
+        time.sleep(0.05)
+        os.fstat(directory)
+        finished.set()
+    return original(directory, leaf, algorithm)
+
+with patch.object(sys, "platform", "darwin"):
+    assert hook.source_fingerprint(root) == expected
+    with patch.object(hook, "regular_blob", failing_read):
+        try:
+            hook.source_fingerprint(root)
+        except OSError as error:
+            assert str(error) == "injected read failure"
+        else:
+            raise AssertionError("worker failure was lost")
+        assert finished.is_set()
+`, path.dirname(script)], { cwd: root });
+});
+
 test("an ignored directory alias cannot redirect tracked children outside the worktree", t => {
   const { directory, root, cli, calls } = fixture(t);
   const outside = path.join(directory, "outside");
