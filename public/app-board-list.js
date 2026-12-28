@@ -234,6 +234,7 @@ export function createListBoardModule(ctx, options) {
   function activeSurface() {
     if (state.viewMode === "list") return { host: elements.listBoard, row: "[data-list-row-ticket-id]:not([data-reference-parent])", id: "listRowTicketId", title: ".list-ticket-link" };
     if (state.viewMode === "group") return { host: elements.groupBoard, row: "[data-group-row-id]:not(.group-ticket-context)", id: "groupRowId", title: "[data-group-ticket]" };
+    if (state.viewMode === "flow") return { host: elements.flowBoard, row: ".flow-card[data-flow-ticket]", id: "flowTicket", title: ".flow-card-title" };
     if (state.viewMode === "kanban") return { host: elements.laneBoard, row: ".ticket-card[data-ticket-id]", id: "ticketId", title: ".ticket-link" };
     return null;
   }
@@ -241,6 +242,7 @@ export function createListBoardModule(ctx, options) {
   function selectableRow(target) {
     const surface = activeSurface();
     if (!surface || !state.boardNavigationReady || state.boardDetail?.board.id !== state.activeBoardId) return null;
+    if (state.viewMode === "flow" && target.closest("[data-flow-toggle-tasks]")) return null;
     const row = target.closest(surface.row);
     return row && surface.host.contains(row) ? row : null;
   }
@@ -464,13 +466,13 @@ export function createListBoardModule(ctx, options) {
     }
     if (!event.defaultPrevented && !event.isComposing && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey
       && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))
-      && event.target.matches(".list-ticket-link, .ticket-link, [data-list-ticket-id], [data-list-context-trigger]")) {
+      && event.target.matches(".list-ticket-link, .ticket-link, .flow-card-title, [data-list-ticket-id], [data-list-context-trigger]")) {
       openContextMenu(event, true);
       return;
     }
     if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.repeat
       || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
-      || state.viewMode === "kanban" || !listSelection.selectedIds().length || document.querySelector("dialog[open]")) return;
+      || ["kanban", "flow"].includes(state.viewMode) || !listSelection.selectedIds().length || document.querySelector("dialog[open]")) return;
     event.preventDefault();
     listSelection.clearSelection();
   }

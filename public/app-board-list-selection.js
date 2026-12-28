@@ -30,7 +30,7 @@ export function createListSelectionModule(ctx, onWritePendingChange, group) {
   function matchedTickets() {
     if (!state.boardNavigationReady || state.boardDetail?.board.id !== state.activeBoardId) return [];
     if (state.viewMode === "group") return group().actionTickets();
-    return ["list", "kanban"].includes(state.viewMode) ? state.boardDetail.tickets : [];
+    return ["list", "kanban", "flow"].includes(state.viewMode) ? state.boardDetail.tickets : [];
   }
 
   function selectedIds() {
@@ -377,7 +377,7 @@ export function createListSelectionModule(ctx, onWritePendingChange, group) {
 
   function contextForTicket(ticketId) {
     if (isWritePending() || !matchedTickets().some(ticket => ticket.id === ticketId)) return null;
-    if (state.viewMode === "kanban") return contextForSingleTicket(ticketId);
+    if (["kanban", "flow"].includes(state.viewMode)) return contextForSingleTicket(ticketId);
     if (!selectedIds().includes(ticketId)) {
       setSelection([ticketId]);
       rememberRangeAnchor(ticketId);

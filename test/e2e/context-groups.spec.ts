@@ -57,6 +57,50 @@ test("a lost Group move response refreshes without replaying the write", async (
 for (const locale of ["en-US", "ja-JP"]) test.describe(locale, () => {
   test.use({ locale, viewport: { width: 1440, height: 900 }, colorScheme: "light" });
   const ja = locale === "ja-JP";
+  test("Flow card menu keeps Tasks and graph controls separate", async ({ page }) => {
+    const f = await setup(page);
+    try {
+      const name = "flow-" + locale;
+      const task = await page.request.post(`${f.baseUrl}/api/tickets/${f.other.id}/tasks`, {
+        data: { bodyMarkdown: "Check estimate" },
+      });
+      expect(task.status()).toBe(201);
+      await f.ticket("Approve", { blockerIds: [f.other.id] });
+      await f.visit("flow");
+      const title = page.locator("#flow-open-ticket-" + f.other.id);
+      const toggle = page.locator("#flow-toggle-tasks-" + f.other.id);
+      await toggle.click();
+      await expect(page.locator(".flow-task")).toBeVisible();
+      const menu = page.getByRole("menu");
+      for (const control of [toggle, page.locator(".flow-task"), page.locator(".flow-graph"), page.locator(".flow-wires path").first()]) {
+        await control.dispatchEvent("contextmenu", { bubbles: true });
+        await expect(menu).toHaveCount(0);
+      }
+      await title.focus();
+      await frame(page, name + "-input");
+      await title.press("Shift+F10");
+      if (capture !== "before") await expect(menu).toBeVisible();
+      await frame(page, name + "-keyboard");
+      if (capture === "before") return;
+      await page.keyboard.press("Escape");
+      await expect(title).toBeFocused();
+      await title.click({ button: "right" });
+      await page.getByRole("menuitem", { name: ja ? "グループから解除…" : "Remove from Group…" }).click();
+      await expect(page.locator(".group-impact-list li")).toHaveCount(1);
+      await frame(page, name + "-review");
+      await page.locator("#ux-submit-button").click();
+      await expect(page.locator("#ux-dialog")).toBeHidden();
+      expect((await f.read(f.other.id)).groupId).toBeNull();
+      await expect(page.locator(".flow-task")).toBeVisible();
+      await expect(page.locator(".flow-wires .flow-edge-blocker")).toHaveCount(1);
+      await title.press("Shift+F10");
+      await expect(page.getByRole("menuitem", { name: ja ? "グループに追加…" : "Add to Group…" })).toBeVisible();
+      await frame(page, name + "-refreshed");
+      await page.keyboard.press("Escape");
+      await title.press("Enter");
+      await expect(page.locator("#editor-dialog")).toBeVisible();
+    } finally { await f.close(); }
+  });
   for (const adding of [true, false]) test(`row shortcut ${adding ? "add" : "remove"}`, async ({ page }) => {
     const f = await setup(page);
     try {

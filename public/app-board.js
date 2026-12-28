@@ -154,10 +154,10 @@ export function createBoardModule(ctx) {
   elements.listBoard.addEventListener("keydown", listModule.handleListBoardKeydown);
   elements.listBoard.addEventListener("change", listModule.handleListBoardChange);
   elements.listBoard.addEventListener("scroll", listModule.handleListBoardScroll, true);
-  for (const host of [elements.groupBoard, elements.laneBoard]) {
+  for (const host of [elements.groupBoard, elements.laneBoard, elements.flowBoard]) {
     host.addEventListener("contextmenu", listModule.handleListBoardContextMenu);
     host.addEventListener("keydown", listModule.handleListBoardKeydown);
-    host.addEventListener("click", listModule.handleAuxTicketClick, true);
+    if (host !== elements.flowBoard) host.addEventListener("click", listModule.handleAuxTicketClick, true);
   }
   elements.groupBoard.addEventListener("change", listModule.handleListBoardChange);
 
