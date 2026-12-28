@@ -41,36 +41,49 @@ export function createSidebarBoardsModule(ctx, options) {
       state.sidebarCollapsed = false;
       options.syncSidebar();
     }
-    if (hasBoards && elements.shell.classList.contains("no-boards")) {
+    if (hasBoards && !state.isCreatingBoard && elements.shell.classList.contains("no-boards")) {
       state.sidebarCollapsed = readSidebarCollapsed();
       options.syncSidebar();
     }
     elements.shell.classList.toggle("no-boards", !hasBoards);
-    elements.boardList.innerHTML = "";
+    // Keep the live input (including selection and IME state) and focused buttons mounted.
+    const list = elements.boardList;
+    const buttons = new Map([...list.querySelectorAll(".board-button")].map(button => [Number(button.dataset.boardId), button]));
     const activeId = elements.shell.classList.contains("custom-view-active") ? null : state.activeBoardId;
-    for (const board of state.boards) {
-      const button = document.createElement("button");
-      const active = board.id === activeId;
-      button.className = "board-button";
-      if (active) button.setAttribute("aria-current", "page");
-      button.draggable = true;
-      button.dataset.boardId = String(board.id);
-      button.addEventListener("click", async () => {
-        cancelBoardCreate();
-        options.cancelLaneCreate();
-        await ctx.selectBoard(board.id);
-      });
-      bindBoardDrag(button);
-      elements.boardList.append(button);
+    for (const [index, board] of state.boards.entries()) {
+      const button = buttons.get(board.id) ?? createBoardButton(board.id);
+      buttons.delete(board.id);
+      if (board.id === activeId) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+      const next = list.children[index] ?? null;
+      if (next !== button) {
+        if (button.isConnected && list.moveBefore) list.moveBefore(button, next);
+        else list.insertBefore(button, next);
+      }
     }
+    for (const button of buttons.values()) button.remove();
     syncBoardNames(elements.boardList, state.boards);
-    if (state.isCreatingBoard) {
-      elements.boardList.append(createBoardInputRow());
-    }
+    const row = list.querySelector(".board-create-row");
+    if (!state.isCreatingBoard) row?.remove();
+    else if (!row) list.append(createBoardInputRow());
     elements.newBoardButton.hidden = state.isCreatingBoard;
     for (const button of elements.shell.querySelectorAll("[data-create-first-board]")) {
       button.hidden = state.isCreatingBoard;
     }
+  }
+
+  function createBoardButton(id) {
+    const button = document.createElement("button");
+    button.className = "board-button";
+    button.draggable = true;
+    button.dataset.boardId = String(id);
+    button.addEventListener("click", async () => {
+      cancelBoardCreate();
+      options.cancelLaneCreate();
+      await ctx.selectBoard(id);
+    });
+    bindBoardDrag(button);
+    return button;
   }
 
   function createBoardInputRow() {
@@ -80,7 +93,7 @@ export function createSidebarBoardsModule(ctx, options) {
         <span id="board-create-hint" class="muted">${tr("Enter to create")}</span>`,
       inputSelector: "[data-board-create-input]",
       requiredMessage: tr("Enter a name."),
-      onSubmit: submitBoardCreate,
+      onSubmit: input => ctx.boardAdditions.localChange(() => submitBoardCreate(input)),
       onCancel: cancelBoardCreate,
     });
   }
@@ -98,7 +111,7 @@ export function createSidebarBoardsModule(ctx, options) {
       }
       button.classList.remove("dragging-board");
       state.activeBoardDragId = null;
-      await persistBoardOrder();
+      await ctx.boardAdditions.localChange(persistBoardOrder);
     });
   }
 

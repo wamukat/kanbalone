@@ -1,12 +1,12 @@
+import { subscribeGlobalEvents } from "./app-global-events.js";
+
 const batchDelay = 120;
 const retryLimit = 8_000;
 
 // The event stream is an invalidation signal. Read the complete ID range
 // from the last snapshot, including operations with backdated timestamps.
 export function createActivityLive({ api, params, receive }) {
-  let source = null;
-  let reconnectTimer = null;
-  let reconnectDelay = 1000;
+  let unsubscribe;
   let controller = null;
   let timer = null;
   let afterId = null;
@@ -64,38 +64,17 @@ export function createActivityLive({ api, params, receive }) {
   }
 
   function connect() {
-    if (source || !globalThis.EventSource) return;
-    const connection = new EventSource("/api/custom-views/events");
-    source = connection;
-    connection.onopen = () => {
-      // The initial connection and every reconnect can follow a write that
-      // was not delivered by the stream.
-      if (source !== connection) return;
-      reconnectDelay = 1000;
-      invalidate();
-    };
-    connection.onerror = () => {
-      // Native retries cover CONNECTING, but a 503 can close the stream permanently.
-      if (source !== connection || connection.readyState !== EventSource.CLOSED) return;
-      source = null;
-      reconnectTimer = setTimeout(connect, reconnectDelay);
-      reconnectDelay = Math.min(reconnectDelay * 2, retryLimit);
-    };
-    connection.onmessage = event => {
-      if (source !== connection) return;
-      try {
-        if (JSON.parse(event.data)?.event === "board_updated") invalidate();
-      } catch {
-        // Ignore malformed events. Reconnection still checks the watermark.
-      }
-    };
+    unsubscribe ??= subscribeGlobalEvents({
+      open: invalidate,
+      message(payload) {
+        if (payload?.event === "board_updated") invalidate();
+      },
+    });
   }
 
   function reset() {
-    clearTimeout(reconnectTimer);
-    reconnectDelay = 1000;
-    source?.close();
-    source = null;
+    unsubscribe?.();
+    unsubscribe = null;
     controller?.abort();
     controller = null;
     clearTimeout(timer);

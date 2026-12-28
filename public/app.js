@@ -7,6 +7,7 @@ import { loadFlowSnapshot } from "./app-flow-snapshot.js";
 import { readTicketPage, ticketPageUrl } from "./app-ticket-pages.js";
 import { api, createSendJson } from "./app-api.js";
 import { createBoardEventsModule } from "./app-board-events.js";
+import { createBoardAdditions } from "./app-board-additions.js";
 import { createTicketUpdateHighlights } from "./app-ticket-update-highlights.js";
 import { createBoardModule } from "./app-board.js";
 import { createActivity, isActivityPath, isPlainLinkClick } from "./app-activity.js";
@@ -64,6 +65,7 @@ async function main() {
   await refreshBoards({ refreshDetail: false });
   void customViews.loadLinks().catch(error => showToast(error.message, "error"));
   await applyRouteFromLocation({ replace: true });
+  boardAdditions.connect();
 }
 
 async function loadAppMeta() {
@@ -292,8 +294,10 @@ function handleDialogBackdropClick(event) {
 }
 
 async function refreshBoards({ refreshDetail = true } = {}) {
-  const data = await api("/api/boards");
-  state.boards = data.boards;
+  await boardAdditions.localChange(async () => {
+    const data = await api("/api/boards");
+    state.boards = data.boards;
+  });
   pruneUiPreferencesForBoards();
   if (!state.activeBoardId && state.boards.length > 0) {
     state.activeBoardId = state.boards[0].id;
@@ -888,7 +892,17 @@ routerModule = createRouterModule(
   },
 );
 
+const boardAdditions = createBoardAdditions({
+  state, api,
+  render: () => renderBoards(),
+  openFirst: id => {
+    if (customViews.active || activity.active || state.boardDetail) return;
+    if (!state.activeBoardId || state.activeBoardId === id) return selectBoard(id);
+  },
+});
+
 const boardModule = createBoardModule({
+  boardAdditions,
   buildTicketListUrl,
   captureBoardNavigation,
   clearUnavailableGroupUrl: routerModule.clearUnavailableGroupUrl,
