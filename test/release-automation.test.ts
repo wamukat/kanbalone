@@ -388,7 +388,15 @@ test("release always verifies the target separately from lightweight PR checks a
   assert.match(workflow, /^  verify:\n    if: '!inputs\.publish'\n    needs: preflight\n    uses: \.\/\.github\/workflows\/verify\.yml\n    with:\n      ref: \$\{\{ inputs\.sha \}\}$/m);
   const verify = readFileSync(new URL("../.github/workflows/verify.yml", import.meta.url), "utf8");
   assert.match(verify, /pnpm check /);
-  assert.match(verify, /pnpm exec playwright test --project=chromium/);
+  const chromium = verify.split(/^  e2e:\n/m)[1].split(/^  \S/m)[0];
+  assert.match(chromium, /fail-fast: false\s+matrix:\s+shard: \[1, 2, 3\]/);
+  assert.ok(chromium.includes("pnpm exec playwright test --project=chromium --workers=2 --shard=${{ matrix.shard }}/3 --reporter=line,html"));
+  const uploads = chromium.split("- uses: actions/upload-artifact@").slice(1);
+  for (const [kind, path] of [["report", "playwright-report/"], ["results", "test-results/"]]) {
+    const upload = uploads.find(step => step.includes(`path: ${path}`));
+    assert.ok(upload?.includes("if: always()"));
+    assert.ok(upload?.includes(`name: browser-${kind}-\${{ github.run_attempt }}-shard-\${{ matrix.shard }}`));
+  }
   assert.match(workflow, /run: node scripts\/verify-upgrade-restore\.mjs/);
   assert.match(workflow, /run: node scripts\/package-release-image\.mjs/);
   assert.match(workflow, /^  image:\n    if: '!inputs\.publish'\n    needs: preflight$/m);

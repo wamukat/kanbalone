@@ -65,9 +65,13 @@ jobs:
         run: node --test scripts/test-git-kanbalone.mjs
 
   e2e:
-    name: Chromium E2E
+    name: Chromium E2E (shard ${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -81,13 +85,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       - name: Run browser tests
-        run: pnpm exec playwright test --project=chromium --workers=2 --reporter=line,html
+        run: pnpm exec playwright test --project=chromium --workers=2 --shard=${{ matrix.shard }}/3 --reporter=line,html
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: browser-results-${{ github.run_attempt }}
-          path: |
-            playwright-report/
-            test-results/
+          name: browser-report-${{ github.run_attempt }}-shard-${{ matrix.shard }}
+          path: playwright-report/
+          retention-days: 30
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-results-${{ github.run_attempt }}-shard-${{ matrix.shard }}
+          path: test-results/
           retention-days: 30
           if-no-files-found: ignore
