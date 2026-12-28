@@ -8,7 +8,7 @@ const origin = (page: Page, view: string, id: number) => page.locator(view === "
   : view === "group" ? `[data-group-ticket="${id}"]` : `.ticket-card[data-ticket-id="${id}"] .ticket-link`);
 
 async function navigate(page: Page, baseUrl: string, id: number, view: string) {
-  const events = page.waitForResponse(response => response.url().endsWith(`/api/boards/${id}/events`) && response.status() === 200);
+  const events = page.waitForResponse(response => new URL(response.url()).pathname.endsWith(`/api/boards/${id}/events`) && response.status() === 200);
   await page.goto(`${baseUrl}/boards/${id}${view === "kanban" ? "" : `/${view}`}`);
   await events;
 }

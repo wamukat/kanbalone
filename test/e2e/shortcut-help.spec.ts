@@ -10,7 +10,7 @@ async function fixture(page: Page, locale = 'ja') {
   const base = `http://127.0.0.1:${(app.server.address() as {port: number}).port}`;
   const { board, lanes } = await createBoard(page.request, base, { name: 'Release work', laneNames: ['Todo', 'Work'] });
   const item = await createTicket(page.request, base, board.id, { laneId: lanes[1].id, title: 'Review the release notes' });
-  const events = page.waitForResponse(r => r.url().endsWith(`/api/boards/${board.id}/events`));
+  const events = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/api/boards/${board.id}/events`));
   await page.goto(`${base}/boards/${board.id}`); await events;
   await expect(page.locator('.ticket-card')).toHaveCount(1);
   return { app, base, board, lanes, item };
@@ -81,7 +81,7 @@ test('N creates ungrouped work on an empty Group board', async ({ page }) => {
   const f = await fixture(page);
   try {
     const { board, lanes } = await createBoard(page.request, f.base, { name: 'Empty Group board', laneNames: ['Todo'] });
-    const events = page.waitForResponse(r => r.url().endsWith(`/api/boards/${board.id}/events`));
+    const events = page.waitForResponse(r => new URL(r.url()).pathname.endsWith(`/api/boards/${board.id}/events`));
     await page.goto(`${f.base}/boards/${board.id}/group`); await events;
     await expect(page.locator('[data-select-group][aria-current="true"]')).toHaveCount(0);
     await blur(page); await page.keyboard.press('n');

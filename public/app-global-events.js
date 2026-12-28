@@ -1,6 +1,7 @@
 // One stream per page, shared by the sidebar and transient views.
 const listeners = new Set();
 let source;
+let reconnectTimer;
 let reconnectDelay = 1000;
 
 function connect() {
@@ -14,7 +15,7 @@ function connect() {
   connection.onerror = () => {
     // Native retries cover CONNECTING, but a 503 can close the stream permanently.
     if (source !== connection || connection.readyState !== EventSource.CLOSED) return;
-    setTimeout(connect, reconnectDelay);
+    reconnectTimer = setTimeout(connect, reconnectDelay);
     reconnectDelay = Math.min(reconnectDelay * 2, 8000);
     connection.onerror = null;
   };
@@ -32,5 +33,12 @@ export function subscribeGlobalEvents(listener) {
   listeners.add(listener);
   if (!source) connect();
   else if (source.readyState === EventSource.OPEN) listener.open();
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size) return;
+    clearTimeout(reconnectTimer);
+    reconnectDelay = 1000;
+    source.close();
+    source = null;
+  };
 }

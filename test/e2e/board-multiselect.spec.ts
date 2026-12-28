@@ -100,7 +100,7 @@ test("legacy literal tag names migrate to IDs and only missing choices are remov
         version: 1, boards: { [boardId]: { viewMode: "list", filters: { lane, tag } } },
       }));
     }, { boardId: board.id, lane: String(todo.id), tag: legacy.name });
-    const events = page.waitForResponse(response => response.url().endsWith(`/boards/${board.id}/events`));
+    const events = page.waitForResponse(response => new URL(response.url()).pathname.endsWith(`/boards/${board.id}/events`));
     await page.goto(`${baseUrl}/boards/${board.id}/list`);
     await events;
     const titles = page.locator(".list-ticket-title");

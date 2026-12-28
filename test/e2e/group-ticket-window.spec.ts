@@ -30,7 +30,7 @@ async function openGroup(page: Page, baseUrl: string, { giant = true, ungrouped 
   } });
   expect(imported.status(), await imported.text()).toBe(201);
   const { board } = await imported.json();
-  const sse = page.waitForResponse(response => response.url().endsWith(`/api/boards/${board.id}/events`));
+  const sse = page.waitForResponse(response => new URL(response.url()).pathname.endsWith(`/api/boards/${board.id}/events`));
   await page.goto(`${baseUrl}/boards/${board.id}/group`);
   await sse;
   return board.id as number;

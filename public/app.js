@@ -65,7 +65,6 @@ async function main() {
   await refreshBoards({ refreshDetail: false });
   void customViews.loadLinks().catch(error => showToast(error.message, "error"));
   await applyRouteFromLocation({ replace: true });
-  boardAdditions.connect();
 }
 
 async function loadAppMeta() {
@@ -411,6 +410,7 @@ async function refreshBoardDetail({ awaitGroupLoad = false, reuseReadyKanbanLane
   try {
     if (!state.activeBoardId) {
       closeBoardEvents();
+      boardAdditions.useGlobalStream();
       state.boardDetail = null;
       state.boardTickets = [];
       clearBoardFilterChoices();
@@ -538,6 +538,7 @@ function beginBoardOverride() {
   ++boardRefreshGeneration;
   boardRefreshAbort?.abort();
   closeBoardEvents();
+  boardAdditions.useGlobalStream();
   state.boardRefreshPendingAfterDialog = false;
   boardBeforeView = { activeBoardId: state.activeBoardId, boardDetail: state.boardDetail, boardTickets: state.boardTickets };
   state.boardDetail = null;
@@ -742,6 +743,15 @@ const {
   syncViewMode,
 } = filtersModule;
 
+const boardAdditions = createBoardAdditions({
+  state, api,
+  render: () => renderBoards(),
+  openFirst: id => {
+    if (customViews.active || activity.active || state.boardDetail) return;
+    if (!state.activeBoardId || state.activeBoardId === id) return selectBoard(id);
+  },
+});
+
 const {
   beginExternalUpdateRefresh,
   preserveCompletionScrollFor,
@@ -751,7 +761,7 @@ const {
   flushFlowCatchup,
   syncBoardEvents,
 } = createBoardEventsModule(
-  { state, elements },
+  { state, elements, boardAdditions },
   {
     refreshBoardDetail,
     captureUpdateScope: () => ticketUpdateHighlights.captureScope(),
@@ -891,15 +901,6 @@ routerModule = createRouterModule(
     showToast,
   },
 );
-
-const boardAdditions = createBoardAdditions({
-  state, api,
-  render: () => renderBoards(),
-  openFirst: id => {
-    if (customViews.active || activity.active || state.boardDetail) return;
-    if (!state.activeBoardId || state.activeBoardId === id) return selectBoard(id);
-  },
-});
 
 const boardModule = createBoardModule({
   boardAdditions,

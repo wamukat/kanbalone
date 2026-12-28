@@ -56,6 +56,8 @@ curl -N http://127.0.0.1:3000/api/boards/3/events
 data: {"boardId":3,"event":"board_updated","sentAt":"2026-04-10T00:00:00.000Z"}
 ```
 
+By default the stream covers only the requested board. Append `?additions=true` to receive a `board_created` message on the same connection when another client creates a board with `POST /api/boards`. Its `boardId` identifies the new board. Read `GET /api/boards` for the current order on connection, reconnection and creation. The stream does not replay missed events.
+
 ## Implementation Records
 
 Save a posted patch alongside an optional new local comment. Open the [user guide](./records.md) for the Git alias and browser workflows.

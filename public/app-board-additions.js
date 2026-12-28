@@ -7,6 +7,7 @@ export function createBoardAdditions({ state, api, render, openFirst }) {
   let localChanges = 0;
   let retryDelay = 100;
   let firstBoardId;
+  let unsubscribe;
 
   function schedule() {
     if (!pending || timer || request || localChanges) return;
@@ -67,8 +68,8 @@ export function createBoardAdditions({ state, api, render, openFirst }) {
     }
   }
 
-  function connect() {
-    subscribeGlobalEvents({
+  function useGlobalStream() {
+    unsubscribe ??= subscribeGlobalEvents({
       // Also covers writes between the initial snapshot and subscription.
       open: invalidate,
       message(payload) {
@@ -78,5 +79,10 @@ export function createBoardAdditions({ state, api, render, openFirst }) {
     });
   }
 
-  return { connect, localChange };
+  function useBoardStream() {
+    unsubscribe?.();
+    unsubscribe = null;
+  }
+
+  return { useGlobalStream, useBoardStream, invalidate, localChange };
 }

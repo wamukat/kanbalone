@@ -331,7 +331,7 @@ test("Flow catches up with board writes before its initial event subscription", 
   try {
     const { board, lanes } = await createBoard(page.request, baseUrl, { name: "Subscription", laneNames: ["Todo"] });
     const ticket = await createTicket(page.request, baseUrl, board.id, { title: "Before", laneId: lanes[0].id });
-    await page.route(`${baseUrl}/api/boards/${board.id}/events`, async route => {
+    await page.route(url => url.pathname === `/api/boards/${board.id}/events`, async route => {
       await subscription;
       await route.continue();
     });

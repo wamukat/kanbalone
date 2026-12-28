@@ -29,7 +29,7 @@ export function syncBoardNames(boardList, boards) {
       button.textContent = name;
     }
   }
-  if (document.title !== title) document.title = title;
+  if (document.title !== title && !document.querySelector("#activity-panel:not([hidden])")) document.title = title;
 }
 
 export function createSidebarBoardsModule(ctx, options) {

@@ -9,12 +9,92 @@ function gate() {
 
 const fixture = (name: string) => ({ name, laneNames: ["Ready"] });
 
-test("external additions keep filters, view and draft while sharing one global stream", async ({ page, request }) => {
+test("three ordinary tabs leave HTTP/1.1 capacity for list reads and user actions", async ({ page, context, request }) => {
   const { baseUrl, close } = await startTestApp(page);
+  const tabs = [page, await context.newPage(), await context.newPage()];
+  try {
+    const { board, lanes } = await createBoard(request, baseUrl, fixture("Studio"));
+    await createTicket(request, baseUrl, board.id, { laneId: lanes[0].id, title: "Sample" });
+    const detail = baseUrl + "/api/boards/" + board.id;
+    const streams: string[] = [];
+    let details = 0;
+    // Passive observation only. Routing requests can change Chromium's connection use.
+    context.on("request", req => {
+      if (req.resourceType() === "eventsource") streams.push(req.url());
+      if (req.url() === detail) details++;
+    });
+    for (const tab of tabs) {
+      const opened = tab.waitForResponse(r => r.url() === detail + "/events?additions=true" && r.ok());
+      await tab.goto(baseUrl + "/boards/" + board.id);
+      await opened;
+      await expect(tab.locator(".ticket-card")).toContainText("Sample");
+    }
+    const card = await page.locator(".ticket-card").elementHandle();
+    await createBoard(request, baseUrl, fixture("Orchard"));
+    for (const tab of tabs) {
+      await expect(tab.locator(".board-button")).toHaveText(["Studio", "Orchard"]);
+      expect(await tab.evaluate(async () => (await fetch("/api/meta", { cache: "no-store" })).status)).toBe(200);
+    }
+    expect(streams).toHaveLength(3);
+    expect(details).toBe(3);
+    expect(await card.evaluate(node => node.isConnected)).toBe(true);
+    await page.locator('[data-view-mode="list"]').click();
+    await expect(page.locator("#list-board")).toContainText("Sample");
+  } finally {
+    await Promise.all(tabs.slice(1).map(tab => tab.close()));
+    await close();
+  }
+});
+
+test("retrying a failed initial detail still receives later board additions", async ({ page, request }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  try {
+    const { board } = await createBoard(request, baseUrl, fixture("Studio"));
+    const detail = baseUrl + "/api/boards/" + board.id;
+    await page.route(detail, route => route.fulfill({ status: 503, json: { error: "Detail unavailable" } }), { times: 1 });
+    await page.goto(baseUrl);
+    await expect(page.locator("#toast")).toContainText("Detail unavailable");
+    await page.locator(".board-button").click();
+    await expect(page.locator("#board-title")).toHaveText("Studio");
+    await createBoard(request, baseUrl, fixture("Orchard"));
+    await expect(page.locator(".board-button")).toHaveText(["Studio", "Orchard"]);
+    await expect(page).toHaveTitle("Studio — Kanbalone");
+  } finally { await close(); }
+});
+
+test("a failed board subscription catches up without another detail read", async ({ page, request }) => {
+  const { baseUrl, close } = await startTestApp(page);
+  const subscribe = gate();
+  try {
+    const { board } = await createBoard(request, baseUrl, fixture("Studio"));
+    const detail = baseUrl + "/api/boards/" + board.id;
+    let reads = 0;
+    page.on("request", req => { if (req.url() === detail) reads++; });
+    await page.route(url => url.pathname === new URL(detail).pathname + "/events", async route => {
+      await subscribe.wait;
+      await route.fulfill({ status: 503 });
+    }, { times: 1 });
+    await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
+    await expect(page.locator("#board-title")).toHaveText("Studio");
+    await createBoard(request, baseUrl, fixture("While disconnected"));
+    subscribe.release();
+    await expect(page.locator(".board-button")).toHaveText(["Studio", "While disconnected"]);
+    expect(reads).toBe(1);
+  } finally { subscribe.release(); await close(); }
+});
+
+test("external additions keep filters, view and draft while sharing one global stream", async ({ page, request }) => {
+  const { app, baseUrl, close } = await startTestApp(page);
   try {
     const { board } = await createBoard(request, baseUrl, fixture("Studio"));
     const url = baseUrl + "/boards/" + board.id + "/list";
     let streams = 0;
+    let globalConnections = 0;
+    app.server.on("request", (req, res) => {
+      if (req.url !== "/api/custom-views/events") return;
+      globalConnections++;
+      res.once("close", () => { globalConnections--; });
+    });
     let lists = 0;
     page.on("request", req => {
       if (req.url() === baseUrl + "/api/custom-views/events") streams++;
@@ -38,8 +118,11 @@ test("external additions keep filters, view and draft while sharing one global s
     await page.keyboard.type("!");
     await expect(input).toHaveValue("My draf!t");
     await input.press("Escape");
+    const beforeNavigation = lists;
     await page.locator("#activity-nav-link").click();
     await expect(page.locator("#activity-panel")).toBeVisible();
+    await expect(page).toHaveTitle("Activity — Kanbalone");
+    await expect.poll(() => lists).toBeGreaterThan(beforeNavigation);
     const before = lists;
     await createTicket(request, baseUrl, added.id, { laneId: lanes[0].id, title: "Sample operation" });
     await expect(page.locator("#activity-panel")).toContainText("Sample operation");
@@ -47,7 +130,11 @@ test("external additions keep filters, view and draft while sharing one global s
     await createBoard(request, baseUrl, fixture("Workshop"));
     await expect(buttons).toHaveText(["Studio", "Orchard", "Garden", "Workshop"]);
     await expect(page.locator("#activity-panel")).toBeVisible();
+    await expect(page).toHaveTitle("Activity — Kanbalone");
     expect(streams).toBe(1);
+    await buttons.first().click();
+    await expect(page).toHaveTitle("Studio — Kanbalone");
+    await expect.poll(() => globalConnections).toBe(0);
   } finally { await close(); }
 });
 

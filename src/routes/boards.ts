@@ -33,7 +33,7 @@ type BoardRoutesSchemas = {
 };
 
 type RegisterBoardRoutesContext = {
-  addBoardEventClient(boardId: Id, response: ServerResponse): void;
+  addBoardEventClient(boardId: Id, response: ServerResponse, additions: boolean): void;
   db: KanbanDb;
   getIdParam(params: unknown, key: string): Id;
   publishBoardEvent: PublishBoardEvent;
@@ -69,7 +69,7 @@ export function registerBoardRoutes(app: FastifyInstance, ctx: RegisterBoardRout
     },
   }, async () => ({ boards: db.listBoards() }));
 
-  app.get("/api/boards/:boardId/events", {
+  app.get<{ Querystring: { additions?: string } }>("/api/boards/:boardId/events", {
     schema: {
       params: schemas.idParamsSchema("boardId"),
       response: {
@@ -88,7 +88,7 @@ export function registerBoardRoutes(app: FastifyInstance, ctx: RegisterBoardRout
       connection: "keep-alive",
     });
     reply.raw.write(": connected\n\n");
-    addBoardEventClient(boardId, reply.raw);
+    addBoardEventClient(boardId, reply.raw, request.query.additions === "true");
 
     const heartbeat = setInterval(() => {
       if (!reply.raw.destroyed && !reply.raw.writableEnded) {
