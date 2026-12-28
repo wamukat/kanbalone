@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
@@ -40,6 +42,12 @@ fs.appendFileSync(process.env.VERIFICATION_LOG, JSON.stringify({
   cwd: process.cwd(), args: process.argv.slice(2),
 }) + "\\n");
 if (process.env.RECORDER === "edit") fs.writeFileSync("public/labels.js", "// Concurrent edit\\n");
+if (process.env.RECORDER === "restore-time") {
+  const file = "public/labels.js";
+  const { atime, mtime } = fs.statSync(file);
+  fs.writeFileSync(file, "// new implementation\\n");
+  fs.utimesSync(file, atime, mtime);
+}
 if (process.env.RECORDER === "record") {
   const { spawnSync } = require("node:child_process");
   const hook = spawnSync(process.env.VERIFICATION_PYTHON, [process.env.VERIFICATION_SCRIPT, "record"], {
@@ -218,6 +226,56 @@ test("the commit gate compares verified worktree bytes, HEAD and the staged inde
   write(root, file, "// Verified version B\n");
   assert.equal(status(root, "full").exit, 0);
   assert.equal(status(root, "commit").exit, 1);
+});
+
+test("same-size edits during verification invalidate even a clean index with restored mtime", t => {
+  const { root, cli, status } = fixture(t);
+  const file = "public/labels.js";
+  utimesSync(path.join(root, file), 1700000000, 1700000000);
+  git(root, "update-index", "--assume-unchanged", "--", file);
+  assert.equal(cli(root, ["pr"], { env: { RECORDER: "restore-time" } }).status, 1);
+  assert.equal(git(root, "status", "--porcelain"), "");
+  const result = status(root, "commit");
+  assert.equal(result.state, "pending");
+  assert.notEqual(result.attempt.fingerprint, result.attempt.final_fingerprint);
+});
+
+test("raw names, modes, links and removals hash identically across commit", t => {
+  const { root, cli, status } = fixture(t);
+  rmSync(path.join(root, "test"), { recursive: true });
+  rmSync(path.join(root, "docs/usage.md"));
+  const file = Buffer.concat([Buffer.from(path.join(root, "docs/a\t\n")), Buffer.from([0xff])]);
+  writeFileSync(file, Buffer.alloc(150000, 42), { mode: 0o755 });
+  symlinkSync("old name.md", path.join(root, "docs/link"));
+  write(root, "docs/nested/file", "");
+  write(root, "docs/z", "After nested directory");
+  assert.equal(cli(root, ["pr"]).status, 0);
+  assert.equal(status(root, "commit").exit, 1);
+  commit(root);
+  assert.equal(status(root, "commit").exit, 0);
+  chmodSync(file, 0o644);
+  assert.equal(status(root, "commit").state, "pending");
+});
+
+test("an ignored directory alias cannot redirect tracked children outside the worktree", t => {
+  const { directory, root, cli, calls } = fixture(t);
+  const outside = path.join(directory, "outside");
+  renameSync(path.join(root, "public"), outside);
+  write(root, ".gitignore", "public\n");
+  symlinkSync(outside, path.join(root, "public"));
+  const result = cli(root, ["pr"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /directory alias outside the worktree/);
+  assert.deepEqual(calls(), []);
+});
+
+test("an untracked embedded repository cannot be mistaken for a removed file", t => {
+  const { root, cli, calls } = fixture(t);
+  git(root, "init", "-q", "--template=", "nested");
+  const result = cli(root, ["pr"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /requires regular files and symlinks/);
+  assert.deepEqual(calls(), []);
 });
 
 test("a symlink's effective target must be covered by the worktree fingerprint", t => {

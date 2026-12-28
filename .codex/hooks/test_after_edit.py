@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 import fcntl
 import hashlib
+from itertools import groupby
 import json
 import os
 from pathlib import Path
@@ -194,6 +195,21 @@ def validate_symlink(root, path, raw_target, files):
     raise ValueError(f"Symlink {path.relative_to(root)} must target a regular file included in the worktree fingerprint.")
 
 
+def regular_blob(directory, leaf, algorithm):
+    fd = os.open(leaf, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError("Expected a regular source file.")
+        identity = blob_hash(algorithm, info.st_size)
+        while chunk := os.read(fd, 128 * 1024):
+            identity.update(chunk)
+        git_mode = b"100755" if info.st_mode & stat.S_IXUSR else b"100644"
+        return git_mode, identity
+    finally:
+        os.close(fd)
+
+
 def source_fingerprint(root):
     # Use Git's blob identities so a verified snapshot can be compared with HEAD.
     algorithm = git(root, "rev-parse", "--show-object-format").stdout.decode().strip()
@@ -201,31 +217,42 @@ def source_fingerprint(root):
         root, "ls-files", "--cached", "--others", "--exclude-standard", "-z",
     ).stdout.split(b"\0")) - {b""}
     digest = hashlib.sha256()
-    for name in sorted(files):
-        path = root / os.fsdecode(name)
-        if not path.parent.resolve().is_relative_to(root):
+    # Keep Git byte order and pin only the current directory. Never reuse a
+    # containment check for subsequent lookups through a mutable path.
+    for parent, names in groupby(sorted(files), os.path.dirname):
+        path = root / os.fsdecode(parent)
+        resolved = path.resolve()
+        if not resolved.is_relative_to(root):
             raise ValueError("A tracked path has a directory alias outside the worktree.")
         try:
-            mode = path.lstat().st_mode
+            directory = os.open(path, os.O_DIRECTORY | getattr(os, "O_PATH", os.O_RDONLY))
         except FileNotFoundError:
-            # The same content must hash identically after committing a deletion.
             continue
-        if stat.S_ISLNK(mode):
-            target = os.readlink(path)
-            validate_symlink(root, path, target, files)
-            data = os.fsencode(target)
-            identity = blob_hash(algorithm, len(data))
-            identity.update(data)
-            git_mode = b"120000"
-        elif stat.S_ISREG(mode):
-            with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW), "rb") as source:
-                identity = blob_hash(algorithm, os.fstat(source.fileno()).st_size)
-                for chunk in iter(lambda: source.read(128 * 1024), b""):
-                    identity.update(chunk)
-            git_mode = b"100755" if mode & stat.S_IXUSR else b"100644"
-        else:
-            raise ValueError("Source fingerprint requires regular files and symlinks.")
-        add_blob(digest, name, git_mode, identity.hexdigest().encode())
+        try:
+            if not os.path.samestat(os.fstat(directory), resolved.stat()):
+                raise ValueError("Source directory changed during verification.")
+            for name in names:
+                # Git can report an embedded repository as "dir/". Stat the
+                # directory itself so it fails the regular-file check.
+                leaf = os.path.basename(name) or b"."
+                try:
+                    mode = os.lstat(leaf, dir_fd=directory).st_mode
+                except FileNotFoundError:
+                    # A deletion must hash identically before and after commit.
+                    continue
+                if stat.S_ISLNK(mode):
+                    data = os.readlink(leaf, dir_fd=directory)
+                    validate_symlink(root, root / os.fsdecode(name), os.fsdecode(data), files)
+                    identity = blob_hash(algorithm, len(data))
+                    identity.update(data)
+                    git_mode = b"120000"
+                elif stat.S_ISREG(mode):
+                    git_mode, identity = regular_blob(directory, leaf, algorithm)
+                else:
+                    raise ValueError("Source fingerprint requires regular files and symlinks.")
+                add_blob(digest, name, git_mode, identity.hexdigest().encode())
+        finally:
+            os.close(directory)
     return digest.hexdigest()
 
 
