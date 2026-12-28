@@ -437,6 +437,7 @@ export function createListBoardModule(ctx, options) {
     const options = { signal: listeners.signal, capture: true };
     title.addEventListener("blur", cancel, options);
     document.addEventListener("pointerdown", cancel, options);
+    document.addEventListener("wheel", cancel, { ...options, passive: true });
     document.addEventListener("keydown", cancel, options);
     window.addEventListener("blur", cancel, { signal: listeners.signal });
   }
@@ -450,10 +451,12 @@ export function createListBoardModule(ctx, options) {
     if (!previous && row.querySelector(".flow-card-title") !== document.activeElement) return;
     const context = listSelection.contextForSingleTicket(origin.ticketId);
     if (!context) return contextMenu.close(true);
-    // Keep the focused item (including submenus) only when all action inputs
-    // still match. Otherwise rebuild the menu from the accepted snapshot.
-    if (previous && JSON.stringify(previous.context) === JSON.stringify(context)) return;
     const point = row.getBoundingClientRect();
+    // Other tickets can shift this card without changing its actions.
+    if (previous && JSON.stringify(previous.context) === JSON.stringify(context)) {
+      previous.reposition(point.left, point.bottom);
+      return;
+    }
     contextMenu.open(context, { x: point.left, y: point.bottom, origin });
   }
 
